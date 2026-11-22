@@ -1091,7 +1091,6 @@ fn message_row_content(app: &mut MailApp, ui: &mut Ui, row: &Row, rect: Rect, lo
         p.rect_filled(card, 6.0, pointer);
     }
     let under = layers.under();
-    let ink = |c: Color32| t.text_ink_on(c, under);
     // Past its due date, its text is red.
     let overdue = follow_up == FollowUp::Overdue;
     if overdue {
@@ -1143,7 +1142,29 @@ fn message_row_content(app: &mut MailApp, ui: &mut Ui, row: &Row, rect: Rect, lo
             }
         }
     } else {
-        lines(app, ui, m.clone(), row, rect, &LineLook { unread, overdue, one, line1, line2, flagged, flag_target, delete_rect, quick: &quick });
+        row_lines(
+            app,
+            ui,
+            m.clone(),
+            row,
+            rect,
+            &LineLook {
+                unread,
+                overdue,
+                one,
+                line1,
+                line2,
+                flagged,
+                flag_target,
+                delete_rect,
+                quick: &quick,
+                preview_lines: lines,
+                said,
+                nothing_said,
+                row_bottom,
+                under,
+            },
+        );
     }
 
     // Quick actions over the row under the pointer.
@@ -1213,12 +1234,38 @@ struct LineLook<'a> {
     flag_target: Rect,
     delete_rect: Rect,
     quick: &'a Option<(egui::Response, egui::Response)>,
+    /// How many lines of preview, the preview's text (none for a message that has none yet), and
+    /// whether it was empty (#1657).
+    preview_lines: u8,
+    said: Option<Arc<str>>,
+    nothing_said: bool,
+    /// The row's bottom before its lines were moved, and the ground the ink is read on.
+    row_bottom: f32,
+    under: Color32,
 }
 
 /// The row's lines: who, the subject, the time, the marks and the preview (not in columns, #344).
-fn lines(app: &mut MailApp, ui: &mut Ui, m: Arc<Message>, row: &Row, rect: Rect, look: &LineLook) {
-    let &LineLook { unread, overdue, one, line1, line2, flagged, flag_target, delete_rect, quick } = look;
+fn row_lines(app: &mut MailApp, ui: &mut Ui, m: Arc<Message>, row: &Row, rect: Rect, look: &LineLook) {
+    let LineLook {
+        unread,
+        overdue,
+        one,
+        line1,
+        line2,
+        flagged,
+        flag_target,
+        delete_rect,
+        quick,
+        preview_lines,
+        said,
+        nothing_said,
+        row_bottom,
+        under,
+    } = look;
+    let (unread, overdue, one, line1, line2, flagged, flag_target, delete_rect, preview_lines, nothing_said, row_bottom, under) =
+        (*unread, *overdue, *one, *line1, *line2, *flagged, *flag_target, *delete_rect, *preview_lines, *nothing_said, *row_bottom, *under);
     let t = Tokens::get(ui.ctx());
+    let ink = |c: Color32| t.text_ink_on(c, under);
     let p = ui.painter();
     let who = who(&app.session, &m, row.under.is_some());
     // The picture (or the initials) of who wrote it, or of who it went to.
@@ -1359,7 +1406,7 @@ fn lines(app: &mut MailApp, ui: &mut Ui, m: Arc<Message>, row: &Row, rect: Rect,
     // the time when no preview is shown or there is nothing to preview (so they move down with
     // the subject, #1657), or before the marks in a single line.
     let preview_y = rect.min.y + PREVIEW_TOP + PREVIEW_PITCH / 2.0 + 0.5;
-    let tail_on_subject = lines == 0 || nothing_said;
+    let tail_on_subject = preview_lines == 0 || nothing_said;
     let (mut sx, tail_y) = if one {
         (x, line1)
     } else if !tail_on_subject {
@@ -1424,15 +1471,19 @@ fn lines(app: &mut MailApp, ui: &mut Ui, m: Arc<Message>, row: &Row, rect: Rect,
 
     // Then the preview: whole words, as many lines as asked for, and no mark where it stops.
     let preview_end = text_end.min(sx - 6.0);
-    if let Some(said) = said.filter(|s| !s.trim().is_empty())
+    if let Some(said) = said.as_deref().filter(|s| !s.trim().is_empty())
         && preview_end - left > 4.0
     {
         let format =
             egui::text::TextFormat { font_id: regular(LIST_TEXT), color: t.text_dim, line_height: Some(PREVIEW_PITCH), ..Default::default() };
         let mut job = egui::text::LayoutJob::default();
-        job.append(&said, 0.0, format);
-        job.wrap =
-            egui::text::TextWrapping { max_width: preview_end - left, max_rows: usize::from(lines), break_anywhere: false, overflow_character: None };
+        job.append(said, 0.0, format);
+        job.wrap = egui::text::TextWrapping {
+            max_width: preview_end - left,
+            max_rows: usize::from(preview_lines),
+            break_anywhere: false,
+            overflow_character: None,
+        };
         let galley = p.layout_job(job);
         // A word too long for the column runs on: it stops at the column's edge. Nor does it run
         // past the row's line while the lines ease up after a body arrives.
