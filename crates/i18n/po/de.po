@@ -2486,8 +2486,9 @@ msgstr "Bis"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
+#, fuzzy
 msgid "By Attachments"
-msgstr ""
+msgstr "Nach Anlagen"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
@@ -2503,8 +2504,9 @@ msgstr "Nach Datum"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
+#, fuzzy
 msgid "By Flag"
-msgstr ""
+msgstr "Nach Kennzeichnung"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
@@ -3438,8 +3440,9 @@ msgstr "Farbe"
 
 #. command label, interface
 #: crates/engine/src/cmd/view.rs crates/ui-egui/src/ribbon.rs
+#, fuzzy
 msgid "Columns"
-msgstr ""
+msgstr "Spalten"
 
 #. interface
 #: crates/ui-egui/src/credits.rs
@@ -8619,8 +8622,9 @@ msgstr "Als verifiziert kennzeichnen"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
+#, fuzzy
 msgid "Marked on top"
-msgstr ""
+msgstr "Markierte oben"
 
 #. interface
 #: crates/ui-egui/src/find_replace.rs
@@ -18939,8 +18943,9 @@ msgstr "{what} rückgängig machen"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
+#, fuzzy
 msgid "Unmarked on top"
-msgstr ""
+msgstr "Nicht markierte oben"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs

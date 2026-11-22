@@ -2633,8 +2633,9 @@ msgstr "După"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
+#, fuzzy
 msgid "By Attachments"
-msgstr ""
+msgstr "După atașamente"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
@@ -2650,8 +2651,9 @@ msgstr "După dată"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
+#, fuzzy
 msgid "By Flag"
-msgstr ""
+msgstr "După marcaj"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
@@ -3627,8 +3629,9 @@ msgstr "Culoare"
 
 #. command label, interface
 #: crates/engine/src/cmd/view.rs crates/ui-egui/src/ribbon.rs
+#, fuzzy
 msgid "Columns"
-msgstr ""
+msgstr "Coloane"
 
 #. interface
 #: crates/ui-egui/src/credits.rs
@@ -9213,8 +9216,9 @@ msgstr "Marcare ca verificată"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
+#, fuzzy
 msgid "Marked on top"
-msgstr ""
+msgstr "Marcate sus"
 
 #. interface
 #: crates/ui-egui/src/find_replace.rs
@@ -20213,8 +20217,9 @@ msgstr "Anulare {what}"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
+#, fuzzy
 msgid "Unmarked on top"
-msgstr ""
+msgstr "Nemarcate sus"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs

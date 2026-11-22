@@ -2632,8 +2632,9 @@ msgstr "- Igen."
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
+#, fuzzy
 msgid "By Attachments"
-msgstr ""
+msgstr "Mellékletek szerint"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
@@ -2649,8 +2650,9 @@ msgstr "Dátum szerint"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
+#, fuzzy
 msgid "By Flag"
-msgstr ""
+msgstr "Megjelölés szerint"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
@@ -3624,8 +3626,9 @@ msgstr "Szín"
 
 #. command label, interface
 #: crates/engine/src/cmd/view.rs crates/ui-egui/src/ribbon.rs
+#, fuzzy
 msgid "Columns"
-msgstr ""
+msgstr "Oszlopok"
 
 #. interface
 #: crates/ui-egui/src/credits.rs
@@ -9180,8 +9183,9 @@ msgstr "A hitelesített jelölés"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
+#, fuzzy
 msgid "Marked on top"
-msgstr ""
+msgstr "Megjelöltek felül"
 
 #. interface
 #: crates/ui-egui/src/find_replace.rs
@@ -20140,8 +20144,9 @@ msgstr "Visszavonás: {what}"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
+#, fuzzy
 msgid "Unmarked on top"
-msgstr ""
+msgstr "Nem megjelöltek felül"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs

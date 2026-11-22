@@ -2544,8 +2544,9 @@ msgstr "Tot"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
+#, fuzzy
 msgid "By Attachments"
-msgstr ""
+msgstr "Op bijlagen"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
@@ -2561,8 +2562,9 @@ msgstr "Op datum"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
+#, fuzzy
 msgid "By Flag"
-msgstr ""
+msgstr "Op markering"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
@@ -3500,8 +3502,9 @@ msgstr "Kleur"
 
 #. command label, interface
 #: crates/engine/src/cmd/view.rs crates/ui-egui/src/ribbon.rs
+#, fuzzy
 msgid "Columns"
-msgstr ""
+msgstr "Kolommen"
 
 #. interface
 #: crates/ui-egui/src/credits.rs
@@ -8856,8 +8859,9 @@ msgstr "Als geverifieerd markeren"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
+#, fuzzy
 msgid "Marked on top"
-msgstr ""
+msgstr "Gemarkeerd bovenaan"
 
 #. interface
 #: crates/ui-egui/src/find_replace.rs
@@ -19552,8 +19556,9 @@ msgstr "{what} ongedaan maken"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
+#, fuzzy
 msgid "Unmarked on top"
-msgstr ""
+msgstr "Niet gemarkeerd bovenaan"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs

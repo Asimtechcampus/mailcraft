@@ -2621,8 +2621,9 @@ msgstr "თარიღამდე"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
+#, fuzzy
 msgid "By Attachments"
-msgstr ""
+msgstr "დანართების მიხედვით"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
@@ -2638,8 +2639,9 @@ msgstr "თარიღის მიხედვით"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
+#, fuzzy
 msgid "By Flag"
-msgstr ""
+msgstr "დროშის მიხედვით"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
@@ -3613,8 +3615,9 @@ msgstr "ფერი"
 
 #. command label, interface
 #: crates/engine/src/cmd/view.rs crates/ui-egui/src/ribbon.rs
+#, fuzzy
 msgid "Columns"
-msgstr ""
+msgstr "სვეტები"
 
 #. interface
 #: crates/ui-egui/src/credits.rs
@@ -9160,8 +9163,9 @@ msgstr "დადასტურებულად მონიშვნა"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
+#, fuzzy
 msgid "Marked on top"
-msgstr ""
+msgstr "მონიშნულები ზემოთ"
 
 #. interface
 #: crates/ui-egui/src/find_replace.rs
@@ -20068,8 +20072,9 @@ msgstr "დაბრუნება: {what}"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
+#, fuzzy
 msgid "Unmarked on top"
-msgstr ""
+msgstr "მოუნიშნავები ზემოთ"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs

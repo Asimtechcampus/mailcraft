@@ -2624,8 +2624,9 @@ msgstr "Le"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
+#, fuzzy
 msgid "By Attachments"
-msgstr ""
+msgstr "Par pièces jointes"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
@@ -2641,8 +2642,9 @@ msgstr "Par date"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
+#, fuzzy
 msgid "By Flag"
-msgstr ""
+msgstr "Par indicateur"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
@@ -3611,8 +3613,9 @@ msgstr "Couleur"
 
 #. command label, interface
 #: crates/engine/src/cmd/view.rs crates/ui-egui/src/ribbon.rs
+#, fuzzy
 msgid "Columns"
-msgstr ""
+msgstr "Colonnes"
 
 #. interface
 #: crates/ui-egui/src/credits.rs
@@ -9145,8 +9148,9 @@ msgstr "Marquer comme vérifiée"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
+#, fuzzy
 msgid "Marked on top"
-msgstr ""
+msgstr "Marqués en haut"
 
 #. interface
 #: crates/ui-egui/src/find_replace.rs
@@ -20061,8 +20065,9 @@ msgstr "Annuler {what}"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
+#, fuzzy
 msgid "Unmarked on top"
-msgstr ""
+msgstr "Non marqués en haut"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs

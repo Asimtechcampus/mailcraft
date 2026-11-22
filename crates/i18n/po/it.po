@@ -2627,8 +2627,9 @@ msgstr "Entro il"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
+#, fuzzy
 msgid "By Attachments"
-msgstr ""
+msgstr "Per allegati"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
@@ -2644,8 +2645,9 @@ msgstr "Per data"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
+#, fuzzy
 msgid "By Flag"
-msgstr ""
+msgstr "Per contrassegno"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
@@ -3619,8 +3621,9 @@ msgstr "Colore"
 
 #. command label, interface
 #: crates/engine/src/cmd/view.rs crates/ui-egui/src/ribbon.rs
+#, fuzzy
 msgid "Columns"
-msgstr ""
+msgstr "Colonne"
 
 #. interface
 #: crates/ui-egui/src/credits.rs
@@ -9180,8 +9183,9 @@ msgstr "Contrassegna come verificata"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
+#, fuzzy
 msgid "Marked on top"
-msgstr ""
+msgstr "Contrassegnati in alto"
 
 #. interface
 #: crates/ui-egui/src/find_replace.rs
@@ -20124,8 +20128,9 @@ msgstr "Annulla {what}"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
+#, fuzzy
 msgid "Unmarked on top"
-msgstr ""
+msgstr "Non contrassegnati in alto"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs

@@ -2629,8 +2629,9 @@ msgstr "由"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
+#, fuzzy
 msgid "By Attachments"
-msgstr ""
+msgstr "按附件"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
@@ -2646,8 +2647,9 @@ msgstr "按日期"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
+#, fuzzy
 msgid "By Flag"
-msgstr ""
+msgstr "按标记"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
@@ -3623,8 +3625,9 @@ msgstr "颜色"
 
 #. command label, interface
 #: crates/engine/src/cmd/view.rs crates/ui-egui/src/ribbon.rs
+#, fuzzy
 msgid "Columns"
-msgstr ""
+msgstr "列"
 
 #. interface
 #: crates/ui-egui/src/credits.rs
@@ -9178,8 +9181,9 @@ msgstr "标记为已验证"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
+#, fuzzy
 msgid "Marked on top"
-msgstr ""
+msgstr "已标记的在前"
 
 #. interface
 #: crates/ui-egui/src/find_replace.rs
@@ -20122,8 +20126,9 @@ msgstr "撤销 {what}"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
+#, fuzzy
 msgid "Unmarked on top"
-msgstr ""
+msgstr "未标记的在前"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs

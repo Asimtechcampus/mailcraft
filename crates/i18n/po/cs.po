@@ -2626,8 +2626,9 @@ msgstr "Podle"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
+#, fuzzy
 msgid "By Attachments"
-msgstr ""
+msgstr "Podle příloh"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
@@ -2643,8 +2644,9 @@ msgstr "Podle data"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
+#, fuzzy
 msgid "By Flag"
-msgstr ""
+msgstr "Podle příznaku"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
@@ -3620,8 +3622,9 @@ msgstr "Barva"
 
 #. command label, interface
 #: crates/engine/src/cmd/view.rs crates/ui-egui/src/ribbon.rs
+#, fuzzy
 msgid "Columns"
-msgstr ""
+msgstr "Sloupce"
 
 #. interface
 #: crates/ui-egui/src/credits.rs
@@ -9202,8 +9205,9 @@ msgstr "Označit jako ověřený"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
+#, fuzzy
 msgid "Marked on top"
-msgstr ""
+msgstr "Označené nahoře"
 
 #. interface
 #: crates/ui-egui/src/find_replace.rs
@@ -20187,8 +20191,9 @@ msgstr "Zpět: {what}"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
+#, fuzzy
 msgid "Unmarked on top"
-msgstr ""
+msgstr "Neoznačené nahoře"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
