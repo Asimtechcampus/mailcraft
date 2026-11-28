@@ -167,7 +167,7 @@ fn credentials(email: &str, bearer: bool, secret: &str) -> Option<Credentials> {
 
 /// The page's credential for the account at `email` on `session`'s server, when there is a page
 /// and it holds one.
-async fn asked(hook: Option<&Hook>, email: &str, session: &str) -> Option<String> {
+pub(crate) async fn asked(hook: Option<&Hook>, email: &str, session: &str) -> Option<String> {
     hook?.secret(email, session).await
 }
 

@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex};
 
 use mailcraft_engine::Session;
 use mailcraft_model::Id;
-use mailcraft_model::sync::{IdleEnd, IdleNote, SyncRequest};
+use mailcraft_model::sync::{IdleEnd, IdleNote, JmapMailRequest, SyncRequest};
 use serde_json::json;
 
 use super::*;
@@ -219,4 +219,135 @@ fn a_mailbox_taking_the_place_of_the_open_one_stops_every_watch() {
     let stop = host.lock().unwrap().say[0].1.clone();
     app.forget_mail_runs();
     assert!(stop.load(Ordering::Relaxed) && !app.idle.watching(account));
+}
+
+// JMAP accounts, where the host listens to their event source (#1522).
+
+const SESSION: &str = "https://jmap.example.org/jmap/session";
+
+/// What the fake host of push was asked, and the ends of the channels its watches say things through.
+#[derive(Default)]
+struct PushHost {
+    asked: Vec<(JmapMailRequest, String)>,
+    say: Vec<(Sender<IdleNote>, Arc<AtomicBool>)>,
+}
+
+/// A window with one JMAP account and a host that listens to its event source.
+fn jmap_window() -> (MailApp, Id, Arc<Mutex<PushHost>>) {
+    let mut app = MailApp::new(Session::empty(), Services::default());
+    app.autosave = false;
+    app.session.prefs.sync_minutes = 5;
+    let account =
+        app.execute("account.add", json!({"email": "ada@example.org", "kind": "jmap", "jmap": {"session": SESSION, "bearer": true}})).unwrap()["id"]
+            .as_u64()
+            .unwrap();
+    let host: Arc<Mutex<PushHost>> = Default::default();
+    let note = host.clone();
+    app.services.jmap_push = Some(Box::new(move |job: crate::jmap_mail::JmapJob| {
+        let (tx, notes) = mpsc::channel();
+        let mut host = note.lock().unwrap();
+        host.asked.push((job.request, job.secret));
+        host.say.push((tx, job.cancel.clone()));
+        IdleWatch { stop: job.cancel, notes }
+    }));
+    (app, account, host)
+}
+
+#[test]
+fn a_jmap_account_with_its_secret_at_hand_is_listened_to_with_its_session_and_secret() {
+    let (mut app, account, host) = jmap_window();
+    // Nothing to sign in with: no watch.
+    app.idle_tick();
+    assert!(host.lock().unwrap().asked.is_empty() && !app.idle.watching(account));
+    app.passwords.insert(account, "token-typed".into());
+    app.idle_tick();
+    app.idle_tick();
+    let asked = host.lock().unwrap().asked.clone();
+    assert_eq!(asked.len(), 1);
+    let (request, secret) = &asked[0];
+    assert_eq!((request.account, request.email.as_str(), request.session.as_str(), request.bearer), (account, "ada@example.org", SESSION, true));
+    assert_eq!(secret, "token-typed");
+    assert!(app.idle.watching(account));
+}
+
+#[test]
+fn a_jmap_account_whose_host_holds_the_credential_is_listened_to_with_none() {
+    let (mut app, account, host) = jmap_window();
+    app.services.jmap_host_credentials = Some(Box::new(|_| true));
+    app.idle_tick();
+    let asked = host.lock().unwrap().asked.clone();
+    assert_eq!(asked.len(), 1);
+    assert_eq!(asked[0].1, "", "the host asks for it itself");
+    assert!(app.idle.watching(account));
+}
+
+#[test]
+fn news_on_the_event_source_queues_the_accounts_run_once_and_quietly() {
+    let (mut app, account, host) = jmap_window();
+    app.passwords.insert(account, "token-typed".into());
+    app.idle_tick();
+    let tx = host.lock().unwrap().say[0].0.clone();
+    tx.send(IdleNote::Arrived).unwrap();
+    tx.send(IdleNote::Arrived).unwrap();
+    app.idle_tick();
+    assert_eq!(app.session.driver.round.queue.iter().copied().collect::<Vec<_>>(), vec![(account, true)]);
+}
+
+#[test]
+fn a_jmap_account_turned_down_or_changed_stops_its_watch() {
+    let (mut app, account, host) = jmap_window();
+    app.passwords.insert(account, "token-typed".into());
+    app.idle_tick();
+    let first = host.lock().unwrap().say[0].1.clone();
+    // Its server turned the secret down in a run: no watch until the owner asks.
+    app.jmap_refused.insert(account);
+    app.idle_tick();
+    assert!(first.load(Ordering::Relaxed) && !app.idle.watching(account));
+    app.jmap_refused.remove(&account);
+    app.idle_tick();
+    assert_eq!(host.lock().unwrap().asked.len(), 2);
+    // Another session address: the watch stops, and the next one goes to the new one.
+    let second = host.lock().unwrap().say[1].1.clone();
+    app.session.mailbox.account_mut(account).unwrap().jmap.as_mut().unwrap().session = "https://jmap2.example.org/jmap/session".into();
+    app.idle_tick();
+    assert!(second.load(Ordering::Relaxed));
+    let asked = host.lock().unwrap().asked.clone();
+    assert_eq!(asked.len(), 3);
+    assert_eq!(asked[2].0.session, "https://jmap2.example.org/jmap/session");
+    // A new secret is a new watch; Send/Receive turned off stops it.
+    app.passwords.insert(account, "token-renewed".into());
+    app.idle_tick();
+    assert_eq!(host.lock().unwrap().asked.len(), 4);
+    let fourth = host.lock().unwrap().say[3].1.clone();
+    app.session.prefs.sync_minutes = 0;
+    app.idle_tick();
+    assert!(fourth.load(Ordering::Relaxed) && !app.idle.watching(account));
+}
+
+#[test]
+fn without_a_host_that_listens_a_jmap_account_keeps_to_its_timer() {
+    let (mut app, account, _host) = jmap_window();
+    app.services.jmap_push = None;
+    // An IDLE host alone listens to IMAP accounts only.
+    app.services.idle = Some(Box::new(|_| {
+        let (_tx, notes) = mpsc::channel();
+        IdleWatch { stop: Arc::new(AtomicBool::new(false)), notes }
+    }));
+    app.passwords.insert(account, "token-typed".into());
+    app.idle_tick();
+    assert!(!app.idle.watching(account));
+}
+
+#[test]
+fn an_event_source_the_server_lacks_leaves_the_jmap_account_alone_for_a_day() {
+    let (mut app, account, host) = jmap_window();
+    app.passwords.insert(account, "token-typed".into());
+    app.idle_tick();
+    host.lock().unwrap().say[0].0.send(IdleNote::Ended(IdleEnd::NoIdle)).unwrap();
+    app.idle_tick();
+    app.idle_tick();
+    assert_eq!(host.lock().unwrap().asked.len(), 1);
+    app.session.clock.now = Some(app.session.now() + 24 * 3600 + 1);
+    app.idle_tick();
+    assert_eq!(host.lock().unwrap().asked.len(), 2);
 }
