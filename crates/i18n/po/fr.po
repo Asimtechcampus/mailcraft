@@ -5876,7 +5876,7 @@ msgstr "févr"
 #. date and time
 #: crates/i18n/src/date.rs
 msgid "February"
-msgstr "Février"
+msgstr "février"
 
 #. command label, ribbon
 #: crates/engine/src/cmd/help.rs crates/ui-egui/src/ribbon.rs
