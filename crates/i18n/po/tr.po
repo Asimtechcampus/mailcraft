@@ -325,6 +325,12 @@ msgid "1. Copy the message below and send it to your organisation's administrato
 msgstr "1. Aşağıdaki iletiyi kopyalayıp kuruluşunuzun yöneticisine gönderin."
 
 #. interface
+#: crates/ui-egui/src/account_setup.rs
+#, fuzzy
+msgid "1. Turn on 2-Step Verification for your Google account, if it isn't on yet: Google offers app passwords only then."
+msgstr "1. Henüz açık değilse Google hesabınız için 2 Adımlı Doğrulama'yı açın: Google uygulama şifrelerini yalnızca bu durumda sunar."
+
+#. interface
 #: crates/ui-egui/src/calendar_view.rs
 #, fuzzy
 msgid "10 Minutes"
@@ -372,6 +378,12 @@ msgstr "2 hafta"
 msgid "2 years"
 msgstr "2 yıl"
 
+#. interface
+#: crates/ui-egui/src/account_setup.rs
+#, fuzzy
+msgid "2. Open Google's App passwords page, sign in to the account you are adding, type a name such as MailCraft and press Create."
+msgstr "2. Google'ın Uygulama şifreleri sayfasını açın, eklediğiniz hesapla oturum açın, MailCraft gibi bir ad yazın ve Oluştur'a basın."
+
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AccountScreens.kt
 #, fuzzy
@@ -401,6 +413,12 @@ msgstr "3 gün"
 #, fuzzy
 msgid "3 months"
 msgstr "3 ay"
+
+#. interface
+#: crates/ui-egui/src/account_setup.rs
+#, fuzzy
+msgid "3. Copy the 16-letter password Google shows, which it shows only once, and paste it here."
+msgstr "3. Google'ın yalnızca bir kez gösterdiği 16 harfli parolayı kopyalayıp buraya yapıştırın."
 
 #. interface
 #: crates/ui-egui/src/calendar_view.rs
@@ -551,6 +569,12 @@ msgstr "Bir tarih"
 #, fuzzy
 msgid "A desktop alert for the mail this rule acts on as it arrives, while MailCraft isn't the window in front, even when the one for new mail is off in File › Options"
 msgstr "Dosya › Seçenekler'de yeni posta uyarısı kapalı olsa bile, MailCraft öndeki pencere değilken bu kuralın işlediği postalar geldiğinde masaüstü uyarısı göster"
+
+#. interface
+#: crates/ui-egui/src/spelling.rs
+#, fuzzy
+msgid "A dictionary word is letters, digits, apostrophes and hyphens, up to 64 characters."
+msgstr "Sözlük sözcüğü harflerden, rakamlardan, kesme işaretlerinden ve tirelerden oluşur ve en fazla 64 karakter olabilir."
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ShareLoad.kt
@@ -1005,7 +1029,7 @@ msgid "Actual Size"
 msgstr "Gerçek Boyut"
 
 #. interface
-#: crates/ui-egui/src/dialogs.rs crates/ui-egui/src/forms.rs crates/ui-egui/src/forms/junk.rs
+#: crates/ui-egui/src/backstage.rs crates/ui-egui/src/dialogs.rs crates/ui-egui/src/forms.rs crates/ui-egui/src/forms/junk.rs
 #, fuzzy
 msgid "Add"
 msgstr "Ekle"
@@ -1233,6 +1257,12 @@ msgstr ""
 #, fuzzy
 msgid "Add to Contacts"
 msgstr "Kişilere Ekle"
+
+#. command label, interface
+#: crates/ui-egui/src/lib.rs crates/ui-egui/src/spelling.rs crates/ui-egui/src/spelling_dialog.rs
+#, fuzzy
+msgid "Add to Dictionary"
+msgstr "Sözlüğe Ekle"
 
 #. command label, interface
 #: crates/engine/src/cmd/folder.rs crates/engine/src/cmd/people.rs crates/ui-egui/src/nav.rs crates/ui-egui/src/people_view.rs
@@ -1681,6 +1711,12 @@ msgstr "Bu hesabın gönderim yapabileceği bir adres"
 #, fuzzy
 msgid "An address with no domain."
 msgstr "Etki alanı olmayan bir adres."
+
+#. interface
+#: crates/ui-egui/src/people_view.rs
+#, fuzzy
+msgid "An agent made this contact or gave it an address. Until you edit it, its addresses don't bring pictures in mail from your contacts."
+msgstr "Bu kişiyi bir aracı oluşturdu veya adres ekledi. Siz düzenleyene kadar adresleri, kişilerinizden gelen postalarda resimleri indirmez."
 
 #. interface
 #: crates/ui-egui/src/agent_gate.rs
@@ -3224,6 +3260,12 @@ msgstr "Kutla"
 msgid "Certificates"
 msgstr "Sertifikalar"
 
+#. interface
+#: crates/ui-egui/src/spelling_dialog.rs
+#, fuzzy
+msgid "Change"
+msgstr "Değiştir"
+
 #. ribbon
 #: crates/ui-egui/src/ribbon.rs
 #, fuzzy
@@ -3233,6 +3275,12 @@ msgid ""
 msgstr ""
 "Görünümü\n"
 "Değiştir"
+
+#. interface
+#: crates/ui-egui/src/spelling_dialog.rs
+#, fuzzy
+msgid "Change All"
+msgstr "Tümünü Değiştir"
 
 #. command label
 #: crates/engine/src/cmd/auto_replies.rs
@@ -3305,6 +3353,12 @@ msgstr "Bu hesabın adını, sunucularını ve oturum açma bilgilerini değişt
 #, fuzzy
 msgid "Change this account's name, sign-in and mail to keep offline"
 msgstr "Bu hesabın adını, oturum açma bilgilerini ve çevrimdışı tutulacak e-postaları değiştirin"
+
+#. interface
+#: crates/ui-egui/src/spelling_dialog.rs
+#, fuzzy
+msgid "Change to"
+msgstr "Bununla değiştir"
 
 #. interface
 #: crates/ui-egui/src/reading/signature.rs
@@ -3425,6 +3479,12 @@ msgid "Check Recipients"
 msgstr "Alıcıları Denetle"
 
 #. interface
+#: crates/ui-egui/src/spelling.rs
+#, fuzzy
+msgid "Check Spelling…"
+msgstr "Yazım Denetimi…"
+
+#. interface
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "Check both servers before you connect."
@@ -3460,6 +3520,12 @@ msgstr "Yeni yazı tiplerini denetle"
 msgid "Check for new versions"
 msgstr "Yeni sürümleri denetle"
 
+#. interface
+#: crates/ui-egui/src/backstage.rs
+#, fuzzy
+msgid "Check spelling as you type"
+msgstr "Yazarken yazımı denetle"
+
 #. ribbon
 #: crates/ui-egui/src/ribbon.rs
 #, fuzzy
@@ -3489,6 +3555,12 @@ msgstr "Sertifika yetkilisiyle kontrol edildi"
 #, fuzzy
 msgid "Checking for a new version…"
 msgstr "Yeni sürüm denetleniyor…"
+
+#. interface
+#: crates/ui-egui/src/spelling_dialog.rs
+#, fuzzy
+msgid "Checking spelling…"
+msgstr "Yazım denetleniyor…"
 
 #. interface
 #: crates/ui-egui/src/account_setup.rs
@@ -3749,7 +3821,7 @@ msgid "Clock"
 msgstr "Saat"
 
 #. android, interface, ribbon
-#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AttachmentsView.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarEditor.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/IncomingLayers.kt crates/ui-egui/src/account_setup.rs crates/ui-egui/src/account_setup/exchange.rs crates/ui-egui/src/compose.rs crates/ui-egui/src/dialogs.rs crates/ui-egui/src/find_replace.rs crates/ui-egui/src/folder_properties.rs crates/ui-egui/src/forms.rs crates/ui-egui/src/import_pst.rs crates/ui-egui/src/meeting_dialogs.rs crates/ui-egui/src/meeting_dialogs/share.rs crates/ui-egui/src/merge_contacts.rs crates/ui-egui/src/reminders.rs crates/ui-egui/src/report_problem.rs crates/ui-egui/src/ribbon.rs crates/ui-egui/src/symbol.rs crates/ui-egui/src/sync_panel.rs crates/ui-egui/src/tasks_view.rs crates/ui-egui/src/view_source.rs
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AttachmentsView.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarEditor.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/IncomingLayers.kt crates/ui-egui/src/account_setup.rs crates/ui-egui/src/account_setup/exchange.rs crates/ui-egui/src/compose.rs crates/ui-egui/src/dialogs.rs crates/ui-egui/src/find_replace.rs crates/ui-egui/src/folder_properties.rs crates/ui-egui/src/forms.rs crates/ui-egui/src/import_pst.rs crates/ui-egui/src/meeting_dialogs.rs crates/ui-egui/src/meeting_dialogs/share.rs crates/ui-egui/src/merge_contacts.rs crates/ui-egui/src/reminders.rs crates/ui-egui/src/report_problem.rs crates/ui-egui/src/ribbon.rs crates/ui-egui/src/spelling_dialog.rs crates/ui-egui/src/symbol.rs crates/ui-egui/src/sync_panel.rs crates/ui-egui/src/tasks_view.rs crates/ui-egui/src/view_source.rs
 #, fuzzy
 msgid "Close"
 msgstr "Kapat"
@@ -4482,11 +4554,23 @@ msgstr "Geçerli Posta Kutusu"
 msgid "Current View"
 msgstr "Geçerli Görünüm"
 
+#. interface
+#: crates/ui-egui/src/spelling.rs
+#, fuzzy
+msgid "Custom Dictionary…"
+msgstr "Özel Sözlük…"
+
 #. interface, name
 #: crates/ui-egui/src/backstage.rs crates/ui-egui/src/theme/accent.rs
 #, fuzzy
 msgid "Custom color"
 msgstr "Özel renk"
+
+#. interface
+#: crates/ui-egui/src/backstage.rs
+#, fuzzy
+msgid "Custom dictionary"
+msgstr "Özel sözlük"
 
 #. command label, interface, name, ribbon
 #: crates/engine/src/cmd/format.rs crates/ui-egui/src/calendar_view.rs crates/ui-egui/src/lib.rs crates/ui-egui/src/menubar.rs crates/ui-egui/src/ribbon.rs
@@ -4665,6 +4749,12 @@ msgstr "Girintiyi Azalt"
 #, fuzzy
 msgid "Default"
 msgstr "Varsayılan"
+
+#. interface
+#: crates/ui-egui/src/backstage.rs
+#, fuzzy
+msgid "Default spelling language"
+msgstr "Varsayılan yazım dili"
 
 #. command label, interface, name, ribbon
 #: crates/engine/src/cmd/send_later.rs crates/ui-egui/src/ribbon.rs crates/ui-egui/src/send_later.rs
@@ -5215,6 +5305,12 @@ msgstr "Resimleri İndir"
 #. interface
 #: crates/ui-egui/src/dialogs.rs
 #, fuzzy
+msgid "Download Pictures from Contacts"
+msgstr "Kişilerden Gelen Resimleri İndir"
+
+#. interface
+#: crates/ui-egui/src/dialogs.rs
+#, fuzzy
 msgid "Download Pictures in All Mail"
 msgstr "Tüm E-postalarda Resimleri İndir"
 
@@ -5223,6 +5319,18 @@ msgstr "Tüm E-postalarda Resimleri İndir"
 #, fuzzy
 msgid "Download Pictures in Mail Automatically"
 msgstr "E-postalardaki Resimleri Otomatik İndir"
+
+#. command label
+#: crates/ui-egui/src/lib.rs
+#, fuzzy
+msgid "Download Pictures in Mail from Contacts"
+msgstr "Kişilerden Gelen Postalardaki Resimleri İndir"
+
+#. interface
+#: crates/ui-egui/src/dialogs.rs
+#, fuzzy
+msgid "Download from contacts"
+msgstr "Kişilerden indir"
 
 #. interface
 #: crates/ui-egui/src/dialogs.rs
@@ -5259,6 +5367,12 @@ msgstr "Gereksiz E-posta dışındaki her iletide resimleri sormadan indirir. Ge
 #, fuzzy
 msgid "Download pictures in mail automatically"
 msgstr "E-postalardaki resimleri otomatik indir"
+
+#. interface
+#: crates/ui-egui/src/reading/remote.rs
+#, fuzzy
+msgid "Download pictures in mail from people in my contacts"
+msgstr "Kişilerimdeki kişilerden gelen postalardaki resimleri indir"
 
 #. interface
 #: crates/ui-egui/src/reading/signature.rs
@@ -5699,6 +5813,12 @@ msgstr "Bitiş tarihi"
 #, fuzzy
 msgid "Ends on a day"
 msgstr "Belirli bir günde biter"
+
+#. interface
+#: crates/ui-egui/src/spelling.rs
+#, fuzzy
+msgid "English (United States, built-in)"
+msgstr "İngilizce (ABD, yerleşik)"
 
 #. interface
 #: crates/ui-egui/src/send_later.rs
@@ -7377,6 +7497,12 @@ msgid "Horizontal Line"
 msgstr "Yatay Çizgi"
 
 #. interface
+#: crates/ui-egui/src/account_setup.rs
+#, fuzzy
+msgid "How do I make an app password?"
+msgstr "Uygulama şifresi nasıl oluşturulur?"
+
+#. interface
 #: crates/ui-egui/src/account_setup.rs crates/ui-egui/src/keep_offline.rs
 #, fuzzy
 msgid "How far back mail is kept in full on this computer. Older mail keeps its headers and a preview, and downloads when you open it. It stays on the server."
@@ -7423,6 +7549,12 @@ msgstr "Simgeler"
 #, fuzzy
 msgid "If Google says the app is in testing, ask the developer to add your email as a test user. If your organization blocks MailCraft, ask its Workspace administrator. Those pages may not return here: cancel, then retry when access is granted or use an app password if allowed."
 msgstr "Google uygulamanın test aşamasında olduğunu söylüyorsa geliştiriciden e-posta adresinizi test kullanıcısı olarak eklemesini isteyin. Kuruluşunuz MailCraft'ı engelliyorsa Workspace yöneticinize başvurun. Bu sayfalar buraya dönmeyebilir: İptal edin, ardından erişim verildiğinde yeniden deneyin veya izin veriliyorsa bir uygulama şifresi kullanın."
+
+#. interface
+#: crates/ui-egui/src/account_setup.rs
+#, fuzzy
+msgid "If Google's page says the setting isn't available, either 2-Step Verification is off or the account doesn't allow app passwords (some work or school accounts, accounts with Advanced Protection, and accounts whose 2-Step Verification uses only security keys)."
+msgstr "Google sayfası bu ayarın kullanılamadığını söylüyorsa ya 2 Adımlı Doğrulama kapalıdır ya da hesap uygulama şifrelerine izin vermiyordur (bazı iş veya okul hesapları, Gelişmiş Koruma etkin hesaplar ve 2 Adımlı Doğrulama için yalnızca güvenlik anahtarı kullanan hesaplar)."
 
 #. interface
 #: crates/ui-egui/src/account_setup/help.rs
@@ -7501,6 +7633,36 @@ msgstr "Kendi yönetici hesabınız varsa ilk seçenek Microsoft'un sayfasında 
 #, fuzzy
 msgid "If you have one, paste its application (client) ID here. It comes from a Microsoft Entra app registration: a public client with the redirect URI http://localhost, for accounts in any directory and personal accounts."
 msgstr "Varsa uygulama (istemci) kimliğini buraya yapıştırın. Bu kimlik, tüm dizinlerdeki hesaplar ve kişisel hesaplar için yönlendirme URI'si http://localhost olan herkese açık bir istemci şeklindeki Microsoft Entra uygulama kaydından gelir."
+
+#. command label, interface
+#: crates/ui-egui/src/lib.rs crates/ui-egui/src/spelling.rs crates/ui-egui/src/spelling_dialog.rs
+#, fuzzy
+msgid "Ignore All"
+msgstr "Tümünü Yoksay"
+
+#. interface
+#: crates/ui-egui/src/spelling.rs
+#, fuzzy
+msgid "Ignore All is full."
+msgstr "Tümünü Yoksay listesi dolu."
+
+#. interface
+#: crates/ui-egui/src/spelling_dialog.rs
+#, fuzzy
+msgid "Ignore Once"
+msgstr "Bir Kez Yoksay"
+
+#. interface
+#: crates/ui-egui/src/backstage.rs
+#, fuzzy
+msgid "Ignore words in UPPERCASE"
+msgstr "BÜYÜK HARFLİ sözcükleri yoksay"
+
+#. interface
+#: crates/ui-egui/src/backstage.rs
+#, fuzzy
+msgid "Ignore words that contain numbers"
+msgstr "Sayı içeren sözcükleri yoksay"
 
 #. ribbon, ribbon location
 #: crates/engine/src/cmd/picture.rs crates/ui-egui/src/ribbon.rs
@@ -8771,6 +8933,12 @@ msgstr "Takvimleri Listele"
 #, fuzzy
 msgid "List Contacts"
 msgstr "Kişileri Listele"
+
+#. command label
+#: crates/ui-egui/src/lib.rs
+#, fuzzy
+msgid "List Dictionary"
+msgstr "Sözlüğü Listele"
 
 #. command label
 #: crates/engine/src/cmd/calendar.rs
@@ -11276,6 +11444,12 @@ msgstr "Yazım önerisi yok"
 msgid "No such account"
 msgstr "Böyle bir hesap yok"
 
+#. interface
+#: crates/ui-egui/src/spelling_dialog.rs
+#, fuzzy
+msgid "No suggestions"
+msgstr "Öneri yok"
+
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/TodayScreen.kt
 #, fuzzy
@@ -11521,6 +11695,12 @@ msgstr "Posta için değil veya bir sertifika yetkilisine ait: Kişilere Ekle bu
 #, fuzzy
 msgid "Not in Outlook's list: no colour there"
 msgstr "Outlook listesinde yok: orada renk yok"
+
+#. interface
+#: crates/ui-egui/src/spelling_dialog.rs
+#, fuzzy
+msgid "Not in dictionary"
+msgstr "Sözlükte yok"
 
 #. interface
 #: crates/ui-egui/src/backstage.rs
@@ -12245,6 +12425,12 @@ msgstr "Taslağı Aç"
 #, fuzzy
 msgid "Open Draft Attachment"
 msgstr "Taslak Ekini Aç"
+
+#. interface
+#: crates/ui-egui/src/account_setup.rs
+#, fuzzy
+msgid "Open Google's App passwords page"
+msgstr "Google'ın Uygulama şifreleri sayfasını aç"
 
 #. interface
 #: crates/ui-egui/src/data_removal.rs
@@ -12990,6 +13176,12 @@ msgstr "Düz metin iletilerde resimler yer almaz. Eklemek için HTML'ye geçin."
 msgid "Pictures in mail"
 msgstr "E-postalardaki resimler"
 
+#. interface
+#: crates/ui-egui/src/reading/remote.rs
+#, fuzzy
+msgid "Pictures in mail from an address in your contacts are downloaded without asking: that address exactly, only when your mail server confirms the message came from that address's domain (it can't confirm the address itself), and never in Junk E-mail. Each such sender's server learns that you opened the message, when, and from which internet address. A contact an agent made or gave an address to doesn't count until you edit it."
+msgstr "Kişilerinizdeki bir adresten gelen postalardaki resimler sorulmadan indirilir: yalnızca o tam adres için, yalnızca posta sunucunuz iletinin o adresin etki alanından geldiğini doğruladığında (adresin kendisini doğrulayamaz) ve asla Gereksiz E-posta'da değil. Bu tür her gönderenin sunucusu iletiyi açtığınızı, ne zaman açtığınızı ve hangi internet adresinden açtığınızı öğrenir. Bir aracının oluşturduğu veya adres eklediği kişi siz düzenleyene kadar sayılmaz."
+
 #. android, interface
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PicturesBanner.kt crates/ui-egui/src/reading/remote.rs
 #, fuzzy
@@ -13013,6 +13205,12 @@ msgstr "Posta kutunuzda olmayan bir iletideki web resimleri indirilmez: önce il
 #, fuzzy
 msgid "Pictures on the web will be downloaded in every message you open. Each sender's server then learns when you opened the message and from which internet address."
 msgstr "Açtığınız her iletideki web resimleri indirilecektir. Bu durumda her gönderenin sunucusu, iletiyi ne zaman ve hangi internet adresinden açtığınızı öğrenir."
+
+#. interface
+#: crates/ui-egui/src/dialogs.rs
+#, fuzzy
+msgid "Pictures on the web will be downloaded in mail from the people in your contacts. Their servers then learn when you opened the message and from which internet address."
+msgstr "Kişilerinizdeki kişilerden gelen postalarda web üzerindeki resimler indirilecektir. Sunucuları da iletiyi ne zaman ve hangi internet adresinden açtığınızı öğrenecektir."
 
 #. interface
 #: crates/ui-egui/src/signatures.rs
@@ -13922,6 +14120,12 @@ msgstr ""
 msgid "Remove from Calendar"
 msgstr "Takvimden Kaldır"
 
+#. command label
+#: crates/ui-egui/src/lib.rs
+#, fuzzy
+msgid "Remove from Dictionary"
+msgstr "Sözlükten Kaldır"
+
 #. interface
 #: crates/ui-egui/src/nav.rs crates/ui-egui/src/people_view.rs
 #, fuzzy
@@ -14087,6 +14291,12 @@ msgstr "Değiştir"
 #, fuzzy
 msgid "Replace All"
 msgstr "Tümünü Değiştir"
+
+#. command label
+#: crates/engine/src/cmd/compose.rs
+#, fuzzy
+msgid "Replace Subject Text"
+msgstr "Konu Metnini Değiştir"
 
 #. command label
 #: crates/engine/src/cmd/format.rs
@@ -16710,14 +16920,32 @@ msgstr "Eski Postaların Kapladığı Alan"
 msgid "Space for mail, at most"
 msgstr "Posta için en fazla alan"
 
-#. ribbon
-#: crates/ui-egui/src/ribbon.rs
+#. interface, ribbon
+#: crates/ui-egui/src/backstage.rs crates/ui-egui/src/dialogs.rs crates/ui-egui/src/ribbon.rs
 #, fuzzy
 msgid "Spelling"
 msgstr "Yazım Denetimi"
 
+#. command label
+#: crates/engine/src/cmd/writing_tools.rs
+#, fuzzy
+msgid "Spelling & Grammar"
+msgstr "Yazım ve Dil Bilgisi"
+
+#. command label
+#: crates/ui-egui/src/lib.rs
+#, fuzzy
+msgid "Spelling Options"
+msgstr "Yazım Seçenekleri"
+
 #. interface
-#: crates/ui-egui/src/spelling.rs
+#: crates/ui-egui/src/dialogs.rs crates/ui-egui/src/spelling_dialog.rs
+#, fuzzy
+msgid "Spelling is off for this message"
+msgstr "Bu ileti için yazım denetimi kapalı"
+
+#. interface
+#: crates/ui-egui/src/backstage.rs crates/ui-egui/src/dialogs.rs crates/ui-egui/src/spelling.rs crates/ui-egui/src/spelling_dialog.rs
 #, fuzzy
 msgid "Spelling is unavailable on this platform"
 msgstr "Yazım denetimi bu platformda kullanılamıyor"
@@ -17003,6 +17231,12 @@ msgstr "Hesap Ayarları Öner"
 #, fuzzy
 msgid "Suggest Recipients"
 msgstr "Alıcıları Öner"
+
+#. interface
+#: crates/ui-egui/src/spelling_dialog.rs
+#, fuzzy
+msgid "Suggestions"
+msgstr "Öneriler"
 
 #. date and time, name
 #: crates/i18n/src/date.rs crates/time/src/lib.rs
@@ -17569,10 +17803,22 @@ msgid "That sign-in is for somebody else's mailbox, not this account's. Nothing 
 msgstr "Bu oturum açma işlemi bu hesabın değil, başka birinin posta kutusuna ait. Hiçbir şey kaydedilmedi."
 
 #. interface
+#: crates/ui-egui/src/spelling.rs
+#, fuzzy
+msgid "That word isn't in the custom dictionary."
+msgstr "Bu sözcük özel sözlükte yok."
+
+#. interface
 #: crates/ui-egui/src/report_problem.rs
 #, fuzzy
 msgid "That's as much as a link to GitHub can carry: add the rest on GitHub once the page is open."
 msgstr "Bir GitHub bağlantısı en fazla bu kadar bilgi taşıyabilir: sayfa açıldıktan sonra geri kalanını GitHub üzerinde ekleyin."
+
+#. interface
+#: crates/ui-egui/src/spelling_dialog.rs
+#, fuzzy
+msgid "That's the same word."
+msgstr "Bu aynı sözcük."
 
 #. interface
 #: crates/ui-egui/src/forms.rs
@@ -18099,6 +18345,12 @@ msgstr "Seçtiğiniz kişiler"
 #, fuzzy
 msgid "The conversations' messages in other folders stay where they are."
 msgstr "Görüşmelerin diğer klasörlerdeki iletileri oldukları yerde kalır."
+
+#. interface
+#: crates/ui-egui/src/spelling.rs
+#, fuzzy
+msgid "The custom dictionary is full."
+msgstr "Özel sözlük dolu."
 
 #. interface
 #: crates/ui-egui/src/forms.rs
@@ -19309,7 +19561,19 @@ msgid "The space the folder's own messages take on this computer"
 msgstr "Klasörün kendi iletilerinin bu bilgisayarda kapladığı alan"
 
 #. interface
-#: crates/ui-egui/src/spelling.rs
+#: crates/ui-egui/src/spelling_dialog.rs
+#, fuzzy
+msgid "The spelling check is complete."
+msgstr "Yazım denetimi tamamlandı."
+
+#. interface
+#: crates/ui-egui/src/spelling_dialog.rs
+#, fuzzy
+msgid "The spelling check is complete. Some of the message was not checked."
+msgstr "Yazım denetimi tamamlandı. İletinin bir bölümü denetlenmedi."
+
+#. interface
+#: crates/ui-egui/src/spelling.rs crates/ui-egui/src/spelling_dialog.rs
 #, fuzzy
 msgid "The spelling dictionary is unavailable"
 msgstr "Yazım sözlüğü kullanılamıyor"
@@ -21839,6 +22103,12 @@ msgid "Words, from:, to:, category:, on:…"
 msgstr "Sözcükler, from:, to:, category:, on:…"
 
 #. interface
+#: crates/ui-egui/src/backstage.rs
+#, fuzzy
+msgid "Words, separated by commas or spaces"
+msgstr "Virgül veya boşlukla ayrılmış sözcükler"
+
+#. interface
 #: crates/ui-egui/src/address_book.rs crates/ui-egui/src/forms.rs
 #, fuzzy
 msgid "Work"
@@ -22049,6 +22319,12 @@ msgstr "{address} takvimine erişiminiz yok. Takvimi sizinle paylaşmaları gere
 #, fuzzy
 msgid "You don't have access to {address}. If access was just given, try again in an hour."
 msgstr "{address} adresine erişiminiz yok. Erişim az önce verildiyse bir saat içinde yeniden deneyin."
+
+#. interface
+#: crates/ui-egui/src/reading/remote.rs
+#, fuzzy
+msgid "You download pictures from your contacts, but the mail server didn't confirm that this message came from this one, so it is asked first."
+msgstr "Kişilerinizden gelen resimleri indiriyorsunuz, ancak posta sunucusu bu iletinin bu kişiden geldiğini doğrulamadığı için önce soruldu."
 
 #. interface
 #: crates/ui-egui/src/signatures.rs
@@ -23991,8 +24267,8 @@ msgstr "bu aramanın hiçbir kısmı sunucudan sorgulanamıyor"
 msgid "nothing to redo"
 msgstr "yinelenecek bir şey yok"
 
-#. what a command says
-#: crates/engine/src/cmd/format.rs
+#. what a command says, why a command can't run
+#: crates/engine/src/cmd/compose.rs crates/engine/src/cmd/format.rs
 #, fuzzy
 msgid "nothing to redo in the message"
 msgstr "iletide yinelenecek bir şey yok"
@@ -24003,8 +24279,8 @@ msgstr "iletide yinelenecek bir şey yok"
 msgid "nothing to undo"
 msgstr "geri alınacak bir şey yok"
 
-#. what a command says
-#: crates/engine/src/cmd/format.rs
+#. what a command says, why a command can't run
+#: crates/engine/src/cmd/compose.rs crates/engine/src/cmd/format.rs
 #, fuzzy
 msgid "nothing to undo in the message"
 msgstr "iletide geri alınacak bir şey yok"
@@ -24594,6 +24870,12 @@ msgstr "tarayıcı posta kutusunun bir kopyasını yanında saklayamaz: masaüst
 #, fuzzy
 msgid "the browser can't read folders by path"
 msgstr "tarayıcı klasörleri yola göre okuyamıyor"
+
+#. what a command says
+#: crates/engine/src/cmd/writing_tools.rs
+#, fuzzy
+msgid "the built-in dictionary is unavailable"
+msgstr "yerleşik sözlük kullanılamıyor"
 
 #. interface
 #: crates/ui-egui/src/dialogs.rs
@@ -25460,7 +25742,7 @@ msgid "the text has a character that can't be sent"
 msgstr "metin gönderilemeyen bir karakter içeriyor"
 
 #. what a command says
-#: crates/model/src/rich/body.rs
+#: crates/engine/src/cmd/compose.rs crates/engine/src/cmd/edit.rs crates/model/src/rich/body.rs
 #, fuzzy
 msgid "the text has changed at the place to replace"
 msgstr "değiştirilecek yerdeki metin değişmiş"
@@ -27840,6 +28122,14 @@ msgstr[0] "{n} hafta önce"
 msgstr[1] "{n} hafta önce"
 
 #. interface
+#: crates/ui-egui/src/backstage.rs
+#, fuzzy
+msgid "{n} word"
+msgid_plural "{n} words"
+msgstr[0] "{n} sözcük"
+msgstr[1] "{n} sözcük"
+
+#. interface
 #: crates/ui-egui/src/calendar_sync.rs
 #, fuzzy
 msgid "{n}. {step}: {result} ({answered}). {said}"
@@ -28180,8 +28470,4 @@ msgstr "−Satır"
 #~ msgid_plural "{n} messages matched"
 #~ msgstr[0] "{n} ileti eşleşti"
 #~ msgstr[1] "{n} ileti eşleşti"
-
-#, fuzzy
-#~ msgid "Spelling & Grammar"
-#~ msgstr "Yazım ve Dil Bilgisi"
 
