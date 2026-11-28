@@ -169,6 +169,33 @@ fn a_reply_in_sent_items_picked_from_the_reading_pane_opens_the_closed_conversat
     assert_eq!((s.view.folder, s.sel.messages.clone()), (inbox, vec![older]));
 }
 
+/// The Unread tab doesn't list a read reply, so the conversation can't list it under its row: a read
+/// reply of another folder picked there goes to its folder, as it did before (#1956 is about the
+/// All tab; a filtered tab keeps the old behaviour).
+#[test]
+fn a_read_reply_picked_in_the_unread_tab_goes_to_its_folder_as_before() {
+    let (mut s, newer, older, reply) = release_checklist();
+    for (id, read) in [(newer, false), (older, true), (reply, true)] {
+        if let Ok(m) = s.mailbox.message_mut(id) {
+            m.read = read;
+        }
+    }
+    run(&mut s, "view.filter", json!({"value": "unread"}));
+    run(&mut s, "mail.select", json!({"id": newer}));
+    assert!(!s.rows().iter().any(|r| r.id == reply), "the tab doesn't list the read reply");
+    run(&mut s, "mail.select", json!({"id": reply}));
+    assert_eq!((s.view.folder, s.sel.messages.clone()), (folder(&s, FolderKind::Sent), vec![reply]));
+}
+
+/// A pick that is refused changes nothing: the conversation is not opened for it.
+#[test]
+fn a_pick_that_is_refused_leaves_its_conversation_closed() {
+    let (mut s, newer, _, reply) = release_checklist();
+    run(&mut s, "mail.select", json!({"id": newer}));
+    assert!(s.run("mail.select", &json!({"id": reply, "copy": 7})).is_err());
+    assert!(under(&mut s, newer).is_empty(), "opened for a request that was refused");
+}
+
 #[test]
 fn deleting_or_moving_a_message_under_the_open_row_takes_only_that_one() {
     let (mut s, newer, older, reply) = release_checklist();
