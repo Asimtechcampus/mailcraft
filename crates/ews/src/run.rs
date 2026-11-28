@@ -763,6 +763,10 @@ impl<E: HttpExchange> Run<'_, E> {
     ) -> Result<bool, Asked> {
         let (mut state, mut afresh, mut lost) = (state.to_owned(), state.is_empty(), false);
         let mut read = 0u32;
+        // (The shrink of a heavy folder is that folder's own lesson: the next one is asked at
+        // the full page again, rather than reading its server through the page size some other
+        // folder's answer taught (#1783, the review).)
+        self.page = PAGE;
         // (A server older than Exchange 2013 is asked for what its schema has from the start, #1349.)
         if self.shape != Shape::Bare && !self.client.version().has_preview() {
             self.shape = Shape::Bare;

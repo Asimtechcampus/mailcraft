@@ -106,3 +106,35 @@ fn a_server_that_always_answers_too_heavy_costs_one_problem_and_no_loop() {
     let problems: Vec<&String> = pieces.iter().flat_map(|p| &p.errors).collect();
     assert_eq!(problems.len(), 1, "one problem said, as ever: {problems:?}");
 }
+
+#[test]
+fn the_folder_after_a_heavy_one_is_asked_at_the_full_page_again() {
+    let standin = heavy_inbox();
+    {
+        let mut s = standin.state();
+        for n in 0..3 {
+            s.deliver("sentitems", &format!("Light {n}"), true);
+        }
+    }
+    let mut pieces: Vec<EwsMailResult> = Vec::new();
+    let cancel = AtomicBool::new(false);
+    block_on(sync_mail(&client(), &standin, &request(), &cancel, &mut |_| true, &mut |piece| pieces.push(piece))).unwrap();
+    for piece in &pieces {
+        assert!(piece.errors.is_empty(), "both folders read: {:?}", piece.errors);
+    }
+    // (The inbox's pages halve; the page size is that folder's own lesson, and the next folder
+    // is asked at the full page — not one, not a hundred, but the 200 every folder starts at.)
+    let state = standin.state();
+    let (inbox, sent) = (state.folder_id("inbox").unwrap(), state.folder_id("sentitems").unwrap());
+    let asked = |id: &str| -> Vec<usize> {
+        state
+            .requests
+            .iter()
+            .filter(|r| r.operation == "SyncFolderItems" && r.body.contains(id))
+            .filter_map(|r| r.body.split("MaxChangesReturned>").nth(1)?.split('<').next()?.trim().parse::<usize>().ok())
+            .collect()
+    };
+    let (inbox, sent) = (asked(&inbox), asked(&sent));
+    assert!(inbox.iter().any(|m| *m < crate::run::PAGE as usize && *m > 1), "the heavy inbox pages halved: {inbox:?}");
+    assert_eq!(sent.first().copied(), Some(crate::run::PAGE as usize), "the folder after the heavy one starts at the full page: {sent:?}");
+}
