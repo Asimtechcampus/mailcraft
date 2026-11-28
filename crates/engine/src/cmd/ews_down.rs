@@ -304,7 +304,10 @@ pub(crate) fn take_folders(mb: &mut Mailbox, account: Id, deltas: &EwsFolderDelt
 /// `Kept from <address>`, as on a switch to Graph ([`super::graph_switch`]). The folder then goes
 /// like any other the list doesn't have. Kept in the account for that mail, it would be a folder
 /// of this computer's that each run makes on the server, and the server refuses it every time:
-/// its Outbox is there.
+/// its Outbox is there. A draft here whole whose server copy is in another folder (moved into the
+/// left-out folder here, the move not yet gone up) goes back to that folder instead, still the
+/// server's draft; and a copy made here into the left-out folder that hasn't gone up is no longer
+/// to be made there.
 fn keep_left_out(mb: &mut Mailbox, account: Id, deltas: &EwsFolderDeltas) -> Option<KeptHere> {
     let deleted: HashSet<&str> = deltas.deleted.iter().map(String::as_str).collect();
     let left: HashSet<&str> = deltas.left_out.iter().map(String::as_str).filter(|id| deleted.contains(id)).collect();
@@ -320,17 +323,37 @@ fn keep_left_out(mb: &mut Mailbox, account: Id, deltas: &EwsFolderDeltas) -> Opt
         .filter(|f| f.server.as_ref().is_some_and(|server| left.contains(server.id.as_str())))
         .map(|f| f.id)
         .collect();
-    let only_here: Vec<Id> = mb
-        .messages
-        .values()
-        .filter(|m| m.account == account && folders.contains(&m.folder) && (m.server.is_none() || super::jmap_down::draft_here(m)))
-        .map(|m| m.id)
-        .collect();
+    let mut only_here: Vec<Id> = Vec::new();
+    // (A draft whose server copy lies in another folder of the account's, and that folder here.)
+    let mut back: Vec<(Id, Id)> = Vec::new();
+    for m in mb.messages.values().filter(|m| m.account == account && folders.contains(&m.folder)) {
+        match &m.server {
+            None => only_here.push(m.id),
+            Some(server) if super::jmap_down::draft_here(m) => {
+                match mb.folder_by_server(account, &server.folder).filter(|_| !left.contains(server.folder.as_str())) {
+                    Some(there) => back.push((m.id, there)),
+                    // (Its server copy was in the folder left out, or in one gone here too: this
+                    // computer's alone, as a draft in a folder gone is in `keep_what_is_only_here`.)
+                    None => only_here.push(m.id),
+                }
+            }
+            Some(_) => {}
+        }
+    }
+    for (id, there) in back {
+        if let Ok(m) = mb.message_mut(id) {
+            m.folder = there;
+        }
+    }
     if only_here.is_empty() {
         return None;
     }
+    // A copy made here into that folder that hasn't gone up: the copy is this computer's now, so
+    // nothing of it is asked of the server.
+    let moved: HashSet<Id> = only_here.iter().copied().collect();
+    mb.queued.retain(|q| !matches!(q, Queued::CopyMessage { account: whose, copy, .. } if *whose == account && moved.contains(copy)));
     let of = mb.account(account).cloned()?;
-    let kept = super::graph_switch::kept_folder(mb, &of).ok()?;
+    let kept = super::graph_switch::kept_folder_again(mb, &of).ok()?;
     let name = mb.folder(kept.folder).map(|f| f.name.clone()).unwrap_or_default();
     let count = only_here.len();
     for id in only_here {
