@@ -183,7 +183,7 @@ msgstr "(aucun)"
 #. interface
 #: crates/ui-egui/src/people_view.rs
 msgid "(read only)"
-msgstr ""
+msgstr "(lecture seule)"
 
 #. interface
 #: crates/ui-egui/src/reading/remote.rs
@@ -8294,17 +8294,17 @@ msgstr "Conservé dans {path}, enregistré au fur et à mesure."
 #. interface
 #: crates/ui-egui/src/people_view.rs
 msgid "Kept in: {folder}"
-msgstr ""
+msgstr "Conservé dans : {folder}"
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PersonPlaces.kt
 msgid "Kept in: {place}"
-msgstr ""
+msgstr "Conservé dans : {place}"
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PersonPlaces.kt
 msgid "Kept in: {place} (read only)"
-msgstr ""
+msgstr "Conservé dans : {place} (lecture seule)"
 
 #. interface
 #: crates/ui-egui/src/forms.rs
