@@ -305,8 +305,10 @@ fn receiving(mb: &Mailbox, account: Id, email: &str, url: &str, username: &str) 
     if !url.is_empty() && server.url.trim() != url.trim() {
         return Err(failed!("this Send/Receive was for the server {name} named before", name = a.name));
     }
+    // (Compared as `account.edit` compares the name: in lower case, so that a name it takes as
+    // the same mailbox is never another account here.)
     let signs_in_as = Some(server.username.trim()).filter(|name| !name.is_empty()).unwrap_or(a.email.trim());
-    if !username.trim().is_empty() && !signs_in_as.eq_ignore_ascii_case(username.trim()) {
+    if !username.trim().is_empty() && signs_in_as.to_lowercase() != username.trim().to_lowercase() {
         return Err(failed!("this Send/Receive was for another account, not for {name}", name = a.name));
     }
     Ok(a.name.clone())

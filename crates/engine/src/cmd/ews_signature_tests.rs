@@ -282,6 +282,48 @@ fn a_run_signed_in_as_the_name_used_before_brings_in_no_signature() {
 }
 
 #[test]
+fn a_name_that_differs_only_in_the_case_of_a_letter_outside_ascii_is_the_same_name() {
+    // (As `account.edit` takes it: the same mailbox, so its run is this account's.)
+    let (mut s, account) = session();
+    s.run("account.edit", &json!({"id": account, "ews": {"url": URL, "username": "CORP\\Émile"}})).unwrap();
+    apply_ews_mail(&mut s, EwsMailResult { username: "CORP\\émile".into(), ..result(account, Some(server_signature())) }).unwrap();
+    assert!(s.mailbox.signature(NAME).is_some());
+}
+
+#[test]
+fn a_long_name_the_settings_take_is_taken_in_a_result_too() {
+    // 254 characters of two bytes each: within the settings' count, past it in bytes.
+    let long: String = "é".repeat(254);
+    let (mut s, account) = session();
+    s.run("account.edit", &json!({"id": account, "ews": {"url": URL, "username": long}})).unwrap();
+    apply_ews_mail(&mut s, EwsMailResult { username: long.clone(), ..result(account, Some(server_signature())) }).unwrap();
+    assert!(s.mailbox.signature(NAME).is_some());
+    // One past it is refused, as the settings refuse it.
+    let longer = EwsMailResult { username: "é".repeat(255), ..result(account, None) };
+    assert!(longer.check().is_err());
+}
+
+#[test]
+fn a_run_taken_in_at_once_keeps_the_name_it_signed_in_as() {
+    let mut whole = result(1, None);
+    whole.absorb(EwsMailResult { username: "CORP\\ada".into(), ..result(1, None) });
+    whole.absorb(result(1, None));
+    assert_eq!(whole.username, "CORP\\ada");
+}
+
+#[test]
+fn another_signature_open_in_the_editor_is_left_as_it_is() {
+    let (mut s, account) = session();
+    s.run("signature.set", &json!({"name": "Mine", "text": "Just Ada"})).unwrap();
+    s.run("signature.open", &json!({"name": "Mine"})).unwrap();
+    apply_ews_mail(&mut s, result(account, Some(server_signature()))).unwrap();
+    let open = s.signature_edit.as_ref().expect("still open");
+    assert_eq!(open.signature.name, "Mine");
+    assert_eq!(open.body.plain().trim(), "Just Ada");
+    assert!(s.mailbox.signature(NAME).is_some(), "the server's came in beside it");
+}
+
+#[test]
 fn html_that_shows_nothing_is_not_sent_as_written_and_the_text_goes_instead() {
     let (mut s, account) = session();
     let blank = EwsSignature { html: "<div><p>&nbsp;</p><p></p></div>".into(), text: "Ada Lovelace".into(), on_new: true, on_reply: true };

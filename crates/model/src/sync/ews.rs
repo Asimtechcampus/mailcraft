@@ -472,9 +472,10 @@ impl EwsMailResult {
     pub fn check(&self) -> Result<(), &'static str> {
         const TOO_MANY: &str = "has more in it than is taken in";
         const ODD_ID: &str = "has a server id that can't be one";
-        if self.email.len() > crate::EwsServer::MAX_USERNAME
-            || self.username.len() > crate::EwsServer::MAX_USERNAME
-            || self.url.len() > crate::EwsServer::MAX_URL
+        // (Counted in characters, as the account's own settings are: a name they take is never
+        // one whose every run is refused.)
+        let too_long = |name: &str| name.chars().take(crate::EwsServer::MAX_USERNAME + 1).count() > crate::EwsServer::MAX_USERNAME;
+        if too_long(&self.email) || too_long(&self.username) || self.url.len() > crate::EwsServer::MAX_URL
         {
             return Err("names an account or a server that is too long");
         }
@@ -565,6 +566,9 @@ impl EwsMailResult {
         }
         if !piece.url.is_empty() {
             self.url = piece.url;
+        }
+        if !piece.username.is_empty() {
+            self.username = piece.username;
         }
         self.changes.extend(piece.changes);
         self.messages.extend(piece.messages);
