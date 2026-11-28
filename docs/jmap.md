@@ -21,6 +21,22 @@ sync` refuses it.
 - **What the server changes comes down**: new mail, read marks, flags, answered and forwarded marks,
   and mail gone from a mailbox small enough to be read whole in a run (no more messages than
   Messages to download per folder, nor than the server takes in one request).
+- **New mail the moment the server has it** (#1522): while the page is open and Send/Receive runs
+  by itself, an account whose server offers push (an `eventSourceUrl` in its session, RFC 8620
+  §7.3) keeps one request to that address open, and hears there what changes: its mailboxes, mail
+  delivered, its address books and contacts. When the server says something changed, the account's
+  Send/Receive is queued quietly, once, as a change made here is; it brings the mail the way it
+  always does. The request asks for a ping every minute; one that says nothing for over two minutes
+  (or twice the server's own ping interval), ends, or brings more than 16 MB is opened again after a
+  wait that doubles from five seconds to five minutes (longer when the stream asks for that), and a
+  Send/Receive follows each reopening, for what came while it was closed. More than twelve openings
+  in an hour that didn't last five minutes, and the account is left alone for an hour; a server that
+  has no event source, or answers with anything but an event stream, for a day; one that turns the
+  password or token down, for ten minutes. Without push, or while it is left alone, the timer reads
+  the account as before. It is the same rule as for an IMAP account's IDLE: only with the password
+  or token in memory (or held by the page), never while Send/Receive is off or you work offline, and
+  stopped when the account changes, is removed or another mailbox is opened. The desktop app has no
+  push for JMAP accounts.
 
 - **What you change goes up** (#1074): a read mark, a flag, the answered and forwarded marks, a
   move between two of the server's mailboxes (Delete is a move into its Deleted Items) and a
@@ -135,7 +151,25 @@ The browser asks the server from the page's own address, so the server has to le
   an upload's (a message that is sent is uploaded first, a `POST` with `Content-Type: message/rfc822`);
 - send `Access-Control-Expose-Headers: Retry-After`, so that what a busy server asks is read: the
   status line then says how long it asked to wait, and the background download of whole messages
-  waits at least that long.
+  and the reopening of the event stream wait at least that long.
+
+For push, the event source (`eventSourceUrl`) is asked for with a `GET` from the page, like the
+session:
+
+- the address must be on the session's own origin (scheme, name and port), or MailCraft doesn't
+  listen; its query is the session's template filled in with
+  `types=Mailbox,EmailDelivery,AddressBook,ContactCard` (the commas percent-encoded, as RFC 6570
+  has it), `closeafter=no` and `ping=60`;
+- the credential goes in the `Authorization` field, never in the address (the browser's own
+  `EventSource` can't send that field, so MailCraft reads the stream with `fetch`): the preflight
+  of that `GET` has `Authorization` and `Accept` (`text/event-stream`) to allow, which the list
+  above already does;
+- the answer is `200` with `Content-Type: text/event-stream` and `Access-Control-Allow-Origin`, and
+  is sent as it is written: a proxy in front of the server must pass it on without holding it back
+  (no response buffering, no compression that waits for more), or the changes and the pings arrive
+  late and the stream is taken for gone;
+- `Last-Event-ID` is not sent (a Send/Receive after each reopening reads what was missed), so it
+  needn't be allowed.
 
 MailCraft sends no cookies (`credentials: "omit"`), keeps nothing in the browser's HTTP cache and
 sends no `Referer`. Every address the session names (the API, downloads, uploads) must be on the
@@ -188,6 +222,9 @@ in a script at the top of the `<head>` of `apps/mailcraft-web/index.html` (for t
 ```
 
 then serve it (`trunk serve` in `apps/mailcraft-web`) and open it: Send/Receive asks for the token.
+The stand-in names an event source too, but it has no clock and no connection to keep: its stream
+says what changed since the last one and ends there, so the page opens it again after a wait, as it
+does for a stream that dropped.
 
 ## How it is built
 
@@ -201,6 +238,11 @@ then serve it (`trunk serve` in `apps/mailcraft-web`) and open it: Send/Receive 
   credential, and takes the pieces in as they come.
 - The browser build is that host (`apps/mailcraft-web/src/jmap.rs`), over `fetch`
   (`apps/mailcraft-web/src/fetch.rs`).
+- Push: `mailcraft_jmap::push` holds what a watch decides (the request, the event stream read by an
+  I/O-free parser of its format, what a StateChange and a ping say, when to open it again) and runs
+  over a host that does the I/O; the window starts and stops watches by the IDLE watch's rules
+  (`Services::jmap_push`, `crates/ui-egui/src/idle_watch.rs`); the browser build is the host
+  (`apps/mailcraft-web/src/push.rs`), reading the stream with `fetch` a chunk at a time.
 
 ## Revision history
 
