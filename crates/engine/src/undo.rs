@@ -415,7 +415,7 @@ fn shown(text: &str) -> String {
 
 /// The line about `items`, put in `lines` when there are any: `one` names the only one by its
 /// `key`, `many` counts them by `{n}`.
-fn said_of(lines: &mut Vec<String>, items: &[String], key: &str, one: &str, many: &str) {
+pub(crate) fn said_of(lines: &mut Vec<String>, items: &[String], key: &str, one: &str, many: &str) {
     match items {
         [] => {}
         [only] => lines.push(mailcraft_i18n::fmt(one, &[(key, &shown(only))])),
@@ -655,7 +655,7 @@ fn imap_back(out: &mut Mailbox, touched: &Touched, now: &Mailbox, g: &BTreeSet<I
         };
         bring_folder(out, now, folder);
         if let Ok(m) = out.message_mut(id) {
-            (m.folder, m.uid, m.synced) = (folder, uid, synced);
+            (m.folder, m.uid, m.synced, m.vanished) = (folder, uid, synced, c.vanished && uid == 0);
         }
         if target == folder {
             continue;
@@ -678,7 +678,7 @@ fn imap_back(out: &mut Mailbox, touched: &Touched, now: &Mailbox, g: &BTreeSet<I
         let Some(c) = now.message(*id) else { continue };
         bring_folder(out, now, c.folder);
         if let Ok(m) = out.message_mut(*id) {
-            (m.folder, m.uid, m.synced) = (c.folder, c.uid, c.synced);
+            (m.folder, m.uid, m.synced, m.vanished) = (c.folder, c.uid, c.synced, c.vanished);
         }
     }
     // (All at once; should that be refused, each on its own, a refused one where the server has it.)
@@ -1364,6 +1364,7 @@ fn keep_attached(
         && let Ok(m) = out.message_mut(id)
     {
         m.uid = uid;
+        m.vanished = false;
         m.synced = m.synced.map(|flags| flags.at(uid));
     }
 }

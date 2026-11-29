@@ -1620,6 +1620,23 @@ fn take_in_news(s: &mut Session, account: Id, result: &mut SyncResult) -> (Count
     for delta in std::mem::take(&mut result.folders) {
         take_in(mb, account, &mut on_server, delta, (gmail_moves, &moved_now), &mut counts, &clock);
     }
+    // No mailbox for a copy to come down from.
+    for moved in result.moved.iter().filter(|m| m.gone) {
+        if mb.folder(moved.to_folder).is_some_and(|f| f.remote.is_empty()) {
+            keep_vanished(mb, &on_server, moved.to_folder, &mut counts);
+        }
+    }
+    crate::undo::said_of(
+        &mut result.errors,
+        &counts.vanished,
+        "subject",
+        lang.t("'{subject}' isn't moved on its mail server, which has moved or removed it since: it's kept on this computer only."),
+        lang.tn(
+            u64::try_from(counts.vanished.len()).unwrap_or(u64::MAX),
+            "{n} message isn't moved on its mail server, which has moved or removed it since: it's kept on this computer only.",
+            "{n} messages aren't moved on their mail server, which has moved or removed them since: they're kept on this computer only.",
+        ),
+    );
     moved_in_for_good(mb, account);
     result.errors.append(&mut counts.notes);
     // (For the run's later pieces: its last lets it go, [`apply_sync_part`].)
@@ -1642,6 +1659,8 @@ struct Counts {
     updated: usize,
     /// Messages that came down and were the server's copy of one already here.
     matched: usize,
+    /// The subjects of the messages the server no longer has, kept here ([`keep_vanished`]).
+    vanished: Vec<String>,
     /// What the owner is to be told of (a mailbox the server numbered anew).
     notes: Vec<String>,
 }
@@ -1742,7 +1761,7 @@ pub(super) fn file_sent(mb: &mut Mailbox, account: Id, result: &SyncResult, now:
             if mb.message(*id).is_some_and(waits)
                 && let Ok(m) = mb.message_mut(*id)
             {
-                m.synced = is;
+                (m.synced, m.vanished) = (is, false);
             }
         }
     }
@@ -1802,6 +1821,7 @@ fn move_finished(mb: &mut Mailbox, account: Id, on_server: &mut OnServer, moved:
             match there {
                 Some((_, uid)) => {
                     m.uid = uid;
+                    m.vanished = false;
                     m.synced = synced.map(|flags| flags.at(uid));
                     on_server.by_uid.insert((to, uid), message);
                     // The folder's mailbox may be new: its UIDs are good for this life of it.
@@ -1811,7 +1831,10 @@ fn move_finished(mb: &mut Mailbox, account: Id, on_server: &mut OnServer, moved:
                         f.uid_validity = moved.uid_validity;
                     }
                 }
-                None => m.synced = Some(synced.unwrap_or_else(|| RemoteFlags::of(m, 0)).at(0)),
+                None => {
+                    m.synced = Some(synced.unwrap_or_else(|| RemoteFlags::of(m, 0)).at(0));
+                    m.vanished = moved.gone;
+                }
             }
         }
         // Moved on meanwhile: the next run takes it from where the server has it now.
@@ -1833,6 +1856,11 @@ fn move_finished(mb: &mut Mailbox, account: Id, on_server: &mut OnServer, moved:
                 mb.message(message).is_some_and(|m| (m.account == account || mb.takes_over(account, m.account)) && !m.message_id.is_empty());
             if let (Some(from), true) = (from, findable) {
                 mb.pending.push(Pending::Move { account, message, from, uid: 0, synced: synced.map(|flags| flags.at(0)), to });
+                if moved.gone
+                    && let Ok(m) = mb.message_mut(message)
+                {
+                    m.vanished = true;
+                }
             }
         }
         (Some(Pending::Delete { message_id, seen: Some(seen), .. }), None) if !message_id.is_empty() => {
@@ -2094,6 +2122,7 @@ fn matched(mb: &mut Mailbox, on_server: &mut OnServer, folder: Id, theirs: &Mess
     let m = mb.message_mut(id).ok()?;
     m.uid = theirs.uid;
     m.placed.clear();
+    m.vanished = false;
     if !theirs.message_id.is_empty() {
         // The name the server knows it by, which a reply to it will carry.
         m.message_id = theirs.message_id.clone();
@@ -2248,6 +2277,29 @@ fn waited_for(mb: &mut Mailbox, account: Id, on_server: &mut OnServer, folder: I
             "A change made here to a message could not be matched to its new copy for certain (no message, or more than one, has its Message-ID, or the copy differs), so it was not made on the server, and the message will be shown again."
                 .to_string(),
         );
+    }
+}
+
+/// Messages gone from where they were to be moved from ([`Message::vanished`]), whose copy isn't
+/// in `folder` either: they stay, as messages the server doesn't have, and aren't put there again
+/// (#1884). The owner is told, but for what they were deleting anyway, and for one whose copy came
+/// down there before it was waited for.
+fn keep_vanished(mb: &mut Mailbox, on_server: &OnServer, folder: Id, counts: &mut Counts) {
+    let waits = |m: &Message| m.folder == folder && m.vanished && m.uid == 0 && m.synced.is_some() && m.placed.is_empty();
+    let expected = on_server.expected.get(&folder).into_iter().flatten().copied();
+    let gone: Vec<Id> = expected.filter(|id| mb.message(*id).is_some_and(waits)).collect();
+    if gone.is_empty() {
+        return;
+    }
+    let deleted = mb.folder(folder).is_some_and(|f| f.kind == FolderKind::Deleted);
+    let came: HashSet<String> =
+        mb.messages.values().filter(|m| m.folder == folder && m.uid != 0 && !m.message_id.is_empty()).map(|m| m.message_id.clone()).collect();
+    for id in gone {
+        let Ok(m) = mb.message_mut(id) else { continue };
+        (m.synced, m.vanished) = (None, false);
+        if !deleted && !came.contains(&m.message_id) {
+            counts.vanished.push(m.subject.clone());
+        }
     }
 }
 
@@ -2660,6 +2712,7 @@ fn take_in(
     }
     if delta.complete {
         waited_for(mb, account, on_server, folder, &delta.remote, counts);
+        keep_vanished(mb, on_server, folder, counts);
     }
     if let Ok(f) = mb.folder_mut(folder) {
         if delta.complete {
