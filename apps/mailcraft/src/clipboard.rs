@@ -221,7 +221,7 @@ impl RichClipboard for Board {
     /// `web_gif`): the paste waits for it, so it is given [`PASTE_PATIENCE`] and no more, and is
     /// let go of when that goes by.
     fn download_picture(&self, url: &str) -> Option<Vec<u8>> {
-        use mailcraft_net::pictures::{Cancel, fetch_cancellable};
+        use mailcraft_net::pictures::{Cancel, fetch_secure_cancellable};
         use std::sync::mpsc::{RecvTimeoutError, channel};
         let cancel = Cancel::new();
         let (finished, finish) = channel::<()>();
@@ -235,7 +235,8 @@ impl RichClipboard for Board {
                 }
             })
             .ok();
-        let got = fetch_cancellable(url, &cancel);
+        // Secure addresses alone, a redirect to `http://` included: what is asked for is never sent in the clear.
+        let got = fetch_secure_cancellable(url, &cancel);
         // Dropping the sender wakes the timer, which then has nothing to cancel.
         drop(finished);
         if let Some(timer) = timer {
