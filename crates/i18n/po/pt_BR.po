@@ -2536,8 +2536,8 @@ msgstr "Respostas automáticas estão sendo enviadas para {address}"
 #. what a command says
 #: crates/engine/src/cmd/auto_replies.rs
 #, fuzzy
-msgid "Automatic replies are kept on the mail server, and MailCraft can set them only for accounts that sign in with Microsoft so far: IMAP has no standard way to set them (Sieve vacation replies may come later)"
-msgstr "Respostas automáticas ficam no servidor de email, e o MailCraft só as define por agora para contas que entram com a Microsoft: o IMAP não tem forma padrão (respostas Sieve vacation podem vir depois)"
+msgid "Automatic replies are kept on the mail server, and MailCraft can set them only for accounts that sign in with Microsoft and for Exchange server accounts so far: IMAP has no standard way to set them (Sieve vacation replies may come later)"
+msgstr "Respostas automáticas ficam no servidor de email, e o MailCraft só as define por agora para contas que entram com a Microsoft e para contas de servidor Exchange: o IMAP não tem forma padrão (respostas Sieve vacation podem vir depois)"
 
 #. interface
 #: crates/ui-egui/src/auto_replies.rs
@@ -21318,6 +21318,12 @@ msgid "Type a name in the search box to search the organisation's address list"
 msgstr "Digite um nome na caixa de pesquisa para pesquisar a lista de endereços da organização"
 
 #. interface
+#: crates/ui-egui/src/auto_replies.rs
+#, fuzzy
+msgid "Type the account's password with Send/Receive first, then change your automatic replies."
+msgstr "Digite primeiro a senha da conta em Enviar/Receber e depois altere suas respostas automáticas."
+
+#. interface
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "Type the name of the incoming mail server"
@@ -28547,6 +28553,10 @@ msgstr "−Bin"
 #, fuzzy
 msgid "−Lines"
 msgstr "−Linhas"
+
+#, fuzzy
+#~ msgid "Automatic replies are kept on the mail server, and MailCraft can set them only for accounts that sign in with Microsoft so far: IMAP has no standard way to set them (Sieve vacation replies may come later)"
+#~ msgstr "Respostas automáticas ficam no servidor de email, e o MailCraft só as define por agora para contas que entram com a Microsoft: o IMAP não tem forma padrão (respostas Sieve vacation podem vir depois)"
 
 #, fuzzy
 #~ msgid "Calendars and contacts on a server are not read or written yet in this version."

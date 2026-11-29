@@ -2542,8 +2542,8 @@ msgstr "Samodejni odgovori se pošiljajo za {address}"
 #. what a command says
 #: crates/engine/src/cmd/auto_replies.rs
 #, fuzzy
-msgid "Automatic replies are kept on the mail server, and MailCraft can set them only for accounts that sign in with Microsoft so far: IMAP has no standard way to set them (Sieve vacation replies may come later)"
-msgstr "Samodejni odgovori so shranjeni na poštnem strežniku in MailCraft jih za zdaj lahko nastavi samo za račune, ki se vpišejo z Microsoftom: IMAP nima standardnega načina za njihovo nastavitev (odgovori o dopustu Sieve morda pridejo pozneje)"
+msgid "Automatic replies are kept on the mail server, and MailCraft can set them only for accounts that sign in with Microsoft and for Exchange server accounts so far: IMAP has no standard way to set them (Sieve vacation replies may come later)"
+msgstr "Samodejni odgovori so shranjeni na poštnem strežniku in MailCraft jih za zdaj lahko nastavi samo za račune, ki se vpišejo z Microsoftom, in za račune strežnika Exchange: IMAP nima standardnega načina za njihovo nastavitev (odgovori o dopustu Sieve morda pridejo pozneje)"
 
 #. interface
 #: crates/ui-egui/src/auto_replies.rs
@@ -21408,6 +21408,12 @@ msgid "Type a name in the search box to search the organisation's address list"
 msgstr "V iskalno polje vnesite ime, da preiščete seznam naslovov organizacije"
 
 #. interface
+#: crates/ui-egui/src/auto_replies.rs
+#, fuzzy
+msgid "Type the account's password with Send/Receive first, then change your automatic replies."
+msgstr "Najprej vnesite geslo računa pri Pošlji/prejmi, nato spremenite samodejne odgovore."
+
+#. interface
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "Type the name of the incoming mail server"
@@ -28923,6 +28929,10 @@ msgstr "−Bin"
 #, fuzzy
 msgid "−Lines"
 msgstr "−Vrstice"
+
+#, fuzzy
+#~ msgid "Automatic replies are kept on the mail server, and MailCraft can set them only for accounts that sign in with Microsoft so far: IMAP has no standard way to set them (Sieve vacation replies may come later)"
+#~ msgstr "Samodejni odgovori so shranjeni na poštnem strežniku in MailCraft jih za zdaj lahko nastavi samo za račune, ki se vpišejo z Microsoftom: IMAP nima standardnega načina za njihovo nastavitev (odgovori o dopustu Sieve morda pridejo pozneje)"
 
 #, fuzzy
 #~ msgid "Calendars and contacts on a server are not read or written yet in this version."

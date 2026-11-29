@@ -48,6 +48,9 @@ pub const MAX_MIME_TEXT: usize = 16 * 1024 * 1024;
 /// has, which grows with the folder (a compressed list of the items it has told of): a large
 /// folder's runs to some tens of kilobytes.
 pub const MAX_SYNC_STATE: usize = 1024 * 1024;
+/// Longest text kept of a `Message` (bytes): the HTML of an automatic reply ([MS-OXWOOF]), with
+/// room over the 128 000 bytes the schema advises, so that the reader that caps it can tell.
+pub const MAX_MESSAGE_TEXT: usize = 256 * 1024;
 /// What an element costs besides its name, attributes and text: the size of a node and the
 /// allocator's share of the block that holds it in its parent's `children`. (The vectors of a
 /// node are shrunk to fit when it is closed, so that a vector's spare room is no further cost.)
@@ -295,6 +298,8 @@ impl Walk {
         let cap = match open.node.name.as_str() {
             "MimeContent" => MAX_MIME_TEXT,
             "SyncState" => MAX_SYNC_STATE,
+            // (An automatic reply's HTML, [MS-OXWOOF]: the schema advises 128 000 bytes at most.)
+            "Message" => MAX_MESSAGE_TEXT,
             _ => MAX_TEXT,
         };
         if open.node.text.len().saturating_add(text.len()) > cap {

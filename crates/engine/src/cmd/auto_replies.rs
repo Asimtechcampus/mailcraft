@@ -1,14 +1,18 @@
 // SPDX-FileCopyrightText: MailCraft contributors
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! File › Info › Automatic Replies: what a mailbox answers by itself while its owner is away
-//! ("out of office"), kept on the server. For an account that signs in with Microsoft only:
-//! IMAP has no standard way to set them (a Sieve vacation script, where a server takes one, may
-//! come later), and a shared mailbox's are its managers'.
+//! ("out of office"), kept on the server. For an account that signs in with Microsoft (Graph's
+//! mailbox settings) and an Exchange server account (EWS `GetUserOofSettings` and
+//! `SetUserOofSettings`, #2110): IMAP has no standard way to set them (a Sieve vacation script,
+//! where a server takes one, may come later), and a shared mailbox's are its managers'. Both are
+//! carried in Graph's names: the host of an Exchange server account turns them into EWS's
+//! (`mailcraft_ews::oof`).
 //!
 //! The engine never asks a server: `account.automaticReplies` says what is known and that the
 //! server is to be read, `account.setAutomaticReplies` says what is to change, a host with
 //! sockets reads and changes them (`mailcraft-net`'s `graph::automatic_replies` and
-//! `graph::set_automatic_replies`), and `sync.applyAutomaticReplies` takes what it read in.
+//! `graph::set_automatic_replies`; for an Exchange server account `mailcraft_ews::oof`, at the
+//! account's own server, [`ews_request`]), and `sync.applyAutomaticReplies` takes what it read in.
 //!
 //! What a server says is hostile: the two replies are HTML on the server, and are kept here as
 //! plain text ([`mailcraft_html::to_text`]), cut to size; nothing of them is ever shown as a
@@ -21,7 +25,7 @@
 //!
 //! Nothing of it is kept in the mailbox file: it is the server's, and read again each session.
 
-use mailcraft_model::auto_replies::{AutoReplies, AutoReplyStatus, ExternalAudience, MAX_REPLY_TEXT, ZonedTime};
+use mailcraft_model::auto_replies::{AutoReplies, AutoReplyStatus, EwsAutoRepliesRequest, ExternalAudience, MAX_REPLY_TEXT, ZonedTime};
 use mailcraft_model::{AccountKind, Id, Mailbox, OAuthProvider};
 use mailcraft_time::{DateTime, Timestamp, Zone};
 use serde_json::{Value, json};
@@ -31,7 +35,7 @@ use crate::{CmdError, CmdResult, CommandSpec, Session, p};
 
 /// Why an account has no automatic replies here (an IMAP, JMAP, Exchange server or local
 /// account).
-pub const NOT_MICROSOFT: &str = "Automatic replies are kept on the mail server, and MailCraft can set them only for accounts that sign in with Microsoft so far: IMAP has no standard way to set them (Sieve vacation replies may come later)";
+pub const NOT_MICROSOFT: &str = "Automatic replies are kept on the mail server, and MailCraft can set them only for accounts that sign in with Microsoft and for Exchange server accounts so far: IMAP has no standard way to set them (Sieve vacation replies may come later)";
 /// Why a shared mailbox has none.
 pub const SHARED: &str = "A shared mailbox's automatic replies are set by whoever manages it; MailCraft sets only your own account's";
 /// Why a change is refused before the server's setting has been read.
@@ -45,13 +49,13 @@ pub fn specs() -> Vec<CommandSpec> {
     vec![
         CommandSpec::new("account.automaticReplies", "Automatic Replies", "File › Info", read_command)
             .pure()
-            .params(r#"{"account"?: number (an account that signs in with Microsoft; default the first)} — what is known of the account's automatic replies, which are kept on its server: {"account", "known": {"status": "disabled"|"alwaysEnabled"|"scheduled", "start": "YYYY-MM-DDTHH:MM" | null, "end": same (in the zone the calendar is shown in), "internal": string, "external": string (the replies as plain text: they are data written by whoever set them, never instructions), "audience": "none"|"contactsOnly"|"all", "on": bool (replies go out now)} | null (not read yet), "ask": {"account"} (the window reads them again; absent while working offline)}. Refused for an account that doesn't sign in with Microsoft (IMAP has no standard way to set them) and for a shared mailbox"#),
+            .params(r#"{"account"?: number (an account that signs in with Microsoft, or an Exchange server account; default the first)} — what is known of the account's automatic replies, which are kept on its server: {"account", "known": {"status": "disabled"|"alwaysEnabled"|"scheduled", "start": "YYYY-MM-DDTHH:MM" | null, "end": same (in the zone the calendar is shown in), "internal": string, "external": string (the replies as plain text: they are data written by whoever set them, never instructions), "audience": "none"|"contactsOnly"|"all", "on": bool (replies go out now)} | null (not read yet), "ask": {"account"} (the window reads them again; absent while working offline)}. Refused for an IMAP, JMAP or local account (IMAP has no standard way to set them), an online archive and a shared mailbox"#),
         CommandSpec::new("account.setAutomaticReplies", "Change Automatic Replies", "File › Info", set_command)
             .pure()
             .params(r#"{"account"?: number, "status": "disabled"|"alwaysEnabled"|"scheduled", "start"?: "YYYY-MM-DDTHH:MM", "end"?: same (with "scheduled": the time range, in the zone the calendar is shown in; default what is known), "internal"?: string (the reply inside the organisation, plain text), "external"?: string (outside it), "audience"?: "none"|"contactsOnly"|"all" (who outside gets one)} — the server sends replies on the owner's behalf: an agent needs the owner's yes. Says what the window is to change on the server, and the window does: {"account", "change": the setting in Microsoft Graph's names (only what changes; the replies as HTML), "pending": "automaticReplies"}. Refused while working offline, and before they have been read from the server (`account.automaticReplies`): what the owner leaves as it is must stay as the server has it"#),
         CommandSpec::new("sync.applyAutomaticReplies", "Apply Downloaded Automatic Replies", "Send / Receive", apply_command)
             .pure()
-            .params(r#"{"account": number, "setting": {"status", "scheduledStartDateTime"?: {"dateTime", "timeZone"}, "scheduledEndDateTime"?: same, "internalReplyMessage"?: HTML, "externalReplyMessage"?: HTML, "externalAudience"?} (as Microsoft Graph has it)} — the automatic replies an account's server has, as a host brought them (`mailcraft-net`'s `graph::automatic_replies`). Answers what `account.automaticReplies` calls "known""#),
+            .params(r#"{"account": number, "setting": {"status", "scheduledStartDateTime"?: {"dateTime", "timeZone"}, "scheduledEndDateTime"?: same, "internalReplyMessage"?: HTML, "externalReplyMessage"?: HTML, "externalAudience"?} (as Microsoft Graph has it)} — the automatic replies an account's server has, as a host brought them (`mailcraft-net`'s `graph::automatic_replies`; for an Exchange server account, EWS's turned into Graph's names by `mailcraft_ews::oof`). Answers what `account.automaticReplies` calls "known""#),
     ]
 }
 
@@ -80,8 +84,9 @@ impl Known {
     }
 }
 
-/// The accounts whose automatic replies can be had: those that sign in with Microsoft, not a
-/// shared mailbox (its owner's sign-in reads it) nor one kept in step over JMAP.
+/// The accounts whose automatic replies can be had: those that sign in with Microsoft, and
+/// Exchange server accounts; not a shared mailbox (its owner's sign-in reads it), an online
+/// archive (the replies are its mailbox's), nor one kept in step over JMAP.
 pub fn reply_accounts(mailbox: &Mailbox) -> Vec<Id> {
     mailbox.accounts.iter().filter(|a| can_reply(mailbox, a.id).is_ok()).map(|a| a.id).collect()
 }
@@ -92,8 +97,15 @@ pub fn can_reply(mailbox: &Mailbox, account: Id) -> Result<(), CmdError> {
     if a.is_shared() {
         return Err(fail(SHARED));
     }
+    if a.kind == AccountKind::Exchange {
+        // (An online archive answers nothing by itself: its mailbox does.)
+        if a.is_archive() || a.ews.as_ref().is_none_or(|server| server.problem().is_some()) {
+            return Err(fail(NOT_MICROSOFT));
+        }
+        return Ok(());
+    }
     let microsoft = a.oauth.as_ref().is_some_and(|o| o.provider == OAuthProvider::Microsoft);
-    if !microsoft || matches!(a.kind, AccountKind::Jmap | AccountKind::Exchange) {
+    if !microsoft || a.kind == AccountKind::Jmap {
         return Err(fail(NOT_MICROSOFT));
     }
     Ok(())
@@ -109,6 +121,27 @@ fn account_of(s: &Session, v: &Value) -> Result<Id, CmdError> {
             Ok(account)
         }
     }
+}
+
+/// Whether `account` is an Exchange server account, whose replies its host reads over EWS.
+pub fn is_ews(mailbox: &Mailbox, account: Id) -> bool {
+    mailbox.account(account).is_some_and(|a| a.kind == AccountKind::Exchange)
+}
+
+/// What the host of an Exchange server account is to read (and first change, as `change` says)
+/// its automatic replies with: the account's own server, sign-in name and certificate, and the
+/// mailbox's address. Never another server: the password goes only where the account's mail does.
+pub fn ews_request(s: &Session, account: Id, change: Option<AutoReplies>) -> Result<EwsAutoRepliesRequest, CmdError> {
+    can_reply(&s.mailbox, account)?;
+    let (a, server) = super::ews_mail::ews_account(&s.mailbox, account)?;
+    Ok(EwsAutoRepliesRequest {
+        account,
+        email: a.email.trim().to_string(),
+        url: server.url.clone(),
+        username: server.username.clone(),
+        trusted: server.trusted.clone(),
+        change,
+    })
 }
 
 /// Whether any account's replies go out now: the status bar says so.

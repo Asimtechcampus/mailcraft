@@ -168,6 +168,35 @@ impl AutoReplies {
     }
 }
 
+/// What the host of an Exchange server account (EWS, #2110) reads and changes one account's
+/// automatic replies with: where its server is and whose mailbox it is, as for every request of
+/// the account, and the change to make first. The password is not here: whoever holds the
+/// connection gives it, and it goes only to `url`.
+#[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct EwsAutoRepliesRequest {
+    pub account: crate::Id,
+    /// The mailbox's address (the `Mailbox` of the requests).
+    pub email: String,
+    /// The account's Exchange Web Services endpoint.
+    pub url: String,
+    /// The name it signs in with; empty for its address.
+    pub username: String,
+    /// The fingerprint of the certificate the owner chose to trust; empty for none.
+    pub trusted: String,
+    /// What to change first, in Graph's names (only what changes); `None` only reads them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub change: Option<AutoReplies>,
+}
+
+impl std::fmt::Debug for EwsAutoRepliesRequest {
+    /// The account and whether it changes anything: the server's address and the mailbox's are
+    /// never written to a log.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("EwsAutoRepliesRequest").field("account", &self.account).field("change", &self.change.is_some()).finish_non_exhaustive()
+    }
+}
+
 /// `text` cut to at most `max` bytes at a character's boundary.
 fn cut(text: &str, max: usize) -> String {
     if text.len() <= max {

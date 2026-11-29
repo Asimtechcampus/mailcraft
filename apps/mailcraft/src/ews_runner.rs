@@ -49,12 +49,14 @@ use mailcraft_ews::{
     AuthError, Candidate, Client, HttpExchange, HttpRequest, HttpResponse, NtlmCredentials, RecipientKind, ResolveNames, Scheme, Secret,
     TransportError, auth, ntlm,
 };
+use mailcraft_model::auto_replies::EwsAutoRepliesRequest;
 use mailcraft_model::sync::{
     DirectoryKind, DirectoryPerson, EwsFetchRequest, EwsMailRequest, EwsMailResult, EwsResolveRequest, EwsResolveResult, EwsResolved,
     GraphFetchResult, MAX_RESOLVE_PEOPLE, MAX_RESOLVE_TEXTS, SyncPhase, Timings,
 };
 use mailcraft_net::https::Connection;
 use mailcraft_net::{CertificateProblem, NetError};
+use mailcraft_ui_egui::auto_replies::{AutoRepliesResult, EwsAutoRepliesJob};
 use mailcraft_ui_egui::check_names::EwsResolveJob;
 use mailcraft_ui_egui::ews_mail::{EwsFetchJob, EwsJob};
 
@@ -579,6 +581,56 @@ pub(crate) fn run_resolve(job: EwsResolveJob, wake: &egui::Context) -> Receiver<
     rx
 }
 
+/// Reads (and first changes, as the job says) an Exchange server account's automatic replies
+/// (#2110) on a thread of its own: `mailcraft_ews::oof::automatic_replies`, at the account's own
+/// server, with the same sign-in, certificate and caps as every other request of the account.
+pub(crate) fn run_auto_replies(job: EwsAutoRepliesJob, wake: &egui::Context) -> Receiver<AutoRepliesResult> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let wake = wake.clone();
+    let spawned = std::thread::Builder::new().name("exchange automatic replies".into()).spawn(move || {
+        let EwsAutoRepliesJob { request, secret, cancel } = job;
+        let _ = tx.send(run_auto_replies_with(&request, &secret, &cancel));
+        wake.request_repaint();
+    });
+    if let Err(e) = spawned {
+        log::error!("couldn't start reading an Exchange server account's automatic replies: {e}");
+    }
+    rx
+}
+
+/// [`run_auto_replies`] on this thread.
+pub(crate) fn run_auto_replies_with(request: &EwsAutoRepliesRequest, password: &str, cancel: &Arc<AtomicBool>) -> AutoRepliesResult {
+    const READ: &str = "Couldn't read the automatic replies";
+    const CHANGE: &str = "Couldn't change the automatic replies";
+    let mut out = AutoRepliesResult { account: request.account, ..Default::default() };
+    let line = if request.change.is_some() { CHANGE } else { READ };
+    let client = match client(&request.url, &request.username, &request.email, password) {
+        Ok(client) => client,
+        Err(why) => {
+            out.error = format!("{line}: {why}");
+            return out;
+        }
+    };
+    let transport = Transport::new(&request.trusted).with_ntlm(ntlm_key(&request.username, &request.email, password));
+    let run = crate::block_on::block_on(mailcraft_ews::automatic_replies(
+        &client,
+        &transport,
+        &request.email,
+        request.change.as_ref(),
+        cancel,
+        &mut |ms| wait(cancel, ms.min(MOST_RESOLVE_WAIT_MS)),
+    ));
+    out.setting = run.setting;
+    out.changed = run.changed;
+    out.write_denied = run.denied;
+    if let Some(error) = run.error.filter(|_| !run.denied) {
+        out.auth_refused = matches!(error, mailcraft_ews::Error::Unauthorized) && transport.auth_problem().is_none();
+        let said = server_words(&error, transport.problem().as_ref(), transport.auth_problem());
+        out.error = format!("{line}: {said}");
+    }
+    out
+}
+
 /// How long a busy server is waited for before a name is asked again, at most.
 const MOST_RESOLVE_WAIT_MS: u32 = 10_000;
 
@@ -711,13 +763,19 @@ fn directory_person(c: Candidate) -> DirectoryPerson {
 
 /// Why a look-up stopped, in words for the owner.
 fn resolve_words(error: &mailcraft_ews::Error, problem: Option<&CertificateProblem>, auth: Option<AuthProblem>) -> String {
-    use mailcraft_ews::Error;
     const LINE: &str = "Couldn't look the names up in the organisation's address list";
+    format!("{LINE}: {}", server_words(error, problem, auth))
+}
+
+/// Why a request of an Exchange server account failed, in words that name neither the server nor
+/// anybody.
+fn server_words(error: &mailcraft_ews::Error, problem: Option<&CertificateProblem>, auth: Option<AuthProblem>) -> String {
+    use mailcraft_ews::Error;
     if let Some(auth) = auth {
-        return format!("{LINE}: {}", auth.words());
+        return auth.words().to_string();
     }
     if let Some(problem) = problem {
-        return format!("{LINE}: {problem}");
+        return problem.to_string();
     }
     let why = match error {
         Error::Unauthorized => "the server turned the password down",
@@ -728,7 +786,7 @@ fn resolve_words(error: &mailcraft_ews::Error, problem: Option<&CertificateProbl
         Error::Server(_) => "the server refused",
         _ => "the server's answer can't be read",
     };
-    format!("{LINE}: {why}")
+    why.to_string()
 }
 
 #[cfg(test)]

@@ -2535,8 +2535,8 @@ msgstr "תשובות אוטומטיות נשלחות עבור {address}"
 #. what a command says
 #: crates/engine/src/cmd/auto_replies.rs
 #, fuzzy
-msgid "Automatic replies are kept on the mail server, and MailCraft can set them only for accounts that sign in with Microsoft so far: IMAP has no standard way to set them (Sieve vacation replies may come later)"
-msgstr "תשובות אוטומטיות נשמרות בשרת הדואר, ונכון לעכשיו MailCraft יכול להגדיר אותן רק לחשבונות שמתחברים באמצעות Microsoft: ל-IMAP אין דרך תקנית להגדיר אותן (תמיכה בתשובות היעדרות של Sieve עשויה להתווסף בהמשך)"
+msgid "Automatic replies are kept on the mail server, and MailCraft can set them only for accounts that sign in with Microsoft and for Exchange server accounts so far: IMAP has no standard way to set them (Sieve vacation replies may come later)"
+msgstr "תשובות אוטומטיות נשמרות בשרת הדואר, ונכון לעכשיו MailCraft יכול להגדיר אותן רק לחשבונות שמתחברים באמצעות Microsoft ולחשבונות של שרת Exchange: ל-IMAP אין דרך תקנית להגדיר אותן (תמיכה בתשובות היעדרות של Sieve עשויה להתווסף בהמשך)"
 
 #. interface
 #: crates/ui-egui/src/auto_replies.rs
@@ -21319,6 +21319,12 @@ msgid "Type a name in the search box to search the organisation's address list"
 msgstr "יש להקליד שם בתיבת החיפוש כדי לחפש ברשימת הכתובות של הארגון"
 
 #. interface
+#: crates/ui-egui/src/auto_replies.rs
+#, fuzzy
+msgid "Type the account's password with Send/Receive first, then change your automatic replies."
+msgstr "הקלידו תחילה את סיסמת החשבון בשליחה/קבלה, ולאחר מכן שנו את התשובות האוטומטיות."
+
+#. interface
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "Type the name of the incoming mail server"
@@ -28550,6 +28556,10 @@ msgstr "−בינארי"
 #, fuzzy
 msgid "−Lines"
 msgstr "−שורות"
+
+#, fuzzy
+#~ msgid "Automatic replies are kept on the mail server, and MailCraft can set them only for accounts that sign in with Microsoft so far: IMAP has no standard way to set them (Sieve vacation replies may come later)"
+#~ msgstr "תשובות אוטומטיות נשמרות בשרת הדואר, ונכון לעכשיו MailCraft יכול להגדיר אותן רק לחשבונות שמתחברים באמצעות Microsoft: ל-IMAP אין דרך תקנית להגדיר אותן (תמיכה בתשובות היעדרות של Sieve עשויה להתווסף בהמשך)"
 
 #, fuzzy
 #~ msgid "Calendars and contacts on a server are not read or written yet in this version."

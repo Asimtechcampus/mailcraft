@@ -104,6 +104,22 @@ fn a_run_that_cannot_begin_ends_with_a_line() {
 }
 
 #[test]
+fn automatic_replies_never_go_to_a_server_that_is_not_the_account_s_own_exchange() {
+    // A file that names Microsoft's host for an Exchange server account: no request, no password.
+    for url in ["https://outlook.office365.com/EWS/Exchange.asmx", "not an address", "http://exchange.example.org/EWS/Exchange.asmx"] {
+        let request = EwsAutoRepliesRequest { account: 7, url: url.into(), email: "ada@example.org".into(), ..Default::default() };
+        let out = run_auto_replies_with(&request, "pw", &Arc::new(AtomicBool::new(false)));
+        assert_eq!(out.account, 7);
+        assert!(out.setting.is_none() && !out.changed && !out.auth_refused, "{url}");
+        assert!(out.error.starts_with("Couldn't read the automatic replies: "), "{url}: {}", out.error);
+    }
+    let change = mailcraft_model::auto_replies::AutoReplies::default();
+    let request = EwsAutoRepliesRequest { url: "not an address".into(), email: "ada@example.org".into(), change: Some(change), ..Default::default() };
+    let out = run_auto_replies_with(&request, "pw", &Arc::new(AtomicBool::new(false)));
+    assert!(out.error.starts_with("Couldn't change the automatic replies: "), "{}", out.error);
+}
+
+#[test]
 fn a_wait_hears_cancel() {
     let cancel = AtomicBool::new(true);
     let started = std::time::Instant::now();
