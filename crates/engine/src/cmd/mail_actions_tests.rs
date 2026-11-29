@@ -210,6 +210,7 @@ fn details_keep_the_server_a_line_came_from_when_the_line_before_names_another()
                 "Received",
                 "from inner.example.org ([fe80::1]) by inner.example.org ([fe80::1%10]) with mapi id 14.03.0513.000; Sat, 28 Nov 2026 19:01:17 +0100",
             ),
+            line("X-Originating-IP", "[10.0.0.5]"),
             line("X-MS-Exchange-Organization-Antispam-Report", "DV:3.3.16631.866;SID:SenderIDStatus Neutral;OrigIP:192.0.2.2"),
         ],
         ..Default::default()
@@ -224,7 +225,7 @@ fn details_keep_the_server_a_line_came_from_when_the_line_before_names_another()
             {"name": "mx.example.net", "ip": "198.51.100.4", "date": "Sat, 28 Nov 2026 19:01:18 +0100"},
         ])
     );
-    // The sender's address, from the spam report when there is no header of its own.
+    // The sender's address: the one the server saw connect, not the one the sender's software wrote.
     assert!(r["summary"].as_array().unwrap().iter().any(|e| e["key"] == "origin" && e["value"] == "192.0.2.2"), "{}", r["summary"]);
 }
 

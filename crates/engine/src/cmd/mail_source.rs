@@ -70,11 +70,12 @@ fn trace(lines: &[(String, String)], auth: Option<Summary>) -> Vec<(&'static str
     let mut out = Vec::new();
     let mut put = |key: &'static str, value: Option<String>| out.extend(value.map(|v| (key, v)));
     put("returnPath", named("Return-Path"));
-    // The address the sender's server had: its own header, or the one Exchange's spam report keeps.
+    // The address the sender's server connected from, as Exchange's spam report keeps it, before
+    // the one the sender's own software wrote (often an address inside its network).
     let reported = named("X-MS-Exchange-Organization-Antispam-Report")
         .and_then(|report| report.split(';').find_map(|part| part.trim().strip_prefix("OrigIP:").map(|ip| ip.trim().to_string())))
         .filter(|ip| ip.parse::<std::net::IpAddr>().is_ok());
-    put("origin", named("X-Originating-IP").map(|v| v.trim_matches(['[', ']']).to_string()).or(reported));
+    put("origin", reported.or_else(|| named("X-Originating-IP").map(|v| v.trim_matches(['[', ']']).to_string())));
     put("authAs", named("X-MS-Exchange-Organization-AuthAs"));
     put("spf", named("Received-SPF").or(auth.spf));
     put("dkim", auth.dkim.map(|d| auth.dkim_domain.map_or_else(|| d.clone(), |domain| format!("{d} ({domain})"))));
