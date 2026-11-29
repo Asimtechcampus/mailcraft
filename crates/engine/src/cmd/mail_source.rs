@@ -63,7 +63,7 @@ const MAX_VALUE: usize = 200;
 /// the oldest says it came from), and the checks its server wrote down. Nothing is worked out
 /// that the lines don't say, and anything below the server's own `Received` can be written by the
 /// sender: the window says so.
-fn trace(lines: &[(String, String)], auth: Option<Summary>) -> Vec<(&'static str, String)> {
+pub fn trace(lines: &[(String, String)], auth: Option<Summary>) -> Vec<(&'static str, String)> {
     let named =
         |name: &str| lines.iter().find(|(have, _)| have.eq_ignore_ascii_case(name)).map(|(_, v)| v.trim().to_string()).filter(|v| !v.is_empty());
     let auth = auth.unwrap_or_default();
@@ -77,7 +77,13 @@ fn trace(lines: &[(String, String)], auth: Option<Summary>) -> Vec<(&'static str
         .filter(|ip| ip.parse::<std::net::IpAddr>().is_ok());
     put("origin", reported.or_else(|| named("X-Originating-IP").map(|v| v.trim_matches(['[', ']']).to_string())));
     put("authAs", named("X-MS-Exchange-Organization-AuthAs"));
-    put("spf", named("Received-SPF").or(auth.spf));
+    // The verdict the account's own server wrote (`Authentication-Results`) is the one shown. A
+    // `Received-SPF` line stands in only when it speaks as the server that signed the sender in
+    // (Exchange names it in `X-MS-Exchange-Organization-AuthSource`, and in the line's parentheses):
+    // any other is the sender's to write, and shown as a check it would be a forged pass.
+    let stamped = named("X-MS-Exchange-Organization-AuthSource")
+        .and_then(|source| named("Received-SPF").filter(|line| line.to_ascii_lowercase().contains(&format!("({}:", source.to_ascii_lowercase()))));
+    put("spf", auth.spf.or(stamped));
     put("dkim", auth.dkim.map(|d| auth.dkim_domain.map_or_else(|| d.clone(), |domain| format!("{d} ({domain})"))));
     put("dmarc", auth.dmarc);
     put("scl", named("X-MS-Exchange-Organization-SCL"));
@@ -85,7 +91,7 @@ fn trace(lines: &[(String, String)], auth: Option<Summary>) -> Vec<(&'static str
 }
 
 /// The most servers the route shows, and the longest name, address or date in one.
-const MAX_HOPS: usize = 16;
+pub const MAX_HOPS: usize = 16;
 const MAX_HOP_TEXT: usize = 80;
 
 /// The name and the address a `Received` part gives of a server: its first word, and the first
@@ -105,12 +111,14 @@ fn host_and_ip(part: &str) -> (String, Option<String>) {
 /// `Received` lines say (each is written by the server it names, on top of those before it): each
 /// `{name, ip?, date?}`. The first is whom the oldest line says it came from; each after it is the
 /// server a line says it was received by, with that line's date. A line that doesn't read so is
-/// left out, and so is anything past [`MAX_HOPS`].
-fn route(lines: &[(String, String)]) -> Vec<Value> {
+/// left out. Past [`MAX_HOPS`] lines it is the oldest that are: the route keeps the end the
+/// account's own server is at.
+pub fn route(lines: &[(String, String)]) -> Vec<Value> {
     let shown = |text: &str| visible(text, MAX_HOP_TEXT).0;
     let mut nodes = Vec::new();
-    // The lines run newest first: the route is read from the oldest.
-    for (n, value) in lines.iter().filter(|(have, _)| have.eq_ignore_ascii_case("Received")).rev().take(MAX_HOPS).enumerate() {
+    // The lines run newest first: the newest are kept, and the route is read from the oldest of them.
+    let received: Vec<&(String, String)> = lines.iter().filter(|(have, _)| have.eq_ignore_ascii_case("Received")).take(MAX_HOPS).collect();
+    for (n, value) in received.into_iter().rev().enumerate() {
         let (main, date) = value.1.rsplit_once(';').unwrap_or((value.1.as_str(), ""));
         let main = main.trim();
         let (from, by) = match main.strip_prefix("from ") {
@@ -126,6 +134,12 @@ fn route(lines: &[(String, String)]) -> Vec<Value> {
             let known = nodes.last().is_some_and(|last: &Value| last["name"].as_str().is_some_and(|have| have.eq_ignore_ascii_case(&shown(&name))));
             if n == 0 || !known {
                 nodes.push(json!({"name": shown(&name), "ip": ip.map(|ip| shown(&ip))}));
+            } else if let (Some(ip), Some(last)) = (ip, nodes.last_mut()) {
+                // (The same server, named again by the line after: its address, if the line before
+                // didn't give one, and nothing else of it changes.)
+                if last["ip"].is_null() {
+                    last["ip"] = json!(shown(&ip));
+                }
             }
         }
         if let Some(by) = by {

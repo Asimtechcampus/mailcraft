@@ -142,6 +142,7 @@ fn details_are_the_header_lines_and_what_they_say_of_the_way_it_came() {
             line("Received", "from sender.example.com (192.0.2.9) by relay.example.net"),
             line("Return-Path", "avery@example.org"),
             line("X-Originating-IP", "[192.0.2.9]"),
+            line("X-MS-Exchange-Organization-AuthSource", "mx.example.org"),
             line("Received-SPF", "Neutral (mx.example.org: 203.0.113.7 is neither permitted nor denied)"),
             line("X-MS-Exchange-Organization-SCL", "0"),
             line("X-Odd", "a\u{202e}b"),
@@ -167,7 +168,7 @@ fn details_are_the_header_lines_and_what_they_say_of_the_way_it_came() {
         r["route"],
         json!([
             {"name": "sender.example.com", "ip": "192.0.2.9"},
-            {"name": "relay.example.net", "ip": null, "date": null},
+            {"name": "relay.example.net", "ip": "203.0.113.7", "date": null},
             {"name": "mx.example.org", "ip": null, "date": "Sat, 28 Nov 2026 19:01:18 +0100"},
         ])
     );
@@ -227,6 +228,46 @@ fn details_keep_the_server_a_line_came_from_when_the_line_before_names_another()
     );
     // The sender's address: the one the server saw connect, not the one the sender's software wrote.
     assert!(r["summary"].as_array().unwrap().iter().any(|e| e["key"] == "origin" && e["value"] == "192.0.2.2"), "{}", r["summary"]);
+}
+
+#[test]
+fn a_received_spf_line_the_sender_could_have_written_is_not_shown_as_the_servers_check() {
+    let line = |name: &str, value: &str| (name.to_string(), value.to_string());
+    let spf = |lines: &[(String, String)], auth: Option<mailcraft_model::auth_results::Summary>| {
+        mail_source::trace(lines, auth).into_iter().find(|(key, _)| *key == "spf").map(|(_, value)| value)
+    };
+    let forged = line("Received-SPF", "Pass (mx.example.org: domain of a@example.com designates 203.0.113.7 as permitted sender)");
+    // A line with no mark of the server that checked it: not a check of the server's.
+    assert_eq!(spf(std::slice::from_ref(&forged), None), None);
+    // One that names another server than the one that signed the sender in: nor is it.
+    let other = [line("X-MS-Exchange-Organization-AuthSource", "other.example.net"), forged.clone()];
+    assert_eq!(spf(&other, None), None);
+    // One that speaks as that server is.
+    let own = [line("X-MS-Exchange-Organization-AuthSource", "mx.example.org"), forged.clone()];
+    assert!(spf(&own, None).is_some_and(|value| value.starts_with("Pass")));
+    // The server's own verdict wins over any such line, however it reads.
+    let server_says = mailcraft_model::auth_results::Summary { spf: Some("fail".into()), ..Default::default() };
+    assert_eq!(spf(&own, Some(server_says.clone())).as_deref(), Some("fail"));
+    assert_eq!(spf(std::slice::from_ref(&forged), Some(server_says)).as_deref(), Some("fail"));
+}
+
+#[test]
+fn a_long_route_keeps_the_newest_servers_and_a_known_one_keeps_what_was_said_of_it() {
+    let line = |name: &str, value: &str| (name.to_string(), value.to_string());
+    // 20 lines, the newest first: hop 20 was received by `s20`, from `s19`, and so on down.
+    let lines: Vec<(String, String)> =
+        (1..=20).rev().map(|n| line("Received", &format!("from s{} (192.0.2.{n}) by s{} with SMTP; 2026-11-28", n - 1, n))).collect();
+    let route = mail_source::route(&lines);
+    assert_eq!(route.len(), mail_source::MAX_HOPS + 1);
+    // The end the account's own server is at is there; the oldest lines are what went.
+    assert_eq!(route.last().unwrap()["name"], "s20");
+    assert_eq!(route.first().unwrap()["name"], "s4");
+    // A server named by two lines gets the address either gives (the first line left it out).
+    let lines = [
+        line("Received", "from relay.example.net (203.0.113.7) by mx.example.org"),
+        line("Received", "from sender.example.com (192.0.2.9) by relay.example.net"),
+    ];
+    assert_eq!(mail_source::route(&lines)[1], json!({"name": "relay.example.net", "ip": "203.0.113.7", "date": null}));
 }
 
 #[test]

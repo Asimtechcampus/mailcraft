@@ -1519,7 +1519,7 @@ fn clicks(app: &mut MailApp, ui: &Ui, resp: &egui::Response, row: &Row, m: &Mess
         }
         mi(ui, app, "Save Message As…", "file.exportMessage", json!({}));
         mi(ui, app, "View Source", "mail.viewSource", json!({}));
-        mi(ui, app, "Details", "mail.viewSource", json!({"details": true}));
+        mi(ui, app, "Details", "mail.viewSource", json!({"id": id, "details": true}));
     });
 }
 
