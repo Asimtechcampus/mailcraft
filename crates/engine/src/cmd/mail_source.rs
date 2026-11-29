@@ -189,11 +189,16 @@ fn after_word<'a>(text: &'a str, word: &str) -> Option<&'a str> {
     (head.eq_ignore_ascii_case(word) && rest.starts_with(char::is_whitespace)).then(|| rest.trim_start())
 }
 
-/// `text` cut at the first ` word ` in it, in any case: what is before it and what is after.
+/// `text` cut at the first `word` in it that has white space on both sides (a space or a tab: both
+/// fold a header line, RFC 5322 §2.2.3), in any case: what is before it and what is after.
 fn split_at_word<'a>(text: &'a str, word: &str) -> Option<(&'a str, &'a str)> {
     // (ASCII lower case keeps every byte where it was, so a place in one is a place in the other.)
-    let at = text.to_ascii_lowercase().find(&format!(" {word} "))?;
-    Some((text.get(..at)?, text.get(at + word.len() + 2..)?.trim_start()))
+    let lower = text.to_ascii_lowercase();
+    lower.match_indices(&word.to_ascii_lowercase()).find_map(|(at, _)| {
+        let (before, after) = (text.get(..at)?, text.get(at + word.len()..)?);
+        let spaced = before.chars().next_back().is_some_and(char::is_whitespace) && after.starts_with(char::is_whitespace);
+        spaced.then(|| (before.trim_end(), after.trim_start()))
+    })
 }
 
 /// The message's header lines, as it was read: those MailCraft models, then the rest it kept.

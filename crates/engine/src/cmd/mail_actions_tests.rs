@@ -344,6 +344,28 @@ fn a_route_reads_from_by_and_with_in_any_case_and_tells_long_names_apart() {
 }
 
 #[test]
+fn a_route_reads_received_lines_whose_words_are_separated_by_tabs() {
+    let line = |value: &str| ("Received".to_string(), value.to_string());
+    let names = |route: &[serde_json::Value]| route.iter().map(|node| node["name"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+    // A tab folds a header line as a space does, and the parser keeps it: the `by` after one is
+    // the server that took the message in, not left out.
+    let lines = [
+        line("from relay.example\tby mx.example.org\twith SMTP;\tSat, 28 Nov 2026 19:01:18 +0100"),
+        line("from sender.example.com (192.0.2.9)\tby relay.example"),
+    ];
+    let route = mail_source::route(&lines);
+    assert_eq!(names(&route), ["sender.example.com", "relay.example", "mx.example.org"], "{route:?}");
+    assert_eq!(route.last().unwrap()["date"], "Sat, 28 Nov 2026 19:01:18 +0100");
+    // Tabs and spaces together.
+    let lines = [line("from  relay.example \t by\t mx.example.org  with SMTP")];
+    assert_eq!(names(&mail_source::route(&lines)), ["relay.example", "mx.example.org"]);
+    // A `by` or a `with` inside another word is none: here, in a name.
+    let lines = [line("from relay.example (standby.example)\tby mx.example.org\twith ESMTP")];
+    let route = mail_source::route(&lines);
+    assert_eq!(names(&route), ["relay.example", "mx.example.org"], "{route:?}");
+}
+
+#[test]
 fn save_all_names_are_made_safe_and_numbered() {
     let mut s = session();
     let files = vec![
