@@ -11,7 +11,7 @@
 //! around it. The whole is at most [`MAX_SOURCE`] bytes.
 
 use mailcraft_model::auth_results::Summary;
-use mailcraft_model::{Message, format_list};
+use mailcraft_model::{Account, AccountKind, Message, format_list};
 use serde_json::{Value, json};
 
 use crate::cmd::fail;
@@ -36,10 +36,13 @@ pub(super) fn view_source(s: &mut Session, v: &Value) -> CmdResult {
     // Details: the header lines alone, with what they say of where the message came from.
     if details {
         let lines = m.all_headers();
-        let auth = mailcraft_model::auth_results::summary(s.mailbox.account(m.account), &m);
+        let account = s.mailbox.account(m.account);
+        let auth = mailcraft_model::auth_results::summary(account, &m);
         let (source, truncated) = visible(&raw, MAX_SOURCE);
-        let summary: Vec<Value> =
-            trace(&lines, auth).into_iter().map(|(key, value)| json!({"key": key, "value": visible(&value, MAX_VALUE).0})).collect();
+        let summary: Vec<Value> = trace(&lines, auth, exchange_stamped(account, &m))
+            .into_iter()
+            .map(|(key, value)| json!({"key": key, "value": visible(&value, MAX_VALUE).0}))
+            .collect();
         let route = route(&lines);
         return Ok(
             json!({"id": id, "subject": m.subject, "source": source, "truncated": truncated, "details": true, "summary": summary, "route": route}),
@@ -57,36 +60,48 @@ pub(super) fn view_source(s: &mut Session, v: &Value) -> CmdResult {
 /// The longest value one line of the details shows.
 const MAX_VALUE: usize = 200;
 
+/// Whether the stamps Exchange writes (`X-MS-Exchange-Organization-*`) in `m` are Exchange's: `m`
+/// is of an Exchange server or a Microsoft account, is on the server (a message brought in from a
+/// file, or made here, is not), and was read by a MailCraft that leaves the stamps behind when
+/// mail goes to another account ([`Message::fresh_stamps`]). Any other message may carry the
+/// sender's own, and a sender could make it look internal or clean with them.
+fn exchange_stamped(account: Option<&Account>, m: &Message) -> bool {
+    account.is_some_and(|a| matches!(a.kind, AccountKind::Exchange | AccountKind::Microsoft)) && m.fresh_stamps && (m.uid != 0 || m.server.is_some())
+}
+
 /// What the header lines say of where the message came from, as (key, value) in the order they are
 /// shown, each only when the message says it: the sender's own lines (`Return-Path`,
 /// `X-Originating-IP`) as written, the servers it passed (the `Received` lines: how many, and who
 /// the oldest says it came from), and the checks its server wrote down. Nothing is worked out
 /// that the lines don't say, and anything below the server's own `Received` can be written by the
-/// sender: the window says so.
-pub fn trace(lines: &[(String, String)], auth: Option<Summary>) -> Vec<(&'static str, String)> {
+/// sender: the window says so. `stamps` says whether the lines Exchange stamps are Exchange's
+/// ([`exchange_stamped`]): the signed-in kind, the spam level and the `Received-SPF` line that
+/// speaks for the server are shown only then.
+pub fn trace(lines: &[(String, String)], auth: Option<Summary>, stamps: bool) -> Vec<(&'static str, String)> {
     let named =
         |name: &str| lines.iter().find(|(have, _)| have.eq_ignore_ascii_case(name)).map(|(_, v)| v.trim().to_string()).filter(|v| !v.is_empty());
+    let stamped = |name: &str| if stamps { named(name) } else { None };
     let auth = auth.unwrap_or_default();
     let mut out = Vec::new();
     let mut put = |key: &'static str, value: Option<String>| out.extend(value.map(|v| (key, v)));
     put("returnPath", named("Return-Path"));
     // The address the sender's server connected from, as Exchange's spam report keeps it, before
     // the one the sender's own software wrote (often an address inside its network).
-    let reported = named("X-MS-Exchange-Organization-Antispam-Report")
+    let reported = stamped("X-MS-Exchange-Organization-Antispam-Report")
         .and_then(|report| report.split(';').find_map(|part| part.trim().strip_prefix("OrigIP:").map(|ip| ip.trim().to_string())))
         .filter(|ip| ip.parse::<std::net::IpAddr>().is_ok());
     put("origin", reported.or_else(|| named("X-Originating-IP").map(|v| v.trim_matches(['[', ']']).to_string())));
-    put("authAs", named("X-MS-Exchange-Organization-AuthAs"));
+    put("authAs", stamped("X-MS-Exchange-Organization-AuthAs"));
     // The verdict the account's own server wrote (`Authentication-Results`) is the one shown. A
     // `Received-SPF` line stands in only when it speaks as the server that signed the sender in
     // (Exchange names it in `X-MS-Exchange-Organization-AuthSource`, and in the line's parentheses):
     // any other is the sender's to write, and shown as a check it would be a forged pass.
-    let stamped = named("X-MS-Exchange-Organization-AuthSource")
+    let spf_line = stamped("X-MS-Exchange-Organization-AuthSource")
         .and_then(|source| named("Received-SPF").filter(|line| line.to_ascii_lowercase().contains(&format!("({}:", source.to_ascii_lowercase()))));
-    put("spf", auth.spf.or(stamped));
+    put("spf", auth.spf.or(spf_line));
     put("dkim", auth.dkim.map(|d| auth.dkim_domain.map_or_else(|| d.clone(), |domain| format!("{d} ({domain})"))));
     put("dmarc", auth.dmarc);
-    put("scl", named("X-MS-Exchange-Organization-SCL"));
+    put("scl", stamped("X-MS-Exchange-Organization-SCL"));
     out
 }
 
@@ -115,25 +130,29 @@ fn host_and_ip(part: &str) -> (String, Option<String>) {
 /// account's own server is at.
 pub fn route(lines: &[(String, String)]) -> Vec<Value> {
     let shown = |text: &str| visible(text, MAX_HOP_TEXT).0;
-    let mut nodes = Vec::new();
+    let mut nodes: Vec<Value> = Vec::new();
+    // The whole name of the server the last node is, which the node shows cut: two long names that
+    // begin alike are two servers.
+    let mut last_name = String::new();
     // The lines run newest first: the newest are kept, and the route is read from the oldest of them.
     let received: Vec<&(String, String)> = lines.iter().filter(|(have, _)| have.eq_ignore_ascii_case("Received")).take(MAX_HOPS).collect();
     for (n, value) in received.into_iter().rev().enumerate() {
         let (main, date) = value.1.rsplit_once(';').unwrap_or((value.1.as_str(), ""));
         let main = main.trim();
-        let (from, by) = match main.strip_prefix("from ") {
-            Some(rest) => match rest.split_once(" by ") {
+        // (`from`, `by` and `with` in any case: RFC 5321 doesn't fix it.)
+        let (from, by) = match after_word(main, "from") {
+            Some(rest) => match split_at_word(rest, "by") {
                 Some((from, by)) => (Some(from), Some(by)),
                 None => (Some(rest), None),
             },
-            None => (None, main.strip_prefix("by ")),
+            None => (None, after_word(main, "by")),
         };
         // A line's sender is a server of its own when the line before it was written by another.
         if let Some(from) = from {
             let (name, ip) = host_and_ip(from);
-            let known = nodes.last().is_some_and(|last: &Value| last["name"].as_str().is_some_and(|have| have.eq_ignore_ascii_case(&shown(&name))));
-            if n == 0 || !known {
+            if n == 0 || !name.eq_ignore_ascii_case(&last_name) {
                 nodes.push(json!({"name": shown(&name), "ip": ip.map(|ip| shown(&ip))}));
+                last_name = name;
             } else if let (Some(ip), Some(last)) = (ip, nodes.last_mut()) {
                 // (The same server, named again by the line after: its address, if the line before
                 // didn't give one, and nothing else of it changes.)
@@ -143,12 +162,12 @@ pub fn route(lines: &[(String, String)]) -> Vec<Value> {
             }
         }
         if let Some(by) = by {
-            let (name, ip) = host_and_ip(by.split(" with ").next().unwrap_or(by));
+            let (name, ip) = host_and_ip(split_at_word(by, "with").map_or(by, |(head, _)| head));
             let date = Some(date.trim()).filter(|d| !d.is_empty()).map(shown);
             let node = json!({"name": shown(&name), "ip": ip.map(|ip| shown(&ip)), "date": date});
             // The server a line was received by is the one the line before it came from, the same hop.
             match nodes.last_mut() {
-                Some(last) if last["name"] == node["name"] && last.get("date").is_none() => {
+                Some(last) if name.eq_ignore_ascii_case(&last_name) && last.get("date").is_none() => {
                     let mut node = node;
                     if node["ip"].is_null() {
                         node["ip"] = last["ip"].clone();
@@ -157,9 +176,24 @@ pub fn route(lines: &[(String, String)]) -> Vec<Value> {
                 }
                 _ => nodes.push(node),
             }
+            last_name = name;
         }
     }
     nodes
+}
+
+/// What follows `word` at the start of `text`, when it is a word of its own, in any case.
+fn after_word<'a>(text: &'a str, word: &str) -> Option<&'a str> {
+    let head = text.get(..word.len())?;
+    let rest = text.get(word.len()..)?;
+    (head.eq_ignore_ascii_case(word) && rest.starts_with(char::is_whitespace)).then(|| rest.trim_start())
+}
+
+/// `text` cut at the first ` word ` in it, in any case: what is before it and what is after.
+fn split_at_word<'a>(text: &'a str, word: &str) -> Option<(&'a str, &'a str)> {
+    // (ASCII lower case keeps every byte where it was, so a place in one is a place in the other.)
+    let at = text.to_ascii_lowercase().find(&format!(" {word} "))?;
+    Some((text.get(..at)?, text.get(at + word.len() + 2..)?.trim_start()))
 }
 
 /// The message's header lines, as it was read: those MailCraft models, then the rest it kept.

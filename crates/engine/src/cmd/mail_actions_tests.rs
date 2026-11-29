@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Reply and Delete, View Source and Save All Attachments.
 
-use mailcraft_model::{Address, Attachment, Body, FolderKind, Id, Message};
+use mailcraft_model::sync::ServerMessage;
+use mailcraft_model::{AccountKind, Address, Attachment, Body, FolderKind, Id, Message};
 use mailcraft_time::{Date, DateTime};
 use serde_json::json;
 
@@ -128,7 +129,11 @@ fn details_are_the_header_lines_and_what_they_say_of_the_way_it_came() {
     let account = s.mailbox.accounts[0].id;
     let folder = s.mailbox.folder_of_kind(account, FolderKind::Inbox).unwrap();
     let line = |name: &str, value: &str| (name.to_string(), value.to_string());
+    // (An Exchange server account's, on the server, its stamps read by this version: Exchange's.)
+    s.mailbox.accounts[0].kind = AccountKind::Exchange;
     let traced = Message {
+        fresh_stamps: true,
+        server: Some(ServerMessage::default()),
         account,
         folder,
         message_id: "trace.1@example.org".into(),
@@ -193,7 +198,10 @@ fn details_keep_the_server_a_line_came_from_when_the_line_before_names_another()
     let account = s.mailbox.accounts[0].id;
     let folder = s.mailbox.folder_of_kind(account, FolderKind::Inbox).unwrap();
     let line = |name: &str, value: &str| (name.to_string(), value.to_string());
+    s.mailbox.accounts[0].kind = AccountKind::Exchange;
     let traced = Message {
+        fresh_stamps: true,
+        server: Some(ServerMessage::default()),
         account,
         folder,
         message_id: "trace.2@example.org".into(),
@@ -233,8 +241,9 @@ fn details_keep_the_server_a_line_came_from_when_the_line_before_names_another()
 #[test]
 fn a_received_spf_line_the_sender_could_have_written_is_not_shown_as_the_servers_check() {
     let line = |name: &str, value: &str| (name.to_string(), value.to_string());
+    // (With the stamps taken to be Exchange's: what is asked here is which line stands for the server's.)
     let spf = |lines: &[(String, String)], auth: Option<mailcraft_model::auth_results::Summary>| {
-        mail_source::trace(lines, auth).into_iter().find(|(key, _)| *key == "spf").map(|(_, value)| value)
+        mail_source::trace(lines, auth, true).into_iter().find(|(key, _)| *key == "spf").map(|(_, value)| value)
     };
     let forged = line("Received-SPF", "Pass (mx.example.org: domain of a@example.com designates 203.0.113.7 as permitted sender)");
     // A line with no mark of the server that checked it: not a check of the server's.
@@ -249,6 +258,49 @@ fn a_received_spf_line_the_sender_could_have_written_is_not_shown_as_the_servers
     let server_says = mailcraft_model::auth_results::Summary { spf: Some("fail".into()), ..Default::default() };
     assert_eq!(spf(&own, Some(server_says.clone())).as_deref(), Some("fail"));
     assert_eq!(spf(std::slice::from_ref(&forged), Some(server_says)).as_deref(), Some("fail"));
+    // And the marks themselves are the server's only when the stamps are Exchange's.
+    assert_eq!(mail_source::trace(&own, None, false).into_iter().find(|(key, _)| *key == "spf"), None);
+}
+
+/// A message whose headers carry Exchange's stamps, of an account of this kind, as it was kept: the
+/// keys of the summary its details give.
+fn stamp_keys(kind: AccountKind, fresh: bool, on_server: bool) -> Vec<String> {
+    let mut s = session();
+    let account = s.mailbox.accounts[0].id;
+    s.mailbox.accounts[0].kind = kind;
+    let folder = s.mailbox.folder_of_kind(account, FolderKind::Inbox).unwrap();
+    let line = |name: &str, value: &str| (name.to_string(), value.to_string());
+    let m = Message {
+        fresh_stamps: fresh,
+        server: on_server.then(ServerMessage::default),
+        account,
+        folder,
+        from: Address::new("Avery Quinn", "avery@example.org"),
+        subject: "Plans".into(),
+        date: 1_791_000_000,
+        headers: vec![
+            line("X-MS-Exchange-Organization-AuthAs", "Internal"),
+            line("X-MS-Exchange-Organization-SCL", "-1"),
+            line("X-MS-Exchange-Organization-Antispam-Report", "OrigIP:192.0.2.2"),
+        ],
+        ..Default::default()
+    };
+    let id = s.mailbox.add_message(m).unwrap();
+    let r = s.run("mail.viewSource", &json!({"id": id, "details": true})).unwrap();
+    r["summary"].as_array().unwrap().iter().map(|e| e["key"].as_str().unwrap().to_string()).collect()
+}
+
+#[test]
+fn the_stamps_of_exchange_are_shown_only_for_mail_it_kept_on_its_server() {
+    let all = ["origin", "authAs", "scl"];
+    // An Exchange server account's, or a Microsoft one's, on the server, its stamps read by this version.
+    assert_eq!(stamp_keys(AccountKind::Exchange, true, true), all);
+    assert_eq!(stamp_keys(AccountKind::Microsoft, true, true), all);
+    // Any other is a line the sender may have written: an account that isn't Exchange's, mail not on
+    // the server (brought in from a file, made here), stamps that were saved by a version before.
+    assert!(stamp_keys(AccountKind::Imap, true, true).is_empty());
+    assert!(stamp_keys(AccountKind::Exchange, true, false).is_empty());
+    assert!(stamp_keys(AccountKind::Exchange, false, true).is_empty());
 }
 
 #[test]
@@ -268,6 +320,27 @@ fn a_long_route_keeps_the_newest_servers_and_a_known_one_keeps_what_was_said_of_
         line("Received", "from sender.example.com (192.0.2.9) by relay.example.net"),
     ];
     assert_eq!(mail_source::route(&lines)[1], json!({"name": "relay.example.net", "ip": "203.0.113.7", "date": null}));
+}
+
+#[test]
+fn a_route_reads_from_by_and_with_in_any_case_and_tells_long_names_apart() {
+    let line = |value: &str| ("Received".to_string(), value.to_string());
+    // The newest line in capitals still ends the route at the server that took it in.
+    let lines = [
+        line("FROM relay.example.net BY mx.example.org WITH SMTP; Sat, 28 Nov 2026 19:01:18 +0100"),
+        line("from sender.example.com (192.0.2.9) by relay.example.net"),
+    ];
+    let route = mail_source::route(&lines);
+    assert_eq!(route.len(), 3, "{route:?}");
+    assert_eq!(route.last().unwrap()["name"], "mx.example.org");
+    // Two names that begin alike for as long as the route shows are two servers, and the address of
+    // one is not given to the other.
+    let (left, right) = (format!("{}.left.example", "x".repeat(80)), format!("{}.right.example", "x".repeat(80)));
+    let lines = [line(&format!("from {right} (192.0.2.2) by mx.example.org")), line(&format!("from sender.example.com (192.0.2.1) by {left}"))];
+    let route = mail_source::route(&lines);
+    assert_eq!(route.len(), 4, "{route:?}");
+    assert!(route[1]["ip"].is_null(), "{route:?}");
+    assert_eq!(route[2]["ip"], "192.0.2.2");
 }
 
 #[test]
