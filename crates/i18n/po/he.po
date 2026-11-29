@@ -1504,6 +1504,12 @@ msgstr "כל החשבונות"
 msgid "All day"
 msgstr "כל היום"
 
+#. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "All header lines"
+msgstr "כל שורות הכותרת"
+
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/SettingsModel.kt
 #, fuzzy
@@ -4587,6 +4593,18 @@ msgid "Cut takes no parameters: it cuts what is selected"
 msgstr "גזירה אינה מקבלת פרמטרים: היא גוזרת את מה שנבחר"
 
 #. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "DKIM"
+msgstr "DKIM"
+
+#. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "DMARC"
+msgstr "DMARC"
+
+#. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
 #, fuzzy
 msgid "DOMAIN\\user or you@example.org; empty for your address"
@@ -5011,10 +5029,16 @@ msgid "Detail"
 msgstr "פירוט"
 
 #. interface
-#: crates/ui-egui/src/reading/signature.rs crates/ui-egui/src/tasks_view.rs
+#: crates/ui-egui/src/mail_view.rs crates/ui-egui/src/reading/signature.rs crates/ui-egui/src/tasks_view.rs
 #, fuzzy
 msgid "Details"
 msgstr "פרטים"
+
+#. interface
+#: crates/ui-egui/src/dialogs.rs
+#, fuzzy
+msgid "Details of {subject}"
+msgstr "פרטי {subject}"
 
 #. interface
 #: crates/ui-egui/src/lib.rs
@@ -12317,6 +12341,12 @@ msgid "Only the meeting's organizer can change its time."
 msgstr "רק מארגן הפגישה יכול לשנות את מועדה."
 
 #. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "Only the topmost lines come from your own server: the sender can write the others."
+msgstr "רק השורות העליונות מגיעות מהשרת שלכם: את האחרות יכול לכתוב השולח."
+
+#. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
 #, fuzzy
 msgid "Only this certificate is trusted, and only for this account. If the server shows another one later, you are asked again."
@@ -14528,6 +14558,12 @@ msgstr "החזר כעת"
 msgid "Return Snoozed Mail"
 msgstr "החזר דואר שנדחה"
 
+#. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "Return path"
+msgstr "נתיב חזרה"
+
 #. ribbon
 #: crates/ui-egui/src/ribbon.rs
 #, fuzzy
@@ -14743,6 +14779,12 @@ msgstr "הפעלת כלל זה על דואר עם הגעתו"
 #, fuzzy
 msgid "SHA-256 fingerprint"
 msgstr "טביעת אצבע SHA-256"
+
+#. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "SPF"
+msgstr "SPF"
 
 #. interface
 #: crates/ui-egui/src/reading/react.rs
@@ -15726,6 +15768,12 @@ msgstr "השולח והנושא מוצגים"
 msgid "Sender images"
 msgstr "תמונות השולחים"
 
+#. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "Sender's IP address"
+msgstr "כתובת ה-IP של השולח"
+
 #. name
 #: crates/ui-egui/src/forms.rs
 #, fuzzy
@@ -15877,6 +15925,12 @@ msgstr "תעודת האבטחה של השרת"
 #, fuzzy
 msgid "Server address (Exchange Web Services)"
 msgstr "כתובת השרת (Exchange Web Services)"
+
+#. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "Server checks"
+msgstr "בדיקות השרת"
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -16653,6 +16707,12 @@ msgid "Signed by:"
 msgstr "נחתם על ידי:"
 
 #. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "Signed in as"
+msgstr "מחובר בשם"
+
+#. interface
 #: crates/ui-egui/src/lib.rs
 #, fuzzy
 msgid "Signed in, but Microsoft still won't let MailCraft read the mail of {account}. Try Send/Receive again later."
@@ -16921,6 +16981,12 @@ msgstr "השטח שדואר ישן יותר תופס"
 #, fuzzy
 msgid "Space for mail, at most"
 msgstr "נפח אחסון מרבי לדואר"
+
+#. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "Spam level (SCL)"
+msgstr "רמת דואר זבל (SCL)"
 
 #. interface, ribbon
 #: crates/ui-egui/src/backstage.rs crates/ui-egui/src/dialogs.rs crates/ui-egui/src/ribbon.rs
@@ -18751,6 +18817,12 @@ msgstr "ההודעה גדולה מדי להורדה לטלפון."
 #, fuzzy
 msgid "The message isn't there any more"
 msgstr "ההודעה אינה קיימת עוד"
+
+#. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "The message says nothing of where it came from."
+msgstr "ההודעה לא אומרת מאיפה היא הגיעה."
 
 #. interface
 #: crates/ui-egui/src/send_later.rs
@@ -22007,6 +22079,12 @@ msgid "Where"
 msgstr "היכן"
 
 #. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "Where it came from"
+msgstr "מאיפה היא הגיעה"
+
+#. interface
 #: crates/ui-egui/src/security.rs
 #, fuzzy
 msgid "Where the card says the key is: MailCraft doesn't fetch it."
@@ -23327,6 +23405,11 @@ msgstr "יום"
 msgid "delete it"
 msgstr "מחיקה"
 
+#. what a command says
+#: crates/engine/src/cmd/mail_source.rs
+msgid "details is true or false"
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/forms.rs
 #, fuzzy
@@ -24240,6 +24323,12 @@ msgstr "לא ידוע עד פעולת שלח/קבל הראשונה"
 #, fuzzy
 msgid "not sent: {why}. Send with \"confirmed\": true to send it anyway, or with \"moveToBcc\": true to move the people outside the organisation to Bcc first"
 msgstr "לא נשלח: {why}. יש לשלוח עם \"confirmed\": true כדי לשלוח בכל זאת, או עם \"moveToBcc\": true כדי להעביר תחילה לעותק מוסתר את האנשים שמחוץ לארגון"
+
+#. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "not stated"
+msgstr "לא צוין"
 
 #. what a command says
 #: crates/engine/src/cmd/format.rs
@@ -26360,6 +26449,12 @@ msgid "you@example.org"
 msgstr "you@example.org"
 
 #. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "your server"
+msgstr "השרת שלכם"
+
+#. interface
 #: crates/ui-egui/src/graph_switch.rs
 #, fuzzy
 msgid "{account} couldn't switch to Microsoft Graph: {why}"
@@ -27838,6 +27933,12 @@ msgstr[0] "{n} הערה"
 msgstr[1] "{n} הערות"
 
 #. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "{n} of 9"
+msgstr "{n} מתוך 9"
+
+#. interface
 #: crates/ui-egui/src/dialogs.rs
 #, fuzzy
 msgid "{n} of them is a meeting with people invited: moving it makes the account's server send them the invitation by mail."
@@ -28442,6 +28543,14 @@ msgstr "−בינארי"
 #, fuzzy
 msgid "−Lines"
 msgstr "−שורות"
+
+#, fuzzy
+#~ msgid "First server"
+#~ msgstr "השרת הראשון"
+
+#, fuzzy
+#~ msgid "Servers it passed"
+#~ msgstr "שרתים שההודעה עברה בהם"
 
 #, fuzzy
 #~ msgid "Calendars and contacts on a server are not read or written yet in this version."

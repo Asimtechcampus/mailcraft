@@ -1506,6 +1506,12 @@ msgstr "Minden fiók"
 msgid "All day"
 msgstr "Egész nap"
 
+#. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "All header lines"
+msgstr "Az összes fejlécsor"
+
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/SettingsModel.kt
 #, fuzzy
@@ -4583,6 +4589,18 @@ msgid "Cut takes no parameters: it cuts what is selected"
 msgstr "A Kivágás nem fogad paramétert: azt vágja ki, ami ki van jelölve"
 
 #. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "DKIM"
+msgstr "DKIM"
+
+#. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "DMARC"
+msgstr "DMARC"
+
+#. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
 #, fuzzy
 msgid "DOMAIN\\user or you@example.org; empty for your address"
@@ -5003,10 +5021,16 @@ msgid "Detail"
 msgstr "Részletek"
 
 #. interface
-#: crates/ui-egui/src/reading/signature.rs crates/ui-egui/src/tasks_view.rs
+#: crates/ui-egui/src/mail_view.rs crates/ui-egui/src/reading/signature.rs crates/ui-egui/src/tasks_view.rs
 #, fuzzy
 msgid "Details"
 msgstr "Részletek"
+
+#. interface
+#: crates/ui-egui/src/dialogs.rs
+#, fuzzy
+msgid "Details of {subject}"
+msgstr "{subject} részletei"
 
 #. interface
 #: crates/ui-egui/src/lib.rs
@@ -12295,6 +12319,12 @@ msgid "Only the meeting's organizer can change its time."
 msgstr "Csak a találkozó szervezője tudja megváltoztatni az idejét."
 
 #. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "Only the topmost lines come from your own server: the sender can write the others."
+msgstr "Csak a legfelső sorok származnak a saját szerveréről, a többit a feladó írhatta."
+
+#. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
 #, fuzzy
 msgid "Only this certificate is trusted, and only for this account. If the server shows another one later, you are asked again."
@@ -14500,6 +14530,12 @@ msgstr "Vissza!"
 msgid "Return Snoozed Mail"
 msgstr "Visszaküldöm a Snoozed Mailt"
 
+#. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "Return path"
+msgstr "Visszaút"
+
 #. ribbon
 #: crates/ui-egui/src/ribbon.rs
 #, fuzzy
@@ -14715,6 +14751,12 @@ msgstr "A szabály futtatása az üzenetek beérkezésekor"
 #, fuzzy
 msgid "SHA-256 fingerprint"
 msgstr "SHA-256 ujjlenyomat"
+
+#. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "SPF"
+msgstr "SPF"
 
 #. interface
 #: crates/ui-egui/src/reading/react.rs
@@ -15696,6 +15738,12 @@ msgstr "A feladó és a tárgy látszik"
 msgid "Sender images"
 msgstr "Képek küldése"
 
+#. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "Sender's IP address"
+msgstr "A feladó IP-címe"
+
 #. name
 #: crates/ui-egui/src/forms.rs
 #, fuzzy
@@ -15847,6 +15895,12 @@ msgstr "Kiszolgáló tanúsítványa"
 #, fuzzy
 msgid "Server address (Exchange Web Services)"
 msgstr "A kiszolgáló címe (Kicserélt webszolgáltatások)"
+
+#. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "Server checks"
+msgstr "Szerverellenőrzések"
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -16621,6 +16675,12 @@ msgid "Signed by:"
 msgstr "Aláírva:"
 
 #. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "Signed in as"
+msgstr "Bejelentkezve mint"
+
+#. interface
 #: crates/ui-egui/src/lib.rs
 #, fuzzy
 msgid "Signed in, but Microsoft still won't let MailCraft read the mail of {account}. Try Send/Receive again later."
@@ -16889,6 +16949,12 @@ msgstr "Az űridős levél"
 #, fuzzy
 msgid "Space for mail, at most"
 msgstr "A levelek legfeljebb ennyi helyet foglalhatnak"
+
+#. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "Spam level (SCL)"
+msgstr "Spamszint (SCL)"
 
 #. interface, ribbon
 #: crates/ui-egui/src/backstage.rs crates/ui-egui/src/dialogs.rs crates/ui-egui/src/ribbon.rs
@@ -18719,6 +18785,12 @@ msgstr "Az üzenet túl nagy ahhoz, hogy a telefonon letölthető legyen."
 #, fuzzy
 msgid "The message isn't there any more"
 msgstr "Az üzenet már nincs ott."
+
+#. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "The message says nothing of where it came from."
+msgstr "Az üzenet nem mondja meg, honnan jött."
 
 #. interface
 #: crates/ui-egui/src/send_later.rs
@@ -21971,6 +22043,12 @@ msgid "Where"
 msgstr "Ahol"
 
 #. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "Where it came from"
+msgstr "Honnan jött"
+
+#. interface
 #: crates/ui-egui/src/security.rs
 #, fuzzy
 msgid "Where the card says the key is: MailCraft doesn't fetch it."
@@ -23287,6 +23365,11 @@ msgstr "nap"
 msgid "delete it"
 msgstr "törlés"
 
+#. what a command says
+#: crates/engine/src/cmd/mail_source.rs
+msgid "details is true or false"
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/forms.rs
 #, fuzzy
@@ -24200,6 +24283,12 @@ msgstr "nem ismert az első Küldés/fogadóig"
 #, fuzzy
 msgid "not sent: {why}. Send with \"confirmed\": true to send it anyway, or with \"moveToBcc\": true to move the people outside the organisation to Bcc first"
 msgstr "nem küldte el: {why}. Küldje a \"confirmed\": true értékkel, hogy mindenképp elmenjen, vagy a \"moveToBcc\": true értékkel, hogy a szervezeten kívüli személyek előbb titkos másolatba kerüljenek"
+
+#. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "not stated"
+msgstr "nincs megadva"
 
 #. what a command says
 #: crates/engine/src/cmd/format.rs
@@ -26320,6 +26409,12 @@ msgid "you@example.org"
 msgstr "you@pream.org"
 
 #. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "your server"
+msgstr "az Ön szervere"
+
+#. interface
 #: crates/ui-egui/src/graph_switch.rs
 #, fuzzy
 msgid "{account} couldn't switch to Microsoft Graph: {why}"
@@ -27798,6 +27893,12 @@ msgstr[0] "{n} jegyzet"
 msgstr[1] "{n} jegyzet"
 
 #. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "{n} of 9"
+msgstr "{n} a 9-ből"
+
+#. interface
 #: crates/ui-egui/src/dialogs.rs
 #, fuzzy
 msgid "{n} of them is a meeting with people invited: moving it makes the account's server send them the invitation by mail."
@@ -28402,6 +28503,14 @@ msgstr "−Bin"
 #, fuzzy
 msgid "−Lines"
 msgstr "−Sorok"
+
+#, fuzzy
+#~ msgid "First server"
+#~ msgstr "Első szerver"
+
+#, fuzzy
+#~ msgid "Servers it passed"
+#~ msgstr "Érintett szerverek"
 
 #, fuzzy
 #~ msgid "Read-only"

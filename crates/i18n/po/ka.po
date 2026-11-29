@@ -1505,6 +1505,12 @@ msgstr "ყველა ანგარიში"
 msgid "All day"
 msgstr "მთელი დღე"
 
+#. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "All header lines"
+msgstr "სათაურის ყველა ხაზი"
+
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/SettingsModel.kt
 #, fuzzy
@@ -4588,6 +4594,18 @@ msgid "Cut takes no parameters: it cuts what is selected"
 msgstr "ამოჭრა პარამეტრებს არ იღებს: ის ამოჭრის მონიშნულს"
 
 #. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "DKIM"
+msgstr "DKIM"
+
+#. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "DMARC"
+msgstr "DMARC"
+
+#. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
 #, fuzzy
 msgid "DOMAIN\\user or you@example.org; empty for your address"
@@ -5012,10 +5030,16 @@ msgid "Detail"
 msgstr "დეტალურობა"
 
 #. interface
-#: crates/ui-egui/src/reading/signature.rs crates/ui-egui/src/tasks_view.rs
+#: crates/ui-egui/src/mail_view.rs crates/ui-egui/src/reading/signature.rs crates/ui-egui/src/tasks_view.rs
 #, fuzzy
 msgid "Details"
 msgstr "დეტალები"
+
+#. interface
+#: crates/ui-egui/src/dialogs.rs
+#, fuzzy
+msgid "Details of {subject}"
+msgstr "{subject}-ის დეტალები"
 
 #. interface
 #: crates/ui-egui/src/lib.rs
@@ -12318,6 +12342,12 @@ msgid "Only the meeting's organizer can change its time."
 msgstr "შეხვედრის დროის შეცვლა მხოლოდ მის ორგანიზატორს შეუძლია."
 
 #. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "Only the topmost lines come from your own server: the sender can write the others."
+msgstr "მხოლოდ ზედა ხაზები მოდის თქვენი სერვერიდან: დანარჩენის დაწერა გამგზავნს შეუძლია."
+
+#. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
 #, fuzzy
 msgid "Only this certificate is trusted, and only for this account. If the server shows another one later, you are asked again."
@@ -14529,6 +14559,12 @@ msgstr "ახლავე დაბრუნება"
 msgid "Return Snoozed Mail"
 msgstr "გადადებული ფოსტის დაბრუნება"
 
+#. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "Return path"
+msgstr "უკუმისამართი"
+
 #. ribbon
 #: crates/ui-egui/src/ribbon.rs
 #, fuzzy
@@ -14744,6 +14780,12 @@ msgstr "ამ წესის გაშვება ფოსტაზე მ�
 #, fuzzy
 msgid "SHA-256 fingerprint"
 msgstr "SHA-256 ანაბეჭდი"
+
+#. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "SPF"
+msgstr "SPF"
 
 #. interface
 #: crates/ui-egui/src/reading/react.rs
@@ -15727,6 +15769,12 @@ msgstr "ჩანს გამგზავნი და თემა"
 msgid "Sender images"
 msgstr "გამგზავნის სურათები"
 
+#. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "Sender's IP address"
+msgstr "გამგზავნის IP მისამართი"
+
 #. name
 #: crates/ui-egui/src/forms.rs
 #, fuzzy
@@ -15878,6 +15926,12 @@ msgstr "სერვერის სერტიფიკატი"
 #, fuzzy
 msgid "Server address (Exchange Web Services)"
 msgstr "სერვერის მისამართი (Exchange Web Services)"
+
+#. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "Server checks"
+msgstr "სერვერის შემოწმებები"
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -16654,6 +16708,12 @@ msgid "Signed by:"
 msgstr "ხელმომწერი:"
 
 #. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "Signed in as"
+msgstr "შესულია როგორც"
+
+#. interface
 #: crates/ui-egui/src/lib.rs
 #, fuzzy
 msgid "Signed in, but Microsoft still won't let MailCraft read the mail of {account}. Try Send/Receive again later."
@@ -16922,6 +16982,12 @@ msgstr "ძველი ფოსტის დაკავებული ად
 #, fuzzy
 msgid "Space for mail, at most"
 msgstr "ფოსტისთვის მაქსიმალური ადგილი"
+
+#. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "Spam level (SCL)"
+msgstr "სპამის დონე (SCL)"
 
 #. interface, ribbon
 #: crates/ui-egui/src/backstage.rs crates/ui-egui/src/dialogs.rs crates/ui-egui/src/ribbon.rs
@@ -18752,6 +18818,12 @@ msgstr "წერილი ზედმეტად დიდია ტელე
 #, fuzzy
 msgid "The message isn't there any more"
 msgstr "წერილი აღარ არსებობს"
+
+#. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "The message says nothing of where it came from."
+msgstr "შეტყობინება არ აჩვენებს, საიდან მოვიდა."
 
 #. interface
 #: crates/ui-egui/src/send_later.rs
@@ -22008,6 +22080,12 @@ msgid "Where"
 msgstr "სად"
 
 #. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "Where it came from"
+msgstr "საიდან მოვიდა"
+
+#. interface
 #: crates/ui-egui/src/security.rs
 #, fuzzy
 msgid "Where the card says the key is: MailCraft doesn't fetch it."
@@ -23328,6 +23406,11 @@ msgstr "დღე"
 msgid "delete it"
 msgstr "წაშლა"
 
+#. what a command says
+#: crates/engine/src/cmd/mail_source.rs
+msgid "details is true or false"
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/forms.rs
 #, fuzzy
@@ -24241,6 +24324,12 @@ msgstr "უცნობია პირველ „გაგზავნა/მ
 #, fuzzy
 msgid "not sent: {why}. Send with \"confirmed\": true to send it anyway, or with \"moveToBcc\": true to move the people outside the organisation to Bcc first"
 msgstr "არ გაიგზავნა: {why}. გაგზავნეთ პარამეტრით \"confirmed\": true, რომ მაინც გაიგზავნოს, ან \"moveToBcc\": true, რომ ორგანიზაციის გარეთ მყოფი ადამიანები ჯერ ფარულ ასლში გადავიდნენ"
+
+#. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "not stated"
+msgstr "მითითებული არ არის"
 
 #. what a command says
 #: crates/engine/src/cmd/format.rs
@@ -26361,6 +26450,12 @@ msgid "you@example.org"
 msgstr "you@example.org"
 
 #. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "your server"
+msgstr "თქვენი სერვერი"
+
+#. interface
 #: crates/ui-egui/src/graph_switch.rs
 #, fuzzy
 msgid "{account} couldn't switch to Microsoft Graph: {why}"
@@ -27839,6 +27934,12 @@ msgstr[0] "შენიშვნა: {n}"
 msgstr[1] "შენიშვნა: {n}"
 
 #. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "{n} of 9"
+msgstr "{n} 9-დან"
+
+#. interface
 #: crates/ui-egui/src/dialogs.rs
 #, fuzzy
 msgid "{n} of them is a meeting with people invited: moving it makes the account's server send them the invitation by mail."
@@ -28443,6 +28544,14 @@ msgstr "−Bin"
 #, fuzzy
 msgid "−Lines"
 msgstr "−სტრ."
+
+#, fuzzy
+#~ msgid "First server"
+#~ msgstr "პირველი სერვერი"
+
+#, fuzzy
+#~ msgid "Servers it passed"
+#~ msgstr "გავლილი სერვერები"
 
 #, fuzzy
 #~ msgid "Read-only"

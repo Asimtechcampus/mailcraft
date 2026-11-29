@@ -10,6 +10,7 @@
 //! (`<U+202E>`), so that a right-to-left override or a zero-width space can't hide or turn what is
 //! around it. The whole is at most [`MAX_SOURCE`] bytes.
 
+use mailcraft_model::auth_results::Summary;
 use mailcraft_model::{Message, format_list};
 use serde_json::{Value, json};
 
@@ -21,12 +22,29 @@ pub const MAX_SOURCE: usize = 1 << 20;
 
 /// `mail.viewSource`.
 pub(super) fn view_source(s: &mut Session, v: &Value) -> CmdResult {
-    p::only(v, &["id"])?;
+    p::only(v, &["id", "details"])?;
+    let details = match v.get("details") {
+        None | Some(Value::Null) => false,
+        Some(Value::Bool(on)) => *on,
+        Some(_) => return Err(fail("details is true or false")),
+    };
     let id = p::id_strict(v, "id")?.or(s.sel.focus()).ok_or_else(|| fail("select a message first"))?;
     let m = s.mailbox.messages.get(&id).ok_or_else(|| failed!("no message with id {id}", id))?;
     // Every header line, the block kept outside memory read in (HS).
     let m = s.with_header_block(m.clone());
     let mut raw = header_lines(&m, s.offset_at(m.date));
+    // Details: the header lines alone, with what they say of where the message came from.
+    if details {
+        let lines = m.all_headers();
+        let auth = mailcraft_model::auth_results::summary(s.mailbox.account(m.account), &m);
+        let (source, truncated) = visible(&raw, MAX_SOURCE);
+        let summary: Vec<Value> =
+            trace(&lines, auth).into_iter().map(|(key, value)| json!({"key": key, "value": visible(&value, MAX_VALUE).0})).collect();
+        let route = route(&lines);
+        return Ok(
+            json!({"id": id, "subject": m.subject, "source": source, "truncated": truncated, "details": true, "summary": summary, "route": route}),
+        );
+    }
     raw.push('\n');
     // The body as it is kept, read back from where the mailbox keeps it when it isn't in memory.
     let html = s.content(id, Part::Html)?;
@@ -34,6 +52,79 @@ pub(super) fn view_source(s: &mut Session, v: &Value) -> CmdResult {
     raw.push_str(&String::from_utf8_lossy(&body));
     let (source, truncated) = visible(&raw, MAX_SOURCE);
     Ok(json!({"id": id, "subject": m.subject, "source": source, "truncated": truncated}))
+}
+
+/// The longest value one line of the details shows.
+const MAX_VALUE: usize = 200;
+
+/// What the header lines say of where the message came from, as (key, value) in the order they are
+/// shown, each only when the message says it: the sender's own lines (`Return-Path`,
+/// `X-Originating-IP`) as written, the servers it passed (the `Received` lines: how many, and who
+/// the oldest says it came from), and the checks its server wrote down. Nothing is worked out
+/// that the lines don't say, and anything below the server's own `Received` can be written by the
+/// sender: the window says so.
+fn trace(lines: &[(String, String)], auth: Option<Summary>) -> Vec<(&'static str, String)> {
+    let named =
+        |name: &str| lines.iter().find(|(have, _)| have.eq_ignore_ascii_case(name)).map(|(_, v)| v.trim().to_string()).filter(|v| !v.is_empty());
+    let auth = auth.unwrap_or_default();
+    let mut out = Vec::new();
+    let mut put = |key: &'static str, value: Option<String>| out.extend(value.map(|v| (key, v)));
+    put("returnPath", named("Return-Path"));
+    put("origin", named("X-Originating-IP").map(|v| v.trim_matches(['[', ']']).to_string()));
+    put("authAs", named("X-MS-Exchange-Organization-AuthAs"));
+    put("spf", named("Received-SPF").or(auth.spf));
+    put("dkim", auth.dkim.map(|d| auth.dkim_domain.map_or_else(|| d.clone(), |domain| format!("{d} ({domain})"))));
+    put("dmarc", auth.dmarc);
+    put("scl", named("X-MS-Exchange-Organization-SCL"));
+    out
+}
+
+/// The most servers the route shows, and the longest name, address or date in one.
+const MAX_HOPS: usize = 16;
+const MAX_HOP_TEXT: usize = 80;
+
+/// The name and the address a `Received` part gives of a server: its first word, and the first
+/// word in brackets or parentheses that is an IP address (its zone, `%10`, left off).
+fn host_and_ip(part: &str) -> (String, Option<String>) {
+    let host = part.split_whitespace().next().unwrap_or_default().to_string();
+    let ip = part
+        .split(|c: char| c.is_whitespace() || "()[]".contains(c))
+        .skip(1)
+        .map(|word| word.split('%').next().unwrap_or(word))
+        .find(|word| word.parse::<std::net::IpAddr>().is_ok())
+        .map(str::to_string);
+    (host, ip)
+}
+
+/// The servers the message passed, the sender's first and the account's own last, as the
+/// `Received` lines say (each is written by the server it names, on top of those before it): each
+/// `{name, ip?, date?}`. The first is whom the oldest line says it came from; each after it is the
+/// server a line says it was received by, with that line's date. A line that doesn't read so is
+/// left out, and so is anything past [`MAX_HOPS`].
+fn route(lines: &[(String, String)]) -> Vec<Value> {
+    let shown = |text: &str| visible(text, MAX_HOP_TEXT).0;
+    let mut nodes = Vec::new();
+    // The lines run newest first: the route is read from the oldest.
+    for (n, value) in lines.iter().filter(|(have, _)| have.eq_ignore_ascii_case("Received")).rev().take(MAX_HOPS).enumerate() {
+        let (main, date) = value.1.rsplit_once(';').unwrap_or((value.1.as_str(), ""));
+        let main = main.trim();
+        let (from, by) = match main.strip_prefix("from ") {
+            Some(rest) => match rest.split_once(" by ") {
+                Some((from, by)) => (Some(from), Some(by)),
+                None => (Some(rest), None),
+            },
+            None => (None, main.strip_prefix("by ")),
+        };
+        if let (0, Some(from)) = (n, from) {
+            let (name, ip) = host_and_ip(from);
+            nodes.push(json!({"name": shown(&name), "ip": ip.map(|ip| shown(&ip))}));
+        }
+        if let Some(by) = by {
+            let (name, ip) = host_and_ip(by.split(" with ").next().unwrap_or(by));
+            nodes.push(json!({"name": shown(&name), "ip": ip.map(|ip| shown(&ip)), "date": Some(date.trim()).filter(|d| !d.is_empty()).map(shown)}));
+        }
+    }
+    nodes
 }
 
 /// The message's header lines, as it was read: those MailCraft models, then the rest it kept.

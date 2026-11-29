@@ -121,6 +121,69 @@ fn view_source_is_capped() {
     assert!(r["source"].as_str().unwrap().len() <= mail_source::MAX_SOURCE);
 }
 
+/// Details: the header lines alone, and a summary of only what they say of the way it came.
+#[test]
+fn details_are_the_header_lines_and_what_they_say_of_the_way_it_came() {
+    let mut s = session();
+    let account = s.mailbox.accounts[0].id;
+    let folder = s.mailbox.folder_of_kind(account, FolderKind::Inbox).unwrap();
+    let line = |name: &str, value: &str| (name.to_string(), value.to_string());
+    let traced = Message {
+        account,
+        folder,
+        message_id: "trace.1@example.org".into(),
+        from: Address::new("Avery Quinn", "avery@example.org"),
+        to: vec![Address::new("Kit", "kit@example.org")],
+        subject: "Plans".into(),
+        date: 1_791_000_000,
+        body: Body { text: "The plans.".into(), html: None },
+        headers: vec![
+            line("Received", "from relay.example.net (203.0.113.7) by mx.example.org with SMTP; Sat, 28 Nov 2026 19:01:18 +0100"),
+            line("Received", "from sender.example.com (192.0.2.9) by relay.example.net"),
+            line("Return-Path", "avery@example.org"),
+            line("X-Originating-IP", "[192.0.2.9]"),
+            line("Received-SPF", "Neutral (mx.example.org: 203.0.113.7 is neither permitted nor denied)"),
+            line("X-MS-Exchange-Organization-SCL", "0"),
+            line("X-Odd", "a\u{202e}b"),
+        ],
+        ..Default::default()
+    };
+    let id = s.mailbox.add_message(traced).unwrap();
+    let r = s.run("mail.viewSource", &json!({"id": id, "details": true})).unwrap();
+    assert_eq!(r["details"], true);
+    let source = r["source"].as_str().unwrap();
+    // The header lines, and none of the body.
+    assert!(source.contains("Received: from relay.example.net (203.0.113.7) by mx.example.org"), "{source}");
+    assert!(source.contains("Return-Path: avery@example.org\n"));
+    assert!(!source.contains("The plans."));
+    assert!(source.contains("X-Odd: a<U+202E>b\n"));
+    let summary: Vec<(String, String)> =
+        r["summary"].as_array().unwrap().iter().map(|e| (e["key"].as_str().unwrap().to_string(), e["value"].as_str().unwrap().to_string())).collect();
+    let want = |key: &str, value: &str| assert!(summary.contains(&(key.to_string(), value.to_string())), "{key}: {summary:?}");
+    want("returnPath", "avery@example.org");
+    want("origin", "192.0.2.9");
+    // The route: the sender first, then each server that took it in, the account's own last.
+    assert_eq!(
+        r["route"],
+        json!([
+            {"name": "sender.example.com", "ip": "192.0.2.9"},
+            {"name": "relay.example.net", "ip": null, "date": null},
+            {"name": "mx.example.org", "ip": null, "date": "Sat, 28 Nov 2026 19:01:18 +0100"},
+        ])
+    );
+    want("spf", "Neutral (mx.example.org: 203.0.113.7 is neither permitted nor denied)");
+    want("scl", "0");
+    // What the message doesn't say is not there.
+    assert!(!summary.iter().any(|(key, _)| ["authAs", "dkim", "dmarc"].contains(&key.as_str())), "{summary:?}");
+    // A message with no such lines has an empty summary, not a guess.
+    let plain = message(&mut s, Vec::new(), None);
+    let r = s.run("mail.viewSource", &json!({"id": plain, "details": true})).unwrap();
+    assert!(r["summary"].as_array().unwrap().is_empty());
+    // Without `details` it is the source as before; a value that isn't true or false is refused.
+    assert!(s.run("mail.viewSource", &json!({"id": id, "details": false})).unwrap().get("summary").is_none());
+    assert!(s.run("mail.viewSource", &json!({"id": id, "details": "yes"})).is_err());
+}
+
 #[test]
 fn save_all_names_are_made_safe_and_numbered() {
     let mut s = session();

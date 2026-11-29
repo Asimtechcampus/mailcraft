@@ -1433,6 +1433,12 @@ msgstr "Alle Konten"
 msgid "All day"
 msgstr "Ganztägig"
 
+#. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "All header lines"
+msgstr "Alle Kopfzeilen"
+
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/SettingsModel.kt
 #, fuzzy
@@ -4370,6 +4376,18 @@ msgid "Cut takes no parameters: it cuts what is selected"
 msgstr "Ausschneiden nimmt keine Parameter an: Es schneidet aus, was ausgewählt ist"
 
 #. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "DKIM"
+msgstr "DKIM"
+
+#. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "DMARC"
+msgstr "DMARC"
+
+#. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
 msgid "DOMAIN\\user or you@example.org; empty for your address"
 msgstr "DOMAIN\\Benutzer oder you@example.org; leer lassen, um Ihre eigene Adresse zu verwenden"
@@ -4761,10 +4779,16 @@ msgid "Detail"
 msgstr "Detail"
 
 #. interface
-#: crates/ui-egui/src/reading/signature.rs crates/ui-egui/src/tasks_view.rs
+#: crates/ui-egui/src/mail_view.rs crates/ui-egui/src/reading/signature.rs crates/ui-egui/src/tasks_view.rs
 #, fuzzy
 msgid "Details"
 msgstr "Details"
+
+#. interface
+#: crates/ui-egui/src/dialogs.rs
+#, fuzzy
+msgid "Details of {subject}"
+msgstr "Details zu {subject}"
 
 #. interface
 #: crates/ui-egui/src/lib.rs
@@ -11592,6 +11616,12 @@ msgid "Only the meeting's organizer can change its time."
 msgstr "Nur der Organisator der Besprechung kann ihre Zeit ändern."
 
 #. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "Only the topmost lines come from your own server: the sender can write the others."
+msgstr "Nur die obersten Zeilen stammen von Ihrem eigenen Server, die anderen kann der Absender schreiben."
+
+#. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
 msgid "Only this certificate is trusted, and only for this account. If the server shows another one later, you are asked again."
 msgstr "Nur diesem Zertifikat wird vertraut, und zwar ausschließlich für dieses Konto. Wenn der Server später ein anderes Zertifikat vorlegt, werden Sie erneut gefragt."
@@ -13660,6 +13690,12 @@ msgstr "Jetzt zurückholen"
 msgid "Return Snoozed Mail"
 msgstr "Zurückgestellte E-Mails zurückholen"
 
+#. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "Return path"
+msgstr "Rückpfad"
+
 #. ribbon
 #: crates/ui-egui/src/ribbon.rs
 #, fuzzy
@@ -13868,6 +13904,12 @@ msgstr "Diese Regel auf eingehende E-Mails anwenden"
 #: crates/ui-egui/src/account_setup/exchange.rs
 msgid "SHA-256 fingerprint"
 msgstr "SHA-256-Fingerabdruck"
+
+#. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "SPF"
+msgstr "SPF"
 
 #. interface
 #: crates/ui-egui/src/reading/react.rs
@@ -14804,6 +14846,12 @@ msgstr "Absender und Betreff werden angezeigt"
 msgid "Sender images"
 msgstr "Absenderbilder"
 
+#. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "Sender's IP address"
+msgstr "IP-Adresse des Absenders"
+
 #. name
 #: crates/ui-egui/src/forms.rs
 #, fuzzy
@@ -14947,6 +14995,12 @@ msgstr "Serverzertifikat"
 #: crates/ui-egui/src/account_setup/exchange.rs
 msgid "Server address (Exchange Web Services)"
 msgstr "Serveradresse (Exchange Web Services)"
+
+#. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "Server checks"
+msgstr "Serverprüfungen"
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -15688,6 +15742,12 @@ msgid "Signed by:"
 msgstr "Signiert von:"
 
 #. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "Signed in as"
+msgstr "Angemeldet als"
+
+#. interface
 #: crates/ui-egui/src/lib.rs
 #, fuzzy
 msgid "Signed in, but Microsoft still won't let MailCraft read the mail of {account}. Try Send/Receive again later."
@@ -15948,6 +16008,12 @@ msgstr "Speicherplatz älterer E-Mails"
 #, fuzzy
 msgid "Space for mail, at most"
 msgstr "Speicherplatz für E-Mails, höchstens"
+
+#. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "Spam level (SCL)"
+msgstr "Spam-Stufe (SCL)"
 
 #. interface, ribbon
 #: crates/ui-egui/src/backstage.rs crates/ui-egui/src/dialogs.rs crates/ui-egui/src/ribbon.rs
@@ -17654,6 +17720,12 @@ msgstr "Die Nachricht ist zu groß, um sie auf dem Telefon herunterzuladen."
 #, fuzzy
 msgid "The message isn't there any more"
 msgstr "Die Nachricht ist nicht mehr vorhanden"
+
+#. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "The message says nothing of where it came from."
+msgstr "Die Nachricht sagt nichts darüber, woher sie kam."
 
 #. interface
 #: crates/ui-egui/src/send_later.rs
@@ -20739,6 +20811,12 @@ msgid "Where"
 msgstr "Wo"
 
 #. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "Where it came from"
+msgstr "Woher sie kommt"
+
+#. interface
 #: crates/ui-egui/src/security.rs
 msgid "Where the card says the key is: MailCraft doesn't fetch it."
 msgstr "Dort, wo die Kontaktkarte den Schlüssel angibt: MailCraft ruft ihn nicht ab."
@@ -21982,6 +22060,11 @@ msgstr "Tag"
 msgid "delete it"
 msgstr "löschen"
 
+#. what a command says
+#: crates/engine/src/cmd/mail_source.rs
+msgid "details is true or false"
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/forms.rs
 #, fuzzy
@@ -22846,6 +22929,12 @@ msgstr "bis zum ersten Senden/Empfangen nicht bekannt"
 #, fuzzy
 msgid "not sent: {why}. Send with \"confirmed\": true to send it anyway, or with \"moveToBcc\": true to move the people outside the organisation to Bcc first"
 msgstr "nicht gesendet: {why}. Senden Sie mit \"confirmed\": true, um sie trotzdem zu senden, oder mit \"moveToBcc\": true, um die Personen außerhalb der Organisation zuerst in Bcc zu verschieben"
+
+#. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "not stated"
+msgstr "nicht angegeben"
 
 #. what a command says
 #: crates/engine/src/cmd/format.rs
@@ -24868,6 +24957,12 @@ msgid "you@example.org"
 msgstr "name@example.org"
 
 #. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "your server"
+msgstr "Ihr Server"
+
+#. interface
 #: crates/ui-egui/src/graph_switch.rs
 #, fuzzy
 msgid "{account} couldn't switch to Microsoft Graph: {why}"
@@ -26268,6 +26363,12 @@ msgstr[0] "{n} Notiz"
 msgstr[1] "{n} Notizen"
 
 #. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "{n} of 9"
+msgstr "{n} von 9"
+
+#. interface
 #: crates/ui-egui/src/dialogs.rs
 #, fuzzy
 msgid "{n} of them is a meeting with people invited: moving it makes the account's server send them the invitation by mail."
@@ -26847,6 +26948,14 @@ msgstr "−Bin"
 #, fuzzy
 msgid "−Lines"
 msgstr "−Zeilen"
+
+#, fuzzy
+#~ msgid "First server"
+#~ msgstr "Erster Server"
+
+#, fuzzy
+#~ msgid "Servers it passed"
+#~ msgstr "Durchlaufene Server"
 
 #, fuzzy
 #~ msgid "Read-only"

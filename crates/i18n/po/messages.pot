@@ -1248,6 +1248,11 @@ msgstr ""
 msgid "All day"
 msgstr ""
 
+#. interface
+#: crates/ui-egui/src/view_source.rs
+msgid "All header lines"
+msgstr ""
+
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/SettingsModel.kt
 msgid "All mail"
@@ -3809,6 +3814,16 @@ msgid "Cut takes no parameters: it cuts what is selected"
 msgstr ""
 
 #. interface
+#: crates/ui-egui/src/view_source.rs
+msgid "DKIM"
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/view_source.rs
+msgid "DMARC"
+msgstr ""
+
+#. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
 msgid "DOMAIN\\user or you@example.org; empty for your address"
 msgstr ""
@@ -4160,8 +4175,13 @@ msgid "Detail"
 msgstr ""
 
 #. interface
-#: crates/ui-egui/src/reading/signature.rs crates/ui-egui/src/tasks_view.rs
+#: crates/ui-egui/src/mail_view.rs crates/ui-egui/src/reading/signature.rs crates/ui-egui/src/tasks_view.rs
 msgid "Details"
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/dialogs.rs
+msgid "Details of {subject}"
 msgstr ""
 
 #. interface
@@ -10206,6 +10226,11 @@ msgid "Only the meeting's organizer can change its time."
 msgstr ""
 
 #. interface
+#: crates/ui-egui/src/view_source.rs
+msgid "Only the topmost lines come from your own server: the sender can write the others."
+msgstr ""
+
+#. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
 msgid "Only this certificate is trusted, and only for this account. If the server shows another one later, you are asked again."
 msgstr ""
@@ -12031,6 +12056,11 @@ msgstr ""
 msgid "Return Snoozed Mail"
 msgstr ""
 
+#. interface
+#: crates/ui-egui/src/view_source.rs
+msgid "Return path"
+msgstr ""
+
 #. ribbon
 #: crates/ui-egui/src/ribbon.rs
 msgid ""
@@ -12205,6 +12235,11 @@ msgstr ""
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
 msgid "SHA-256 fingerprint"
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/view_source.rs
+msgid "SPF"
 msgstr ""
 
 #. interface
@@ -13017,6 +13052,11 @@ msgstr ""
 msgid "Sender images"
 msgstr ""
 
+#. interface
+#: crates/ui-egui/src/view_source.rs
+msgid "Sender's IP address"
+msgstr ""
+
 #. name
 #: crates/ui-egui/src/forms.rs
 msgid "Sender's address contains"
@@ -13142,6 +13182,11 @@ msgstr ""
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
 msgid "Server address (Exchange Web Services)"
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/view_source.rs
+msgid "Server checks"
 msgstr ""
 
 #. interface
@@ -13782,6 +13827,11 @@ msgid "Signed by:"
 msgstr ""
 
 #. interface
+#: crates/ui-egui/src/view_source.rs
+msgid "Signed in as"
+msgstr ""
+
+#. interface
 #: crates/ui-egui/src/lib.rs
 msgid "Signed in, but Microsoft still won't let MailCraft read the mail of {account}. Try Send/Receive again later."
 msgstr ""
@@ -14004,6 +14054,11 @@ msgstr ""
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AccountScreens.kt
 msgid "Space for mail, at most"
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/view_source.rs
+msgid "Spam level (SCL)"
 msgstr ""
 
 #. interface, ribbon
@@ -15526,6 +15581,11 @@ msgstr ""
 #. interface
 #: crates/ui-egui/src/attachment_open.rs
 msgid "The message isn't there any more"
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/view_source.rs
+msgid "The message says nothing of where it came from."
 msgstr ""
 
 #. interface
@@ -18230,6 +18290,11 @@ msgid "Where"
 msgstr ""
 
 #. interface
+#: crates/ui-egui/src/view_source.rs
+msgid "Where it came from"
+msgstr ""
+
+#. interface
 #: crates/ui-egui/src/security.rs
 msgid "Where the card says the key is: MailCraft doesn't fetch it."
 msgstr ""
@@ -19327,6 +19392,11 @@ msgstr ""
 msgid "delete it"
 msgstr ""
 
+#. what a command says
+#: crates/engine/src/cmd/mail_source.rs
+msgid "details is true or false"
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/forms.rs
 msgid "due"
@@ -20088,6 +20158,11 @@ msgstr ""
 #. what a command says
 #: crates/engine/src/cmd/compose.rs
 msgid "not sent: {why}. Send with \"confirmed\": true to send it anyway, or with \"moveToBcc\": true to move the people outside the organisation to Bcc first"
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/view_source.rs
+msgid "not stated"
 msgstr ""
 
 #. what a command says
@@ -21859,6 +21934,11 @@ msgid "you@example.org"
 msgstr ""
 
 #. interface
+#: crates/ui-egui/src/view_source.rs
+msgid "your server"
+msgstr ""
+
+#. interface
 #: crates/ui-egui/src/graph_switch.rs
 msgid "{account} couldn't switch to Microsoft Graph: {why}"
 msgstr ""
@@ -23120,6 +23200,11 @@ msgid "{n} note"
 msgid_plural "{n} notes"
 msgstr[0] ""
 msgstr[1] ""
+
+#. interface
+#: crates/ui-egui/src/view_source.rs
+msgid "{n} of 9"
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/dialogs.rs
