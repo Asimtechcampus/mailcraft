@@ -6467,7 +6467,7 @@ msgstr ""
 "תיקייה"
 
 #. command label, ribbon location
-#: crates/engine/src/cmd/account.rs crates/engine/src/cmd/folder.rs crates/engine/src/cmd/view.rs
+#: crates/engine/src/cmd/account.rs crates/engine/src/cmd/ews_mail.rs crates/engine/src/cmd/folder.rs crates/engine/src/cmd/view.rs
 #, fuzzy
 msgid "Folder Pane"
 msgstr "חלונית תיקיות"
@@ -7419,6 +7419,12 @@ msgstr "הסתרת פרטים"
 #, fuzzy
 msgid "Hide MailCraft"
 msgstr "הסתרת MailCraft"
+
+#. command label, interface
+#: crates/engine/src/cmd/ews_mail.rs crates/ui-egui/src/nav.rs
+#, fuzzy
+msgid "Hide Online Archive"
+msgstr "הסתר ארכיון מקוון"
 
 #. interface
 #: crates/ui-egui/src/calendar_view.rs
@@ -9008,8 +9014,8 @@ msgstr "הצגת משימות"
 msgid "List {n}"
 msgstr "רשימה {n}"
 
-#. android
-#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AttachmentsView.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarSpeech.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ComposerScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/MailListScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PeopleScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ReadingScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/TaskEditorScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/TasksScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/TodayScreen.kt
+#. android, interface
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AttachmentsView.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarSpeech.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ComposerScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/MailListScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PeopleScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ReadingScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/TaskEditorScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/TasksScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/TodayScreen.kt crates/ui-egui/src/nav.rs
 #, fuzzy
 msgid "Loading…"
 msgstr "טוען…"
@@ -9206,17 +9212,35 @@ msgstr "תיקיית דואר: {folder} של החשבון"
 msgid "Mail from another mailbox can't go into an Outbox: the next Send/Receive would send it"
 msgstr "דואר מתיבת דואר אחרת אינו יכול לעבור לתיבת דואר יוצא: פעולת השליחה והקבלה הבאה תשלח אותו"
 
+#. what a command says
+#: crates/model/src/mailbox.rs
+#, fuzzy
+msgid "Mail goes into an online archive only from its own mailbox: move it into that mailbox first"
+msgstr "דואר נכנס לארכיון מקוון רק מתיבת הדואר שלו: העבר אותו תחילה לתיבת הדואר הזו"
+
 #. interface
 #: crates/ui-egui/src/dialogs.rs
 #, fuzzy
 msgid "Mail in Junk E-mail still asks first. File › Options turns this off again."
 msgstr "עבור דואר בתיקיית ״דואר זבל״ תוצג בקשת אישור תחילה. אפשר לכבות זאת שוב תחת קובץ › אפשרויות."
 
+#. what a command says
+#: crates/model/src/mailbox.rs
+#, fuzzy
+msgid "Mail in an online archive is copied within the archive: move it out instead"
+msgstr "דואר בארכיון מקוון מועתק בתוך הארכיון: העבר אותו החוצה במקום זאת"
+
 #. interface
 #: crates/ui-egui/src/shared_mailboxes.rs
 #, fuzzy
 msgid "Mail in this shared mailbox's Outbox waits: sending from shared mailboxes needs your permission. Use Send/Receive."
 msgstr "הודעות בדואר היוצא של תיבה משותפת זו ממתינות: שליחה מתיבות דואר משותפות מחייבת הרשאה. יש להשתמש בשלח/קבל."
+
+#. what a command says
+#: crates/model/src/mailbox.rs
+#, fuzzy
+msgid "Mail isn't copied into an online archive from elsewhere: move it there from its own mailbox"
+msgstr "דואר לא מועתק לארכיון מקוון ממקום אחר: העבר אותו לשם מתיבת הדואר שלו"
 
 #. what a command says
 #: crates/model/src/mailbox.rs
@@ -12221,6 +12245,12 @@ msgid "Online"
 msgstr "מקוון"
 
 #. interface
+#: crates/ui-egui/src/nav.rs
+#, fuzzy
+msgid "Online Archive – {address}"
+msgstr "ארכיון מקוון – {address}"
+
+#. interface
 #: crates/ui-egui/src/calendar_view.rs
 #, fuzzy
 msgid "Online meeting"
@@ -13891,7 +13921,7 @@ msgid "Redo {what}"
 msgstr "ביצוע מחדש: {what}"
 
 #. interface
-#: crates/ui-egui/src/security.rs
+#: crates/ui-egui/src/nav.rs crates/ui-egui/src/security.rs
 #, fuzzy
 msgid "Refresh"
 msgstr "רענון"
@@ -15732,6 +15762,12 @@ msgstr "פעולת שלח/קבל תבצע כניסה ל־Microsoft; לאחר מ�
 msgid "Send/Receive stopped unexpectedly"
 msgstr "שליחה וקבלה הופסקה באופן בלתי צפוי"
 
+#. interface
+#: crates/ui-egui/src/ews_mail.rs
+#, fuzzy
+msgid "Send/Receive the mailbox to sign in and read its online archive"
+msgstr "שלח/קבל את תיבת הדואר כדי להיכנס ולקרוא את הארכיון המקוון שלה"
+
 #. command label
 #: crates/engine/src/cmd/ews_mail.rs
 #, fuzzy
@@ -16163,6 +16199,12 @@ msgstr "הצגת MailCraft"
 #, fuzzy
 msgid "Show Message"
 msgstr "הצגת הודעה"
+
+#. command label, interface
+#: crates/engine/src/cmd/ews_mail.rs crates/ui-egui/src/nav.rs
+#, fuzzy
+msgid "Show Online Archive"
+msgstr "הצג ארכיון מקוון"
 
 #. command label, interface
 #: crates/engine/src/cmd/calendar_settings.rs crates/ui-egui/src/calendar_view.rs
@@ -18933,6 +18975,18 @@ msgid "The one this build came with"
 msgstr "זה שצורף לגרסה זו"
 
 #. interface
+#: crates/ui-egui/src/ews_mail.rs
+#, fuzzy
+msgid "The online archive couldn't be read: Refresh to try again"
+msgstr "לא ניתן היה לקרוא את הארכיון המקוון: רענן כדי לנסות שוב"
+
+#. interface
+#: crates/ui-egui/src/nav.rs
+#, fuzzy
+msgid "The online archive needs a connection to the server"
+msgstr "הארכיון המקוון דורש חיבור לשרת"
+
+#. interface
 #: crates/ui-egui/src/address_book.rs
 #, fuzzy
 msgid "The organisation's address book is empty"
@@ -19285,6 +19339,12 @@ msgstr "בשרת יש {total} תיקיות: הרצה אחת קוראת את {max
 #, fuzzy
 msgid "The server is busy. Try again in a few minutes."
 msgstr "השרת עמוס. יש לנסות שוב בעוד מספר דקות."
+
+#. what a command says
+#: crates/engine/src/cmd/ews_mail.rs
+#, fuzzy
+msgid "The server no longer has the online archive: changes made in it that hadn't reached the server are lost"
+msgstr "השרת כבר אינו מכיל את הארכיון המקוון: שינויים שנעשו בו ולא הגיעו לשרת אבדו"
 
 #. interface
 #: crates/ui-egui/src/dialogs.rs
@@ -20505,6 +20565,12 @@ msgstr "תיבת דואר זו נפתחה מקובץ. החשבונות שבה מ
 #, fuzzy
 msgid "This mailbox was opened from a file: confirm its servers first"
 msgstr "תיבת דואר זו נפתחה מקובץ: יש לאשר תחילה את השרתים שלה"
+
+#. interface
+#: crates/ui-egui/src/ews_mail.rs
+#, fuzzy
+msgid "This mailbox's online archive is kept in Microsoft 365, which needs a Microsoft sign-in, so it isn't shown"
+msgstr "הארכיון המקוון של תיבת דואר זו נשמר ב-Microsoft 365, הדורש כניסה עם Microsoft, ולכן הוא אינו מוצג"
 
 #. interface
 #: crates/ui-egui/src/calendar_sync.rs
@@ -23224,6 +23290,12 @@ msgstr "לחשבון יש לכל היותר {max} כתובות שולח"
 msgid "an event needs a title"
 msgstr "לאירוע דרושה כותרת"
 
+#. what a command says
+#: crates/model/src/mailbox.rs
+#, fuzzy
+msgid "an online archive stays under its mailbox: move that account"
+msgstr "ארכיון מקוון נשאר תחת תיבת הדואר שלו: העבר את החשבון הזה"
+
 #. interface
 #: crates/ui-egui/src/forms.rs
 #, fuzzy
@@ -24409,6 +24481,12 @@ msgid "only a message you sent can be sent again"
 msgstr "רק הודעה ששלחת ניתנת לשליחה חוזרת"
 
 #. what a command says
+#: crates/model/src/archive.rs
+#, fuzzy
+msgid "only an Exchange server account has an online archive here"
+msgstr "רק לחשבון שרת Exchange יש כאן ארכיון מקוון"
+
+#. what a command says
 #: crates/engine/src/cmd/senders.rs
 #, fuzzy
 msgid "only an IMAP account sends from other addresses"
@@ -24731,6 +24809,12 @@ msgid "subject or body contains {words}"
 msgstr "הנושא או גוף ההודעה מכילים {words}"
 
 #. what a command says
+#: crates/model/src/archive.rs
+#, fuzzy
+msgid "that account isn't an online archive"
+msgstr "החשבון הזה אינו ארכיון מקוון"
+
+#. what a command says
 #: crates/engine/src/cmd/calendar.rs
 #, fuzzy
 msgid "that event doesn't repeat"
@@ -24915,6 +24999,12 @@ msgstr "לחשבון אין שם משתמש או כתובת דוא״ל להתח�
 #, fuzzy
 msgid "the account is gone"
 msgstr "החשבון אינו קיים עוד"
+
+#. what a command says
+#: crates/engine/src/cmd/ews_mail.rs
+#, fuzzy
+msgid "the account {name} is the online archive of is gone"
+msgstr "החשבון ש-{name} הוא הארכיון המקוון שלו נעלם"
 
 #. why a mail server couldn't be used
 #: crates/net/src/transport.rs
@@ -25331,6 +25421,18 @@ msgid "the occurrence was not changed; nothing was moved"
 msgstr "המופע לא שונה; דבר לא הועבר"
 
 #. what a command says
+#: crates/engine/src/cmd/ews_mail.rs
+#, fuzzy
+msgid "the online archive has changes that haven't reached the server yet: Send/Receive first, then hide it"
+msgstr "בארכיון המקוון יש שינויים שטרם הגיעו לשרת: בצע שלח/קבל תחילה ואז הסתר אותו"
+
+#. what a command says
+#: crates/engine/src/cmd/account.rs
+#, fuzzy
+msgid "the online archive has changes that haven't reached the server yet: Send/Receive first, then say it is kept in Exchange Online"
+msgstr "בארכיון המקוון יש שינויים שטרם הגיעו לשרת: בצע שלח/קבל תחילה ואז ציין שהוא נשמר ב-Exchange Online"
+
+#. what a command says
 #: crates/model/src/mailbox.rs
 #, fuzzy
 msgid "the parent folder belongs to another account"
@@ -25545,6 +25647,12 @@ msgstr "השרת אינו יכול להסיר הודעות בודדות (הוא 
 #, fuzzy
 msgid "the server can't show a desktop alert"
 msgstr "השרת אינו יכול להציג התראת שולחן עבודה"
+
+#. why a mail server couldn't be used
+#: crates/net/src/sync.rs
+#, fuzzy
+msgid "the server changed its password authentication methods; try again later"
+msgstr "השרת שינה את שיטות האימות בסיסמה שלו; נסו שוב מאוחר יותר"
 
 #. why a mail server couldn't be used
 #: crates/net/src/transport.rs crates/proto/src/line.rs
