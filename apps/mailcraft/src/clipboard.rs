@@ -234,14 +234,14 @@ impl RichClipboard for Board {
                     }
                 }
             })
-            .ok();
+            // No timer, no download: a fetch nothing could stop would hold the window for the default 30 s.
+            .map_err(|e| log::debug!("the GIF on the clipboard was not downloaded: no timer to stop it: {e}"))
+            .ok()?;
         // Secure addresses alone, a redirect to `http://` included: what is asked for is never sent in the clear.
         let got = fetch_secure_cancellable(url, &cancel);
         // Dropping the sender wakes the timer, which then has nothing to cancel.
         drop(finished);
-        if let Some(timer) = timer {
-            let _ = timer.join();
-        }
+        let _ = timer.join();
         got.map_err(|e| log::debug!("the GIF on the clipboard was not downloaded: {e}")).ok()
     }
 
