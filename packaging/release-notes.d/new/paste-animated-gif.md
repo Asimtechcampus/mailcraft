@@ -1,0 +1,1 @@
+- A GIF picked in Windows' emoji panel (Win + .) and pasted into a message now stays animated. It used to arrive as a still picture.

@@ -340,6 +340,7 @@ pub mod updates;
 mod view_source;
 #[cfg(test)]
 mod view_source_tests;
+mod web_gif;
 pub mod widgets;
 pub mod window_geometry;
 pub mod window_places;
@@ -727,6 +728,13 @@ pub trait RichClipboard {
     /// Whether the clipboard holds a picture, without reading it where that is cheaper.
     fn has_image(&self) -> bool {
         self.image().is_some()
+    }
+    /// The bytes of the picture at the secure web address `url`, which the clipboard's HTML names
+    /// as a GIF (`web_gif`): the host downloads it with the limits of every picture from the web.
+    /// None when it can't (the default: nothing is downloaded), and the picture on the clipboard is
+    /// pasted as before.
+    fn download_picture(&self, _url: &str) -> Option<Vec<u8>> {
+        None
     }
     /// The text on the clipboard, all of it, for Paste in a text's menu (`text_menu`): a key press
     /// has the system read it, a menu item has nothing to. The menu then does with it what Ctrl+V

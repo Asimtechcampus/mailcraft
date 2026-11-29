@@ -1178,16 +1178,22 @@ pub(crate) fn show_doc(app: &mut MailApp, ui: &mut Ui, which: Which, min_height:
                             // `<img>` of its web address beside the picture itself, which would paste
                             // as a link and a caption (#1217).
                             let alone = html.as_deref().is_some_and(pictures_only) && board.is_some_and(|b| b.has_image());
+                            // A GIF the HTML names by its web address is the GIF, not the still frame
+                            // beside it (`crate::web_gif`).
                             let image = (alone || (text.is_empty() && (which == Which::Signature || html.is_none())))
-                                .then(|| board.and_then(|b| b.image()))
+                                .then(|| {
+                                    board.and_then(|b| {
+                                        crate::web_gif::from_clipboard(&**b).or_else(|| b.image().map(|png| ("picture.png".to_string(), png)))
+                                    })
+                                })
                                 .flatten();
                             (html, image)
                         }
                     };
                     match (image, html) {
-                        (Some(png), _) => {
+                        (Some((file, bytes)), _) => {
                             let command = if which == Which::Signature { "signature.picture.add" } else { "insert.picture" };
-                            ask(command, json!({"data": crate::files::base64_lite::encode(&png), "file": "picture.png"}))
+                            ask(command, json!({"data": crate::files::base64_lite::encode(&bytes), "file": file}))
                         }
                         (None, Some(html)) => ask("edit.paste", json!({"html": html, "text": text})),
                         (None, None) if !text.is_empty() => ask("edit.paste", json!({"text": text})),
@@ -1198,13 +1204,19 @@ pub(crate) fn show_doc(app: &mut MailApp, ui: &mut Ui, which: Which, min_height:
                 // in the signature or the message (#547), as the menu's Paste brings it
                 // (`crate::clipboard_picture_png`).
                 Event::PasteImage(picture) => {
-                    let [width, height] = picture.size;
-                    let fits = width <= crate::MAX_PICTURE_SIDE && height <= crate::MAX_PICTURE_SIDE;
-                    let rgba: Vec<u8> = if fits { picture.pixels.iter().flat_map(|c| c.to_srgba_unmultiplied()).collect() } else { Vec::new() };
-                    crate::clipboard_picture_png(width, height, &rgba).and_then(|png| {
-                        let command = if which == Which::Signature { "signature.picture.add" } else { "insert.picture" };
-                        ask(command, json!({"data": crate::files::base64_lite::encode(&png), "file": "picture.png"}))
-                    })
+                    let command = if which == Which::Signature { "signature.picture.add" } else { "insert.picture" };
+                    // The still frame of a GIF the clipboard names by its web address is replaced by
+                    // the GIF itself (`crate::web_gif`).
+                    let gif = app.services.clipboard.as_ref().and_then(|b| crate::web_gif::from_clipboard(&**b));
+                    if let Some((file, gif)) = gif {
+                        ask(command, json!({"data": crate::files::base64_lite::encode(&gif), "file": file}))
+                    } else {
+                        let [width, height] = picture.size;
+                        let fits = width <= crate::MAX_PICTURE_SIDE && height <= crate::MAX_PICTURE_SIDE;
+                        let rgba: Vec<u8> = if fits { picture.pixels.iter().flat_map(|c| c.to_srgba_unmultiplied()).collect() } else { Vec::new() };
+                        crate::clipboard_picture_png(width, height, &rgba)
+                            .and_then(|png| ask(command, json!({"data": crate::files::base64_lite::encode(&png), "file": "picture.png"})))
+                    }
                 }
                 Event::Key { key, pressed: true, modifiers, .. } => {
                     let (asked, vertical) = key_press(&layout, &mut st, sel, plain, key, modifiers, page);

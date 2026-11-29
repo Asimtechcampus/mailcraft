@@ -210,6 +210,12 @@ impl RichClipboard for Board {
         png(image.width, image.height, &image.bytes)
     }
 
+    /// Blocks for up to the picture limit's patience, on the paste that asked: one GIF, picked by
+    /// the person in the emoji panel (`mailcraft_ui_egui` `web_gif`).
+    fn download_picture(&self, url: &str) -> Option<Vec<u8>> {
+        mailcraft_net::pictures::fetch(url).map_err(|e| log::debug!("the GIF on the clipboard was not downloaded: {e}")).ok()
+    }
+
     fn has_image(&self) -> bool {
         // Winit says from the types on offer, without a read; when it can't, read as before.
         #[cfg(any(target_os = "linux", target_os = "freebsd"))]

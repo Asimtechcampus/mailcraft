@@ -123,6 +123,93 @@ fn a_browsers_copy_image_pastes_the_picture_not_its_address() {
     assert_eq!(contents, "Jane Doe, Sales");
 }
 
+/// The emoji panel's clipboard: a still frame as a bitmap, and the GIF's web address as HTML, with
+/// `web` the bytes that address gives (none: it can't be reached).
+struct PanelBoard {
+    web: Option<Vec<u8>>,
+}
+
+const PANEL_HTML: &str = r#"<!--StartFragment --><img src="https://media2.giphy.com/media/x/giphy.gif"><!--EndFragment -->"#;
+
+impl RichClipboard for PanelBoard {
+    fn put(&self, _: &str, _: &str) -> Result<(), String> {
+        Ok(())
+    }
+    fn html(&self) -> Option<String> {
+        Some(PANEL_HTML.into())
+    }
+    fn image(&self) -> Option<Vec<u8>> {
+        Some(png(40))
+    }
+    fn download_picture(&self, url: &str) -> Option<Vec<u8>> {
+        assert_eq!(url, "https://media2.giphy.com/media/x/giphy.gif");
+        self.web.clone()
+    }
+}
+
+/// A GIF of two frames, as a GIF from the web is.
+fn animated_gif() -> Vec<u8> {
+    use image::{Delay, Frame, RgbaImage};
+    let mut gif = Vec::new();
+    {
+        let mut enc = image::codecs::gif::GifEncoder::new(&mut gif);
+        for shade in [10u8, 200] {
+            let frame = RgbaImage::from_pixel(8, 8, image::Rgba([shade, 0, 0, 255]));
+            enc.encode_frame(Frame::from_parts(frame, 0, 0, Delay::from_numer_denom_ms(100, 1))).unwrap();
+        }
+    }
+    gif
+}
+
+/// What Ctrl+V gives a window on Windows when the clipboard has no text: the bitmap alone.
+fn paste_bitmap(h: &mut Window) {
+    h.event(Event::PasteImage(std::sync::Arc::new(egui::ColorImage::from_rgba_unmultiplied([2, 2], &[255; 16]))));
+    h.run_steps(2);
+}
+
+fn writing_with_panel(web: Option<Vec<u8>>) -> Window {
+    let mut a = app();
+    a.services.clipboard = Some(Box::new(PanelBoard { web }));
+    a.execute("mail.new", json!({"to": "maya@lumen.example"})).unwrap();
+    a.execute("compose.set", json!({"body": ""})).unwrap();
+    a.execute("compose.select", json!({"from": 0})).unwrap();
+    a.want_body_focus();
+    let mut h = window(a);
+    h.run_steps(2);
+    h
+}
+
+/// The picture of the message, as it is sent: its type and bytes.
+fn sent_picture(h: &mut Window) -> (String, Vec<u8>) {
+    let id = h.state_mut().execute("compose.send", json!({})).unwrap()["id"].as_u64().unwrap();
+    let m = h.state().session.mailbox.message(id).unwrap();
+    let a = m.attachments.iter().find(|a| a.inline).unwrap();
+    (a.mime.clone(), a.data.to_vec())
+}
+
+#[test]
+fn a_gif_from_the_emoji_panel_is_pasted_as_the_gif_and_not_as_its_still_frame() {
+    let gif = animated_gif();
+    for paste in [paste_bitmap as fn(&mut Window), self::paste] {
+        let mut h = writing_with_panel(Some(gif.clone()));
+        paste(&mut h);
+        assert_eq!((plain(&h), pictures(&h)), (OBJECT.to_string(), 1));
+        assert_eq!(sent_picture(&mut h), ("image/gif".to_string(), gif.clone()), "every frame is kept");
+    }
+}
+
+#[test]
+fn a_gif_that_cannot_be_downloaded_is_pasted_as_the_still_picture() {
+    let mut h = writing_with_panel(None);
+    paste_bitmap(&mut h);
+    assert_eq!(pictures(&h), 1);
+    assert_eq!(sent_picture(&mut h).0, "image/png");
+    // Or what is at the address is no GIF.
+    let mut h = writing_with_panel(Some(b"<html>gone</html>".to_vec()));
+    paste_bitmap(&mut h);
+    assert_eq!(sent_picture(&mut h).0, "image/png");
+}
+
 #[test]
 fn a_picture_too_big_or_not_one_is_refused_and_the_message_is_unchanged() {
     let board = PictureBoard::default();
