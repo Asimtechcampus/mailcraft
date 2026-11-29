@@ -32,10 +32,12 @@ pub fn gif_address(html: &str) -> Option<String> {
             _ => b.text().trim().is_empty(),
         });
     let src = src.trim();
-    let rest = src.get(..8).filter(|scheme| scheme.eq_ignore_ascii_case("https://")).map(|_| &src[8..])?;
+    // Cut at character boundaries only: what is on the clipboard is hostile.
+    let (scheme, rest) = (src.get(..8)?, src.get(8..)?);
     let path = rest.split(['?', '#']).next().unwrap_or_default();
     let (host, path) = path.split_once('/')?;
-    (alone && !host.is_empty() && !host.contains('@') && path.to_ascii_lowercase().ends_with(".gif")).then(|| src.to_string())
+    (alone && scheme.eq_ignore_ascii_case("https://") && !host.is_empty() && !host.contains('@') && path.to_ascii_lowercase().ends_with(".gif"))
+        .then(|| format!("https://{rest}"))
 }
 
 /// The name a GIF at `address` is put in the message under: the last part of its path.
@@ -45,13 +47,19 @@ fn file_name(address: &str) -> String {
     if name.is_empty() { "picture.gif".to_string() } else { name.to_string() }
 }
 
-/// The GIF on the clipboard, with its name, when the clipboard holds one by its address and the
-/// host could download it: what it downloaded is checked to be a GIF by its own bytes.
-pub fn from_clipboard(board: &dyn RichClipboard) -> Option<(String, Vec<u8>)> {
-    let address = gif_address(&board.html()?)?;
+/// The GIF the clipboard's `html` is, with its name, when the host could download it: what it
+/// downloaded is checked to be a GIF by its own bytes. The HTML is the one the paste already read:
+/// the emoji panel's can't always be read a second time.
+pub fn from_html(board: &dyn RichClipboard, html: &str) -> Option<(String, Vec<u8>)> {
+    let address = gif_address(html)?;
     let bytes = board.download_picture(&address)?;
     let is_gif = bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a");
     (is_gif && bytes.len() <= MAX_BYTES).then(|| (file_name(&address), bytes))
+}
+
+/// [`from_html`] for the clipboard's own HTML, for a paste that has not read it yet.
+pub fn from_clipboard(board: &dyn RichClipboard) -> Option<(String, Vec<u8>)> {
+    from_html(board, &board.html()?)
 }
 
 #[cfg(test)]

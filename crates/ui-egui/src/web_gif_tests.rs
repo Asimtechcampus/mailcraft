@@ -11,7 +11,13 @@ const PANEL: &str = r#"<!DOCTYPE><HTML><BODY><!--StartFragment --><img src="http
 #[test]
 fn the_emoji_panels_html_is_a_gif_address() {
     assert_eq!(gif_address(PANEL).as_deref(), Some("https://media2.giphy.com/media/v1.Y2lk/TJaB1LL040UeY/giphy.gif?cid=abc&ep=v1"));
-    assert_eq!(gif_address(r#"<img src="HTTPS://cdn.example/a/B.GIF">"#).as_deref(), Some("HTTPS://cdn.example/a/B.GIF"));
+    // The scheme is written small, the rest as it is; an address written in HTML is read as a browser does.
+    assert_eq!(gif_address(r#"<img src="HTTPS://cdn.example/a/B.GIF">"#).as_deref(), Some("https://cdn.example/a/B.GIF"));
+    assert_eq!(gif_address(r#"<img src="https://cdn.example/a.gif?x=1&amp;y=2">"#).as_deref(), Some("https://cdn.example/a.gif?x=1&y=2"));
+    // A character that is more than one byte at the place the scheme is cut is no scheme, and no panic.
+    for html in [r#"<img src="https:/é/a.gif">"#, r#"<img src="é">"#, r#"<img src="">"#, r#"<img src="https://">"#] {
+        assert_eq!(gif_address(html), None, "{html}");
+    }
 }
 
 #[test]
@@ -83,6 +89,29 @@ fn what_was_downloaded_is_a_gif_or_the_still_picture_stays() {
     let mut big = b"GIF89a".to_vec();
     big.resize(mailcraft_model::pictures::MAX_PICTURE_BYTES + 1, 0);
     assert_eq!(from_clipboard(&board(Some(PANEL), Some(big))), None);
+}
+
+#[test]
+fn a_paste_that_has_read_the_html_does_not_read_it_again() {
+    struct Once(std::cell::Cell<u32>);
+    impl RichClipboard for Once {
+        fn put(&self, _: &str, _: &str) -> Result<(), String> {
+            Ok(())
+        }
+        fn html(&self) -> Option<String> {
+            self.0.set(self.0.get() + 1);
+            (self.0.get() == 1).then(|| PANEL.to_string())
+        }
+        fn download_picture(&self, _: &str) -> Option<Vec<u8>> {
+            Some(b"GIF89a".to_vec())
+        }
+    }
+    let board = Once(Default::default());
+    let html = board.html().unwrap();
+    assert_eq!(super::from_html(&board, &html).map(|(name, _)| name).as_deref(), Some("giphy.gif"));
+    assert_eq!(board.0.get(), 1, "from_html asked the clipboard again");
+    // The one that has not read it reads it once, and this one can't be read twice.
+    assert_eq!(from_clipboard(&board), None);
 }
 
 #[test]

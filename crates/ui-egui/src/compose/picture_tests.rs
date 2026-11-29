@@ -199,6 +199,25 @@ fn a_gif_from_the_emoji_panel_is_pasted_as_the_gif_and_not_as_its_still_frame() 
 }
 
 #[test]
+fn a_gif_from_the_emoji_panel_is_pasted_into_a_signature_as_the_gif() {
+    let gif = animated_gif();
+    let mut a = app();
+    a.services.clipboard = Some(Box::new(PanelBoard { web: Some(gif.clone()) }));
+    a.execute("signature.set", json!({"name": "Standard", "text": "Avery"})).unwrap();
+    a.execute("ui.backstage", json!({"value": true, "page": "signatures"})).unwrap();
+    a.execute("signature.open", json!({"name": "Standard"})).unwrap();
+    a.execute("compose.select", json!({"from": 0})).unwrap();
+    a.want_body_focus();
+    let mut h = window(a);
+    h.run_steps(4);
+    paste_bitmap(&mut h);
+    let edit = h.state().session.signature_edit.as_ref().unwrap();
+    let pictures = edit.signature.pictures();
+    assert_eq!(pictures.len(), 1, "{:?}", h.state().signature_note.as_ref().map(|n| &n.text));
+    assert_eq!((pictures[0].mime.as_str(), pictures[0].data.to_vec(), pictures[0].name.as_str()), ("image/gif", gif, "giphy.gif"));
+}
+
+#[test]
 fn a_gif_that_cannot_be_downloaded_is_pasted_as_the_still_picture() {
     let mut h = writing_with_panel(None);
     paste_bitmap(&mut h);

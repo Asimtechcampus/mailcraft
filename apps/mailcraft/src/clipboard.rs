@@ -3,7 +3,9 @@
 //! The system's clipboard with HTML on it, for the body of a message being written
 //! ([`mailcraft_ui_egui::Services::clipboard`]): a copy puts the selection there as HTML of the
 //! set and as text, and a paste takes HTML when the clipboard has some (the engine reduces it to
-//! the set: nothing in it runs or is fetched). egui's own clipboard carries text only. Paste in a
+//! the set: nothing in it runs or is fetched; the one exception is a GIF picked in Windows' emoji
+//! panel, which the clipboard names by its web address and a paste downloads, `download_picture`).
+//! egui's own clipboard carries text only. Paste in a
 //! text's menu, for which no key press has the system hand over its text, reads the text here.
 //!
 //! Through `arboard`, which egui's window layer already uses: the Windows clipboard ("HTML
@@ -34,6 +36,11 @@ use crate::clipboard_mime::{HTML_MIMES, IMAGE_MIMES, MAX_HTML_BYTES, MAX_PICTURE
 
 /// The most HTML one paste takes, in bytes (the engine's own limit).
 const MAX_HTML: usize = 4 << 20;
+
+/// How long a paste waits for the GIF a clipboard names by its web address, the window held
+/// meanwhile: a picture of a few megabytes takes a moment, a server that doesn't answer is not
+/// waited for (the picture on the clipboard is pasted instead).
+const PASTE_PATIENCE: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// The system's clipboard. `display` is the window's `wl_display` when it runs under Wayland.
 pub fn board(display: Option<std::ptr::NonNull<std::ffi::c_void>>) -> Option<Box<dyn RichClipboard>> {
@@ -210,10 +217,31 @@ impl RichClipboard for Board {
         png(image.width, image.height, &image.bytes)
     }
 
-    /// Blocks for up to the picture limit's patience, on the paste that asked: one GIF, picked by
-    /// the person in the emoji panel (`mailcraft_ui_egui` `web_gif`).
+    /// One GIF, picked by the person in the emoji panel and pasted by them (`mailcraft_ui_egui`
+    /// `web_gif`): the paste waits for it, so it is given [`PASTE_PATIENCE`] and no more, and is
+    /// let go of when that goes by.
     fn download_picture(&self, url: &str) -> Option<Vec<u8>> {
-        mailcraft_net::pictures::fetch(url).map_err(|e| log::debug!("the GIF on the clipboard was not downloaded: {e}")).ok()
+        use mailcraft_net::pictures::{Cancel, fetch_cancellable};
+        use std::sync::mpsc::{RecvTimeoutError, channel};
+        let cancel = Cancel::new();
+        let (finished, finish) = channel::<()>();
+        let timer = std::thread::Builder::new()
+            .spawn({
+                let cancel = cancel.clone();
+                move || {
+                    if finish.recv_timeout(PASTE_PATIENCE) == Err(RecvTimeoutError::Timeout) {
+                        cancel.cancel();
+                    }
+                }
+            })
+            .ok();
+        let got = fetch_cancellable(url, &cancel);
+        // Dropping the sender wakes the timer, which then has nothing to cancel.
+        drop(finished);
+        if let Some(timer) = timer {
+            let _ = timer.join();
+        }
+        got.map_err(|e| log::debug!("the GIF on the clipboard was not downloaded: {e}")).ok()
     }
 
     fn has_image(&self) -> bool {

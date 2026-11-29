@@ -1183,7 +1183,8 @@ pub(crate) fn show_doc(app: &mut MailApp, ui: &mut Ui, which: Which, min_height:
                             let image = (alone || (text.is_empty() && (which == Which::Signature || html.is_none())))
                                 .then(|| {
                                     board.and_then(|b| {
-                                        crate::web_gif::from_clipboard(&**b).or_else(|| b.image().map(|png| ("picture.png".to_string(), png)))
+                                        let gif = html.as_deref().and_then(|html| crate::web_gif::from_html(&**b, html));
+                                        gif.or_else(|| b.image().map(|png| ("picture.png".to_string(), png)))
                                     })
                                 })
                                 .flatten();
