@@ -145,6 +145,12 @@ msgid "\"{title}\" is cancelled, so it can't be added to the selection."
 msgstr "\"{title}\" iptal edilmiş, bu nedenle seçime eklenemiyor."
 
 #. what a command says
+#: crates/engine/src/undo.rs
+#, fuzzy
+msgid "'{subject}' isn't moved: its mail server has moved or removed it since, or the folder it was to go to is gone or won't take it."
+msgstr "'{subject}' taşınmadı: posta sunucusu o zamandan beri onu taşımış veya kaldırmış ya da gideceği klasör artık yok veya onu kabul etmiyor."
+
+#. what a command says
 #: crates/engine/src/cmd/graph_send.rs
 #, fuzzy
 msgid "'{subject}' may have been sent, even if its copy in Sent (or Drafts) is still marked as a draft. It is held in the Outbox."
@@ -6441,7 +6447,7 @@ msgstr ""
 "Özellikleri"
 
 #. command label, ribbon location
-#: crates/engine/src/cmd/account.rs crates/engine/src/cmd/folder.rs crates/engine/src/cmd/view.rs
+#: crates/engine/src/cmd/account.rs crates/engine/src/cmd/ews_mail.rs crates/engine/src/cmd/folder.rs crates/engine/src/cmd/view.rs
 #, fuzzy
 msgid "Folder Pane"
 msgstr "Klasör Bölmesi"
@@ -7393,6 +7399,12 @@ msgstr "Ayrıntıları Gizle"
 #, fuzzy
 msgid "Hide MailCraft"
 msgstr "MailCraft'ı Gizle"
+
+#. command label, interface
+#: crates/engine/src/cmd/ews_mail.rs crates/ui-egui/src/nav.rs
+#, fuzzy
+msgid "Hide Online Archive"
+msgstr "Çevrimiçi Arşivi Gizle"
 
 #. interface
 #: crates/ui-egui/src/calendar_view.rs
@@ -8982,8 +8994,8 @@ msgstr "Görevleri Listele"
 msgid "List {n}"
 msgstr "Liste {n}"
 
-#. android
-#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AttachmentsView.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarSpeech.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ComposerScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/MailListScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PeopleScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ReadingScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/TaskEditorScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/TasksScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/TodayScreen.kt
+#. android, interface
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AttachmentsView.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarSpeech.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ComposerScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/MailListScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PeopleScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ReadingScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/TaskEditorScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/TasksScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/TodayScreen.kt crates/ui-egui/src/nav.rs
 #, fuzzy
 msgid "Loading…"
 msgstr "Yükleniyor…"
@@ -9180,17 +9192,35 @@ msgstr "Posta klasörü: hesabın {folder} klasörü"
 msgid "Mail from another mailbox can't go into an Outbox: the next Send/Receive would send it"
 msgstr "Başka bir posta kutusundaki postalar Giden Kutusu'na taşınamaz: bir sonraki Gönder/Al işlemi bunları gönderir"
 
+#. what a command says
+#: crates/model/src/mailbox.rs
+#, fuzzy
+msgid "Mail goes into an online archive only from its own mailbox: move it into that mailbox first"
+msgstr "Posta bir çevrimiçi arşive yalnızca kendi posta kutusundan gider: önce o posta kutusuna taşıyın"
+
 #. interface
 #: crates/ui-egui/src/dialogs.rs
 #, fuzzy
 msgid "Mail in Junk E-mail still asks first. File › Options turns this off again."
 msgstr "Gereksiz E-posta klasöründeki postalar için yine de önce sorulur. Dosya › Seçenekler bunu yeniden kapatır."
 
+#. what a command says
+#: crates/model/src/mailbox.rs
+#, fuzzy
+msgid "Mail in an online archive is copied within the archive: move it out instead"
+msgstr "Çevrimiçi arşivdeki postalar yalnızca arşiv içinde kopyalanır: bunun yerine dışarı taşıyın"
+
 #. interface
 #: crates/ui-egui/src/shared_mailboxes.rs
 #, fuzzy
 msgid "Mail in this shared mailbox's Outbox waits: sending from shared mailboxes needs your permission. Use Send/Receive."
 msgstr "Bu paylaşılan posta kutusunun Giden Kutusu'ndaki postalar bekliyor: paylaşılan posta kutularından gönderim yapmak için izniniz gerekir. Gönder/Al'ı kullanın."
+
+#. what a command says
+#: crates/model/src/mailbox.rs
+#, fuzzy
+msgid "Mail isn't copied into an online archive from elsewhere: move it there from its own mailbox"
+msgstr "Posta başka bir yerden çevrimiçi arşive kopyalanmaz: kendi posta kutusundan oraya taşıyın"
 
 #. what a command says
 #: crates/model/src/mailbox.rs
@@ -12195,6 +12225,12 @@ msgid "Online"
 msgstr "Çevrimiçi"
 
 #. interface
+#: crates/ui-egui/src/nav.rs
+#, fuzzy
+msgid "Online Archive – {address}"
+msgstr "Çevrimiçi Arşiv – {address}"
+
+#. interface
 #: crates/ui-egui/src/calendar_view.rs
 #, fuzzy
 msgid "Online meeting"
@@ -13859,7 +13895,7 @@ msgid "Redo {what}"
 msgstr "Yinele: {what}"
 
 #. interface
-#: crates/ui-egui/src/security.rs
+#: crates/ui-egui/src/nav.rs crates/ui-egui/src/security.rs
 #, fuzzy
 msgid "Refresh"
 msgstr "Yenile"
@@ -15688,6 +15724,12 @@ msgstr "Gönder/Al, Microsoft'ta oturum açar; ardından sunucuda arama yapılab
 msgid "Send/Receive stopped unexpectedly"
 msgstr "Gönder/Al beklenmedik şekilde durdu"
 
+#. interface
+#: crates/ui-egui/src/ews_mail.rs
+#, fuzzy
+msgid "Send/Receive the mailbox to sign in and read its online archive"
+msgstr "Oturum açmak ve çevrimiçi arşivini okumak için posta kutusunda Gönder/Al çalıştırın"
+
 #. command label
 #: crates/engine/src/cmd/ews_mail.rs
 #, fuzzy
@@ -16107,6 +16149,12 @@ msgstr "MailCraft'ı Göster"
 #, fuzzy
 msgid "Show Message"
 msgstr "İletiyi Göster"
+
+#. command label, interface
+#: crates/engine/src/cmd/ews_mail.rs crates/ui-egui/src/nav.rs
+#, fuzzy
+msgid "Show Online Archive"
+msgstr "Çevrimiçi Arşivi Göster"
 
 #. command label, interface
 #: crates/engine/src/cmd/calendar_settings.rs crates/ui-egui/src/calendar_view.rs
@@ -18859,6 +18907,18 @@ msgid "The one this build came with"
 msgstr "Bu derlemeyle gelen"
 
 #. interface
+#: crates/ui-egui/src/ews_mail.rs
+#, fuzzy
+msgid "The online archive couldn't be read: Refresh to try again"
+msgstr "Çevrimiçi arşiv okunamadı: yeniden denemek için Yenile'ye basın"
+
+#. interface
+#: crates/ui-egui/src/nav.rs
+#, fuzzy
+msgid "The online archive needs a connection to the server"
+msgstr "Çevrimiçi arşiv için sunucuya bağlantı gerekiyor"
+
+#. interface
 #: crates/ui-egui/src/address_book.rs
 #, fuzzy
 msgid "The organisation's address book is empty"
@@ -19211,6 +19271,12 @@ msgstr "sunucuda {total} klasör var: bir işlemde ilk {max} klasör okunur, \"{
 #, fuzzy
 msgid "The server is busy. Try again in a few minutes."
 msgstr "Sunucu meşgul. Birkaç dakika sonra yeniden deneyin."
+
+#. what a command says
+#: crates/engine/src/cmd/ews_mail.rs
+#, fuzzy
+msgid "The server no longer has the online archive: changes made in it that hadn't reached the server are lost"
+msgstr "Sunucuda artık çevrimiçi arşiv yok: içinde yapılıp henüz sunucuya ulaşmamış değişiklikler kayboldu"
 
 #. interface
 #: crates/ui-egui/src/dialogs.rs
@@ -20431,6 +20497,12 @@ msgstr "Bu posta kutusu bir dosyadan açıldı. Hesapları şuralara bağlanır:
 #, fuzzy
 msgid "This mailbox was opened from a file: confirm its servers first"
 msgstr "Bu posta kutusu bir dosyadan açıldı: önce sunucularını onaylayın"
+
+#. interface
+#: crates/ui-egui/src/ews_mail.rs
+#, fuzzy
+msgid "This mailbox's online archive is kept in Microsoft 365, which needs a Microsoft sign-in, so it isn't shown"
+msgstr "Bu posta kutusunun çevrimiçi arşivi Microsoft oturumu gerektiren Microsoft 365'te tutulduğundan gösterilmiyor"
 
 #. interface
 #: crates/ui-egui/src/calendar_sync.rs
@@ -23142,6 +23214,12 @@ msgstr "bir hesapta en fazla {max} gönderen adresi bulunabilir"
 msgid "an event needs a title"
 msgstr "bir etkinlik için başlık gereklidir"
 
+#. what a command says
+#: crates/model/src/mailbox.rs
+#, fuzzy
+msgid "an online archive stays under its mailbox: move that account"
+msgstr "çevrimiçi arşiv kendi posta kutusunun altında kalır: o hesabı taşıyın"
+
 #. interface
 #: crates/ui-egui/src/forms.rs
 #, fuzzy
@@ -24316,6 +24394,12 @@ msgid "only a message you sent can be sent again"
 msgstr "yalnızca sizin gönderdiğiniz bir ileti yeniden gönderilebilir"
 
 #. what a command says
+#: crates/model/src/archive.rs
+#, fuzzy
+msgid "only an Exchange server account has an online archive here"
+msgstr "burada yalnızca Exchange sunucusu hesabının çevrimiçi arşivi olabilir"
+
+#. what a command says
 #: crates/engine/src/cmd/senders.rs
 #, fuzzy
 msgid "only an IMAP account sends from other addresses"
@@ -24638,6 +24722,12 @@ msgid "subject or body contains {words}"
 msgstr "konu veya gövde {words} içerir"
 
 #. what a command says
+#: crates/model/src/archive.rs
+#, fuzzy
+msgid "that account isn't an online archive"
+msgstr "bu hesap bir çevrimiçi arşiv değil"
+
+#. what a command says
 #: crates/engine/src/cmd/calendar.rs
 #, fuzzy
 msgid "that event doesn't repeat"
@@ -24822,6 +24912,12 @@ msgstr "hesabın oturum açılabilecek bir kullanıcı adı veya e-posta adresi 
 #, fuzzy
 msgid "the account is gone"
 msgstr "hesap artık yok"
+
+#. what a command says
+#: crates/engine/src/cmd/ews_mail.rs
+#, fuzzy
+msgid "the account {name} is the online archive of is gone"
+msgstr "{name} çevrimiçi arşivinin bağlı olduğu hesap artık yok"
 
 #. why a mail server couldn't be used
 #: crates/net/src/transport.rs
@@ -25238,6 +25334,18 @@ msgid "the occurrence was not changed; nothing was moved"
 msgstr "yineleme değiştirilmedi; hiçbir şey taşınmadı"
 
 #. what a command says
+#: crates/engine/src/cmd/ews_mail.rs
+#, fuzzy
+msgid "the online archive has changes that haven't reached the server yet: Send/Receive first, then hide it"
+msgstr "çevrimiçi arşivde henüz sunucuya ulaşmamış değişiklikler var: önce Gönder/Al yapın, sonra gizleyin"
+
+#. what a command says
+#: crates/engine/src/cmd/account.rs
+#, fuzzy
+msgid "the online archive has changes that haven't reached the server yet: Send/Receive first, then say it is kept in Exchange Online"
+msgstr "çevrimiçi arşivde henüz sunucuya ulaşmamış değişiklikler var: önce Gönder/Al yapın, sonra Exchange Online'da tutulduğunu belirtin"
+
+#. what a command says
 #: crates/model/src/mailbox.rs
 #, fuzzy
 msgid "the parent folder belongs to another account"
@@ -25452,6 +25560,12 @@ msgstr "sunucu tek tek iletileri kaldıramıyor (UIDPLUS sunmuyor)"
 #, fuzzy
 msgid "the server can't show a desktop alert"
 msgstr "sunucu masaüstü uyarısı gösteremez"
+
+#. why a mail server couldn't be used
+#: crates/net/src/sync.rs
+#, fuzzy
+msgid "the server changed its password authentication methods; try again later"
+msgstr "sunucu parola kimlik doğrulama yöntemlerini değiştirdi; daha sonra yeniden deneyin"
 
 #. why a mail server couldn't be used
 #: crates/net/src/transport.rs crates/proto/src/line.rs
@@ -27602,6 +27716,14 @@ msgid "{n} message is already here and is left out"
 msgid_plural "{n} messages are already here and are left out"
 msgstr[0] "{n} ileti zaten burada olduğu için hariç tutuldu"
 msgstr[1] "{n} ileti zaten burada olduğu için hariç tutuldu"
+
+#. what a command says
+#: crates/engine/src/undo.rs
+#, fuzzy
+msgid "{n} message isn't moved: its mail server has moved or removed it since, or the folder it was to go to is gone or won't take it."
+msgid_plural "{n} messages aren't moved: their mail server has moved or removed them since, or the folders they were to go to are gone or won't take them."
+msgstr[0] "{n} ileti taşınmadı: posta sunucusu o zamandan beri onu taşımış veya kaldırmış ya da gideceği klasör artık yok veya onu kabul etmiyor."
+msgstr[1] "{n} ileti taşınmadı: posta sunucuları o zamandan beri onları taşımış veya kaldırmış ya da gidecekleri klasörler artık yok veya onları kabul etmiyor."
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/MailListScreen.kt

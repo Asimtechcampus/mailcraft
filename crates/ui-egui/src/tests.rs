@@ -172,6 +172,26 @@ fn window_commands_validate() {
     a.services.system_locale = Some("ka-GE".into());
     assert_eq!(a.execute("ui.language", json!({"language": "auto"})).unwrap()["inForce"], "ka");
     assert_eq!(a.session.interface_language, crate::i18n::Lang::Georgian);
+    // Japanese too, and Automatic in Japan follows it.
+    assert_eq!(a.execute("ui.language", json!({"language": "ja"})).unwrap()["inForce"], "ja");
+    a.services.system_locale = Some("ja-JP".into());
+    assert_eq!(a.execute("ui.language", json!({"language": "auto"})).unwrap()["inForce"], "ja");
+    assert_eq!(a.session.interface_language, crate::i18n::Lang::Japanese);
+    // Hebrew too (including legacy `iw` tags).
+    assert_eq!(a.execute("ui.language", json!({"language": "he"})).unwrap()["inForce"], "he");
+    a.services.system_locale = Some("iw-IL".into());
+    assert_eq!(a.execute("ui.language", json!({"language": "auto"})).unwrap()["inForce"], "he");
+    assert_eq!(a.session.interface_language, crate::i18n::Lang::Hebrew);
+    // Brazilian Portuguese too, and Automatic in Brazil follows it.
+    assert_eq!(a.execute("ui.language", json!({"language": "pt_BR"})).unwrap()["inForce"], "pt_BR");
+    a.services.system_locale = Some("pt-BR".into());
+    assert_eq!(a.execute("ui.language", json!({"language": "auto"})).unwrap()["inForce"], "pt_BR");
+    assert_eq!(a.session.interface_language, crate::i18n::Lang::PortugueseBrazil);
+    // European Portuguese too, and Automatic in Portugal follows it.
+    assert_eq!(a.execute("ui.language", json!({"language": "pt_PT"})).unwrap()["inForce"], "pt_PT");
+    a.services.system_locale = Some("pt-PT".into());
+    assert_eq!(a.execute("ui.language", json!({"language": "auto"})).unwrap()["inForce"], "pt_PT");
+    assert_eq!(a.session.interface_language, crate::i18n::Lang::PortuguesePortugal);
     // Turkish too, and Automatic in Turkey follows it.
     assert_eq!(a.execute("ui.language", json!({"language": "tr"})).unwrap()["inForce"], "tr");
     a.services.system_locale = Some("tr-TR".into());
