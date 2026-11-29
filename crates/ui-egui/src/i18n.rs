@@ -46,8 +46,8 @@ pub fn set_current(lang: Lang) {
     store_current(lang);
 }
 
-/// Whether the window reads from the right (Arabic). The whole frame is then mirrored by
-/// [`crate::mirror`], so layout code is written once, left to right.
+/// Whether the window reads from the right (Arabic). Layout then runs from the right
+/// through the helpers in [`crate::rtl`] (panels, rows and text boxes); message content keeps its own direction.
 pub fn rtl() -> bool {
     current().is_rtl()
 }

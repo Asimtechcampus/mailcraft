@@ -4,11 +4,10 @@ use super::*;
 use mailcraft_i18n::Lang;
 
 fn in_language<R>(lang: Lang, f: impl FnOnce() -> R) -> R {
-    let before = crate::i18n::current();
+    // Held so that the language is put back even when an assert fails (other tests run in the same process).
+    let _language = crate::i18n::RestoreLanguage::hold();
     crate::i18n::set_current(lang);
-    let out = f();
-    crate::i18n::set_current(before);
-    out
+    f()
 }
 
 #[test]
@@ -35,12 +34,15 @@ fn a_row_in_an_arabic_window_puts_its_first_item_at_the_right() {
         let ctx = egui::Context::default();
         let mut first = egui::Rect::NOTHING;
         let mut second = egui::Rect::NOTHING;
-        let _ = ctx.run_ui(egui::RawInput::default(), |ui| {
+        // The frame's output is not dropped with texture changes still unapplied (epaint panics).
+        ctx.run_ui(egui::RawInput::default(), |ui| {
             horizontal(ui, |ui| {
                 first = ui.label("a").rect;
                 second = ui.label("b").rect;
             });
-        });
+        })
+        .textures_delta
+        .clear();
         assert!(first.min.x > second.min.x, "{first:?} {second:?}");
     });
 }
