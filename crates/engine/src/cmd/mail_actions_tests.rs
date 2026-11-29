@@ -185,6 +185,50 @@ fn details_are_the_header_lines_and_what_they_say_of_the_way_it_came() {
 }
 
 #[test]
+fn details_keep_the_server_a_line_came_from_when_the_line_before_names_another() {
+    // An Exchange 2010 message: the sender's own server wrote the first line, and the relay that
+    // sent it on wrote no line of its own, so the newest line's sender is a hop of its own.
+    let mut s = session();
+    let account = s.mailbox.accounts[0].id;
+    let folder = s.mailbox.folder_of_kind(account, FolderKind::Inbox).unwrap();
+    let line = |name: &str, value: &str| (name.to_string(), value.to_string());
+    let traced = Message {
+        account,
+        folder,
+        message_id: "trace.2@example.org".into(),
+        from: Address::new("Avery Quinn", "avery@example.org"),
+        to: vec![Address::new("Kit", "kit@example.org")],
+        subject: "Plans".into(),
+        date: 1_791_000_000,
+        body: Body { text: "The plans.".into(), html: None },
+        headers: vec![
+            line(
+                "Received",
+                "from remote.example.org (192.0.2.2) by mx.example.net (198.51.100.4) with Microsoft SMTP Server (TLS) id 14.3.361.1; Sat, 28 Nov 2026 19:01:18 +0100",
+            ),
+            line(
+                "Received",
+                "from inner.example.org ([fe80::1]) by inner.example.org ([fe80::1%10]) with mapi id 14.03.0513.000; Sat, 28 Nov 2026 19:01:17 +0100",
+            ),
+            line("X-MS-Exchange-Organization-Antispam-Report", "DV:3.3.16631.866;SID:SenderIDStatus Neutral;OrigIP:192.0.2.2"),
+        ],
+        ..Default::default()
+    };
+    let id = s.mailbox.add_message(traced).unwrap();
+    let r = s.run("mail.viewSource", &json!({"id": id, "details": true})).unwrap();
+    assert_eq!(
+        r["route"],
+        json!([
+            {"name": "inner.example.org", "ip": "fe80::1", "date": "Sat, 28 Nov 2026 19:01:17 +0100"},
+            {"name": "remote.example.org", "ip": "192.0.2.2"},
+            {"name": "mx.example.net", "ip": "198.51.100.4", "date": "Sat, 28 Nov 2026 19:01:18 +0100"},
+        ])
+    );
+    // The sender's address, from the spam report when there is no header of its own.
+    assert!(r["summary"].as_array().unwrap().iter().any(|e| e["key"] == "origin" && e["value"] == "192.0.2.2"), "{}", r["summary"]);
+}
+
+#[test]
 fn save_all_names_are_made_safe_and_numbered() {
     let mut s = session();
     let files = vec![

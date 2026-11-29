@@ -70,7 +70,11 @@ fn trace(lines: &[(String, String)], auth: Option<Summary>) -> Vec<(&'static str
     let mut out = Vec::new();
     let mut put = |key: &'static str, value: Option<String>| out.extend(value.map(|v| (key, v)));
     put("returnPath", named("Return-Path"));
-    put("origin", named("X-Originating-IP").map(|v| v.trim_matches(['[', ']']).to_string()));
+    // The address the sender's server had: its own header, or the one Exchange's spam report keeps.
+    let reported = named("X-MS-Exchange-Organization-Antispam-Report")
+        .and_then(|report| report.split(';').find_map(|part| part.trim().strip_prefix("OrigIP:").map(|ip| ip.trim().to_string())))
+        .filter(|ip| ip.parse::<std::net::IpAddr>().is_ok());
+    put("origin", named("X-Originating-IP").map(|v| v.trim_matches(['[', ']']).to_string()).or(reported));
     put("authAs", named("X-MS-Exchange-Organization-AuthAs"));
     put("spf", named("Received-SPF").or(auth.spf));
     put("dkim", auth.dkim.map(|d| auth.dkim_domain.map_or_else(|| d.clone(), |domain| format!("{d} ({domain})"))));
@@ -115,13 +119,29 @@ fn route(lines: &[(String, String)]) -> Vec<Value> {
             },
             None => (None, main.strip_prefix("by ")),
         };
-        if let (0, Some(from)) = (n, from) {
+        // A line's sender is a server of its own when the line before it was written by another.
+        if let Some(from) = from {
             let (name, ip) = host_and_ip(from);
-            nodes.push(json!({"name": shown(&name), "ip": ip.map(|ip| shown(&ip))}));
+            let known = nodes.last().is_some_and(|last: &Value| last["name"].as_str().is_some_and(|have| have.eq_ignore_ascii_case(&shown(&name))));
+            if n == 0 || !known {
+                nodes.push(json!({"name": shown(&name), "ip": ip.map(|ip| shown(&ip))}));
+            }
         }
         if let Some(by) = by {
             let (name, ip) = host_and_ip(by.split(" with ").next().unwrap_or(by));
-            nodes.push(json!({"name": shown(&name), "ip": ip.map(|ip| shown(&ip)), "date": Some(date.trim()).filter(|d| !d.is_empty()).map(shown)}));
+            let date = Some(date.trim()).filter(|d| !d.is_empty()).map(shown);
+            let node = json!({"name": shown(&name), "ip": ip.map(|ip| shown(&ip)), "date": date});
+            // The server a line was received by is the one the line before it came from, the same hop.
+            match nodes.last_mut() {
+                Some(last) if last["name"] == node["name"] && last.get("date").is_none() => {
+                    let mut node = node;
+                    if node["ip"].is_null() {
+                        node["ip"] = last["ip"].clone();
+                    }
+                    *last = node;
+                }
+                _ => nodes.push(node),
+            }
         }
     }
     nodes
