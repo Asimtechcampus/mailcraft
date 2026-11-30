@@ -8,7 +8,7 @@ use std::sync::Arc;
 use mailcraft_model::{FlagStatus, FolderKind, Id, Queued, ThreadKey};
 use serde_json::{Value, json};
 
-use super::{bad, deliver, done, fail, message_json, message_summary, needs_message, select_after_removal, targets, targets_whole};
+use super::{bad, deliver, done, fail, message_json, needs_message, select_after_removal, targets, targets_whole};
 use crate::list::{Row, listed, position, position_of};
 use crate::{CmdResult, CommandSpec, Session, p};
 
@@ -688,11 +688,16 @@ fn list(s: &mut Session, v: &Value) -> CmdResult {
     let query: String = p::str(v, "query").unwrap_or("").chars().filter(|c| !c.is_control()).take(2000).collect();
     let (view, sel) = (s.view.clone(), s.sel.clone());
     s.view.folder = folder;
+    // A folder named is that folder alone, not every account's of its kind (#625); a search
+    // without one looks where the window does.
+    if v.get("folder").is_some_and(|f| !f.is_null()) {
+        s.view.unified = None;
+    }
     s.view.module = crate::Module::Mail;
     s.view.search = query;
     s.view.scope = crate::Scope::Folder;
     // Another folder or search lists every conversation closed, as the window does (#503).
-    if s.view.folder != view.folder || s.view.search != view.search {
+    if s.view.folder != view.folder || s.view.search != view.search || s.view.unified != view.unified {
         s.view.open.clear();
     }
     let out = list_in_view(s, limit);
@@ -701,14 +706,21 @@ fn list(s: &mut Session, v: &Value) -> CmdResult {
     out
 }
 
+/// How much HTML the snippets of one `mail.list` read (bytes, each look of a body counting
+/// once, and the bytes of bodies brought in): some tenths of a second.
+const SNIPPET_WORK: u64 = 4 << 20;
+
 /// The list of the folder and search in view.
 fn list_in_view(s: &mut Session, limit: usize) -> CmdResult {
     let rows = s.rows();
+    // The snippets of up to 10,000 rows within one budget: past it a row has none
+    // (`snippetUnread`).
+    let mut budget = mailcraft_model::shown::ShownBudget::of(SNIPPET_WORK);
     let items: Vec<Value> = rows
         .iter()
         .take(limit)
         .filter_map(|r| {
-            let mut m = message_summary(s, s.mailbox.message(r.id)?);
+            let mut m = super::message_summary_within(s, s.mailbox.message(r.id)?, &mut budget);
             if let Some(o) = m.as_object_mut() {
                 if r.conversation() {
                     o.insert("conversation".into(), json!(r.members));
@@ -734,7 +746,10 @@ fn list_in_view(s: &mut Session, limit: usize) -> CmdResult {
             Some(m)
         })
         .collect();
-    Ok(json!({"folder": s.view.folder, "total": listed(&rows), "rows": rows.len(), "messages": items}))
+    // How many messages the search couldn't say of in its time (`Session::unsearched`): not
+    // listed, and not to be taken for no match.
+    let unsearched = if s.search_query().is_empty() { 0 } else { s.unsearched };
+    Ok(json!({"folder": s.view.folder, "total": listed(&rows), "rows": rows.len(), "unsearched": unsearched, "messages": items}))
 }
 
 fn delete(s: &mut Session, v: &Value) -> CmdResult {
@@ -868,15 +883,19 @@ fn toggle_read(s: &mut Session, v: &Value) -> CmdResult {
 fn mark_all_read(s: &mut Session, v: &Value) -> CmdResult {
     // An id, read strictly (#1449): an id as text or `null` is refused, never taken to mean the
     // folder in view, which would mark all of another folder's mail read without a word.
-    let folder = p::id_strict(v, "folder")?.unwrap_or(s.view.folder);
+    let named = p::id_strict(v, "folder")?;
+    let folder = named.unwrap_or(s.view.folder);
     if s.mailbox.folder(folder).is_none() {
         return Err(failed!("no folder with id {id}", id = folder));
     }
-    let ids: Vec<Id> = s.mailbox.messages_in(folder).filter(|m| !m.read).map(|m| m.id).collect();
+    // Without a folder named, the list in view's: every account's of a kind, when it shows them
+    // (#625), each message marked in its own account.
+    let folders = named.is_none().then(|| crate::unified::in_view(s)).flatten().unwrap_or_else(|| vec![folder]);
+    let ids: Vec<Id> = folders.iter().flat_map(|f| s.mailbox.messages_in(*f)).filter(|m| !m.read).map(|m| m.id).collect();
     for id in &ids {
         s.mailbox.message_mut(*id)?.read = true;
     }
-    Ok(json!({"folder": folder, "changed": ids.len()}))
+    Ok(json!({"folder": folder, "folders": folders, "changed": ids.len()}))
 }
 
 fn flag(s: &mut Session, v: &Value) -> CmdResult {

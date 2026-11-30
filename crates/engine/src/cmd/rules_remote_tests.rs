@@ -1254,7 +1254,9 @@ fn account_edit_accepts_goa_list_markers_without_changing_the_link() {
         .as_u64()
         .unwrap();
     assert!(s.run("account.edit", &json!({"id": direct, "auth": "goa"})).is_err());
-    run(&mut s, "account.edit", json!({"id": linked, "auth": "goa", "displayName": "Linked sender"}));
+    for auth in ["goa", "GOA", " GoA "] {
+        run(&mut s, "account.edit", json!({"id": linked, "auth": auth, "displayName": "Linked sender"}));
+    }
     assert_eq!(s.mailbox.account(linked).unwrap().display_name, "Linked sender");
     assert!(s.run("account.edit", &json!({"id": linked, "auth": "password"})).is_err());
     assert!(s.run("account.edit", &json!({"id": linked, "auth": "goa", "clientId": "other"})).is_err());
@@ -1287,6 +1289,7 @@ fn the_server_keeps_the_new_parts_it_can_and_says_why_not_for_the_rest() {
             Condition::SentTo(vec!["team@example.org".into()]),
             Condition::ToOrCcMe,
             Condition::SubjectOrBodyContains(vec!["agenda".into(), "minutes".into()]),
+            Condition::HeaderContains(vec!["X-Club".into()]),
             Condition::Sensitivity(Sensitivity::Private),
             Condition::SizeBetween { min: 0, max: 512 },
             Condition::MeetingRequest,
