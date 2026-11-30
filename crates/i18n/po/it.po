@@ -16237,8 +16237,8 @@ msgstr "Firme"
 #. interface
 #: crates/ui-egui/src/signatures.rs
 #, fuzzy
-msgid "Signatures are kept on this computer. They can't be kept in step with Outlook: on another device set them up there, or paste one from Outlook on the web (Settings › Signatures)."
-msgstr "Le firme sono conservate su questo computer. Non possono essere sincronizzate con Outlook: su un altro dispositivo configurarle lì, oppure incollarne una da Outlook sul web (Impostazioni › Firme)."
+msgid "Signatures are kept on this computer. They can't be kept in step with Outlook: on another device set them up there, or paste one from Outlook on the web (Settings › Signatures). An Exchange server account takes in the one saved there, under a name for the account, and only reads it."
+msgstr "Le firme sono conservate su questo computer. Non possono essere sincronizzate con Outlook: su un altro dispositivo configurarle lì, oppure incollarne una da Outlook sul web (Impostazioni › Firme). Un account server Exchange importa quella salvata lì, con un nome preso dall'account, e si limita a leggerla."
 
 #. interface
 #: crates/ui-egui/src/ribbon.rs
@@ -27871,6 +27871,10 @@ msgid "−Lines"
 msgstr "−Righe"
 
 #, fuzzy
+#~ msgid "Signatures are kept on this computer. They can't be kept in step with Outlook: on another device set them up there, or paste one from Outlook on the web (Settings › Signatures)."
+#~ msgstr "Le firme sono conservate su questo computer. Non possono essere sincronizzate con Outlook: su un altro dispositivo configurarle lì, oppure incollarne una da Outlook sul web (Impostazioni › Firme)."
+
+#, fuzzy
 #~ msgid "Read-only"
 #~ msgstr "Sola lettura"
 
@@ -28360,32 +28364,3 @@ msgstr "−Righe"
 #~ msgstr[0] "{n} messaggio verrà eliminato definitivamente."
 #~ msgstr[1] "{n} messaggi verranno eliminati definitivamente."
 
-#. what a command says
-#: crates/engine/src/cmd/dav_sync.rs
-#, fuzzy
-msgid "Calendars and contacts on a server are not read or written yet in this version."
-msgstr "I calendari e i contatti su un server non vengono ancora letti né scritti in questa versione."
-
-#. interface
-#: crates/ui-egui/src/people_view.rs
-#, fuzzy
-msgid "Read-only"
-msgstr "Sola lettura"
-
-#. interface
-#: crates/ui-egui/src/signatures.rs
-#, fuzzy
-msgid "Signatures are kept on this computer. They can't be kept in step with Outlook: on another device set them up there, or paste one from Outlook on the web (Settings › Signatures). An Exchange server account takes in the one saved there, under a name for the account, and only reads it."
-msgstr "Le firme sono conservate su questo computer. Non possono essere sincronizzate con Outlook: su un altro dispositivo configurarle lì, oppure incollarne una da Outlook sul web (Impostazioni › Firme). Un account server Exchange importa quella salvata lì, con un nome preso dall'account, e si limita a leggerla."
-
-#. interface
-#: crates/ui-egui/src/people_view.rs
-#, fuzzy
-msgid "This account's server keeps this contact. Changes made here aren't sent back yet, so it can't be edited or deleted here. Favorite and categories are kept on this computer."
-msgstr "Il server di questo account conserva questo contatto. Le modifiche fatte qui non vengono ancora inviate indietro, quindi qui non può essere modificato né eliminato. Preferito e categorie sono conservati su questo computer."
-
-#. what a command says
-#: crates/engine/src/cmd/people.rs
-#, fuzzy
-msgid "contact"
-msgstr "contatto"

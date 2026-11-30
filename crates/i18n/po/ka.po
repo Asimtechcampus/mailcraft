@@ -16190,8 +16190,8 @@ msgstr "ხელმოწერები"
 #. interface
 #: crates/ui-egui/src/signatures.rs
 #, fuzzy
-msgid "Signatures are kept on this computer. They can't be kept in step with Outlook: on another device set them up there, or paste one from Outlook on the web (Settings › Signatures)."
-msgstr "ხელმოწერები ინახება ამ კომპიუტერზე. მათი Outlook-თან სინქრონიზაცია შეუძლებელია: სხვა მოწყობილობაზე იქვე დააყენეთ ან ჩასვით Outlook-ის ვებვერსიიდან (Settings › Signatures)."
+msgid "Signatures are kept on this computer. They can't be kept in step with Outlook: on another device set them up there, or paste one from Outlook on the web (Settings › Signatures). An Exchange server account takes in the one saved there, under a name for the account, and only reads it."
+msgstr "ხელმოწერები ამ კომპიუტერზე ინახება. მათი Outlook-თან შეთანხმებით შენახვა შეუძლებელია: სხვა მოწყობილობაზე იქვე დააყენეთ ისინი, ან ჩასვით ერთ-ერთი Outlook-იდან ვებში (პარამეტრები › ხელმოწერები). Exchange სერვერის ანგარიში იღებს იქ შენახულს, ანგარიშის მიხედვით დასახელებულს, და მხოლოდ კითხულობს მას."
 
 #. interface
 #: crates/ui-egui/src/ribbon.rs
@@ -27807,6 +27807,10 @@ msgid "−Lines"
 msgstr ""
 
 #, fuzzy
+#~ msgid "Signatures are kept on this computer. They can't be kept in step with Outlook: on another device set them up there, or paste one from Outlook on the web (Settings › Signatures)."
+#~ msgstr "ხელმოწერები ინახება ამ კომპიუტერზე. მათი Outlook-თან სინქრონიზაცია შეუძლებელია: სხვა მოწყობილობაზე იქვე დააყენეთ ან ჩასვით Outlook-ის ვებვერსიიდან (Settings › Signatures)."
+
+#, fuzzy
 #~ msgid "Read-only"
 #~ msgstr "მხოლოდ წასაკითხი"
 
@@ -28136,32 +28140,3 @@ msgstr ""
 #~ msgid "{not_sending_yet}: send this message from another account, or save it as a draft"
 #~ msgstr "{not_sending_yet}: ეს წერილი სხვა ანგარიშიდან გაგზავნეთ ან მონახაზად შეინახეთ"
 
-#. what a command says
-#: crates/engine/src/cmd/dav_sync.rs
-#, fuzzy
-msgid "Calendars and contacts on a server are not read or written yet in this version."
-msgstr "სერვერზე არსებული კალენდრები და კონტაქტები ამ ვერსიაში ჯერ არ იკითხება და არ იწერება."
-
-#. interface
-#: crates/ui-egui/src/people_view.rs
-#, fuzzy
-msgid "Read-only"
-msgstr "მხოლოდ წასაკითხი"
-
-#. interface
-#: crates/ui-egui/src/signatures.rs
-#, fuzzy
-msgid "Signatures are kept on this computer. They can't be kept in step with Outlook: on another device set them up there, or paste one from Outlook on the web (Settings › Signatures). An Exchange server account takes in the one saved there, under a name for the account, and only reads it."
-msgstr "ხელმოწერები ამ კომპიუტერზე ინახება. მათი Outlook-თან შეთანხმებით შენახვა შეუძლებელია: სხვა მოწყობილობაზე იქვე დააყენეთ ისინი, ან ჩასვით ერთ-ერთი Outlook-იდან ვებში (პარამეტრები › ხელმოწერები). Exchange სერვერის ანგარიში იღებს იქ შენახულს, ანგარიშის მიხედვით დასახელებულს, და მხოლოდ კითხულობს მას."
-
-#. interface
-#: crates/ui-egui/src/people_view.rs
-#, fuzzy
-msgid "This account's server keeps this contact. Changes made here aren't sent back yet, so it can't be edited or deleted here. Favorite and categories are kept on this computer."
-msgstr "ამ კონტაქტს ანგარიშის სერვერი ინახავს. აქ შეტანილი ცვლილებები ჯერ უკან არ იგზავნება, ამიტომ მისი აქ რედაქტირება ან წაშლა შეუძლებელია. რჩეული და კატეგორიები ამ კომპიუტერზე ინახება."
-
-#. what a command says
-#: crates/engine/src/cmd/people.rs
-#, fuzzy
-msgid "contact"
-msgstr "კონტაქტი"

@@ -475,8 +475,7 @@ impl EwsMailResult {
         // (Counted in characters, as the account's own settings are: a name they take is never
         // one whose every run is refused.)
         let too_long = |name: &str| name.chars().take(crate::EwsServer::MAX_USERNAME + 1).count() > crate::EwsServer::MAX_USERNAME;
-        if too_long(&self.email) || too_long(&self.username) || self.url.len() > crate::EwsServer::MAX_URL
-        {
+        if too_long(&self.email) || too_long(&self.username) || self.url.len() > crate::EwsServer::MAX_URL {
             return Err("names an account or a server that is too long");
         }
         if self.pages.len() > MAX_EWS_PAGES || self.errors.len() > MAX_EWS_ERRORS {
