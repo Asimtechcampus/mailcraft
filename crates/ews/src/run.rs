@@ -726,8 +726,11 @@ impl<E: HttpExchange> Run<'_, E> {
                     return Err(held);
                 }
                 stepped_from = None;
+            } else {
+                // (What `listed` asked has the recipients already: a message with none, a draft or
+                // one sent by Bcc alone, isn't asked again.)
+                self.recipients(&mut messages).await?;
             }
-            self.recipients(&mut messages).await?;
             messages.iter_mut().for_each(|m| m.server.folder = folder.to_owned());
             let last = page.last;
             // (The page carries the state it was read from and the one that goes on from it, so that

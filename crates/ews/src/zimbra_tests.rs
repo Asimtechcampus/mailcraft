@@ -280,6 +280,31 @@ fn a_folder_blocked_by_a_refused_item_leaves_the_others_in_the_shape_they_were()
     assert!(first.body.contains(">Default<"), "the folder after the blocked one is first asked as before");
 }
 
+/// A message with no recipients (a draft, or one sent by Bcc alone), listed by the ids alone: what
+/// `GetItem` gave of it is taken as it is, and it isn't asked again for its recipients.
+#[test]
+fn a_message_with_no_recipients_listed_by_the_ids_isnt_asked_again() {
+    let standin = StandIn::new();
+    {
+        let mut s = standin.state();
+        s.zimbra_ids = true;
+        let id = s.deliver("inbox", "Note to self", true);
+        let item = s.items.iter_mut().find(|i| i.id == id).unwrap();
+        (item.to, item.cc) = (Vec::new(), Vec::new());
+    }
+    let result = run(&standin);
+    assert!(result.whole, "{:?}", result.errors);
+    let messages: Vec<_> = result.pages.iter().flat_map(|p| &p.messages).collect();
+    let note = messages.iter().find(|m| m.subject == "Note to self").unwrap();
+    assert!(note.to.is_empty() && note.cc.is_empty() && !note.cut);
+    let state = standin.state();
+    assert_eq!(
+        state.requests.iter().filter(|r| r.operation == "GetItem" && r.body.contains("message:ToRecipients")).count(),
+        1,
+        "the recipients asked once, with what a list shows"
+    );
+}
+
 /// An item the server always refuses (`GetItem` answers it with an error of its own) blocks its
 /// folder, as a page that can't be taken in: more such folders than the run stops after in a row
 /// are each blocked, and the folder after them is read.
