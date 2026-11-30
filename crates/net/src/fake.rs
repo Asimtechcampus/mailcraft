@@ -6,7 +6,7 @@
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Barrier, Mutex, MutexGuard};
 use std::time::Duration;
 
 /// Stops a fake server's listening thread when the fake is dropped, so a test run doesn't keep
@@ -293,6 +293,12 @@ type StartTls = Arc<dyn Fn(Box<dyn MailIo>) -> Box<dyn MailIo> + Send + Sync>;
 pub(crate) struct ImapWorld {
     pub(crate) user: String,
     pub(crate) password: String,
+    /// Scripted password-authentication verdicts; DROP closes the connection.
+    pub(crate) password_replies: Vec<String>,
+    /// Release later greetings explicitly, so cancellation tests need no timing assumption.
+    pub(crate) greeting_barrier_after_first: Option<Arc<Barrier>>,
+    /// PLAIN availability and LOGINDISABLED for the connection after a scripted password reply.
+    pub(crate) password_methods_after_reply: Option<(bool, bool)>,
     /// The access token that signs `user` in (XOAUTH2); empty for a server that takes none.
     pub(crate) token: String,
     /// Say the token may come with the command (SASL-IR).
@@ -414,12 +420,17 @@ pub(crate) struct SmtpWorld {
     pub(crate) password: String,
     /// Offer AUTH PLAIN and LOGIN, and insist on a sign-in before taking mail.
     pub(crate) auth: bool,
+    /// With `auth`: offer a sign-in and take mail without one all the same (a relay).
+    pub(crate) auth_optional: bool,
     /// The access token that signs `user` in (XOAUTH2, insisted on likewise); empty for a server that takes none.
     pub(crate) token: String,
     /// Say STARTTLS is on offer (it isn't: what follows the go-ahead is no handshake).
     pub(crate) offer_starttls: bool,
     /// Recipients to answer 550 for.
     pub(crate) refuse: Vec<String>,
+    /// With `auth` and `auth_optional`: take MAIL FROM, then refuse every recipient of a connection that hasn't
+    /// signed in as a relay does ("Relay access denied").
+    pub(crate) deny_relay: bool,
     pub(crate) delivered: Vec<Delivery>,
     /// Every line received (not the messages).
     pub(crate) log: Vec<String>,
@@ -570,12 +581,16 @@ fn serve_imap(stream: TcpStream, shared: Arc<Mutex<ImapWorld>>) {
     let socket = stream.try_clone().ok();
     let mut reader: BufReader<Box<dyn MailIo>> = BufReader::new(Box::new(stream));
     let mut secured = false;
-    let greeting = {
+    let (greeting, barrier) = {
         let mut world = shared.lock().unwrap();
         world.connections += 1;
         // STARTTLS is only told to those who ask.
-        format!("* OK [CAPABILITY {}] fake ready\r\n", world.capabilities(false).replace(" STARTTLS", ""))
+        let barrier = (world.connections > 1).then(|| world.greeting_barrier_after_first.clone()).flatten();
+        (format!("* OK [CAPABILITY {}] fake ready\r\n", world.capabilities(false).replace(" STARTTLS", "")), barrier)
     };
+    if let Some(barrier) = barrier {
+        barrier.wait();
+    }
     let _ = reader.get_mut().write_all(greeting.as_bytes());
     let mut signed_in = false;
     let mut open: Option<usize> = None;
@@ -636,10 +651,25 @@ fn serve_imap(stream: TcpStream, shared: Arc<Mutex<ImapWorld>>) {
                 return;
             }
             "LOGIN" => {
+                if !world.password_replies.is_empty() {
+                    let answer = world.password_replies.remove(0);
+                    if let Some((plain, disabled)) = world.password_methods_after_reply.take() {
+                        (world.plain, world.login_disabled) = (plain, disabled);
+                    }
+                    if answer == "DROP" {
+                        return;
+                    }
+                    reply.extend(format!("{tag} {answer}\r\n").bytes());
+                    drop(world);
+                    let _ = reader.get_mut().write_all(&reply);
+                    continue;
+                }
                 let given = words(args);
                 if given == [world.user.clone(), world.password.clone()] {
                     signed_in = true;
-                    reply.extend(format!("{tag} OK welcome\r\n").bytes());
+                    // The list restated in the OK, as a server whose list doesn't change may: the
+                    // client need not ask again to know what is offered once signed in.
+                    reply.extend(format!("{tag} OK [CAPABILITY {}] welcome\r\n", world.capabilities(secured)).bytes());
                 } else {
                     // A careless server: it repeats the password it was sent.
                     let password = given.get(1).cloned().unwrap_or_default();
@@ -650,6 +680,8 @@ fn serve_imap(stream: TcpStream, shared: Arc<Mutex<ImapWorld>>) {
                 let (mechanism, with_command) = args.split_once(' ').unwrap_or((args, ""));
                 if world.plain && mechanism.eq_ignore_ascii_case("PLAIN") {
                     let (user, password) = (world.user.clone(), world.password.clone());
+                    let scripted = (!world.password_replies.is_empty()).then(|| world.password_replies.remove(0));
+                    let caps = world.capabilities(secured);
                     drop(world);
                     let payload = if with_command.is_empty() {
                         let _ = reader.get_mut().write_all(b"+ \r\n");
@@ -660,8 +692,21 @@ fn serve_imap(stream: TcpStream, shared: Arc<Mutex<ImapWorld>>) {
                         with_command.to_string()
                     };
                     let expected = mailcraft_charset::base64::STANDARD.encode(format!("\0{user}\0{password}").as_bytes());
+                    if let Some(answer) = scripted {
+                        {
+                            let mut world = shared.lock().unwrap();
+                            if let Some((plain, disabled)) = world.password_methods_after_reply.take() {
+                                (world.plain, world.login_disabled) = (plain, disabled);
+                            }
+                        }
+                        if answer == "DROP" {
+                            return;
+                        }
+                        let _ = reader.get_mut().write_all(format!("{tag} {answer}\r\n").as_bytes());
+                        continue;
+                    }
                     signed_in = payload == expected;
-                    let verdict = if signed_in { "OK welcome" } else { "NO [AUTHENTICATIONFAILED] refused" };
+                    let verdict = if signed_in { format!("OK [CAPABILITY {caps}] welcome") } else { "NO [AUTHENTICATIONFAILED] refused".to_string() };
                     let _ = reader.get_mut().write_all(format!("{tag} {verdict}\r\n").as_bytes());
                     continue;
                 }
@@ -669,6 +714,7 @@ fn serve_imap(stream: TcpStream, shared: Arc<Mutex<ImapWorld>>) {
                     reply.extend(format!("{tag} NO [CANNOT] no such way to sign in\r\n").bytes());
                 } else {
                     let (user, token) = (world.user.clone(), world.token.clone());
+                    let caps = world.capabilities(secured);
                     // The rest of the exchange is read without holding the state.
                     drop(world);
                     let payload = if with_command.is_empty() {
@@ -682,7 +728,7 @@ fn serve_imap(stream: TcpStream, shared: Arc<Mutex<ImapWorld>>) {
                     let (given_user, given_token) = bearer(&payload);
                     if (given_user, &given_token) == (user, &token) {
                         signed_in = true;
-                        let _ = reader.get_mut().write_all(format!("{tag} OK welcome\r\n").as_bytes());
+                        let _ = reader.get_mut().write_all(format!("{tag} OK [CAPABILITY {caps}] welcome\r\n").as_bytes());
                     } else {
                         // The reasons, and after the client's empty line the verdict. A careless
                         // server: it repeats the token it was sent.
@@ -1142,7 +1188,7 @@ fn serve_smtp(stream: TcpStream, shared: Arc<Mutex<SmtpWorld>>) {
                 continue;
             }
         } else if upper.starts_with("MAIL FROM:") {
-            if (world.auth || !world.token.is_empty()) && !signed_in {
+            if ((world.auth && !world.auth_optional) || !world.token.is_empty()) && !signed_in {
                 "530 5.7.0 sign in first".to_string()
             } else {
                 from = path(&line);
@@ -1151,7 +1197,9 @@ fn serve_smtp(stream: TcpStream, shared: Arc<Mutex<SmtpWorld>>) {
             }
         } else if upper.starts_with("RCPT TO:") {
             let address = path(&line);
-            if world.refuse.contains(&address) {
+            if world.deny_relay && !signed_in {
+                "554 5.7.1 <Relay access denied>".to_string()
+            } else if world.refuse.contains(&address) {
                 "550 5.1.1 no such user".to_string()
             } else {
                 recipients.push(address);

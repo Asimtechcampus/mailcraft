@@ -110,6 +110,8 @@ pub struct Imap<S> {
     /// What the server said it can do, upper-cased; `None` until it has.
     capabilities: Option<Vec<String>>,
     authenticated: bool,
+    /// An actual tagged NO to the last password authentication, excluding service outages.
+    password_refused: bool,
     /// What the mailbox being opened has said about itself so far.
     selected: Selected,
     /// Every `COPYUID` answer since the last copy or move was sent (`None` for one that couldn't
@@ -679,6 +681,7 @@ impl<S: Read + Write> Imap<S> {
             secrets: Secrets::default(),
             capabilities: None,
             authenticated: false,
+            password_refused: false,
             selected: Selected::default(),
             copied: Vec::new(),
             appended: Vec::new(),
@@ -726,8 +729,10 @@ impl<S: Read + Write> Imap<S> {
         Ok(self.wire.into_inner())
     }
 
-    /// LOGIN with properly quoted (or literal) strings. NO → `ProtoError::Auth`.
+    /// LOGIN with properly quoted (or literal) strings. A credential refusal becomes
+    /// `ProtoError::Auth`; temporary UNAVAILABLE remains a non-authentication rejection.
     pub fn login(&mut self, user: &str, password: &str) -> Result<(), ProtoError> {
+        self.password_refused = false;
         if user.contains('\0') || password.contains('\0') {
             return Err(ProtoError::Auth(said!("the user name or password has a character that can't be sent")));
         }
@@ -739,13 +744,52 @@ impl<S: Read + Write> Imap<S> {
         let command = Command::new("LOGIN").string(user.as_bytes()).string(password.as_bytes()).shown_as("LOGIN ***");
         let line = self.exchange(command, &mut ignore)?;
         match line.status {
-            Status::Ok => {
-                self.authenticated = true;
-                Ok(())
-            }
-            Status::No => Err(ProtoError::Auth(self.refusal(&line))),
+            Status::Ok => self.signed_in(&line),
+            Status::No => Err(self.password_refusal(&line)),
             _ => Err(ProtoError::Rejected(self.refusal(&line))),
         }
+    }
+
+    /// Tells the server which client this is, in the `ID` command of RFC 2971, where it offers
+    /// that: Coremail's servers (163.com, 126.com) refuse every mailbox until a client has said,
+    /// their answer to anything else being `Unsafe Login`. Sent after a sign-in has succeeded.
+    ///
+    /// Nothing is sent to a server that doesn't offer `ID`, and a server that refuses the command
+    /// (NO or BAD) still leaves the owner signed in: what the command says is a courtesy, never
+    /// what the session rests on. A server that hasn't said what it can do yet — after STARTTLS,
+    /// whose [`resume`] clears the list — is asked for its capabilities first. Only the program's
+    /// name goes out, `("name" "MailCraft")`: no version, and nothing of the owner or the sign-in.
+    fn identify(&mut self) -> Result<(), ProtoError> {
+        // A server that hasn't said what it can do (after STARTTLS, whose `resume` clears them, or
+        // one whose greeting had no `CAPABILITY` code) is asked first: RFC 3501 §6.2.1 has the
+        // client re-issue `CAPABILITY` after STARTTLS, and `ID` can't be offered without them.
+        if self.capabilities.is_none() {
+            self.capabilities()?;
+        }
+        if !self.offers("ID") {
+            return Ok(());
+        }
+        let id = "(\"name\" \"MailCraft\")";
+        let _ = self.exchange(Command::new("ID").arg(id), &mut ignore)?;
+        Ok(())
+    }
+
+    /// The sign-in the server accepted: signed in, with what it can do read afresh unless the
+    /// tagged OK restated the list (RFC 3501 §6.2.1: it can differ once signed in, and a server
+    /// may offer `ID` only then), then [`identify`](Self::identify).
+    ///
+    /// Neither the `CAPABILITY` asked for there nor `ID` itself can take the sign-in back: a
+    /// server that fails either is logged and the owner stays signed in, none of it being what
+    /// the session rests on.
+    fn signed_in(&mut self, line: &StatusLine) -> Result<(), ProtoError> {
+        self.authenticated = true;
+        if line.code != "CAPABILITY" {
+            self.capabilities = None;
+        }
+        if let Err(error) = self.identify() {
+            log::debug!("the server was not told which client this is: {error}");
+        }
+        Ok(())
     }
 
     /// AUTHENTICATE XOAUTH2: an OAuth access token in place of a password. NO → `ProtoError::Auth`.
@@ -791,10 +835,7 @@ impl<S: Read + Write> Imap<S> {
             _ if asked == answers.len() => Err(ProtoError::Auth(said!("the server asked for more than a user name and access token"))),
             // Nobody is signed in by a token that was never sent.
             Status::Ok if asked == 0 => Err(ProtoError::Protocol(said!("the server ended the command early"))),
-            Status::Ok => {
-                self.authenticated = true;
-                Ok(())
-            }
+            Status::Ok => self.signed_in(&line),
             Status::No => Err(ProtoError::Auth(self.refusal(&line))),
             _ => Err(ProtoError::Rejected(self.refusal(&line))),
         }
@@ -1379,8 +1420,24 @@ impl<S: Read + Write> Imap<S> {
         }
     }
 
+    /// Whether the last password authentication received a tagged refusal from the server.
+    /// Local validation, unsupported mechanisms, protocol errors and temporary service
+    /// unavailability do not count. No error text is inspected by the caller.
+    pub fn password_was_refused(&self) -> bool {
+        self.password_refused
+    }
+
+    fn password_refusal(&mut self, line: &StatusLine) -> ProtoError {
+        // RFC 9051 section 7.1: UNAVAILABLE is a temporary authentication backend outage,
+        // not evidence that the saved password is wrong.
+        if line.code == "UNAVAILABLE" {
+            return ProtoError::Rejected(self.refusal(line));
+        }
+        self.password_refused = true;
+        ProtoError::Auth(self.refusal(line))
+    }
+
     /// The server's own words for why it said no, fit to show.
-    /// What the server said for itself, as it said it; MailCraft's words when it said nothing.
     fn refusal(&self, line: &StatusLine) -> Text {
         // Hidden before it is shortened: a secret cut in half would no longer be recognised.
         let text = tidy(&self.secrets.hide(&line.text));
