@@ -207,3 +207,42 @@ fn review_12_important_is_read_in_any_case() {
         let _ = read(&styled(2, &format!("stroke=\"black\" style=\"stroke-width:{width}\"")));
     }
 }
+
+/// Review of #830, round two: a rounded rect is drawn as four corner arcs, and usvg strokes them
+/// all as it builds the tree, so `rx` and `ry` are pieces of the stroke's bound like the sides.
+#[test]
+fn review_13_a_stroked_rect_with_dust_corners_is_refused() {
+    let rect = |corners: &str| format!("<rect width=\"100\" height=\"100\" {corners} fill=\"none\" stroke=\"black\" stroke-width=\"400\"/>");
+    // 17 rects: one more than the most pieces of dust a stroked drawing may have (`MAX_DUST`, 16).
+    for corners in ["rx=\"1e-7\" ry=\"1e-7\"", "rx=\"1e-7\""] {
+        let (took, probed) = read(&drawn(&rect(corners).repeat(17)));
+        assert!(took < Duration::from_secs(1) && probed.is_none(), "{corners}: {took:?} {probed:?}");
+    }
+    // Corners of a size that is one, and none at all, are drawn; so are dust corners that are
+    // not stroked.
+    for corners in ["rx=\"10\" ry=\"10\"", "rx=\"0.5\"", ""] {
+        let (took, probed) = read(&drawn(&rect(corners).repeat(17)));
+        assert!(took < DRAWN && probed == Some([100, 100]), "{corners}: {took:?} {probed:?}");
+    }
+    let filled = "<rect width=\"100\" height=\"100\" rx=\"1e-7\" ry=\"1e-7\" fill=\"black\"/>".repeat(17);
+    assert_eq!(read(&drawn(&filled)).1, Some([100, 100]));
+}
+
+/// Review of #830, round two: the weight of round joins and caps is for what is stroked: a
+/// flat logo that only fills, and says "round" in the name of a gradient or in a join it never
+/// strokes with, is no heavier for it.
+#[test]
+fn review_13_a_drawing_that_strokes_nothing_is_not_weighed_as_round_stroked() {
+    // About 42,000 segments: under the cap as a plain stroke (x9), over it with round ones (x49).
+    let path = |attributes: &str| format!("<path d=\"M0 0{}\" {attributes}/>", " l1 1".repeat(14_000));
+    let gradient = "<linearGradient id=\"rounded\"><stop offset=\"0\" stop-color=\"red\"/><stop offset=\"1\" stop-color=\"blue\"/></linearGradient>";
+    for attributes in ["style=\"fill:url(#rounded)\"", "fill=\"none\" stroke=\"none\" stroke-linejoin=\"round\"", "stroke-linecap=\"round\""] {
+        let (took, probed) = read(&drawn(&format!("{gradient}{}", path(attributes))));
+        assert!(took < DRAWN && probed == Some([100, 100]), "{attributes}: {took:?} {probed:?}");
+    }
+    // Stroked with round joins it is that heavy.
+    let (took, probed) = read(&drawn(&path("fill=\"none\" stroke=\"black\" stroke-linejoin=\"round\"")));
+    assert!(took < Duration::from_secs(1) && probed.is_none(), "{took:?} {probed:?}");
+    // And stroked with plain ones it fits.
+    assert_eq!(read(&drawn(&path("fill=\"none\" stroke=\"black\""))).1, Some([100, 100]));
+}

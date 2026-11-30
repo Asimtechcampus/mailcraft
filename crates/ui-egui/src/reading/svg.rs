@@ -356,7 +356,7 @@ fn plain(document: &roxmltree::Document) -> Option<u64> {
         shapes += u64::from(shape);
         stops += u64::from(matches!(name, "stop" | "linearGradient" | "radialGradient"));
     }
-    // usvg strokes every stroked path as it reads it, on the window's thread, for its bounds: a
+    // usvg strokes every stroked path as it reads it, for its bounds: a
     // stroked drawing's segments (a shape that isn't a path is a few), each weighted for what the
     // stroker makes of it, are bounded before usvg sees it.
     let segments = path_text.saturating_add(shapes.saturating_mul(8));
@@ -371,12 +371,13 @@ fn plain(document: &roxmltree::Document) -> Option<u64> {
         return None;
     }
     let steps = 1 + (ratio / STROKE_RATIO_STEP) as u64;
-    let weight = if round {
-        1 + READ_ROUND_WEIGHT
-    } else if stroked {
-        1 + READ_STROKE_WEIGHT
-    } else {
+    // Nothing stroked, nothing to stroke, whatever a `style` or a join says of rounds.
+    let weight = if !stroked {
         0
+    } else if round {
+        1 + READ_ROUND_WEIGHT
+    } else {
+        1 + READ_STROKE_WEIGHT
     }
     .saturating_mul(steps);
     let strokes_fit = segments.saturating_mul(weight) <= MAX_READ_STROKES;
@@ -458,7 +459,8 @@ fn finest_of(node: roxmltree::Node, name: &str, whole: f64, dust: f64) -> (f64, 
     let number = |name: &str| node.attribute(name).and_then(|v| user_length(v, whole)).unwrap_or(0.0);
     let point = |name: &str| node.attribute(name).and_then(|v| v.trim().parse::<f64>().ok()).unwrap_or(0.0);
     match name {
-        "rect" => [number("width"), number("height")].into_iter().for_each(&mut piece),
+        // Its corners too: `rx` and `ry` (when given) are drawn as four arcs of that size.
+        "rect" => [number("width"), number("height"), number("rx"), number("ry")].into_iter().for_each(&mut piece),
         "circle" => piece(number("r")),
         "ellipse" => [number("rx"), number("ry")].into_iter().for_each(&mut piece),
         "line" => [point("x2") - point("x1"), point("y2") - point("y1")].into_iter().for_each(&mut piece),
@@ -511,8 +513,8 @@ fn text_lines(text: &str) -> u64 {
 
 /// What stroking a segment takes, for its bounds as usvg reads the drawing: a few curves for its
 /// sides (8), and with round joins or caps up to three conics of 16 curves each (48 more), at
-/// most [`MAX_READ_STROKES`] for a drawing, so that reading one is a bounded amount of work on
-/// the window's thread.
+/// most [`MAX_READ_STROKES`] for a drawing, so that reading one is a bounded amount of work for
+/// the thread that reads it.
 const READ_STROKE_WEIGHT: u64 = 8;
 const READ_ROUND_WEIGHT: u64 = 48;
 const MAX_READ_STROKES: u64 = 2_000_000;

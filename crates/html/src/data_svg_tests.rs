@@ -70,6 +70,9 @@ fn an_svg_is_known_by_its_first_element() {
         format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!-- Generator: a drawing program -->\n{SVG}"),
         format!("<?xml version='1.0'?><!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\" \"http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd\">{SVG}"),
         format!("<!DOCTYPE svg [ <!ELEMENT x ANY> ]><?pi x?>{SVG}"),
+        // A `>` or a `[` in a quoted literal of the document type is no end of it.
+        format!("<!DOCTYPE svg SYSTEM \"urn:a>b\">{SVG}"),
+        format!("<!DOCTYPE svg PUBLIC '-//a[b' \"x>y\">{SVG}"),
         "<svg/>".to_string(),
         "<svg>".to_string(),
         "<svg\nviewBox='0 0 1 1'></svg>".to_string(),
@@ -87,6 +90,7 @@ fn an_svg_is_known_by_its_first_element() {
         "<?xml version='1.0'?>",
         "<!DOCTYPE html><svg></svg>",
         "<!DOCTYPE svg [ <svg/>",
+        "<!DOCTYPE svg SYSTEM \"urn:a>b><svg/>",
         "\u{89}PNG",
     ] {
         assert!(!looks_like_svg(no.as_bytes()), "{no:?}");

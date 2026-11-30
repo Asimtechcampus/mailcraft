@@ -178,8 +178,20 @@ pub fn looks_like_svg(bytes: &[u8]) -> bool {
         } else if rest.starts_with(b"<!--") {
             after(rest, 4, b"-->")
         } else if rest.starts_with(b"<!DOCTYPE svg") {
-            // Its internal subset, if any, in brackets, then the end of it.
-            let close = rest.iter().position(|&b| b == b'>' || b == b'[');
+            // Its internal subset, if any, in brackets, then the end of it: a `>` or `[` inside
+            // a quoted literal (`SYSTEM "urn:a>b"`) is no end of it.
+            let mut quote = None;
+            let close = rest.iter().position(|&b| match quote {
+                Some(q) => {
+                    quote = (b != q).then_some(q);
+                    false
+                }
+                None if b == b'"' || b == b'\'' => {
+                    quote = Some(b);
+                    false
+                }
+                None => b == b'>' || b == b'[',
+            });
             match close.and_then(|at| rest.get(at).map(|b| (at, *b))) {
                 Some((at, b'[')) => after(rest, at, b"]").and_then(|end| after(rest, end, b">")),
                 Some((at, _)) => Some(at + 1),

@@ -411,6 +411,8 @@ fn review_6_what_got_past_the_first_plain_rules_is_refused() {
             open.repeat(n),
             close.repeat(n)
         );
+        // It is known for a drawing (the `>` is in a literal), so it is the nesting that refuses it.
+        assert!(mailcraft_html::looks_like_svg(data.as_bytes()));
         assert!(refused(data.as_bytes()));
     }
     // Dashes, many to a path and many paths.
