@@ -113,8 +113,9 @@ pub mod standin_mail;
 #[cfg(any(test, feature = "stand-in"))]
 pub mod standin_ntlm;
 #[cfg(any(test, feature = "stand-in"))]
-pub mod standin_userconfig;
 pub mod standin_oab;
+#[cfg(any(test, feature = "stand-in"))]
+pub mod standin_userconfig;
 #[cfg(any(test, feature = "stand-in"))]
 pub mod standin_write;
 
