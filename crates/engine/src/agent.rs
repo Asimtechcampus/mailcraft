@@ -230,6 +230,7 @@ const SAFE: &[&str] = &[
     "compose.select",
     "compose.type",
     "compose.replaceText",
+    "compose.replaceSubject",
     "compose.delete",
     "compose.undo",
     "compose.redo",
@@ -258,6 +259,8 @@ const SAFE: &[&str] = &[
     "insert.symbol",
     "insert.dateTime",
     "review.wordCount",
+    // The message's own words, checked: data, never instructions. Nothing is fetched or changed.
+    "review.spelling",
     // Folders.
     "folder.select",
     "folder.list",
@@ -437,6 +440,9 @@ const SAFE: &[&str] = &[
     "ui.dialog",
     "ui.closeDialog",
     "ui.theme",
+    "ui.spelling",
+    // Ignore All: kept until MailCraft quits, never saved.
+    "ui.dictionary.ignore",
     "ui.highContrast",
     "ui.animations",
     "ui.accent",
@@ -536,6 +542,10 @@ const ACCOUNTS: &[&str] = &[
     "account.graphSwitch",
     "account.addSharedMailbox",
     "account.removeSharedMailbox",
+    // An Exchange server account's online archive (#1818): whether it is shown and asked about,
+    // and so whether mail is read from it, is the owner's.
+    "account.archive.hide",
+    "account.archive.show",
     // Another person's calendar, opened by address (#70): it reaches that person's mailbox with
     // the owner's sign-in, and removing one removes what is kept of it here.
     "calendar.openShared",
@@ -578,6 +588,10 @@ const ACCOUNTS: &[&str] = &[
 const MAILBOX: &[&str] = &["file.new", "file.open", "file.save", "file.saveAs"];
 
 const SETTINGS: &[&str] = &[
+    // A message must not change the owner's custom dictionary, or read it back.
+    "ui.dictionary.add",
+    "ui.dictionary.remove",
+    "ui.dictionary.list",
     // Hides the sender-warning banner of a message (#508): an agent must not be able to quiet
     // the owner's phishing warning.
     "mail.dismissWarnings",
@@ -725,6 +739,9 @@ const NEVER: &[&str] = &[
     // Another program (the file manager) started on the owner's screen, as for an attachment
     // (#460): only ever the owner's own click.
     "ui.openDataFolder",
+    // The mailbox kept in the browser's storage, replaced or downloaded: only the owner's click.
+    "ui.replaceStoredMailbox",
+    "ui.downloadStoredMailbox",
     // The redacted log tail, and the clipboard overwritten with it.
     "ui.copyDiagnostics",
     // Only the owner may configure an OAuth registration; an agent has no route to its
@@ -3452,6 +3469,17 @@ fn what_it_does(s: &Session, id: &str, params: &Value) -> String {
             format!("confirm the servers of the mailbox opened from a file, so that it connects to {}", to.join("; "))
         }
         "account.addSharedMailbox" => format!("open the shared mailbox {}", clip(st("address"), 80)),
+        // An Exchange server account's online archive (#1818), named by the account's address.
+        "account.archive.hide" | "account.archive.show" => {
+            let a = p::id(params, "account")
+                .and_then(|a| s.mailbox.account(a))
+                .map_or_else(|| "an account that isn't there".to_string(), |a| clip(&a.email, 80));
+            if id == "account.archive.hide" {
+                format!("hide the online archive of {a} from the folder pane, and stop reading it from the server")
+            } else {
+                format!("show the online archive of {a} again, reading it from the server")
+            }
+        }
         "account.setSenderAddresses" => {
             let a = p::id(params, "id")
                 .and_then(|a| s.mailbox.account(a))
