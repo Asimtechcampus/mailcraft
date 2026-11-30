@@ -11,7 +11,7 @@
 //! slice's, and the count is told once per run (E7), never its name.
 
 use mailcraft_model::FolderKind;
-use mailcraft_model::sync::GraphFolder;
+use mailcraft_model::sync::{GraphFolder, one_line};
 
 use crate::error::Error;
 use crate::folder::{FolderId, Store, valid_id};
@@ -167,8 +167,8 @@ fn read_folder(change: &Node) -> Read {
     let Some(id) = folder.child_in(TYPES, "FolderId").and_then(|id| id.attribute("Id")).and_then(FolderId::new) else {
         return unreadable();
     };
-    let name: String =
-        folder.child_in(TYPES, "DisplayName").map(|n| n.text.trim().chars().filter(|c| !c.is_control()).take(MAX_NAME).collect()).unwrap_or_default();
+    // (A line break or a tab parts words, as in every name coming in, #454.)
+    let name = folder.child_in(TYPES, "DisplayName").map(|n| one_line(&n.text, MAX_NAME)).unwrap_or_default();
     if name.is_empty() {
         return unreadable();
     }
@@ -185,3 +185,7 @@ fn read_folder(change: &Node) -> Read {
         well_known: false,
     })
 }
+
+#[cfg(test)]
+#[path = "hierarchy_tests.rs"]
+mod hierarchy_tests;

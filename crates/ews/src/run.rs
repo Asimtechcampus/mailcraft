@@ -310,7 +310,7 @@ fn server_outbox(deltas: &mut EwsFolderDeltas, specials: &Specials) -> Option<St
         }
         return Some(id.to_owned());
     }
-    let name: String = outbox.display_name.chars().filter(|c| !c.is_control()).take(MAX_NAME).collect();
+    let name = mailcraft_model::sync::one_line(&outbox.display_name, MAX_NAME);
     if !name.is_empty() && !deltas.changed.iter().any(|f| f.id == id) {
         deltas.changed.push(GraphFolder {
             id: id.to_owned(),
@@ -955,3 +955,7 @@ impl<E: HttpExchange> Run<'_, E> {
         probe
     }
 }
+
+#[cfg(test)]
+#[path = "outbox_name_tests.rs"]
+mod outbox_name_tests;

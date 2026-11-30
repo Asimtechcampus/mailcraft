@@ -40,7 +40,7 @@ use mailcraft_model::sync::{
     ChangeOutcome, FolderChange, FolderChangeDone, FolderListing, GraphFolder, GraphMailRequest, GraphMailResult, MAX_FOLDER_CHANGES,
     MAX_LISTED_FOLDERS, OWN_FOLDER_CODES, SyncPhase,
 };
-use mailcraft_model::{FolderKind, clean_name};
+use mailcraft_model::{FolderKind, clean_name, listed_folder_name};
 use serde_json::{Value, json};
 
 use super::pace::{Gate, Kind, Priority, Retry};
@@ -56,9 +56,8 @@ const FOLDER_FIELDS: &str = "id,displayName,parentFolderId,childFolderCount,isHi
 const FOLDER_PAGE: &str = "100";
 /// Deepest a folder is followed (the mailbox's own limit).
 const MAX_DEPTH: usize = 32;
-/// Longest id taken from the server, and longest name sent to it.
+/// Longest id taken from the server.
 const MAX_ID: usize = 1_024;
-const MAX_NAME: usize = 255;
 /// The folders asked for by their well-known names, with what each is here. `msgfolderroot` is
 /// the top of the mailbox: what lies in it directly is at the top here.
 ///
@@ -666,7 +665,7 @@ pub(crate) struct Entry {
 /// [`Entry`] of one JSON value of a list, or of the answer to a change.
 pub(crate) fn entry_of(value: &Value) -> Option<Entry> {
     let id = id_of(text(value, "id"))?;
-    let name = clean_name(&text(value, "displayName").chars().take(MAX_NAME).collect::<String>())?;
+    let name = listed_folder_name(text(value, "displayName"))?;
     // A count that isn't given is read as "maybe": the folder is looked into.
     let children = value.get("childFolderCount").map_or(Some(1), Value::as_u64)?;
     let hidden = value.get("isHidden").and_then(Value::as_bool).unwrap_or(false);
@@ -872,10 +871,9 @@ fn children_of(graph: &Graph<'_>, parents: &[String], query: &str, most: usize) 
 fn make_change(graph: &Graph<'_>, known: &Known, made: &HashMap<u64, String>, change: &FolderChange) -> Result<Option<ChangeOutcome>, NetError> {
     // The server's id of a folder it is asked about: one it wrote, and nothing else.
     let checked = |id: &str| id_of(id).ok_or_else(|| NetError::Config("a folder change names a folder the server can't have".into()));
-    let name_of = |name: &str| clean_name(&name.chars().take(MAX_NAME).collect::<String>());
     match change {
         FolderChange::Create { folder: _, name, parent, parent_folder } => {
-            let Some(name) = name_of(name) else { return Ok(Some(refused("a folder needs a name"))) };
+            let Some(name) = clean_name(name) else { return Ok(Some(refused("a folder needs a name"))) };
             let parent = match (parent.is_empty(), parent_folder) {
                 (false, _) => checked(parent)?,
                 (true, Some(local)) => match made.get(local) {
@@ -902,7 +900,7 @@ fn make_change(graph: &Graph<'_>, known: &Known, made: &HashMap<u64, String>, ch
             }
         }
         FolderChange::Rename { folder: _, id, name } => {
-            let Some(name) = name_of(name) else { return Ok(Some(refused("a folder needs a name"))) };
+            let Some(name) = clean_name(name) else { return Ok(Some(refused("a folder needs a name"))) };
             let id = checked(id)?;
             let body = json!({"displayName": name}).to_string();
             let url = graph.url(&format!("{}/{}", folders(graph), http::encode(&id)));

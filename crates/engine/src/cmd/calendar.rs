@@ -1133,7 +1133,7 @@ fn private(s: &mut Session, v: &Value) -> CmdResult {
 /// through this too (#661), so that the two never differ.
 pub(crate) fn categorizing(s: &Session, v: &Value) -> Result<(Event, String, Id, bool), CmdError> {
     let before = changing(s, v)?;
-    let name = clean_name(p::req_str(v, "category")?).ok_or_else(|| bad("`category` is empty"))?;
+    let name = mailcraft_model::remote::category_name(p::req_str(v, "category")?).ok_or_else(|| bad("`category` is empty"))?;
     if kept_by(s, &before).is_some() {
         writable(s, before.calendar)?;
     }

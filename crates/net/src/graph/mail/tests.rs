@@ -418,12 +418,22 @@ fn any_json() -> impl Strategy<Value = Value> {
     })
 }
 
+#[test]
+fn a_folder_named_with_what_shows_nothing_is_a_folder() {
+    // (#454) Cleaned as every name is; one of nothing that shows is called Folder, one of nothing
+    // at all isn't one.
+    let named = |name: &str| entry_of(&json!({"id": "F1", "displayName": name, "childFolderCount": 0})).map(|e| e.name);
+    assert_eq!(named("Team\n  Projects").as_deref(), Some("Team Projects"));
+    assert_eq!(named("\u{200b}\u{3164}").as_deref(), Some("Folder"));
+    assert_eq!(named(" \t\u{7} "), None);
+}
+
 proptest! {
     #[test]
     fn any_answer_is_a_folder_or_nothing(value in any_json(), bytes in proptest::collection::vec(any::<u8>(), 0..200)) {
         if let Some(entry) = entry_of(&value) {
             prop_assert!(!entry.id.is_empty() && entry.id.len() <= MAX_ID && entry.id.bytes().all(|b| b.is_ascii_graphic()));
-            prop_assert!(!entry.name.is_empty() && entry.name.chars().count() <= MAX_NAME && !entry.name.chars().any(char::is_control));
+            prop_assert!(!entry.name.is_empty() && entry.name.chars().count() <= mailcraft_model::MAX_NAME && !entry.name.chars().any(char::is_control));
         }
         // A page of anything at all: a list of entries, or an error, never a panic.
         if let Ok(page) = crate::graph::page_of(&bytes) {

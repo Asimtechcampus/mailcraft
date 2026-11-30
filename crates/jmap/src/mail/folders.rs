@@ -23,7 +23,7 @@
 use std::collections::{HashMap, HashSet};
 
 use mailcraft_model::sync::{FolderListing, GraphFolder, MAX_LISTED_FOLDERS};
-use mailcraft_model::{FolderKind, clean_name};
+use mailcraft_model::{FolderKind, listed_folder_name};
 use serde_json::Value;
 
 use crate::Id;
@@ -82,7 +82,7 @@ pub(super) fn listing_with_counts(answer: &Value) -> Option<(FolderListing, Hash
             None => FolderKind::Custom,
         };
         let id = entry.get("id").and_then(Value::as_str).filter(|id| Id::new(id).is_ok());
-        let name = entry.get("name").and_then(Value::as_str).and_then(clean_name);
+        let name = entry.get("name").and_then(Value::as_str).and_then(listed_folder_name);
         let (Some(id), Some(name)) = (id, name) else {
             complete = false;
             continue;

@@ -141,11 +141,12 @@ pub fn looks_like_mbox(head: &[u8]) -> bool {
 /// size at a character boundary. `None` when nothing is left.
 pub fn tidy_name(raw: &str) -> String {
     let s: String = raw.chars().map(|c| if c.is_control() || matches!(c, '/' | '\\') { ' ' } else { c }).take(MAX_FOLDER_NAME).collect();
-    let s = s.trim();
-    if s.is_empty() || s.chars().all(|c| c == '.') {
-        return "Folder".to_string();
+    // (Dots are looked at once it is cleaned: a character that shows nothing between two goes
+    // with the cleaning, #454.)
+    match mailcraft_model::clean_name(&s) {
+        Some(name) if !name.chars().all(|c| c == '.') => name,
+        _ => "Folder".to_string(),
     }
-    mailcraft_model::clean_name(s).unwrap_or_else(|| "Folder".to_string())
 }
 
 /// The folder name a directory on disk stands for: `Inbox.sbd` holds the subfolders of `Inbox`.

@@ -10,7 +10,7 @@
 
 use mailcraft_model::outlook_colors::{OUTLOOK_COLORS, outlook_preset};
 use mailcraft_model::sync::same_category;
-use mailcraft_model::{GREY_CATEGORY, Id, MAX_NAME, Mailbox, Rgb, category_key, clean_name};
+use mailcraft_model::{GREY_CATEGORY, Id, Mailbox, Rgb, category_key, remote::category_name};
 use serde_json::{Value, json};
 
 use super::{bad, done};
@@ -87,7 +87,7 @@ pub(crate) fn joining(s: &Session, account: Id, given: &[String], had: &[String]
         return Vec::new();
     }
     // (A copy only when a name is new to the list: most calls give names it has.)
-    if given.iter().filter_map(|g| clean_name(g)).all(|name| mb.category_of(account, &name).is_some()) {
+    if given.iter().filter_map(|g| category_name(g)).all(|name| mb.category_of(account, &name).is_some()) {
         return Vec::new();
     }
     let mut copy = mb.clone();
@@ -104,7 +104,7 @@ pub(crate) fn joining(s: &Session, account: Id, given: &[String], had: &[String]
 /// joins the list, as putting it on with Categorize does, and so does one that was on the list
 /// of the account it was in (an event moved to another account's calendar). One it carried
 /// already that neither list has stays as the item had it, so that an edit that changes nothing
-/// of its categories needs no room on a full list. Names are compared as [`clean_name`] leaves
+/// of its categories needs no room on a full list. Names are compared as [`category_name`] leaves
 /// them, so that one the item came with that is longer than a typed name may be (from an
 /// `.ics`, say) is still its own, and isn't cut and put on the list as a new one. Such a name is
 /// first looked for by its whole spelling, so that two the item carries that differ only past
@@ -126,7 +126,7 @@ fn spelled_all_in(mb: &mut Mailbox, account: Id, given: &[String], had: &[String
     let mut had_clean: HashMap<String, &str> = HashMap::new();
     for c in had.iter().map(|c| c.trim()) {
         had_whole.entry(fold(c)).or_insert(c);
-        if let Some(clean) = clean_name(c)
+        if let Some(clean) = category_name(c)
             && !given_whole.contains(&fold(c))
         {
             had_clean.entry(fold(&clean)).or_insert(c);
@@ -137,11 +137,11 @@ fn spelled_all_in(mb: &mut Mailbox, account: Id, given: &[String], had: &[String
     let mut keys: HashSet<String> = HashSet::new();
     let mut carried: Vec<String> = Vec::new();
     for raw in given {
-        let Some(name) = clean_name(raw) else { continue };
+        let Some(name) = category_name(raw) else { continue };
         let whole = raw.trim();
         // A name that wasn't cut may be the cut beginning of a long one the item had, as given
         // back; one that was cut is the item's only by its whole spelling.
-        let cut = whole.chars().filter(|c| !c.is_control()).nth(MAX_NAME).is_some();
+        let cut = mailcraft_model::remote::is_category_name_cut(whole);
         let had_as = had_whole.get(&fold(whole)).copied().or_else(|| (!cut).then(|| had_clean.get(&fold(&name)).copied()).flatten());
         let key = had_as.unwrap_or(&name);
         if !keys.insert(fold(key)) {

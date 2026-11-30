@@ -126,7 +126,9 @@ fn a_file_is_an_mbox_by_its_bytes_not_its_name() {
 fn hostile_names_are_made_harmless() {
     assert_eq!(tidy_name(".."), "Folder");
     assert_eq!(tidy_name("."), "Folder");
-    assert_eq!(tidy_name("a\0b\r\nc/d\\e"), "a b  c d e");
+    // Nor once a character that shows nothing is gone (#454).
+    assert_eq!(tidy_name(".\u{200b}."), "Folder");
+    assert_eq!(tidy_name("a\0b\r\nc/d\\e"), "a b c d e");
     assert_eq!(tidy_name(&"é".repeat(10_000)).chars().count(), 120);
     assert_eq!(tidy_name(""), "Folder");
     let mut s = session();
