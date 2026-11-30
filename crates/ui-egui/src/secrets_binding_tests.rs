@@ -73,8 +73,7 @@ fn exchange(id: u64, email: &str, trusted: &str) -> Account {
             trusted: trusted.into(),
             hierarchy: String::new(),
             parents: false,
-            signature_seen: 0,
-            signature_name: String::new(),
+            ..Default::default()
         }),
         ..Default::default()
     }
