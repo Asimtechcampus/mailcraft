@@ -527,8 +527,12 @@ fn header(app: &mut MailApp, ui: &mut Ui, m: &Arc<Message>, place: Place, pictur
             let show_actions = |ui: &mut Ui| {
                 ui.spacing_mut().item_spacing.x = spacing;
                 for (icon, label, id) in ACTIONS {
-                    if id == "mail.delete" {
-                        ui.push_id(("react", m.id), |ui| react::button(app, ui, m));
+                    if id == "mail.delete" && m.id != 0 {
+                        // Reserve the whole button before its ID scope, so a wrapped row moves it together.
+                        let size = vec2(crate::widgets::icon_text_width(ui, react::label()), 24.0);
+                        ui.allocate_ui_with_layout(size, egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                            ui.push_id(("react", m.id), |ui| react::button(app, ui, m));
+                        });
                     }
                     let label = tl!(label);
                     let key = crate::widgets::shortcut_text(app, id);
