@@ -75,12 +75,14 @@ dependencies = [
 
 [[package]]
 name = "ahash"
-version = "0.8.12"
+version = "0.8.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5a15f179cd60c4584b8a8c596927aadc462e27f2ca70c04e0071964a73ba7a75"
+checksum = "3019c0b8d883a8a17df3129e417ef463c087807d245e8881a31d583dee1c0519"
 dependencies = [
  "cfg-if",
+ "getrandom 0.4.3",
  "once_cell",
+ "serde",
  "version_check",
  "zerocopy",
 ]
@@ -112,9 +114,9 @@ checksum = "76a2e8124351fda1ef8aaaa3bbd7ebbcb486bbcd4225aca0aa0d84bb2db8fecb"
 
 [[package]]
 name = "arrayvec"
-version = "0.7.8"
+version = "0.7.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d3fb67a6e08acf24fdeccbac2cb6ac4305825bd1f117462e0e6f2f193345ad56"
+checksum = "47a64a0fd06e123e9e3cf3ad01432af17dcab8185e8023edcf184fe696f9675d"
 
 [[package]]
 name = "autocfg"
@@ -1163,8 +1165,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "300e883d756b2e4ec94e02791f39b04b522276138852cfc41d9fb7e904106099"
 dependencies = [
  "cfg-if",
+ "js-sys",
  "libc",
  "r-efi",
+ "wasm-bindgen",
 ]
 
 [[package]]
@@ -1248,9 +1252,9 @@ dependencies = [
 
 [[package]]
 name = "hashbrown"
-version = "0.17.1"
+version = "0.17.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ed5909b6e89a2db4456e54cd5f673791d7eca6732202bbf2a9cc504fe2f9b84a"
+checksum = "735eaa21a6a5ffb2e84362faaeb90c05ba8e19797ca30428478cb6ea3a4921bc"
 dependencies = [
  "foldhash",
 ]
@@ -1554,38 +1558,40 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "mailcraft-assuan"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "thiserror",
 ]
 
 [[package]]
 name = "mailcraft-ber"
-version = "0.15.0"
+version = "0.16.0"
 
 [[package]]
 name = "mailcraft-charset"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "encoding_rs",
 ]
 
 [[package]]
 name = "mailcraft-dav"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "mailcraft-link",
  "mailcraft-model",
+ "mailcraft-names",
  "quick-xml",
 ]
 
 [[package]]
 name = "mailcraft-engine"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "image",
  "libc",
  "log",
+ "mailcraft-ber",
  "mailcraft-charset",
  "mailcraft-html",
  "mailcraft-i18n",
@@ -1597,6 +1603,7 @@ dependencies = [
  "mailcraft-openpgp",
  "mailcraft-pst",
  "mailcraft-smime",
+ "mailcraft-spell",
  "mailcraft-time",
  "mailcraft-vcard",
  "ring",
@@ -1604,17 +1611,21 @@ dependencies = [
  "serde_json",
  "sysinfo",
  "thiserror",
+ "unicode-general-category",
  "unicode-segmentation",
+ "zeroize",
 ]
 
 [[package]]
 name = "mailcraft-ews"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "hmac 0.13.0",
  "log",
  "mailcraft-mime-model",
  "mailcraft-model",
+ "mailcraft-oab",
+ "mailcraft-smime",
  "mailcraft-time",
  "md-5 0.11.0",
  "md4",
@@ -1640,19 +1651,23 @@ dependencies = [
  "mailcraft-mime",
  "mailcraft-mime-model",
  "mailcraft-model",
+ "mailcraft-oab",
  "mailcraft-openpgp",
  "mailcraft-proto",
  "mailcraft-pst",
  "mailcraft-smime",
+ "mailcraft-spell",
  "mailcraft-tnef",
  "mailcraft-vcard",
  "resvg",
+ "serde_json",
  "svgtypes",
+ "zeroize",
 ]
 
 [[package]]
 name = "mailcraft-html"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "mailcraft-link",
  "mailcraft-names",
@@ -1661,11 +1676,11 @@ dependencies = [
 
 [[package]]
 name = "mailcraft-i18n"
-version = "0.15.0"
+version = "0.16.0"
 
 [[package]]
 name = "mailcraft-ical"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "mailcraft-model",
  "mailcraft-time",
@@ -1673,7 +1688,7 @@ dependencies = [
 
 [[package]]
 name = "mailcraft-jmap"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "log",
  "mailcraft-jmap-types",
@@ -1686,7 +1701,7 @@ dependencies = [
 
 [[package]]
 name = "mailcraft-jmap-types"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -1694,14 +1709,14 @@ dependencies = [
 
 [[package]]
 name = "mailcraft-link"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "mailcraft-names",
 ]
 
 [[package]]
 name = "mailcraft-mime"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "mailcraft-ber",
  "mailcraft-charset",
@@ -1713,7 +1728,7 @@ dependencies = [
 
 [[package]]
 name = "mailcraft-mime-model"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "mailcraft-html",
  "mailcraft-mime",
@@ -1723,9 +1738,10 @@ dependencies = [
 
 [[package]]
 name = "mailcraft-model"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "mailcraft-charset",
+ "mailcraft-html",
  "mailcraft-i18n",
  "mailcraft-link",
  "mailcraft-names",
@@ -1737,22 +1753,29 @@ dependencies = [
 
 [[package]]
 name = "mailcraft-names"
-version = "0.15.0"
+version = "0.16.0"
+
+[[package]]
+name = "mailcraft-oab"
+version = "0.16.0"
 
 [[package]]
 name = "mailcraft-openpgp"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
+ "aes-kw",
+ "hkdf",
  "mailcraft-names",
  "pgp",
  "sha2 0.10.9",
  "sha3",
  "thiserror",
+ "zeroize",
 ]
 
 [[package]]
 name = "mailcraft-proto"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "log",
  "mailcraft-charset",
@@ -1761,16 +1784,17 @@ dependencies = [
 
 [[package]]
 name = "mailcraft-pst"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "mailcraft-charset",
 ]
 
 [[package]]
 name = "mailcraft-smime"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "aes 0.9.4",
+ "aes-gcm",
  "cbc",
  "cms",
  "const-oid 0.10.2",
@@ -1795,8 +1819,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "mailcraft-spell"
+version = "0.16.0"
+
+[[package]]
 name = "mailcraft-time"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "jiff",
  "js-sys",
@@ -1805,7 +1833,7 @@ dependencies = [
 
 [[package]]
 name = "mailcraft-tnef"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "mailcraft-charset",
  "mailcraft-pst",
@@ -1813,7 +1841,7 @@ dependencies = [
 
 [[package]]
 name = "mailcraft-vcard"
-version = "0.15.0"
+version = "0.16.0"
 dependencies = [
  "mailcraft-charset",
  "mailcraft-model",
@@ -3169,9 +3197,9 @@ dependencies = [
 
 [[package]]
 name = "uuid"
-version = "1.29.2"
+version = "1.29.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bed99139f7dac9b5cfe5f17be4d66dc7079a34dee1d74bcc77217119240e267c"
+checksum = "3c14b15dffa2f4bd712103e857140aa04a4f2ff6e955c77d7eb8e53ee02a3b64"
 
 [[package]]
 name = "vello_common"
