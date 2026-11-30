@@ -1039,7 +1039,7 @@ impl<S: Read + Write> Imap<S> {
     pub fn uid_fetch_sizes_dates(&mut self, set: &str) -> Result<Vec<(u32, u64, Option<String>)>, ProtoError> {
         let mut out: Vec<(u32, u64, Option<String>)> = Vec::new();
         let command = Self::fetch(set, "(UID RFC822.SIZE INTERNALDATE)")?;
-        let mut wanted = Wanted::new(set, &self.selected).ok_or_else(|| ProtoError::Protocol("not a set of messages".into()))?;
+        let mut wanted = Wanted::new(set, &self.selected).ok_or_else(|| ProtoError::Protocol(said!("not a set of messages")))?;
         self.response_cap = wanted.responses();
         let answered = self.run(command, &mut |values| {
             if let Some(Item { uid, size: Some(size), internal_date, .. }) = Item::from(values)

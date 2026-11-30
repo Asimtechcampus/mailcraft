@@ -4265,6 +4265,10 @@ impl MailApp {
             return Err(tl!("This build can't connect to mail servers").to_string());
         }
         self.sync_run = Some((account, None, false, quiet));
+        // The owner asked: a sign-in the server turned down for the downloads is tried again.
+        if !quiet {
+            self.jmap_refused.remove(&account);
+        }
         // (A refusal said by a run whose thread ended before its last piece is not this run's.)
         self.sync_refused = false;
         self.sync_password = Some(request.password.clone()).filter(|password| !password.is_empty());

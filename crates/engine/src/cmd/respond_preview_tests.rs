@@ -32,8 +32,11 @@ fn preview(s: &mut Session) -> Id {
 
 #[test]
 fn a_preview_is_neither_answered_nor_forwarded() {
-    let mut s = session();
-    let id = preview(&mut s);
+    // An IMAP account's, as a move within it leaves it: no UID, nothing to wait for.
+    let (mut s, _, id) = imap();
+    let m = s.mailbox.message_mut(id).unwrap();
+    (m.unfetched, m.uid, m.server) = (true, 0, None);
+    m.body = Body { text: "Only the first 255 characters".into(), html: None };
     assert!(!s.mailbox.fetchable(s.mailbox.message(id).unwrap()), "nothing to wait for");
     for command in ["mail.reply", "mail.replyAll", "mail.forward", "mail.replyAndDelete", "mail.forwardAsAttachment"] {
         let e = s.run(command, &json!({"id": id})).unwrap_err().to_string();
@@ -120,6 +123,18 @@ fn a_microsoft_accounts_message_not_downloaded_yet_is_still_answered() {
     let id = preview(&mut s);
     let account = s.mailbox.message(id).unwrap().account;
     s.mailbox.accounts.iter_mut().find(|a| a.id == account).unwrap().kind = mailcraft_model::AccountKind::Microsoft;
+    s.run("mail.reply", &json!({"id": id})).unwrap();
+    assert!(s.compose.is_some());
+}
+
+/// The same for a JMAP account's: its message whose body comes later is answered from what is
+/// here, as the CLI and MCP did before #653 (which is about IMAP).
+#[test]
+fn a_jmap_accounts_message_not_downloaded_yet_is_still_answered() {
+    let mut s = session();
+    let id = preview(&mut s);
+    let account = s.mailbox.message(id).unwrap().account;
+    s.mailbox.accounts.iter_mut().find(|a| a.id == account).unwrap().kind = mailcraft_model::AccountKind::Jmap;
     s.run("mail.reply", &json!({"id": id})).unwrap();
     assert!(s.compose.is_some());
 }

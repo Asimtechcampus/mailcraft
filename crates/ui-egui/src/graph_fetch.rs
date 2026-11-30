@@ -122,7 +122,8 @@ fn imap_secret(app: &MailApp, account: Id) -> Option<String> {
 
 fn way(app: &MailApp, account: Id) -> Option<Way> {
     match app.session.mailbox.account(account)?.kind {
-        AccountKind::Imap if app.services.imap_fetch.is_some() => imap_secret(app, account).map(Way::Imap),
+        // (Not with a sign-in its server turned down: the next Send/Receive the owner asks for first.)
+        AccountKind::Imap if app.services.imap_fetch.is_some() && !app.jmap_refused.contains(&account) => imap_secret(app, account).map(Way::Imap),
         AccountKind::Microsoft if app.services.graph_fetch.is_some() => access(app, account).map(Way::Graph),
         // (Not with a credential its server turned down: the next Send/Receive the owner asks for first.)
         AccountKind::Jmap if app.services.jmap_fetch.is_some() && !app.jmap_refused.contains(&account) => app.jmap_secret(account).map(Way::Jmap),
@@ -321,6 +322,7 @@ impl MailApp {
             Err(std::sync::mpsc::TryRecvError::Disconnected) => GraphFetchResult { offline: true, ..Default::default() },
         };
         let messages = self.fetching.now.take().map(|(messages, ..)| messages).unwrap_or_default();
+        self.fetch_sign_in_refused(&result);
         // What came is taken in, and what the command that waits does next is the engine's to say.
         let answered = self.session.fetch_now_answered(&messages, opening, result);
         if let Some(said) = answered.refused {
@@ -356,6 +358,7 @@ impl MailApp {
         if opening != self.session.openings() {
             return;
         }
+        self.fetch_sign_in_refused(&result);
         // (Stopped by the owner, it is no server's doing: nothing to wait out.)
         let paused = self.session.sync_progress.full_paused;
         if let Some(stopped) = self.session.driver.fetch.background_came(account, paused, &result, now_ms()) {
@@ -384,6 +387,32 @@ impl MailApp {
             }
             Err(e) => self.status(e.to_string()),
         }
+    }
+
+    /// An IMAP server turned the sign-in of a download down: no round by itself asks it again
+    /// this session (as for a JMAP or Exchange server), the secret that was refused is let go
+    /// and what the system remembered of it too, and the next Send/Receive the owner asks for
+    /// signs in anew. An account that signs in with OAuth is only left without its access token,
+    /// which the next round renews through its refresh token.
+    fn fetch_sign_in_refused(&mut self, result: &GraphFetchResult) {
+        let account = result.account;
+        let Some(a) = self.session.mailbox.account(account).filter(|a| a.kind == AccountKind::Imap) else { return };
+        if !result.auth_refused {
+            return;
+        }
+        if a.oauth.is_some() {
+            if let Some(tokens) = self.tokens.get_mut(&account) {
+                tokens.access.clear();
+            }
+            return;
+        }
+        let key = Self::secret_key("password", a);
+        self.jmap_refused.insert(account);
+        self.passwords.remove(&account);
+        if let Some(store) = &self.services.secrets {
+            store.delete(&key);
+        }
+        self.secret_cache.remove(&key);
     }
 
     /// Cancel: the background stops after the message in hand (at once where the host calls the

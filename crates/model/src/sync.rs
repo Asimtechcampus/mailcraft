@@ -550,6 +550,11 @@ pub struct GraphFetchResult {
     /// The server could not be reached: whatever wasn't fetched waits until it can.
     #[serde(skip_serializing_if = "is_false")]
     pub offline: bool,
+    /// An IMAP server refused the sign-in itself (a wrong password, a token it no longer takes):
+    /// the window asks for no more of that account's messages this session, until the owner
+    /// signs in again with Send/Receive (#653).
+    #[serde(skip_serializing_if = "is_false")]
+    pub auth_refused: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub busy_for: Option<u32>,
 }

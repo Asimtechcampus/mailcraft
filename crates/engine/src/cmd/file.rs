@@ -376,11 +376,6 @@ fn export_message(s: &mut Session, v: &Value) -> CmdResult {
     }
     // Whole: what the mailbox keeps outside memory goes into the file.
     let m = s.loaded_to_write(id)?;
-    // A preview is not the message (#653): the window fetches it first when it can; where it
-    // can't (offline, a headless run, no UID after a move), nothing is written in its place.
-    if m.unfetched || m.incomplete {
-        return Err(fail("this message isn't downloaded yet: open it once you're online, then save it"));
-    }
     // (A message kept from before #30 had only a note of it kept when it was too large.)
     if super::compose::not_downloaded(&m) {
         let subject = super::compose::subject_of(&m);
@@ -421,7 +416,7 @@ fn export_folder(s: &mut Session, v: &Value) -> CmdResult {
     let stubs = whole.iter().filter(|m| m.only_a_part_here()).count();
     if stubs > 0 {
         return Err(failed!(
-            "Can't export “{folder}” whole. Messages still to download: {n}. Open those messages once you're online (or keep all mail offline in the account's settings), then export again.",
+            "Can't export “{folder}” whole. Messages not in full on this computer: {n}. Open those messages once you're online (or keep all mail offline in the account's settings), then export again. A message too large to download can't be exported.",
             n = stubs,
             folder = folder.name.clone()
         ));

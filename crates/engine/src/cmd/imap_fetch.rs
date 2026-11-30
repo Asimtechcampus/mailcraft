@@ -123,10 +123,11 @@ pub fn apply_imap_fetch(s: &mut Session, mut result: GraphFetchResult) -> CmdRes
         let here = ImapFetchKey::read(&fetched.id).and_then(|key| by_key.get(&key).copied());
         // A server that numbers its UIDs anew without saying so (a UIDVALIDITY of 0 on either side
         // isn't compared) would give another message under this key: never written over this one.
+        // The two Message-IDs are compared as they are, one that has none against one that has
+        // one included: that is another message too.
         if let Some(id) = here
-            && let (Some(came), Some(mine)) = (raw_message_id(&fetched.mime), s.mailbox.message(id).map(|m| plain_id(&m.message_id)))
-            && !mine.is_empty()
-            && came != mine
+            && let Some(m) = s.mailbox.message(id)
+            && raw_message_id(&fetched.mime) != Some(plain_id(&m.message_id)).filter(|mine| !mine.is_empty())
         {
             another.push(fetched.id.clone());
             continue;
@@ -167,28 +168,13 @@ fn plain_id(id: &str) -> String {
 }
 
 /// The Message-ID of `mime`, read from its header block alone (the whole message is parsed once,
-/// when it is taken in). `None` when it has none.
+/// when it is taken in) as the listing read it, so that the two are the same text for the same
+/// message. `None` when it has none.
 fn raw_message_id(mime: &[u8]) -> Option<String> {
     let blank = |pattern: &[u8]| mime.windows(pattern.len()).position(|w| w == pattern);
     let end = blank(b"\r\n\r\n").into_iter().chain(blank(b"\n\n")).min().unwrap_or(mime.len());
-    let head = String::from_utf8_lossy(mime.get(..end).unwrap_or_default());
-    let mut value: Option<String> = None;
-    for line in head.lines() {
-        if let Some(v) = value.as_mut() {
-            // A folded line goes on with the same field.
-            if line.starts_with([' ', '\t']) {
-                v.push_str(line.trim());
-                continue;
-            }
-            break;
-        }
-        if let Some((name, rest)) = line.split_once(':')
-            && name.trim().eq_ignore_ascii_case("message-id")
-        {
-            value = Some(rest.trim().to_string());
-        }
-    }
-    value.map(|v| plain_id(&v)).filter(|v| !v.is_empty())
+    let id = plain_id(&mailcraft_mime::parse(mime.get(..end).unwrap_or_default()).message_id);
+    Some(id).filter(|id| !id.is_empty())
 }
 
 fn fetch_request(s: &mut Session, v: &Value) -> CmdResult {

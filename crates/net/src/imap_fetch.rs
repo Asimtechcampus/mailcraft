@@ -69,6 +69,7 @@ fn fetch_into(request: &ImapFetchRequest, secret: &str, cancel: &AtomicBool, lan
         Ok(imap) => imap,
         Err(e) => {
             out.offline = e.is_unreachable();
+            out.auth_refused = e.is_refused_sign_in();
             out.errors.push(because(said!("Couldn't download the message"), &e.without(secret)).in_lang(lang));
             return;
         }

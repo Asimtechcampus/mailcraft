@@ -28,7 +28,17 @@ fn aged(keep: &str, days_ago: &[i64]) -> (Session, Id, Vec<Id>) {
         .zip(1u32..)
         .map(|(d, uid)| {
             let body = Body { text: format!("Received {d} days ago. ").repeat(100), html: None };
-            let m = Message { account, folder: inbox, uid, received: NOW - d * DAY, subject: format!("Day {d}"), body, ..Default::default() };
+            // (The Message-ID `mime` writes: a message fetched is the one that was listed.)
+            let m = Message {
+                account,
+                folder: inbox,
+                uid,
+                received: NOW - d * DAY,
+                subject: format!("Day {d}"),
+                message_id: "<x@example.org>".into(),
+                body,
+                ..Default::default()
+            };
             s.mailbox.add_message(m).unwrap()
         })
         .collect();
@@ -340,4 +350,48 @@ fn another_messages_content_never_lands_in_this_one() {
     let said = s.run("sync.applyImapFetch", &json!({"result": came(same)})).unwrap();
     assert_eq!(said["fetched"], 1, "{said}");
     assert!(!s.mailbox.message(ids[1]).unwrap().unfetched);
+}
+
+#[test]
+fn a_message_with_no_message_id_is_not_replaced_by_one_that_has_one_and_the_other_way_round() {
+    let (mut s, account, ids) = aged("1m", &[1, 400]);
+    s.run("account.thinOffline", &json!({})).unwrap();
+    let came = |mime: Vec<u8>| GraphFetchResult {
+        account,
+        email: "ada@mail.example".into(),
+        fetched: vec![GraphFetched { id: key(2), mime }],
+        ..Default::default()
+    };
+    // Listed with none: the server's UID 2 now has one, so it is another message.
+    s.mailbox.message_mut(ids[1]).unwrap().message_id.clear();
+    let said = s.run("sync.applyImapFetch", &json!({"result": came(mime("Day 400"))})).unwrap();
+    assert_eq!((said["fetched"].as_u64(), said["failed"].as_u64()), (Some(0), Some(1)), "{said}");
+    assert!(s.mailbox.message(ids[1]).unwrap().unfetched);
+    // Listed with one: the server's UID 2 now has none.
+    s.graph_unfetchable.clear();
+    s.mailbox.message_mut(ids[1]).unwrap().message_id = "<mine@example.org>".into();
+    let bare = b"From: Bob <bob@example.org>\r\nSubject: Day 400\r\n\r\nThe whole of it, fetched again.\r\n".to_vec();
+    let said = s.run("sync.applyImapFetch", &json!({"result": came(bare)})).unwrap();
+    assert_eq!((said["fetched"].as_u64(), said["failed"].as_u64()), (Some(0), Some(1)), "{said}");
+    assert!(s.mailbox.message(ids[1]).unwrap().unfetched);
+    // Neither has one: the same message, as before.
+    s.graph_unfetchable.clear();
+    s.mailbox.message_mut(ids[1]).unwrap().message_id.clear();
+    let bare = b"From: Bob <bob@example.org>\r\nSubject: Day 400\r\n\r\nThe whole of it, fetched again.\r\n".to_vec();
+    let said = s.run("sync.applyImapFetch", &json!({"result": came(bare)})).unwrap();
+    assert_eq!(said["fetched"], 1, "{said}");
+    assert!(!s.mailbox.message(ids[1]).unwrap().unfetched);
+}
+
+#[test]
+fn a_message_id_the_listing_could_not_read_is_not_asked_of_the_fetch() {
+    // A Message-ID that is no id (no brackets, no `@`) is none, in the listing and in the fetch alike.
+    let (mut s, account, ids) = aged("1m", &[1, 400]);
+    s.run("account.thinOffline", &json!({})).unwrap();
+    s.mailbox.message_mut(ids[1]).unwrap().message_id.clear();
+    let odd = b"From: Bob <bob@example.org>\r\nSubject: Day 400\r\nMessage-ID: 12345\r\n\r\nThe whole of it, fetched again.\r\n".to_vec();
+    let came =
+        GraphFetchResult { account, email: "ada@mail.example".into(), fetched: vec![GraphFetched { id: key(2), mime: odd }], ..Default::default() };
+    let said = s.run("sync.applyImapFetch", &json!({"result": came})).unwrap();
+    assert_eq!(said["fetched"], 1, "{said}");
 }

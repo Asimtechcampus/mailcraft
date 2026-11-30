@@ -117,3 +117,45 @@ fn without_the_password_nothing_is_asked_of_the_server() {
     assert!(app.session.mailbox.message(waiting).unwrap().unfetched);
     assert!(app.session.driver.fetch.offline);
 }
+
+/// A password the server turned down is not tried again by every round of the background: as for
+/// a JMAP or Exchange server, nothing more is asked until the owner signs in again (#653).
+#[test]
+fn a_password_the_imap_server_refused_is_not_tried_again_this_session() {
+    let (mut app, waiting, jobs) = window(true);
+    let account = app.session.mailbox.message(waiting).unwrap().account;
+    app.session.sel.messages = vec![waiting];
+    app.drive_fetch();
+    let refused = {
+        let mut asked = jobs.lock().unwrap();
+        assert_eq!(asked.len(), 1);
+        asked.pop().unwrap()
+    };
+    let result = GraphFetchResult { account, email: "ada@mail.example".into(), auth_refused: true, ..Default::default() };
+    refused.1.send(result).unwrap();
+    app.drive_fetch();
+    assert!(app.jmap_refused.contains(&account) && !app.passwords.contains_key(&account));
+    // Every round after it, the background and the opened message alike: no way to fetch, the
+    // password the window still held or typed again before is no good either.
+    assert!(way(&app, account).is_none());
+    app.passwords.insert(account, "hunter2".into());
+    assert!(way(&app, account).is_none());
+    app.drive_fetch();
+    assert!(jobs.lock().unwrap().is_empty());
+    // The owner signs in again (a Send/Receive's password, or account setup's): it is asked anew.
+    app.adopt_password(account, "hunter3".into());
+    assert!(matches!(way(&app, account), Some(Way::Imap(secret)) if secret == "hunter3"));
+}
+
+/// A server that cannot be reached, or fails some other way, is no refusal: it is asked again.
+#[test]
+fn an_imap_server_that_failed_for_another_reason_is_asked_again() {
+    let (mut app, waiting, jobs) = window(true);
+    let account = app.session.mailbox.message(waiting).unwrap().account;
+    app.session.sel.messages = vec![waiting];
+    app.drive_fetch();
+    let (_, tx) = jobs.lock().unwrap().pop().unwrap();
+    tx.send(GraphFetchResult { account, offline: true, errors: vec!["no route".into()], ..Default::default() }).unwrap();
+    app.drive_fetch();
+    assert!(!app.jmap_refused.contains(&account) && app.passwords.contains_key(&account));
+}
