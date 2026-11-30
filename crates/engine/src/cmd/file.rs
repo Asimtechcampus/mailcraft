@@ -36,7 +36,7 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("file.exportContacts", "Export Contacts", "File › Open & Export", export_contacts).pure().params(r#"{"ids"?: [number], "path"?: string} — .vcf"#),
         CommandSpec::new("file.info", "Info", "File › Info", info).pure(),
         CommandSpec::new("file.options", "Options", "File", options).pure().params(
-            r#"{"twelveHour"?: bool, "weekStart"?: "sun"|"mon"|…, "workDays"?: ["mon",…], "workStart"?: 0-23, "workEnd"?: 1-24, "markReadOnOpen"?: bool, "defaultReminder"?: minutes | null, "quoteOnReply"?: bool, "autoLists"?: bool, "previewLines"?: 0-3, "syncLimit"?: number, "syncMinutes"?: 0-1440 (0: only when asked)}"#,
+            r#"{"clock"?: "auto" (the interface language's) | "12" | "24" (independent of the language), "twelveHour"?: bool, "weekStart"?: "sun"|"mon"|…, "workDays"?: ["mon",…], "workStart"?: 0-23, "workEnd"?: 1-24, "markReadOnOpen"?: bool, "defaultReminder"?: minutes | null, "quoteOnReply"?: bool, "autoLists"?: bool, "previewLines"?: 0-3, "syncLimit"?: number, "syncMinutes"?: 0-1440 (0: only when asked)}"#,
         ),
     ]
 }
@@ -375,7 +375,7 @@ fn export_message(s: &mut Session, v: &Value) -> CmdResult {
         return saved_as_received(v, &name, std::sync::Arc::unwrap_or_clone(bytes), "kept");
     }
     // Whole: what the mailbox keeps outside memory goes into the file.
-    let m = s.loaded_message(id)?;
+    let m = s.loaded_to_write(id)?;
     // A preview is not the message (#653): the window fetches it first when it can; where it
     // can't (offline, a headless run, no UID after a move), nothing is written in its place.
     if m.unfetched || m.incomplete {
@@ -414,11 +414,11 @@ fn export_folder(s: &mut Session, v: &Value) -> CmdResult {
     // Each message whole: what the mailbox keeps outside memory goes into the file.
     let mut whole: Vec<std::sync::Arc<mailcraft_model::Message>> = Vec::new();
     for m in s.mailbox.messages_in(id) {
-        whole.push(s.loaded_message(m.id)?);
+        whole.push(s.loaded_to_write(m.id)?);
     }
     // A preview is not the message (#653): a folder kept as a backup and then deleted on its
     // server would leave stubs. Nothing is written, and the owner is told how many are missing.
-    let stubs = whole.iter().filter(|m| m.unfetched || m.incomplete).count();
+    let stubs = whole.iter().filter(|m| m.only_a_part_here()).count();
     if stubs > 0 {
         return Err(failed!(
             "Can't export “{folder}” whole. Messages still to download: {n}. Open those messages once you're online (or keep all mail offline in the account's settings), then export again.",
@@ -512,6 +512,13 @@ fn options(s: &mut Session, v: &Value) -> CmdResult {
     let mut prefs = s.prefs.clone();
     if let Some(b) = p::bool(v, "twelveHour") {
         (prefs.twelve_hour, prefs.clock_chosen) = (b, Some(true));
+    }
+    if let Some(c) = p::str(v, "clock") {
+        match c {
+            "auto" => (prefs.twelve_hour, prefs.clock_chosen) = (s.dated().conventions.twelve_hour, Some(false)),
+            "12" | "24" => (prefs.twelve_hour, prefs.clock_chosen) = (c == "12", Some(true)),
+            _ => return Err(bad("`clock` is \"auto\", \"12\" or \"24\"")),
+        }
     }
     if let Some(d) = p::str(v, "weekStart") {
         (prefs.week_start, prefs.week_start_chosen) = (weekday(d)?, Some(true));
