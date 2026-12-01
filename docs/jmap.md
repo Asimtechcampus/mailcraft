@@ -86,8 +86,8 @@ sync` refuses it.
   groups aren't read; photos aren't read or sent.
 - **Calendars are read** (#1072), when the server offers JMAP for Calendars (written from
   draft-ietf-jmap-calendars-35, events as JSCalendar, RFC 8984): with a Send/Receive, after the
-  contacts, at most every quarter of an hour, a month back and a year ahead. Every calendar of the
-  account you subscribe to is in Calendar under the account, its default one ticked and the others
+  contacts, at most every quarter of an hour, a month back and a year ahead. Each calendar of the
+  account you subscribe to and may read (up to 100) is in Calendar under the account, its default one ticked and the others
   listed to be ticked, and so is each calendar a person shared with you, under their name (when
   the account has no calendar of its own, the first shared one is ticked in its place). A
   repeating event comes as its occurrences, each an event of its own (the server works them out).

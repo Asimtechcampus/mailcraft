@@ -7,7 +7,7 @@
 //! **Whose.** The account's own calendars (the session's primary account for calendars), and those of
 //! every other account the session lists with calendars that isn't the user's own (`isPersonal` false):
 //! a person who shared calendars, whose calendars come with the account's name as their owner.
-//! [`MAX_ACCOUNTS`] at the most.
+//! [`MAX_ACCOUNTS`] at the most (with more, the list is not complete).
 //!
 //! **In this order**, for each of them:
 //!
@@ -21,10 +21,12 @@
 //!    §1.2), so that two accounts' ids never meet; the same goes for their events.
 //! 2. The events of the stretch the request names: `CalendarEvent/query` with `expandRecurrences` (draft
 //!    §5.11), so that a repeating event comes as its occurrences, each an event of its own, filtered by
-//!    `after` and `before` in UTC, a page at a time, then `CalendarEvent/get` of the ids found. A server
-//!    that expands only so long a stretch at once (`maxExpandedQueryDuration`) is asked for it in parts
-//!    of that length, [`MAX_PARTS`] at the most. An event in several calendars is put in the first of
-//!    them in the order of the list. [`MAX_EVENTS`] for one account at the most.
+//!    `after` and `before` in the zone a floating event is read in ([`window`]), a page at a time, then
+//!    `CalendarEvent/get` of the ids found. A server that expands only so long a stretch at once
+//!    (`maxExpandedQueryDuration`) is asked for it in parts of that length, [`MAX_PARTS`] at the most.
+//!    An event in several calendars is put in the first of them in the order of the list.
+//!    [`MAX_EVENTS`] for one account at the most, and so many queries that a server listing ids for
+//!    ever is asked no more; a page that lists none but ids already listed ends the part.
 //!
 //! What comes back is one [`CalendarsDownload`], complete when every account's list was read whole, and
 //! one [`EventsDownload`] for each calendar listed, complete when its account's events were read in full:
@@ -44,7 +46,7 @@ use std::collections::BTreeSet;
 use mailcraft_model::CalendarOwner;
 use mailcraft_model::remote::{CalendarsDownload, EventsDownload, MAX_EVENTS, MAX_REMOTE_CALENDARS, RemoteEvent};
 use mailcraft_model::sync::JmapCalendarsRequest;
-use mailcraft_time::{Timestamp, Zone};
+use mailcraft_time::{DateTime, Timestamp, Zone};
 use serde_json::{Map, Value, json};
 
 use super::event::{self, CALENDAR_PROPERTIES, EVENT_PROPERTIES, Listed, Reading};
@@ -100,6 +102,8 @@ struct Read {
     /// The state of the account's events the first `CalendarEvent/get` said: one that says another
     /// later means they changed while they were read.
     state: Option<String>,
+    /// The `CalendarEvent/query` calls still to be made for the account, whatever they bring.
+    queries: usize,
 }
 
 /// A request of calendars' method calls, answered in `most` bytes at the most.
@@ -130,6 +134,46 @@ pub(super) fn parts(from: Timestamp, to: Timestamp, longest: Option<i64>) -> (Ve
     (out, true)
 }
 
+/// The IANA name of `zone`, for a query's `timeZone`: none for this computer's unnamed zone and a bare
+/// offset.
+fn iana(zone: Zone) -> Option<String> {
+    let id = zone.id();
+    (!id.is_empty() && !id.starts_with("UTC")).then_some(id)
+}
+
+/// The query's `timeZone`, `after` and `before` for the stretch `from`..`to`. The draft reads `after`,
+/// `before` and a floating event's start in that zone (§5.11, §5.11.1), so it is `floating`, the zone a
+/// floating event is read in here, with the stretch as its wall-clock times (an end the clocks show
+/// twice: the later one, so that nothing at the end is cut). A zone without an IANA name is asked in
+/// UTC, the stretch widened by its offset, so that no floating event in it is left out (an event outside
+/// the stretch does no harm: nothing is taken as gone for it).
+pub(super) fn window(from: Timestamp, to: Timestamp, floating: Zone) -> (String, String, String) {
+    let Some(name) = iana(floating) else {
+        let offsets = [0, floating.offset_seconds_at(from), floating.offset_seconds_at(to)];
+        let (low, high) = (offsets.iter().copied().min().unwrap_or(0), offsets.iter().copied().max().unwrap_or(0));
+        let text = |at: Timestamp| event::local_text(DateTime::from_timestamp(at, 0));
+        return ("Etc/UTC".to_string(), text(from.saturating_add(low)), text(to.saturating_add(high)));
+    };
+    let mut end = to;
+    for _ in 0..8 {
+        if floating.instant(floating.wall(end)) >= to {
+            break;
+        }
+        end = end.saturating_add(SHORTEST_PART / 4);
+    }
+    (name, event::local_text(floating.wall(from)), event::local_text(floating.wall(end)))
+}
+
+/// How much longer than the part itself [`window`] may ask for, in seconds: a change of the clocks, and
+/// for a zone without an IANA name, its offset at each end.
+fn spare(from: Timestamp, to: Timestamp, floating: Zone) -> i64 {
+    if iana(floating).is_some() {
+        return 2 * SHORTEST_PART;
+    }
+    let most = floating.offset_seconds_at(from).abs().max(floating.offset_seconds_at(to).abs());
+    most.saturating_mul(2).saturating_add(if floating.is_local() { SHORTEST_PART } else { 0 })
+}
+
 impl<H: HttpExchange> Run<'_, H> {
     /// The calendars part of the run (see the module).
     pub(super) async fn calendars(&self, asked: &JmapCalendarsRequest) -> Calendars {
@@ -153,12 +197,15 @@ impl<H: HttpExchange> Run<'_, H> {
         {
             owners.push(Owner { account: own.as_str().to_string(), own: true, owner: None, prefix: String::new(), longest: longest(a) });
         }
+        // An account left out for the cap: the list is not all of them.
+        let mut omitted = false;
         for (id, a) in session.accounts() {
-            if owners.len() >= MAX_ACCOUNTS {
-                break;
-            }
             if a.is_personal() || !a.has_capability(CAPABILITY_CALENDARS) || owners.iter().any(|o| o.account == id.as_str()) {
                 continue;
+            }
+            if owners.len() >= MAX_ACCOUNTS {
+                omitted = true;
+                break;
             }
             let name = a.name().trim();
             let address = if mailcraft_model::is_valid_email(name) { name.to_string() } else { String::new() };
@@ -167,7 +214,7 @@ impl<H: HttpExchange> Run<'_, H> {
         }
         // The calendars of each account, in the order they are shown.
         let mut listed: Vec<(usize, Vec<Listed>)> = Vec::new();
-        let mut complete = true;
+        let mut complete = !omitted;
         // The user's own list could not be read: no other calendar stands in for its main one.
         let mut own_unread = false;
         for (at, owner) in owners.iter().enumerate() {
@@ -293,10 +340,15 @@ impl<H: HttpExchange> Run<'_, H> {
 
     /// The events of `calendars` (of `owner`'s account) in the stretch `asked` names: see the module.
     async fn read_events(&self, owner: &Owner, calendars: &[Listed], asked: &JmapCalendarsRequest, floating: Zone) -> Read {
-        let mut read = Read { events: vec![Vec::new(); calendars.len()], complete: true, stop: None, state: None };
-        let (parts, all) = parts(asked.from, asked.to, owner.longest);
-        read.complete &= all;
         let page = usize::try_from(self.connection.client().limits().max_objects_in_get()).unwrap_or(usize::MAX).clamp(1, PAGE);
+        // Enough for every part and for MAX_EVENTS twice over: a server that lists ids for ever is
+        // asked no more than that.
+        let queries = MAX_PARTS.saturating_add(MAX_EVENTS.div_ceil(page)).saturating_mul(2);
+        let mut read = Read { events: vec![Vec::new(); calendars.len()], complete: true, stop: None, state: None, queries };
+        // (A part is asked for a little longer than it is, in the zone of floating events: see [`window`].)
+        let longest = owner.longest.map(|l| l.saturating_sub(spare(asked.from, asked.to, floating)));
+        let (parts, all) = parts(asked.from, asked.to, longest);
+        read.complete &= all;
         let mut seen: BTreeSet<String> = BTreeSet::new();
         let mut count = 0usize;
         for (from, to) in parts {
@@ -329,16 +381,22 @@ impl<H: HttpExchange> Run<'_, H> {
         let mut position = 0usize;
         let mut query_state: Option<String> = None;
         let mut listed: BTreeSet<String> = BTreeSet::new();
+        let (zone, after, before) = window(from, to, floating);
         loop {
+            let Some(left) = read.queries.checked_sub(1) else {
+                read.complete = false;
+                return Ok(());
+            };
+            read.queries = left;
             let args = Map::from_iter([
                 ("accountId".to_string(), json!(owner.account)),
-                ("filter".to_string(), json!({"after": event::local_text(from), "before": event::local_text(to)})),
+                ("filter".to_string(), json!({"after": after, "before": before})),
                 ("sort".to_string(), json!([{"property": "start", "isAscending": true}])),
                 ("position".to_string(), json!(position)),
                 ("limit".to_string(), json!(page)),
                 ("calculateTotal".to_string(), json!(true)),
                 ("expandRecurrences".to_string(), json!(true)),
-                ("timeZone".to_string(), json!("Etc/UTC")),
+                ("timeZone".to_string(), json!(zone)),
             ]);
             let answer = self.calendars_call("CalendarEvent/query", args, QUERY_BYTES).await?;
             let now = answer.get("queryState").and_then(Value::as_str).unwrap_or("").to_string();
@@ -355,8 +413,13 @@ impl<H: HttpExchange> Run<'_, H> {
                 read.complete &= total.is_some_and(|t| t <= position);
                 return Ok(());
             }
-            // Each id once in the part (one listed twice: the list moved under it).
-            read.complete &= ids.iter().all(|id| listed.insert((*id).to_string()));
+            // Each id once in the part (one listed twice: the list moved under it). A page of none
+            // but those listed already says nothing new: asking on would never end.
+            let new = ids.iter().filter(|id| listed.insert((**id).to_string())).count();
+            read.complete &= new == ids.len();
+            if new == 0 {
+                return Ok(());
+            }
             let fresh: Vec<&str> = ids.iter().copied().filter(|id| !seen.contains(*id)).collect();
             self.read_some(owner, calendars, &fresh, floating, seen, count, read).await?;
             position = position.saturating_add(ids.len());

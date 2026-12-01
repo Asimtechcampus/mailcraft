@@ -418,8 +418,7 @@ pub(super) fn signed_duration(text: &str) -> Option<(i64, i64)> {
     any.then_some((days.saturating_mul(sign), seconds.saturating_mul(sign)))
 }
 
-/// A `LocalDateTime` of an instant in UTC, for a query's `after` and `before`.
-pub(super) fn local_text(instant: Timestamp) -> String {
-    let wall = DateTime::from_timestamp(instant, 0);
+/// A `LocalDateTime` of a wall-clock time, for a query's `after` and `before`.
+pub(super) fn local_text(wall: DateTime) -> String {
     format!("{}T{:02}:{:02}:{:02}", wall.date.iso(), wall.hour, wall.minute, wall.second)
 }

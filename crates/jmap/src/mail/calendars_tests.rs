@@ -11,11 +11,11 @@ use std::sync::atomic::AtomicBool;
 use mailcraft_model::remote::{CalendarsDownload, EventsDownload};
 use mailcraft_model::sync::{JmapCalendarsRequest, JmapMailRequest, JmapMailResult};
 use mailcraft_model::{CalendarOwner, Rights};
-use mailcraft_time::{Date, DateTime};
+use mailcraft_time::{Date, DateTime, Zone};
 use proptest::prelude::*;
 use serde_json::{Value, json};
 
-use super::calendars::{CAPABILITY_CALENDARS, MAX_PARTS, parts};
+use super::calendars::{CAPABILITY_CALENDARS, MAX_ACCOUNTS, MAX_PARTS, parts, window};
 use super::changes_tests::{Answer, Fake, ME, api_reply, asks, json_reply, last, run_fake, run_over, run_stand_in};
 use crate::connection::tests::any_json;
 use crate::standin::{ACCOUNT, SESSION, StandIn, TOKEN};
@@ -313,6 +313,103 @@ fn an_answer_that_is_not_a_list_is_a_line_and_the_mail_is_not_swept() {
     let end = last(&pieces);
     assert!(!end.whole && end.errors.iter().any(|e| e.starts_with("Couldn't read the calendars")), "{end:?}");
     assert!(!list(&pieces).complete, "an account whose list failed: nothing is taken as gone");
+}
+
+#[test]
+fn a_floating_event_is_filtered_in_the_zone_it_is_read_in() {
+    // Berlin is two hours ahead in October: its 1 a.m. on the 2nd is 11 p.m. on the 1st in UTC.
+    let (stand_in, [work, ..]) = served();
+    stand_in.with(|d| {
+        let mut late = event("Late", "2026-10-02T01:00:00", &[&work]);
+        late["timeZone"] = Value::Null;
+        d.calendars.event(ACCOUNT, late);
+        let mut early = event("Early", "2026-10-01T01:00:00", &[&work]);
+        early["timeZone"] = Value::Null;
+        d.calendars.event(ACCOUNT, early);
+    });
+    let day = JmapCalendarsRequest { from: at(2026, 10, 1, 0), to: at(2026, 10, 2, 0), zone: "Europe/Berlin".into() };
+    let pieces = run_stand_in(&stand_in, &ask(day));
+    assert!(last(&pieces).errors.is_empty(), "{:?}", last(&pieces).errors);
+    let main = of(&events(&pieces), "").clone();
+    let got: Vec<(&str, i64)> = main.events.iter().map(|e| (e.title.as_str(), e.start)).collect();
+    assert_eq!(got, vec![("Late", at(2026, 10, 1, 23))], "in the stretch as it is read, and only that one");
+
+    let berlin = Zone::named("Europe/Berlin").unwrap();
+    let (zone, after, before) = window(at(2026, 10, 1, 0), at(2026, 10, 2, 0), berlin);
+    assert_eq!((zone.as_str(), after.as_str(), before.as_str()), ("Europe/Berlin", "2026-10-01T02:00:00", "2026-10-02T02:00:00"));
+    // An end the clocks show twice (half past two in the night they go back): not cut short.
+    let (_, _, before) = window(at(2026, 10, 24, 0), at(2026, 10, 25, 1) + 1_800, berlin);
+    assert_eq!(before, "2026-10-25T03:00:00");
+    // A bare offset has no name: asked in UTC, widened by it.
+    let (zone, after, before) = window(at(2026, 10, 1, 0), at(2026, 10, 2, 0), Zone::fixed(-300).unwrap());
+    assert_eq!((zone.as_str(), after.as_str(), before.as_str()), ("Etc/UTC", "2026-09-30T19:00:00", "2026-10-02T00:00:00"));
+    let (zone, after, before) = window(at(2026, 10, 1, 0), at(2026, 10, 2, 0), Zone::UTC);
+    assert_eq!((zone.as_str(), after.as_str(), before.as_str()), ("Etc/UTC", "2026-10-01T00:00:00", "2026-10-02T00:00:00"));
+}
+
+/// A scripted server with calendars whose `CalendarEvent/query` answers as `query` says (given the
+/// position asked for), and whose events are never found.
+fn listing_for_ever(query: impl Fn(u64) -> Value + 'static) -> Fake {
+    Fake::new(move |req, _| {
+        if req.method() == Method::Get {
+            return session_with_calendars("P400D");
+        }
+        api_reply(req, |name, args| match name {
+            "Calendar/get" => {
+                Answer::Is(json!({"accountId": "A1", "state": "1", "notFound": [], "list": [{"id": "K1", "name": "Mine", "isDefault": true}]}))
+            }
+            "CalendarEvent/query" => Answer::Is(query(args["position"].as_u64().unwrap_or(0))),
+            "CalendarEvent/get" => Answer::Is(json!({"accountId": "A1", "state": "s", "list": [], "notFound": args["ids"].clone()})),
+            _ => super::changes_tests::reading(name, args),
+        })
+    })
+}
+
+#[test]
+fn a_server_that_lists_ids_for_ever_is_asked_so_much_and_no_more() {
+    let request = JmapMailRequest { calendars: Some(stretch()), ..asks(super::changes_tests::FAKE_SESSION) };
+    // The same id on every page, with no total: the second page ends it.
+    let fake = listing_for_ever(|_| json!({"accountId": "A1", "queryState": "q", "position": 0, "ids": ["E1"]}));
+    let pieces = run_fake(&fake, &request);
+    assert_eq!(fake.args_of("CalendarEvent/query").len(), 2);
+    assert!(events(&pieces).iter().all(|d| !d.complete), "nothing is taken as gone");
+
+    // A new id on every page, none of them an event: asked a bounded number of times.
+    let fake = listing_for_ever(|at| json!({"accountId": "A1", "queryState": "q", "position": at, "ids": [format!("E{at}")]}));
+    let pieces = run_fake(&fake, &request);
+    let queries = fake.args_of("CalendarEvent/query").len();
+    let most = (MAX_PARTS + mailcraft_model::remote::MAX_EVENTS.div_ceil(50)) * 2;
+    assert_eq!(queries, most, "the budget, whatever the events");
+    assert!(events(&pieces).iter().all(|d| !d.complete));
+}
+
+#[test]
+fn accounts_left_out_for_the_cap_make_the_list_incomplete() {
+    let with_shared = |others: usize| {
+        Fake::new(move |req, _| {
+            if req.method() == Method::Get {
+                let mut session: Value = serde_json::from_slice(session_with_calendars("P400D").unwrap().body()).unwrap();
+                for n in 0..others {
+                    session["accounts"][format!("S{n:02}")] =
+                        json!({"name": format!("p{n}@example.org"), "isPersonal": false, "accountCapabilities": {CAPABILITY_CALENDARS: {}}});
+                }
+                return json_reply(200, &session);
+            }
+            api_reply(req, |name, args| match name {
+                "Calendar/get" => Answer::Is(json!({"accountId": args["accountId"].clone(), "state": "1", "notFound": [], "list": []})),
+                _ => super::changes_tests::reading(name, args),
+            })
+        })
+    };
+    let request = JmapMailRequest { calendars: Some(stretch()), ..asks(super::changes_tests::FAKE_SESSION) };
+    // The own account and as many others as fit: all of them read, the list whole.
+    let fake = with_shared(MAX_ACCOUNTS - 1);
+    assert!(list(&run_fake(&fake, &request)).complete);
+    assert_eq!(fake.args_of("Calendar/get").len(), MAX_ACCOUNTS);
+    // One more: it is left out, and the list says so.
+    let fake = with_shared(MAX_ACCOUNTS);
+    assert!(!list(&run_fake(&fake, &request)).complete);
+    assert_eq!(fake.args_of("Calendar/get").len(), MAX_ACCOUNTS);
 }
 
 proptest! {

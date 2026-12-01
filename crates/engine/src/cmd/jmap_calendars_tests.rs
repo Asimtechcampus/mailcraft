@@ -81,3 +81,31 @@ fn the_calendars_are_asked_for_once_a_quarter_of_an_hour() {
     apply_jmap_mail(&mut s, JmapMailResult { partial: false, ..piece(account) }).unwrap();
     assert!(jmap_mail_request(&s, account, true).unwrap().calendars.is_some());
 }
+
+#[test]
+fn a_whole_list_of_no_calendars_takes_away_those_that_came_from_the_server() {
+    let (mut s, account) = session();
+    let mut list = listed();
+    list.account = account;
+    let events = vec![EventsDownload { account, ..read("", "Standup") }, EventsDownload { account, ..read("A2/K9", "Trip") }];
+    apply_jmap_mail(&mut s, JmapMailResult { calendar_list: Some(list), calendar_events: events, ..piece(account) }).unwrap();
+    let ours = |s: &Session| s.mailbox.calendars.iter().filter(|c| c.origin.account == account).map(|c| c.origin.id.clone()).collect::<Vec<_>>();
+    assert_eq!(ours(&s), vec![String::new(), "A2/K9".to_string()]);
+
+    // Not all of them: nothing goes.
+    let partial = CalendarsDownload { account, email: ME.into(), complete: false, ..Default::default() };
+    super::super::remote::apply_calendars(&mut s, &partial).unwrap();
+    assert_eq!(ours(&s).len(), 2);
+    // A list with calendars and no main one: nothing is made of it.
+    let headless =
+        CalendarsDownload { complete: true, calendars: vec![RemoteCalendar { main: false, ..listed().calendars[1].clone() }], ..partial.clone() };
+    super::super::remote::apply_calendars(&mut s, &headless).unwrap();
+    assert_eq!(ours(&s).len(), 2);
+    // Every calendar unsubscribed from: the shared one goes with its events, the main one stays.
+    let none = CalendarsDownload { complete: true, ..partial };
+    let answer = super::super::remote::apply_calendars(&mut s, &none).unwrap();
+    assert_eq!(answer["removed"], 1, "{answer}");
+    assert_eq!(ours(&s), vec![String::new()]);
+    let titles: Vec<&str> = s.mailbox.events.values().map(|e| e.title.as_str()).collect();
+    assert!(titles.contains(&"Standup") && !titles.contains(&"Trip"), "{titles:?}");
+}

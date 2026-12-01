@@ -3674,6 +3674,9 @@ pub fn forget(s: &mut Session, account: Id) -> CmdResult {
 /// whatever the owner set, whatever a later list says. Not an undo step.
 pub fn apply_calendars(s: &mut Session, download: &CalendarsDownload) -> CmdResult {
     let account = owner(&s.mailbox, download.account, &download.email)?.id;
+    // The server lists no calendar at all (every one unsubscribed from, say): when that is all of
+    // them, those that came from it go below; the main one stays.
+    let none_listed = download.complete && download.calendars.is_empty();
     let mut download = download.clone();
     download.tidy();
     // Calendars opened by address (#70) come from the host, never from a server's list, and
@@ -3689,7 +3692,7 @@ pub fn apply_calendars(s: &mut Session, download: &CalendarsDownload) -> CmdResu
     // A list that doesn't say which calendar is the main one can't be told from the calendar
     // that is here already (its events would come a second time, under another calendar's
     // name): nothing is made of it.
-    if !download.calendars.iter().any(|calendar| calendar.main) {
+    if !none_listed && !download.calendars.iter().any(|calendar| calendar.main) {
         return Ok(json!({"added": 0, "updated": 0, "removed": 0, "complete": false}));
     }
     let mailbox = &mut s.mailbox;

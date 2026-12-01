@@ -8,7 +8,8 @@
 //! - **Events** are JSON as a test wrote them, in UTC (`timeZone` `Etc/UTC` or none); a repeating one has a
 //!   `recurrenceRule` of a `frequency` (`daily` or `weekly`), an `interval` and a `count`, which is all
 //!   this server expands.
-//! - **`CalendarEvent/query`** wants `after` and `before` with `expandRecurrences` (draft §5.11), refuses a
+//! - **`CalendarEvent/query`** wants `after` and `before` with `expandRecurrences` (draft §5.11), reads them
+//!   and the start of an event with no `timeZone` (a floating one) in the query's `timeZone`, refuses a
 //!   stretch longer than [`Calendars::longest`] days with `expandDurationTooLarge`, and lists each
 //!   occurrence of a repeating event by an id of its own, `<id>-<n>`, which `CalendarEvent/get` answers
 //!   with the occurrence (its own `start`, `recurrenceId` and `baseEventId`, no rule).
@@ -239,8 +240,10 @@ impl Data {
         allow_only(args, &["accountId", "filter", "sort", "position", "limit", "calculateTotal", "expandRecurrences", "timeZone"])?;
         let account = self.calendars_account(args)?;
         let filter = args.get("filter").and_then(Value::as_object).cloned().unwrap_or_default();
-        let after = filter.get("after").and_then(Value::as_str).and_then(parse).map(|w| Zone::UTC.instant(w));
-        let before = filter.get("before").and_then(Value::as_str).and_then(parse).map(|w| Zone::UTC.instant(w));
+        let zone = args.get("timeZone").and_then(Value::as_str).map_or(Some(Zone::UTC), Zone::named);
+        let Some(zone) = zone else { return Err(invalid("no such timeZone")) };
+        let after = filter.get("after").and_then(Value::as_str).and_then(parse).map(|w| zone.instant(w));
+        let before = filter.get("before").and_then(Value::as_str).and_then(parse).map(|w| zone.instant(w));
         let expand = args.get("expandRecurrences").and_then(Value::as_bool).unwrap_or(false);
         let (Some(after), Some(before)) = (after, before) else {
             return Err(invalid("expandRecurrences needs after and before"));
@@ -261,7 +264,11 @@ impl Data {
             if in_calendar.as_ref().is_some_and(|c| event.pointer(&format!("/calendarIds/{c}")) != Some(&Value::Bool(true))) {
                 continue;
             }
+            let floating = event.get("timeZone").is_none_or(Value::is_null);
             for (one, s, e, _) in occurrences(id, event) {
+                // (A floating one's wall-clock times, read in the query's zone.)
+                let shift = if floating { zone.instant(DateTime::from_timestamp(s, 0)) - s } else { 0 };
+                let (s, e) = (s + shift, e + shift);
                 if e > after && s < before {
                     all.push((s, one));
                 }
