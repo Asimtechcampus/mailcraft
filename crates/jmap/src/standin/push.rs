@@ -3,8 +3,9 @@
 //! The stand-in's event source (RFC 8620 §7.3): `GET /jmap/eventsource/?types=…&closeafter=…&ping=…`, the
 //! address its session names in `eventSourceUrl` (unless a test takes it away, [`Data::event_source`]).
 //!
-//! - **Who.** The credentials it lets in elsewhere, in the `Authorization` field (401 otherwise).
-//! - **What.** `types` is `*` or type names joined with commas, `closeafter` is `state` or `no`, `ping` is
+//! - **Who.** The credentials it lets in elsewhere, in the `Authorization` field (401 otherwise); a token
+//!   due to expire ([`Data::drop_token_after`] at 0) is gone for a stream as for a request to the API.
+//! - **What.** `types` is `*` or type names joined with commas (none of them empty), `closeafter` is `state` or `no`, `ping` is
 //!   digits (400 otherwise). The answer is `200` and `text/event-stream`: a comment, then a `state` event for
 //!   each change it has made since the last stream was read, with the types asked for (the others are
 //!   passed over, and a change with none of them is no event), and a `ping` with the interval it uses (the
@@ -54,6 +55,10 @@ impl Data {
     /// `GET` of the event source with `query`: the status and the body.
     pub(super) fn event_source(&mut self, fields: &[(&str, &str)], query: &str) -> (u16, Vec<u8>) {
         let refused = |status: u16, detail: &str| (status, serde_json::to_vec(&problem(status, "about:blank", detail)).unwrap_or_default());
+        // A token due to expire is gone for a stream as it is for a request to the API.
+        if self.drop_token_after == Some(0) {
+            (self.token, self.drop_token_after) = (None, None);
+        }
         if !self.authorized(fields) {
             return refused(401, "the credentials were refused");
         }
@@ -75,6 +80,9 @@ impl Data {
             "no" => false,
             _ => return refused(400, "closeafter is state or no"),
         };
+        if types.split(',').any(str::is_empty) {
+            return refused(400, "types is * or type names joined with commas");
+        }
         let Some(ping) = Some(ping).filter(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit())).map(|p| p.parse::<u64>().unwrap_or(u64::MAX))
         else {
             return refused(400, "ping is a number of seconds");

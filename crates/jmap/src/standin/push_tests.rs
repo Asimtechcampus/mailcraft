@@ -106,3 +106,27 @@ fn no_more_changes_are_kept_than_the_most() {
     });
     assert_eq!(open(&server, "types=*&closeafter=no&ping=0", &bearer()).2.len(), crate::standin::MAX_PENDING);
 }
+
+#[test]
+fn an_empty_type_is_refused_and_the_changes_wait_for_a_stream_that_asks_well() {
+    let server = StandIn::new();
+    server.with(|d| d.announce(ACCOUNT, &["Mailbox"]));
+    for query in ["types=&closeafter=no&ping=0", "types=Mailbox%2C%2CEmailDelivery&closeafter=no&ping=0", "types=%2C&closeafter=no&ping=0"] {
+        assert_eq!(open(&server, query, &bearer()).0, 400, "{query}");
+    }
+    assert_eq!(open(&server, "types=Mailbox&closeafter=no&ping=0", &bearer()).2.len(), 1, "the change was kept");
+}
+
+#[test]
+fn a_token_due_to_expire_is_gone_for_a_stream_too() {
+    let server = StandIn::new();
+    server.with(|d| {
+        d.announce(ACCOUNT, &["Mailbox"]);
+        d.drop_token_after = Some(0);
+    });
+    assert_eq!(open(&server, "types=*&closeafter=no&ping=0", &bearer()).0, 401);
+    assert!(server.with(|d| d.token.is_none() && d.drop_token_after.is_none()));
+    // A new token: the change is still there to tell.
+    server.with(|d| d.token = Some(TOKEN.into()));
+    assert_eq!(open(&server, "types=*&closeafter=no&ping=0", &bearer()).2.len(), 1);
+}

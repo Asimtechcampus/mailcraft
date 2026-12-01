@@ -418,3 +418,18 @@ fn a_jmap_account_changed_while_it_is_left_alone_is_listened_to_again_at_once() 
     app.idle_tick();
     assert_eq!(host.lock().unwrap().asked.len(), 1);
 }
+
+#[test]
+fn a_state_change_heard_while_the_catch_up_run_waits_queues_nothing_more() {
+    let (mut app, account, host) = jmap_window();
+    app.passwords.insert(account, "token-typed".into());
+    app.idle_tick();
+    let tx = host.lock().unwrap().say[0].0.clone();
+    // The catch-up of the opening, then, a tick later, the server's first StateChange: the run that
+    // waits reads it too.
+    tx.send(IdleNote::Arrived).unwrap();
+    app.idle_tick();
+    tx.send(IdleNote::Arrived).unwrap();
+    app.idle_tick();
+    assert_eq!(app.session.driver.round.queue.iter().copied().collect::<Vec<_>>(), vec![(account, true)]);
+}

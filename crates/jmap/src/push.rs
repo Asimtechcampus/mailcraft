@@ -13,10 +13,12 @@
 //!   one of the session's accounts' contacts, says [`IdleNote::Arrived`], at most once a chunk, and the
 //!   window queues the account's Send/Receive. Nothing of the change itself is passed on: the run reads
 //!   what changed. Each `ping` event says how often the server pings ([`read_event`]).
-//! - **The first StateChange of a stream.** A server may send the states it has as soon as the stream
-//!   is open (§7.3); the catch-up run of the opening reads what they say, so the first StateChange after
-//!   each opening is only kept as the baseline and says nothing ([`Heard`]). The ones after it are heard
-//!   as above.
+//! - **The first StateChange of a stream** is heard as every other one. A server may send the changes a
+//!   client missed as soon as the stream is open (§7.3, a SHOULD), and the catch-up run of the opening
+//!   reads them; but one that has missed nothing sends nothing, and its first StateChange is then news
+//!   that came after the catch-up. Which of the two it is, only the window knows: a StateChange heard
+//!   while the account's catch-up run still waits in line queues nothing more (`idle_watch.rs` in the
+//!   window's crate), and one heard once that run has begun queues the next.
 //! - **Silence.** A stream that says nothing (not a ping, not a comment) for twice its ping interval and ten
 //!   seconds more is taken for gone ([`silence_limit`]).
 //! - **Reopened.** A stream that ends, goes silent or breaks a limit is opened again after a wait that
@@ -253,37 +255,6 @@ impl Reopen {
     }
 }
 
-/// What the StateChanges of one opening of the stream say. The first is taken for the states the server
-/// had when the stream opened (RFC 8620 §7.3 lets a server send them right away): the catch-up run of the
-/// opening reads what they say, so it is only kept as the baseline and is no news. Every later one is
-/// news when it [`concerns`] the run. A new opening starts with a new `Heard`.
-#[derive(Clone, Debug, Default)]
-pub struct Heard {
-    /// The first StateChange of the opening, once it has come.
-    baseline: Option<StateChange>,
-}
-
-impl Heard {
-    /// An opening that has heard nothing yet.
-    pub fn new() -> Heard {
-        Heard::default()
-    }
-
-    /// `change` came on the stream: whether it is news for the run of `client`'s account.
-    pub fn changed(&mut self, change: StateChange, client: &Client) -> bool {
-        if self.baseline.is_none() {
-            self.baseline = Some(change);
-            return false;
-        }
-        concerns(&change, client)
-    }
-
-    /// The baseline: the first StateChange of the opening, once it has come.
-    pub fn baseline(&self) -> Option<&StateChange> {
-        self.baseline.as_ref()
-    }
-}
-
 /// The body of an event stream, read as it comes.
 pub trait EventStream {
     /// The next octets, `None` at the stream's end, and [`TransportError::TimedOut`] when nothing came in
@@ -409,7 +380,6 @@ async fn open<H: PushHost>(host: &H, request: &JmapMailRequest, credentials: Cre
 /// time it asked for.
 async fn listen<S: EventStream>(client: &Client, mut stream: S, stop: &AtomicBool, timing: Timing, note: &mut dyn FnMut(IdleNote)) -> Option<u64> {
     let mut parser = EventParser::new();
-    let mut heard = Heard::new();
     let mut ping = timing.ping;
     let mut read = 0usize;
     while !stop.load(Ordering::Relaxed) {
@@ -436,7 +406,7 @@ async fn listen<S: EventStream>(client: &Client, mut stream: S, stop: &AtomicBoo
         let mut arrived = false;
         for event in &events {
             match read_event(event) {
-                PushEvent::Changed(change) => arrived |= heard.changed(change, client),
+                PushEvent::Changed(change) => arrived |= concerns(&change, client),
                 PushEvent::Ping(Some(interval)) => ping = interval,
                 PushEvent::Ping(None) | PushEvent::Other => {}
             }

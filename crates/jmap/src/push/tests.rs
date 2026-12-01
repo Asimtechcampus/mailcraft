@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Push against the in-process stand-in: the request (types, closeafter, ping, the credential in the header
 //! and never in the address), what a StateChange and a ping say, when a stream is opened again and how
-//! long after, the catch-up after every opening, the first StateChange of an opening kept as the baseline
-//! alone, a credential turned down and renewed, a busy server, and
+//! long after, the catch-up after every opening, the first StateChange of an opening heard as the later
+//! ones, a credential turned down and renewed, a busy server, and
 //! the ends of a watch. The host is a fake with a clock of its own that hands the stand-in's answers over
 //! in small chunks.
 
@@ -366,18 +366,18 @@ fn a_failed_opening_is_waited_out_or_ends_the_watch() {
 #[test]
 fn new_mail_on_the_stream_says_arrived_and_a_dropped_stream_is_opened_again_with_a_catch_up() {
     let server = StandIn::new();
-    // What happened before the watch: the first stream's first StateChange, the baseline its catch-up reads.
+    // What happened before the watch: the first stream's first StateChange.
     server.with(|d| d.deliver("M1", b"Subject: one\r\n\r\nhello\r\n", &[], "2026-10-15T06:00:00Z"));
     let mut host = Host::new(&server);
     host.stop_after = Some(3);
-    // On the second stream, mail delivered twice: the first change the baseline, the second news (one
-    // note, the change split over many chunks).
+    // On the second stream, mail delivered twice (each change split over many chunks).
     let mail: &'static [&'static str] = &["EmailDelivery", "Mailbox"];
     host.changes = RefCell::new(VecDeque::from([vec![], vec![mail, mail]]));
     let notes = host.watch();
-    // Each stream its catch-up, and the second the news; then the watch is stopped.
+    // Each stream its catch-up, the first the change before the watch, the second its two; then the
+    // watch is stopped.
     assert_eq!(notes.last(), Some(&IdleNote::Ended(IdleEnd::Stopped)));
-    assert_eq!(arrived(&notes), 3 + 1);
+    assert_eq!(arrived(&notes), 3 + 1 + 2);
     assert_eq!(*host.paused.borrow(), [5, 10], "the wait doubles");
     // Every stream the same request: the session's event source with the types, kept open, pinging.
     let opened = host.opened.borrow();
@@ -510,52 +510,42 @@ fn a_session_without_an_event_source_ends_the_watch_and_asks_for_no_stream() {
 }
 
 #[test]
-fn a_change_of_another_type_says_nothing_but_the_catch_up() {
+fn a_change_of_another_type_says_nothing() {
     let server = StandIn::new();
     let mut host = Host::new(&server);
     host.stop_after = Some(2);
-    // After the baseline, a change of `Identity`, `Email` and `Thread`: types not asked for, which the
+    // A change of `Mailbox`, then one of `Identity`, `Email` and `Thread`: types not asked for, which the
     // stand-in leaves out, so no event at all.
     let (mailbox, others): (&'static [&'static str], &'static [&'static str]) = (&["Mailbox"], &["Identity", "Email", "Thread"]);
     host.changes = RefCell::new(VecDeque::from([vec![mailbox, others], vec![mailbox]]));
-    assert_eq!(host.arrived_by_stream(), [1, 1], "each stream's catch-up alone");
+    assert_eq!(host.arrived_by_stream(), [2, 1], "the catch-up and the `Mailbox` change; the second stream is stopped as it opens");
 }
 
 #[test]
-fn the_first_state_change_of_each_opening_is_the_baseline_alone() {
+fn the_first_state_change_of_each_opening_is_heard_as_the_later_ones() {
     let server = StandIn::new();
     let mut host = Host::new(&server);
     // (The fourth stream is stopped as it opens: its catch-up is said, and nothing of it is read.)
     host.stop_after = Some(4);
     let mail: &'static [&'static str] = &["EmailDelivery", "Mailbox"];
-    // The first stream: the server's states alone; the second, opened again: the states and a change;
-    // the third: the same again.
+    // The first stream: one change; the second and the third, opened again: two changes each.
     host.changes = RefCell::new(VecDeque::from([vec![mail], vec![mail, mail], vec![mail, mail], vec![]]));
-    // The catch-up of each opening, and the one change after each baseline.
-    assert_eq!(host.arrived_by_stream(), [1, 2, 2, 1]);
+    // The catch-up of each opening, and each change (whether the catch-up covers it is the window's to
+    // know: it queues one run for all that is heard while that run waits).
+    assert_eq!(host.arrived_by_stream(), [2, 3, 3, 1]);
 }
 
 #[test]
-fn heard_keeps_the_first_change_as_the_baseline_and_hears_the_later_ones() {
+fn a_change_after_an_opening_with_nothing_missed_is_news() {
     let server = StandIn::new();
-    let client = client(&server);
-    let change = |types: &[&str], state: &str| StateChange {
-        kind: "StateChange".into(),
-        changed: [(ACCOUNT.to_string(), types.iter().map(|t| (t.to_string(), state.to_string())).collect())].into_iter().collect(),
-    };
-    let mut heard = Heard::new();
-    assert_eq!(heard.baseline(), None);
-    assert!(!heard.changed(change(&["Mailbox", "EmailDelivery"], "s1"), &client), "the first after the opening queues nothing");
-    assert_eq!(heard.baseline(), Some(&change(&["Mailbox", "EmailDelivery"], "s1")));
-    assert!(heard.changed(change(&["EmailDelivery"], "s2"), &client), "a later one queues the run");
-    assert!(heard.changed(change(&["Mailbox"], "s3"), &client));
-    assert!(!heard.changed(change(&["Identity"], "s4"), &client), "a later one that doesn't concern the run, not");
-    assert_eq!(heard.baseline(), Some(&change(&["Mailbox", "EmailDelivery"], "s1")), "the baseline stays");
-    // Opened again: the first is again the baseline alone.
-    let mut heard = Heard::new();
-    assert!(!heard.changed(change(&["EmailDelivery"], "s5"), &client));
-    assert_eq!(heard.baseline(), Some(&change(&["EmailDelivery"], "s5")));
-    assert!(heard.changed(change(&["EmailDelivery"], "s6"), &client));
+    let mut host = Host::new(&server);
+    // The first stream: the server has missed nothing and sends no StateChange at all; the second: one
+    // change, its first StateChange, which is news, not a baseline to pass over.
+    let mail: &'static [&'static str] = &["EmailDelivery", "Mailbox"];
+    // (The third stream is stopped as it opens.)
+    host.stop_after = Some(3);
+    host.changes = RefCell::new(VecDeque::from([vec![], vec![mail], vec![]]));
+    assert_eq!(host.arrived_by_stream(), [1, 2, 1], "the catch-up of each opening, and the change");
 }
 
 #[test]
