@@ -470,6 +470,9 @@ fn categorize(s: &mut Session, v: &Value) -> CmdResult {
     let server = contacts_remote::server_copy(&s.mailbox, id);
     // The contact takes the spelling of its account's list; a new name joins that list.
     let spelling = super::category::spelled(s, account, &name, on)?;
+    if on && let Some(c) = s.mailbox.contact(id).filter(|c| super::category::has_own_spelling(&c.categories, &name)) {
+        return Ok(json!({"id": id, "categories": c.categories}));
+    }
     let c = s.mailbox.contact_mut(id)?;
     c.categories.retain(|x| !mailcraft_model::sync::same_category(x, &name));
     if on {

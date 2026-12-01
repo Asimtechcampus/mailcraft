@@ -11,7 +11,8 @@
 //! slice's, and the count is told once per run (E7), never its name.
 
 use mailcraft_model::FolderKind;
-use mailcraft_model::sync::{GraphFolder, one_line};
+use mailcraft_model::listed_folder_name;
+use mailcraft_model::sync::GraphFolder;
 
 use crate::error::Error;
 use crate::folder::{FolderId, Store, valid_id};
@@ -21,8 +22,6 @@ use crate::xml::Node;
 
 /// Most folders one answer is read for.
 pub const MAX_FOLDERS: usize = 20_000;
-/// The longest folder name kept, in characters.
-pub(crate) const MAX_NAME: usize = 255;
 
 /// The request `SyncFolderHierarchy` of the mail folders, from `state` (empty: from the start).
 #[derive(Clone, PartialEq, Eq)]
@@ -167,11 +166,11 @@ fn read_folder(change: &Node) -> Read {
     let Some(id) = folder.child_in(TYPES, "FolderId").and_then(|id| id.attribute("Id")).and_then(FolderId::new) else {
         return unreadable();
     };
-    // (A line break or a tab parts words, as in every name coming in, #454.)
-    let name = folder.child_in(TYPES, "DisplayName").map(|n| one_line(&n.text, MAX_NAME)).unwrap_or_default();
-    if name.is_empty() {
+    // (As every server's folder name is kept, #454: a line break or a tab parts words, another
+    // control character goes, and one of nothing that shows is "Folder".)
+    let Some(name) = folder.child_in(TYPES, "DisplayName").and_then(|n| listed_folder_name(&n.text)) else {
         return unreadable();
-    }
+    };
     let count = |name: &str| folder.child_in(TYPES, name).and_then(|n| n.text.trim().parse::<u32>().ok());
     let (total, unread) = (count("TotalCount"), count("UnreadCount"));
     Read::Folder(GraphFolder {

@@ -1148,6 +1148,9 @@ fn categorize(s: &mut Session, v: &Value) -> CmdResult {
     let id = before.id;
     // The event takes the spelling of its calendar's account's list; a new name joins that list.
     let spelling = super::category::spelled(s, account, &name, on)?;
+    if on && super::category::has_own_spelling(&before.categories, &name) {
+        return Ok(json!({"id": id, "categories": before.categories}));
+    }
     let e = s.mailbox.event_mut(id)?;
     e.categories.retain(|c| !mailcraft_model::sync::same_category(c, &name));
     if on {

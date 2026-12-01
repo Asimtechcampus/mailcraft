@@ -592,4 +592,9 @@ fn a_signature_an_earlier_version_named_is_found_by_that_name() {
     assert_eq!(s.mailbox.signatures.len(), count);
     let kept = s.mailbox.signature("Old  name").unwrap();
     assert_eq!((kept.name.as_str(), kept.plain().as_str()), ("Old  name", "After"));
+    // And one it kept under a name of nothing that shows, which a new one can't take.
+    s.mailbox.signatures[at].name = "\u{200b}".into();
+    run(&mut s, "signature.set", json!({"name": "\u{200b}", "text": "Again"}));
+    assert_eq!(s.mailbox.signature("\u{200b}").map(|x| x.plain()), Some("Again".to_string()));
+    assert!(s.run("signature.set", &json!({"name": "\u{200c}", "text": "New"})).is_err());
 }

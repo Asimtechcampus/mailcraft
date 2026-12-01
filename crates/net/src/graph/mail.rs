@@ -1030,7 +1030,10 @@ fn child_named(graph: &Graph<'_>, known: &Known, parent: &str, name: &str) -> Re
     let mut found = None;
     let wanted = name.to_lowercase();
     graph.list(Doing::Folders, graph.url(&path), &[], MAX_LISTED_FOLDERS, &mut |value| {
-        if let Some(entry) = entry_of(value).filter(|entry| found.is_none() && entry.name.to_lowercase() == wanted) {
+        // (By the server's own name, cleaned: one of nothing that shows, listed as "Folder", is
+        // never the folder asked for, #454.)
+        let named = clean_name(text(value, "displayName")).is_some_and(|there| there.to_lowercase() == wanted);
+        if let Some(entry) = entry_of(value).filter(|_| found.is_none() && named) {
             let kind = known.kinds.get(&entry.id).copied().unwrap_or_default();
             found = Some(GraphFolder { id: entry.id, parent: parent.to_string(), name: entry.name, kind, ..Default::default() });
         }

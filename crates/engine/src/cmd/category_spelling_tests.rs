@@ -147,3 +147,41 @@ fn a_new_case_on_the_server_leaves_a_messages_tab_spelling_as_it_is() {
     assert_eq!(s.mailbox.message(m).unwrap().categories, ["Team\tC"]);
     assert_eq!(s.mailbox.category_of(a, "Team\tC").map(|c| c.name.as_str()), Some("TEAM C"));
 }
+
+#[test]
+fn an_items_category_with_a_tab_keeps_it_through_an_edit() {
+    // An event or a to-do from a file can carry a category with a tab, one the list has with a
+    // space: an edit that gives it back, or Categorize, keeps the item's spelling, as a message
+    // keeps its own.
+    let (mut s, a) = rig();
+    let download = CategoriesDownload {
+        account: a,
+        email: "a@example.org".into(),
+        categories: vec![Category { name: "Team\tC".into(), color: Rgb(0x2E, 0x8B, 0x57) }],
+        complete: true,
+    };
+    s.run("sync.applyCategories", &json!({"download": download})).unwrap();
+    let origin = Origin { account: a, id: "x".into(), ..Default::default() };
+    let calendar = s.mailbox.alloc_id();
+    s.mailbox.calendars.push(Calendar { id: calendar, name: "Cal".into(), visible: true, origin: origin.clone(), ..Default::default() });
+    let event = s.mailbox.add_event(Event { calendar, title: "Meeting".into(), categories: vec!["Team\tC".into()], ..Default::default() }).unwrap();
+    let task = s.mailbox.add_task(Task { title: "Do it".into(), categories: vec!["Team\tC".into()], origin: origin.clone(), ..Default::default() });
+    let contact = s.mailbox.add_contact(Contact { display_name: "Pat".into(), categories: vec!["Team\tC".into()], origin, ..Default::default() });
+    s.run("calendar.edit", &json!({"id": event, "categories": ["Team\tC"]})).unwrap();
+    s.run("tasks.edit", &json!({"id": task, "categories": ["Team\tC"]})).unwrap();
+    s.run("people.edit", &json!({"id": contact, "categories": ["Team\tC"]})).unwrap();
+    for (command, id) in [("calendar.categorize", event), ("people.categorize", contact), ("tasks.categorize", task)] {
+        s.run(command, &json!({"id": id, "category": "Team C", "value": true})).unwrap();
+    }
+    assert_eq!(s.mailbox.event(event).unwrap().categories, ["Team\tC"]);
+    assert_eq!(s.mailbox.task(task).unwrap().categories, ["Team\tC"]);
+    assert_eq!(s.mailbox.contact(contact).unwrap().categories, ["Team\tC"]);
+    assert_eq!(list(&s, a), ["Team C"]);
+    // Taken off as the list has it, it goes.
+    for (command, id) in [("calendar.categorize", event), ("people.categorize", contact), ("tasks.categorize", task)] {
+        s.run(command, &json!({"id": id, "category": "Team C", "value": false})).unwrap();
+    }
+    assert!(s.mailbox.event(event).unwrap().categories.is_empty());
+    assert!(s.mailbox.task(task).unwrap().categories.is_empty());
+    assert!(s.mailbox.contact(contact).unwrap().categories.is_empty());
+}

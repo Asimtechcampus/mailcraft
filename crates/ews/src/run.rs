@@ -50,7 +50,7 @@ use mailcraft_model::sync::{
 use crate::client::Client;
 use crate::error::{Error, ResponseCode};
 use crate::folder::{DistinguishedFolder, FolderInfo, GetFolder, Store};
-use crate::hierarchy::{MAX_NAME, SyncFolderHierarchy};
+use crate::hierarchy::SyncFolderHierarchy;
 use crate::http::{HttpExchange, TransportError};
 use crate::items::{GetItemConversations, GetItemMime, GetItemRecipients, MAX_CONVERSATIONS, MAX_RECIPIENTS_ASKED, Shape, SyncFolderItems};
 use crate::reply::Reply;
@@ -310,8 +310,9 @@ fn server_outbox(deltas: &mut EwsFolderDeltas, specials: &Specials) -> Option<St
         }
         return Some(id.to_owned());
     }
-    let name = mailcraft_model::sync::one_line(&outbox.display_name, MAX_NAME);
-    if !name.is_empty() && !deltas.changed.iter().any(|f| f.id == id) {
+    if let Some(name) = mailcraft_model::listed_folder_name(&outbox.display_name)
+        && !deltas.changed.iter().any(|f| f.id == id)
+    {
         deltas.changed.push(GraphFolder {
             id: id.to_owned(),
             name,

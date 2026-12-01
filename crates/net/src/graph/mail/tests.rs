@@ -166,6 +166,20 @@ fn a_folder_made_before_whose_answer_was_lost_is_found_not_made_twice() {
 }
 
 #[test]
+fn a_folder_found_after_a_conflict_is_the_one_of_that_name() {
+    // (#454) A folder named with nothing that shows is listed as "Folder": one made here as
+    // "Folder" that the server has already is found as that one, not as it, listed first.
+    let server = StandIn::start().unwrap();
+    server.state().add_folder("\u{200b}", None);
+    let there = server.state().add_folder("Folder", None);
+    let result = run(&server, vec![FolderChange::Create { folder: 40, name: "Folder".into(), parent: String::new(), parent_folder: None }]);
+    match &result.changes[0].outcome {
+        ChangeOutcome::Done { folder } => assert_eq!(folder.id, there),
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
 fn what_the_server_refuses_or_no_longer_has_is_said() {
     let server = StandIn::start().unwrap();
     let inbox = server.state().well_known("inbox");

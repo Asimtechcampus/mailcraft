@@ -21,9 +21,11 @@ fn page_of(names: &[&str]) -> HierarchyPage {
 
 #[test]
 fn a_line_break_or_a_tab_in_a_folders_name_parts_its_words() {
-    let page = page_of(&["Team\tProjects&#10;2026", " \t ", "Q3  Reports "]);
+    let page = page_of(&["Team\tProjects&#10;2026", " \t ", "Q3  Reports ", "A\u{7f}B", "\u{200b}"]);
     let names: Vec<&str> = page.changed.iter().map(|f| f.name.as_str()).collect();
     // (A name of nothing is no folder, as before.)
-    assert_eq!(names, ["Team Projects 2026", "Q3 Reports"]);
+    // (Another control character goes, as from Microsoft and JMAP; a name that shows nothing is a
+    // folder still.)
+    assert_eq!(names, ["Team Projects 2026", "Q3 Reports", "AB", "Folder"]);
     assert_eq!(page.unreadable.len(), 1);
 }

@@ -23,6 +23,9 @@ fn the_servers_outbox_with_mail_is_named_as_every_folder_is() {
     let mut deltas = EwsFolderDeltas::default();
     assert_eq!(server_outbox(&mut deltas, &outbox_named("Out\tbox\n2")), None);
     assert_eq!(deltas.changed.iter().map(|f| f.name.as_str()).collect::<Vec<_>>(), ["Out box 2"]);
+    let mut deltas = EwsFolderDeltas::default();
+    server_outbox(&mut deltas, &outbox_named("Out\u{7f}box"));
+    assert_eq!(deltas.changed.iter().map(|f| f.name.as_str()).collect::<Vec<_>>(), ["Outbox"]);
     // A name of nothing is still no folder.
     let mut deltas = EwsFolderDeltas::default();
     server_outbox(&mut deltas, &outbox_named("\t "));

@@ -59,6 +59,13 @@ fn set(s: &mut Session, v: &Value) -> CmdResult {
     done()
 }
 
+/// Whether an item that carries `had` has `name` already with a control character in it, a tab,
+/// say: from its server, or from a file. Such a one is the list's as the list keeps it, and stays
+/// as it is when it is put on again; a server knows it only by that spelling (#454).
+pub(super) fn has_own_spelling(had: &[String], name: &str) -> bool {
+    had.iter().any(|c| c.chars().any(char::is_control) && same_category(c, name))
+}
+
 /// The spelling an item of `account` gives the category `name` it is put on: its list's own, or
 /// the name as given for one the list doesn't have yet. With `add` (the category is being put on,
 /// not taken off) that name joins the list in grey, so it can be given a colour.
@@ -152,6 +159,9 @@ fn spelled_all_in(mb: &mut Mailbox, account: Id, given: &[String], had: &[String
         let listed = |mb: &Mailbox, list: Id| mb.category_of(list, key).is_some();
         let spelling = match had_as {
             Some(c) if !listed(mb, account) && !listed(mb, had_account) => c.to_string(),
+            // (One with a control character in it, from a file, is the list's as the list keeps
+            // it, and keeps the item's spelling, as a message's does, #454.)
+            Some(c) if c.chars().any(char::is_control) && listed(mb, account) => c.to_string(),
             // Else the list's spelling, or the item's as it joins the list.
             Some(c) => spelled_in(mb, account, c, true)?,
             None => spelled_in(mb, account, &name, true)?,
