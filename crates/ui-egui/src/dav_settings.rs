@@ -45,6 +45,8 @@ pub struct DavSettings {
     pub(crate) forced: bool,
     /// The password for [`DavSettings::password_origin`], when the servers have their own.
     pub(crate) password: String,
+    /// The origin the field named when the password was typed (`None` before an address was).
+    pub(crate) typed_for: Option<String>,
     /// The owner clicked the eye: the password is shown until the next click or the dialog's end.
     shown: bool,
     pub(crate) error: String,
@@ -116,12 +118,23 @@ impl DavSettings {
             separate: a.dav_own_password(),
             forced: a.kind == AccountKind::Exchange,
             password: String::new(),
+            typed_for: None,
             shown: false,
             error: String::new(),
             finding: None,
             found: None,
             store_asked: false,
         })
+    }
+
+    /// A password typed for one origin isn't kept for another: once the address names another
+    /// server, the field is emptied for that server's own. (Typed before any address, it is for
+    /// the server the address or Find names.)
+    pub(crate) fn drop_password_of_another_origin(&mut self) {
+        if self.typed_for.is_some() && self.typed_for != self.password_origin() {
+            self.password.clear();
+            self.typed_for = None;
+        }
     }
 
     /// Whether the servers sign in with a password of their own (the box, or an Exchange server
@@ -140,7 +153,9 @@ impl DavSettings {
                 return None;
             }
             if !self.password.is_empty() {
-                return Some(self.password.clone());
+                // (Typed for another server: not this one's.)
+                let theirs = self.typed_for.is_none() || self.typed_for == self.password_origin();
+                return theirs.then(|| self.password.clone());
             }
             return self.password_origin().and_then(|origin| app.dav_own_password_at_hand(self.account, &origin));
         }
@@ -209,7 +224,8 @@ impl DavSettings {
                             self.contact_homes = found.contact_homes.clone();
                         }
                     }
-                    self.found = Some(end);
+                    // (What wasn't put in the fields isn't offered as found: Save wouldn't keep it.)
+                    self.found = if untouched || end.is_err() { Some(end) } else { None };
                     self.finding = None;
                     return;
                 }
@@ -247,6 +263,7 @@ impl DavSettings {
     /// Keep the settings, and hold the password typed for its origin. False, with the reason in
     /// [`DavSettings::error`], when the command refused them.
     pub(crate) fn save(&mut self, app: &mut MailApp) -> bool {
+        self.drop_password_of_another_origin();
         // (A field as it was stands for its whole list; one the owner changed, for what it says.)
         let homes = |field: &str, list: &[String]| match field.trim() {
             "" => vec![],
@@ -324,6 +341,7 @@ pub fn show(ctx: &egui::Context, d: &mut DavSettings, app: &mut MailApp, t: &Tok
     let set_up = account.dav.is_some();
     let remember = app.ui.remember_sign_in;
     d.poll();
+    d.drop_password_of_another_origin();
     // (The store's answer comes without waking the window: it looks again soon.)
     if d.ask_store(app) {
         ctx.request_repaint_after(std::time::Duration::from_millis(200));
@@ -358,7 +376,9 @@ pub fn show(ctx: &egui::Context, d: &mut DavSettings, app: &mut MailApp, t: &Tok
                 Some(origin) => ui.label(crate::i18n::fmt(tl!("Password for {server}"), &[("server", &host_shown(&origin))])),
                 None => ui.label(tl!("Password")),
             };
-            crate::secret_field::field(ui, &mut d.password, &mut d.shown, watch, room, |edit| edit);
+            if crate::secret_field::field(ui, &mut d.password, &mut d.shown, watch, room, |edit| edit).changed() {
+                d.typed_for = d.password_origin();
+            }
             if d.contacts_elsewhere() {
                 hint(ui, t, tl!("The contacts are on another server: File › Info asks for its password."));
             }

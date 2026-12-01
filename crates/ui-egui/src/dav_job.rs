@@ -175,6 +175,12 @@ impl MailApp {
         let Some(own) = self.session.mailbox.account(account).filter(|a| a.dav.is_some()).map(|a| a.dav_own_password()) else { return };
         if self.dav.separate.insert(account, own).is_some_and(|was| was != own) {
             self.dav_passwords.retain(|(held, _), _| *held != account);
+            // (So is the store's copy read this session: turned off, it would be given in the
+            // mail password's place.)
+            let keys: Vec<String> = self.session.mailbox.account(account).map(Self::dav_secret_keys).unwrap_or_default();
+            for key in keys {
+                self.secret_cache.remove(&key);
+            }
         }
     }
 

@@ -503,7 +503,7 @@ fn an_address_changed_during_the_search_stays_as_typed() {
     let found = mailcraft_model::DavFound { calendar_homes: vec![format!("{CAL}/calendars/ada/")], calendars: 1, ..Default::default() };
     shared.lock().unwrap().tell[0].send(crate::dav_find::DavFindEvent::Finished(Ok(found))).unwrap();
     d.poll();
-    assert!(d.finding.is_none() && d.found.is_some());
+    assert!(d.finding.is_none());
     assert_eq!(d.calendars, format!("{CAL}/second/"));
     assert!(d.calendar_homes.is_empty());
 }
@@ -540,4 +540,57 @@ fn a_password_saved_with_the_change_to_their_own_survives_the_next_tick() {
     assert!(d.save(&mut a));
     a.dav_tick();
     assert_eq!(a.dav_password(id, CAL).as_deref(), Some("own"));
+}
+
+/// A password typed for one server isn't sent or kept for another the address was changed to
+/// (CodeRabbit on #1971); another path on the same server keeps it.
+#[test]
+fn a_password_typed_for_one_server_goes_to_no_other() {
+    let (mut a, id, shared) = finding();
+    let mut d = DavSettings::open(&a, id).unwrap();
+    d.separate = true;
+    d.calendars = format!("{CAL}/calendars/ada/");
+    d.password = "for cal".into();
+    d.typed_for = d.password_origin();
+    d.calendars = format!("{CAL}/calendars/team/");
+    assert_eq!(d.find_password(&a).as_deref(), Some("for cal"), "the same server");
+    d.calendars = format!("{CARD}/calendars/ada/");
+    assert_eq!(d.find_password(&a), None);
+    assert!(!d.find(&a));
+    assert!(shared.lock().unwrap().jobs.is_empty());
+    assert!(d.save(&mut a));
+    assert_eq!(a.dav_password(id, CARD), None, "not held for the other server");
+    assert!(d.password.is_empty());
+}
+
+/// What a search found while the owner changed an address isn't said to be kept by Save.
+#[test]
+fn results_that_werent_put_in_the_fields_arent_offered() {
+    let (a, id, shared) = finding();
+    let mut d = DavSettings::open(&a, id).unwrap();
+    d.separate = true;
+    d.password = "own".into();
+    assert!(d.find(&a));
+    d.calendars = format!("{CAL}/typed/");
+    let found = mailcraft_model::DavFound { calendar_homes: vec![format!("{CAL}/calendars/ada/")], calendars: 1, ..Default::default() };
+    shared.lock().unwrap().tell[0].send(crate::dav_find::DavFindEvent::Finished(Ok(found))).unwrap();
+    d.poll();
+    assert_eq!(d.found, None);
+}
+
+/// Turned off, a password of their own held or remembered from before isn't given in the mail
+/// password's place (CodeRabbit on #1971).
+#[test]
+fn turned_off_the_servers_own_password_gives_way_to_the_mail_password() {
+    let (mut a, id) = app();
+    a.passwords.insert(id, "mail".into());
+    a.execute("account.davSet", json!({"id": id, "calendarHomes": [format!("{CAL}/calendars/ada/")], "separatePassword": true})).unwrap();
+    assert!(a.hold_dav_password(id, CAL, "own"));
+    let key = MailApp::dav_secret_key(a.session.mailbox.account(id).unwrap(), CAL).unwrap();
+    a.secret_cache.insert(key, "kept".into());
+    a.dav_tick();
+    assert_eq!(a.dav_password(id, CAL).as_deref(), Some("own"));
+    a.execute("account.davSet", json!({"id": id, "separatePassword": false})).unwrap();
+    a.dav_tick();
+    assert_eq!(a.dav_password(id, CAL).as_deref(), Some("mail"));
 }
