@@ -2341,7 +2341,15 @@ fn waited_for(mb: &mut Mailbox, account: Id, on_server: &mut OnServer, folder: I
         // Taken: another change waiting for the same id finds no copy left.
         copies.remove(&message_id);
         match p {
-            Pending::Move { uid: at, synced, .. } => (*at, *synced) = (uid, synced.map(|flags| flags.at(uid))),
+            Pending::Move { message, uid: at, synced, .. } => {
+                (*at, *synced) = (uid, synced.map(|flags| flags.at(uid)));
+                // (Moved out of the account meanwhile, it may wait for its copy there.)
+                if mb.message(*message).is_some_and(|m| m.account == account)
+                    && let Ok(m) = mb.message_mut(*message)
+                {
+                    m.vanished = false;
+                }
+            }
             Pending::Delete { uid: at, .. } => *at = uid,
         }
         // Moved or deleted here before it came down again: it goes from here.

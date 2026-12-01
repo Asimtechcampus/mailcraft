@@ -1335,7 +1335,15 @@ fn keep_attached(
         .find(|at| out.pending.get(*at).is_some_and(|p| p.source().1 == 0));
     if let Some(p) = at.and_then(|at| out.pending.get_mut(at)) {
         match p {
-            Pending::Move { uid: u, synced, .. } => (*u, *synced) = (uid, synced.map(|flags| flags.at(uid))),
+            Pending::Move { message, uid: u, synced, .. } => {
+                (*u, *synced) = (uid, synced.map(|flags| flags.at(uid)));
+                let message = *message;
+                if out.message(message).is_some_and(|m| m.account == account)
+                    && let Ok(m) = out.message_mut(message)
+                {
+                    m.vanished = false;
+                }
+            }
             Pending::Delete { uid: u, .. } => *u = uid,
         }
         return;

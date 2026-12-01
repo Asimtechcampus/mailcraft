@@ -1857,6 +1857,39 @@ mod two_way {
         assert!(m.synced.is_some() && !m.vanished);
     }
 
+    /// Its copy turned up, so the move waiting for it has a UID: it isn't taken for gone any more,
+    /// nor once an undo of something else leaves that move with the UID.
+    #[test]
+    fn a_gone_message_whose_move_got_a_uid_is_not_gone() {
+        for undo in [false, true] {
+            let (mut s, a, inbox, two) = put_back_and_gone();
+            let archive = folder(&s, a, FolderKind::Archive);
+            run(&mut s, "mail.move", json!({"id": two, "folder": archive}));
+            if undo {
+                run(&mut s, "mail.flag", json!({"id": two}));
+            }
+            apply(&mut s, whole_inbox(inbox, a, vec![Message { uid: 9, ..from_server(2, "Two") }]));
+            if undo {
+                run(&mut s, "edit.undo", json!({}));
+            }
+            assert!(matches!(s.mailbox.pending[..], [Pending::Move { message, uid: 9, .. }] if message == two), "{undo}: {:?}", s.mailbox.pending);
+            assert!(!s.mailbox.message(two).unwrap().vanished, "{undo}");
+        }
+    }
+
+    /// What is waited for in another account, which it was moved on to, isn't settled by its copy here.
+    #[test]
+    fn a_message_gone_from_another_account_still_waits_there() {
+        let (mut s, a, inbox, two) = put_back_and_gone();
+        let archive = folder(&s, a, FolderKind::Archive);
+        run(&mut s, "mail.move", json!({"id": two, "folder": archive}));
+        let m = s.mailbox.message_mut(two).unwrap();
+        (m.account, m.vanished) = (a + 1000, true);
+        apply(&mut s, whole_inbox(inbox, a, vec![Message { uid: 9, ..from_server(2, "Two") }]));
+        assert!(matches!(s.mailbox.pending[..], [Pending::Move { uid: 9, .. }]), "{:?}", s.mailbox.pending);
+        assert!(s.mailbox.message(two).unwrap().vanished);
+    }
+
     /// One moved whose UID the server didn't say is on the server, whatever a reading brings.
     #[test]
     fn a_move_without_a_uid_is_not_taken_for_a_message_that_is_gone() {
