@@ -3475,6 +3475,7 @@ dependencies = [
  "pgp",
  "proptest",
  "rand 0.8.8",
+ "rand_core 0.6.4",
  "rsa 0.9.10",
  "sha1 0.10.7",
  "sha2 0.10.9",
@@ -3637,6 +3638,16 @@ dependencies = [
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
+]
+
+[[package]]
+name = "mailcraft-zimbra"
+version = "0.16.0"
+dependencies = [
+ "mailcraft-ews",
+ "mailcraft-model",
+ "proptest",
+ "serde_json",
 ]
 
 [[package]]

@@ -136,6 +136,8 @@ pub(crate) fn account_detail(app: &MailApp, a: &mailcraft_model::Account) -> Str
         AccountKind::Jmap => jmap_line(a),
         // An Exchange server account names its server, and says why it isn't kept in step.
         AccountKind::Exchange => ews_line(app, a),
+        // A Zimbra account names its server, and says why it isn't kept in step.
+        AccountKind::Zimbra => zimbra_line(app, a),
         // Kept as its file has it: this version neither sends nor receives with it.
         AccountKind::Unknown => tl!("Added by a newer version of MailCraft: send and receive with it there").to_string(),
         AccountKind::Imap => {
@@ -159,6 +161,22 @@ pub(crate) fn jmap_line(a: &mailcraft_model::Account) -> String {
     match a.jmap.as_ref().and_then(mailcraft_model::JmapServer::host) {
         Some(host) => crate::i18n::fmt(tl!("JMAP {host}"), &[("host", host)]),
         None => tl!("JMAP · no usable server address").to_string(),
+    }
+}
+
+/// A Zimbra account's line: the name of its server alone, and why it isn't kept in step, which is
+/// the switch while Zimbra accounts are being tested, and then that the part that does it is not
+/// built.
+pub(crate) fn zimbra_line(app: &MailApp, a: &mailcraft_model::Account) -> String {
+    let host = a.zimbra.as_ref().and_then(mailcraft_model::ZimbraServer::host);
+    let Some(host) = host else { return tl!("Zimbra · no usable server address").to_string() };
+    if app.session.zimbra {
+        crate::i18n::fmt(tl!("Zimbra {host} · not kept in step yet: this part is not built"), &[("host", host)])
+    } else {
+        crate::i18n::fmt(
+            tl!("Zimbra {host} · not kept in step: Zimbra accounts are switched off (start MailCraft with MAILCRAFT_ZIMBRA=1 to try them)"),
+            &[("host", host)],
+        )
     }
 }
 
@@ -295,6 +313,8 @@ fn info(app: &mut MailApp, ui: &mut Ui, t: &Tokens) {
         if a.kind == AccountKind::Exchange {
             crate::ews_setup::info_rows(app, ui, t, a);
         }
+        // Its calendar servers want a password of their own that nothing here has (#209).
+        crate::dav_password_ask::info_row(app, ui, t, a.id);
         // Where keeping the to-dos, the rules, the automatic replies and the categories in step
         // with Outlook stands, in one line, with a way to turn it on (#661); what each stands at
         // is its tip.
@@ -1036,6 +1056,14 @@ fn options(app: &mut MailApp, ui: &mut Ui, t: &Tokens) {
         .changed()
     {
         set(app, json!({"autoLists": lists}));
+    }
+    let mut capitalize = prefs.auto_capitalize;
+    if ui
+        .checkbox(&mut capitalize, tl!("Capitalize the first word of sentences"))
+        .on_hover_text(tl!("Capitalizes after you finish typing a word. Undo restores what you typed."))
+        .changed()
+    {
+        set(app, json!({"autoCapitalize": capitalize}));
     }
     let mut in_window = app.ui.replies_in_window;
     let switch = ui

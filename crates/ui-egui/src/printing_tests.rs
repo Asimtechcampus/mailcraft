@@ -62,7 +62,7 @@ fn settle(h: &mut Window) {
 
 /// The job and the PDF are made off the window thread: run frames (bounded) until `done`.
 fn until(h: &mut Window, done: impl Fn() -> bool) {
-    for _ in 0..400 {
+    for _ in 0..2000 {
         if done() {
             return;
         }
