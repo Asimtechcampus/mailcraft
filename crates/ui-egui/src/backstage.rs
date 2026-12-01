@@ -878,6 +878,28 @@ fn options(app: &mut MailApp, ui: &mut Ui, t: &Tokens) {
         #[cfg(any(target_os = "linux", target_os = "freebsd"))]
         ui.label(tl!("On Wayland, restart MailCraft after enabling this option. A reachable X11/XWayland server and a system tray are required."));
     }
+    // Mail, or what was open when MailCraft was closed (#1400).
+    let mut start_view = egui::Rect::NOTHING;
+    row(ui, tl!("When MailCraft starts, show"), |ui| {
+        let cur = app.ui.start_view;
+        let combo = egui::ComboBox::from_id_salt("opt_start_view").selected_text(tl!(cur.label())).show_ui(ui, |ui| {
+            for s in crate::start_view::StartView::ALL {
+                if ui.selectable_label(s == cur, tl!(s.label())).clicked() {
+                    let _ = app.run("ui.startView", json!({"value": s.code()}));
+                }
+            }
+        });
+        // (Its name for a screen reader: the row's label is painted.)
+        let shown = tl!(cur.label()).to_string();
+        combo.response.widget_info(|| {
+            let mut info = egui::WidgetInfo::labeled(egui::Role::ComboBox, true, tl!("When MailCraft starts, show"));
+            info.current_text_value = Some(shown.clone());
+            info
+        });
+        start_view = combo.response.rect;
+        combo.response.on_hover_text(tl!("Mail, or the module that was open when MailCraft was closed: Mail, Calendar, People or Tasks."));
+    });
+    app.hit.add("optionStartView", 0, start_view);
     row(ui, tl!("Clock"), |ui| {
         let (chosen, twelve) = (app.session.prefs.clock_chosen, app.session.prefs.twelve_hour);
         let now = (chosen == Some(true)).then_some(twelve);
