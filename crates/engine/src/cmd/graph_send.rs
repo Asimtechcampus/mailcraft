@@ -189,6 +189,22 @@ pub fn send_done_at(mb: &mut Mailbox, account: Id, done: &SendDone, lang: mailcr
                 m.sent_here = true;
                 return true;
             }
+            // An Exchange server account's message went as its MIME and the server files a copy in
+            // Sent Items under an id of its own, which only comes down with a later run (or two: its
+            // conversation is asked after that). Until then the message must not be nowhere: it is
+            // kept here, in Sent Items, as what was sent (read, no draft, waiting for no server), and
+            // the server's copy, when it is listed, is taken for it by its Message-ID instead of
+            // being a second one (`graph_down::take_page`). Should the server file no copy at all,
+            // the owner still has what was sent.
+            if kind == Some(mailcraft_model::AccountKind::Exchange)
+                && let Some(sent_items) = mb.folder_of_kind(account, FolderKind::Sent)
+                && let Ok(m) = mb.message_mut(done.message)
+            {
+                m.lies_in(sent_items, account, 0, None);
+                (m.draft, m.server_draft, m.server, m.held, m.sending, m.read) = (false, None, None, String::new(), false, true);
+                m.sent_here = true;
+                return true;
+            }
             // The server's copy comes down as a message of its own: it takes the reminder.
             mb.keep_follow_up_for_copy(done.message, now.unwrap_or_default());
             mb.forget_message(done.message).is_ok() || changed
