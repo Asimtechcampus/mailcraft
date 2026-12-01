@@ -63,7 +63,7 @@ fn rules_edit_applies_all_fields_before_server_change() {
     let updated = s.mailbox.rules.iter().find(|rule| rule.id == rule_id).unwrap();
     assert_eq!(updated.name, "Updated name");
     assert_eq!(updated.conditions.len(), 1);
-    assert_eq!(updated.conditions[0], Condition::FromContains("new@example.com".to_string()));
+    assert_eq!(updated.conditions[0], Condition::FromContains(vec!["new@example.com".to_string()]));
     assert!(updated.stop);
     assert_eq!(updated.keep, Keep::Server, "Rule should be on server now");
 }
@@ -198,7 +198,7 @@ fn rules_edit_server_false_deletes_from_server() {
         id: 1,
         name: "Server Rule".to_string(),
         account,
-        conditions: vec![Condition::FromContains("test@example.com".to_string())],
+        conditions: vec![Condition::FromContains(vec!["test@example.com".to_string()])],
         actions: vec![Action::MarkRead],
         enabled: true,
         stop: false,
@@ -247,7 +247,7 @@ fn rules_edit_server_rule_with_unknown_parts_refused() {
         id: 1,
         name: "Server Rule".to_string(),
         account,
-        conditions: vec![Condition::FromContains("test@example.com".to_string())],
+        conditions: vec![Condition::FromContains(vec!["test@example.com".to_string()])],
         actions: vec![Action::MarkRead],
         enabled: true,
         stop: false,

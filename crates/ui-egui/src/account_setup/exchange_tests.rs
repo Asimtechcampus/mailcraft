@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: MailCraft contributors
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Add Account for an Exchange server account (#252, E7): an explicit choice, nothing sent before Connect, the host's search with the owner's questions, the certificate
+//! Add Account for an Exchange server account (#252, E7): chosen here (found from the domain's Autodiscover records: `tests/autodiscover.rs`), nothing sent before Connect, the host's search with the owner's questions, the certificate
 //! question, a mailbox in Microsoft 365, the password remembered, and File › Info. The host is a
 //! stand-in that records the jobs it is given and says what the test tells it to; nothing here
 //! leaves the machine, and every name, address and fingerprint is invented.
@@ -38,6 +38,7 @@ struct Asked {
     url: String,
     trusted: String,
     certificate_only: bool,
+    cloud_archive: bool,
     cancel: Arc<AtomicBool>,
     answers: Receiver<bool>,
 }
@@ -62,6 +63,7 @@ impl Host {
                 url: job.url,
                 trusted: job.trusted,
                 certificate_only: job.certificate_only,
+                cloud_archive: job.cloud_archive,
                 cancel: job.cancel,
                 answers: job.answers,
             });
@@ -99,7 +101,7 @@ impl SecretStore for Store {
     fn get(&self, key: &str) -> Option<String> {
         self.0.lock().unwrap().get(key).cloned()
     }
-    fn set(&self, key: &str, secret: &str) -> Result<(), String> {
+    fn set(&self, key: &str, secret: &str) -> Result<(), mailcraft_host::SecretError> {
         self.0.lock().unwrap().insert(key.to_string(), secret.to_string());
         Ok(())
     }
@@ -111,7 +113,8 @@ impl SecretStore for Store {
 fn app() -> MailApp {
     let session = Session::at(mailcraft_model::Mailbox::with_local_account("", ""), NOW, 0);
     let mut app = MailApp::new(session, Services::default());
-    (app.autosave, app.auto_sync) = (false, false);
+    app.autosave = false;
+    app.session.driver.set_auto_sync(false);
     app
 }
 
@@ -180,7 +183,7 @@ fn to_the_form(app: MailApp) -> Harness<'static, MailApp> {
 }
 
 fn works(url: &str, with: &str) -> EwsSetupEnd {
-    EwsSetupEnd::Works { url: url.into(), signed_in_with: with.into() }
+    EwsSetupEnd::Works { url: url.into(), signed_in_with: with.into(), cloud_archive: false }
 }
 
 fn certificate(changed: bool) -> EwsCertificate {
@@ -192,6 +195,7 @@ fn certificate(changed: bool) -> EwsCertificate {
         not_before: 1_700_000_000,
         not_after: 1_900_000_000,
         changed,
+        cloud_archive: false,
     }
 }
 
@@ -340,6 +344,7 @@ fn the_other_reasons_for_asking_are_said_in_plain_words() {
         (EwsConsentReason::OtherDomain, "asks to start again with an address in another domain, mail.other.example"),
         (EwsConsentReason::MailServer, "name mail.other.example, which isn't in your address's own domain, as the mail server"),
         (EwsConsentReason::SignIn, "mail.other.example is in your address's own domain, but it isn't the Autodiscover server your domain names"),
+        (EwsConsentReason::Alias, "points its autodiscover name at mail.other.example, but doesn't name it in the record"),
     ] {
         let mut a = app();
         let host = Host::default();
@@ -425,7 +430,8 @@ fn a_certificate_the_system_does_not_trust_is_shown_and_trusted_only_by_the_owne
     host.install(&mut a);
     let mut h = to_the_form(a);
     click(&mut h, "Connect");
-    host.end(EwsSetupEnd::Certificate(certificate(false)));
+    // (The search that found the server found the archive in Exchange Online too, #1818.)
+    host.end(EwsSetupEnd::Certificate(EwsCertificate { cloud_archive: true, ..certificate(false) }));
     h.run_steps(5);
     assert_eq!(page(&h), Some(Page::ExchangeCertificate));
     for shown in ["Trust this server's certificate?", "mail.example.org, An Invented Organisation", "An Invented CA", "2023", "2030", "ab:ab:ab:ab"] {
@@ -445,6 +451,7 @@ fn a_certificate_the_system_does_not_trust_is_shown_and_trusted_only_by_the_owne
     assert_eq!((page(&h), host.jobs()), (Some(Page::ExchangeChecking), 2));
     host.last(|job| {
         assert_eq!((job.url.as_str(), job.trusted.as_str(), job.password.as_str()), (URL, "ab".repeat(32).as_str(), TYPED));
+        assert!(job.cloud_archive, "what the search found of the online archive holds");
     });
     host.end(works(URL, "basic"));
     h.run_steps(5);

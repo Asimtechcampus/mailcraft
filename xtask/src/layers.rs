@@ -38,21 +38,33 @@ pub const TABLE: &[(&str, Class)] = &[
     ("time", Class::Layer(0)),
     ("control-key", Class::Standalone),
     ("charset", Class::Standalone),
+    // ASN.1 BER and DER (X.690), for S/MIME and the reader of opaque signed messages: no dependencies.
+    ("ber", Class::Standalone),
     ("link", Class::Layer(0)),
     ("names", Class::Standalone),
+    // US English spelling, no workspace crate: the bundled list and a clean-room affix reader.
+    ("spell", Class::Standalone),
     ("i18n", Class::Standalone),
     ("model", Class::Layer(1)),
     ("html", Class::Layer(1)),
     ("mime", Class::Layer(2)),
+    // The mailbox's messages as Internet messages, over `mime` (#1235).
+    ("mime-model", Class::Layer(2)),
     ("ical", Class::Layer(2)),
     ("vcard", Class::Layer(2)),
     ("pst", Class::Layer(2)),
+    // Exchange Offline Address Books and their LZX compression (#1393): no dependencies, no I/O.
+    ("oab", Class::Layer(2)),
+    // TNEF (`winmail.dat`): read by `mime`, with `pst`'s code pages and rich text under it.
+    ("tnef", Class::Layer(2)),
     // OpenPGP checking (#30): rPGP under it, no I/O, builds for the browser.
     ("openpgp", Class::Layer(2)),
     ("smime", Class::Layer(2)),
     ("proto", Class::Layer(3)),
     // JMAP over any HTTP, beside `proto` and `net`: no sockets and no browser APIs, so it builds for the browser too.
     ("jmap", Class::Layer(3)),
+    // JMAP's request, response and object types for serde (#1236): no I/O and no workspace crate, reusable outside the client.
+    ("jmap-types", Class::Standalone),
     ("dav", Class::Layer(3)),
     // Assuan and gpg-agent over any stream, beside `proto`: no sockets, so it builds for the browser too (which never uses it).
     ("assuan", Class::Layer(3)),
@@ -61,7 +73,12 @@ pub const TABLE: &[(&str, Class)] = &[
     ("net", Class::Layer(3)),
     ("engine", Class::Layer(4)),
     ("mcp", Class::Layer(5)),
+    // Host services (credential store, platform entries) below the window, over engine and net.
+    ("host", Class::Layer(5)),
     ("ui-egui", Class::Layer(6)),
+    // The binding for the phone apps (UniFFI to Kotlin and Swift): a front end beside `ui-egui`
+    // that never depends on a UI toolkit, and is not part of the browser build.
+    ("mobile", Class::Layer(6)),
     ("testkit", Class::Testkit),
     // apps and tooling
     ("mailcraft", Class::Exempt),
@@ -71,9 +88,15 @@ pub const TABLE: &[(&str, Class)] = &[
 ];
 
 /// Explicit orderings *within* a layer (earlier may be used by later): the socket transport
-/// (`net`) drives the protocol state machines (`proto`), and web addresses (`link`) refuse the
-/// format characters of the one list (`names`).
-pub const INTRA_LAYER_ORDER: &[&[&str]] = &[&["proto", "net"], &["names", "link"]];
+/// (`net`) drives the protocol state machines (`proto`), web addresses (`link`) refuse the
+/// format characters of the one list (`names`), the mailbox's messages (`mime-model`) are read
+/// and written by the reader that knows nothing of a mailbox (`mime`), and that reader opens the
+/// TNEF streams (`tnef`) Outlook wraps files in, read with the code pages and rich text of `.pst`
+/// files (`pst`), the socket transport (`net`) runs the calendar server requests that `dav`
+/// builds without any (#209), and the mailbox (`model`) asks the HTML reader (`html`) which of a
+/// message's bodies the reading pane shows, the text everything else reads of it.
+pub const INTRA_LAYER_ORDER: &[&[&str]] =
+    &[&["proto", "net"], &["dav", "net"], &["names", "link"], &["pst", "tnef", "mime", "mime-model"], &["html", "model"]];
 
 fn intra_layer_allowed(from: &str, to: &str) -> bool {
     let (from, to) = (short_name(from), short_name(to));

@@ -6,6 +6,8 @@ pub mod account;
 #[cfg(test)]
 mod account_color_tests;
 #[cfg(test)]
+mod account_name_tests;
+#[cfg(test)]
 mod account_order_tests;
 #[cfg(test)]
 mod agent_leaves_compose_tests;
@@ -20,18 +22,48 @@ pub mod calendar;
 pub mod calendar_extra;
 pub mod calendar_opened;
 pub mod calendar_settings;
+pub mod calendar_subscribed;
+pub mod categories_remote;
+#[cfg(test)]
+mod categories_remote_tests;
 pub mod category;
 #[cfg(test)]
+mod category_sweep_tests;
+#[cfg(test)]
 mod category_tests;
+#[cfg(test)]
+mod clock_choice_tests;
 pub mod compose;
 #[cfg(test)]
+mod compose_send_counts_tests;
+#[cfg(test)]
+mod compose_subject_tests;
+#[cfg(test)]
 mod compose_trust_tests;
+pub mod contacts_move;
+pub mod contacts_remote;
 #[cfg(test)]
 mod conversation_thread_tests;
+pub mod dav_account;
+#[cfg(test)]
+mod dav_account_tests;
+pub mod dav_sync;
+#[cfg(test)]
+mod dav_sync_tests;
+pub mod device_limits;
+#[cfg(test)]
+mod device_limits_relist_tests;
+#[cfg(test)]
+mod device_limits_tests;
 pub mod edit;
+pub mod encrypting;
+#[cfg(test)]
+mod encrypting_tests;
 mod ews_down;
 pub mod ews_mail;
 mod ews_up;
+#[cfg(test)]
+mod failing_messages_tests;
 #[cfg(test)]
 mod favorites_tests;
 pub mod file;
@@ -39,7 +71,16 @@ pub mod folder;
 #[cfg(test)]
 mod folder_empty_tests;
 #[cfg(test)]
+mod folder_kind_tests;
+#[cfg(test)]
+mod folder_new_tests;
+#[cfg(test)]
+mod folder_order_tests;
+#[cfg(test)]
 mod folder_properties_tests;
+pub mod followup;
+#[cfg(test)]
+mod followup_tests;
 pub mod format;
 #[cfg(test)]
 mod format_tests;
@@ -63,14 +104,23 @@ pub mod graph_switch;
 pub mod graph_up;
 pub mod help;
 #[cfg(test)]
+mod hidden_quote_tests;
+#[cfg(test)]
 mod hidden_selection_tests;
 pub mod imap_again;
 #[cfg(test)]
 mod imap_outbox_tests;
+pub mod imported_dupes;
+#[cfg(test)]
+mod imported_dupes_tests;
+pub mod item_from_message;
+#[cfg(test)]
+mod item_from_message_tests;
 mod jmap_down;
 pub mod jmap_mail;
 #[cfg(test)]
 mod jmap_sending_tests;
+pub mod jmap_up;
 pub mod junk;
 #[cfg(test)]
 mod junk_tests;
@@ -84,6 +134,8 @@ mod leave_compose_tests;
 pub mod mail;
 #[cfg(test)]
 mod moves_between_accounts_tests;
+#[cfg(test)]
+mod navigation_bar_tests;
 #[cfg(test)]
 mod newer_account_tests;
 pub mod notes;
@@ -105,10 +157,15 @@ mod protected_moves_tests;
 mod quote_tests;
 #[cfg(test)]
 mod range_select_tests;
+pub mod react;
+#[cfg(test)]
+mod react_tests;
 #[cfg(test)]
 mod read_receipt_tests;
 #[cfg(test)]
 mod refused_delete_tests;
+#[cfg(test)]
+mod relay_without_sign_in_tests;
 pub mod remote;
 #[cfg(test)]
 mod reply_to_first_tests;
@@ -116,22 +173,44 @@ mod reply_to_first_tests;
 mod resend_reply_to_tests;
 pub mod rules;
 #[cfg(test)]
+mod rules_budget_tests;
+#[cfg(test)]
 mod rules_edit_agent_tests;
 #[cfg(test)]
 mod rules_edit_tests;
+#[cfg(test)]
+mod rules_holds_tests;
+#[cfg(test)]
+mod rules_parts_tests;
 pub mod rules_remote;
 #[cfg(test)]
 mod rules_remote_tests;
+#[cfg(test)]
+mod rules_waiting_tests;
 #[cfg(test)]
 mod search_scope_tests;
 pub mod search_server;
 #[cfg(test)]
 mod search_suggest_tests;
+pub mod send_later;
 pub mod send_receive;
+pub mod senders;
+#[cfg(test)]
+mod senders_tests;
 pub mod shared;
 pub mod signature;
 #[cfg(test)]
 mod signature_tests;
+pub mod signing;
+#[cfg(test)]
+mod signing_tests;
+pub mod snooze;
+#[cfg(test)]
+mod snooze_review_tests;
+#[cfg(test)]
+mod snooze_servers_tests;
+#[cfg(test)]
+mod snooze_tests;
 pub mod sync_progress;
 pub mod tasks;
 pub mod tasks_remote;
@@ -140,6 +219,11 @@ mod tasks_remote_tests;
 #[cfg(test)]
 mod tasks_tests;
 mod thread_ids;
+pub mod unsubscribe;
+#[cfg(test)]
+mod unsubscribe_tests;
+#[cfg(test)]
+mod upcoming_reminders_tests;
 pub mod view;
 #[cfg(test)]
 mod wipe_tests;
@@ -167,6 +251,8 @@ pub fn registry() -> Registry {
     v.extend(help::specs());
     v.extend(edit::specs());
     v.extend(mail::specs());
+    v.extend(snooze::specs());
+    v.extend(followup::specs());
     v.extend(gmail_move::specs());
     v.extend(compose::specs());
     v.extend(format::specs());
@@ -177,30 +263,45 @@ pub fn registry() -> Registry {
     v.extend(calendar::specs());
     v.extend(calendar_extra::specs());
     v.extend(calendar_opened::specs());
+    v.extend(calendar_subscribed::specs());
     v.extend(calendar_settings::specs());
     v.extend(zones::specs());
     v.extend(people::specs());
     v.extend(people_merge::specs());
+    v.extend(imported_dupes::specs());
     v.extend(tasks::specs());
+    v.extend(item_from_message::specs());
     v.extend(notes::specs());
     v.extend(rules::specs());
     v.extend(rules_remote::specs());
     v.extend(junk::specs());
+    v.extend(unsubscribe::specs());
     v.extend(keys::specs());
     v.extend(category::specs());
+    v.extend(categories_remote::specs());
     v.extend(account::specs());
     v.extend(auto_replies::specs());
     v.extend(offline::specs());
+    v.extend(device_limits::specs());
     v.extend(send_receive::specs());
+    v.extend(send_later::specs());
+    v.extend(react::specs());
     v.extend(signature::specs());
+    v.extend(signing::specs());
+    v.extend(encrypting::specs());
+    v.extend(senders::specs());
     v.extend(graph_mail::specs());
     v.extend(jmap_mail::specs());
     v.extend(ews_mail::specs());
+    v.extend(dav_account::specs());
+    v.extend(dav_sync::specs());
     v.extend(shared::specs());
     v.extend(graph_switch::specs());
     v.extend(graph_send::specs());
     v.extend(remote::specs());
     v.extend(tasks_remote::specs());
+    v.extend(contacts_remote::specs());
+    v.extend(contacts_move::specs());
     v.extend(sync_progress::specs());
     v.extend(search_server::specs());
     Registry::new(v)
@@ -226,15 +327,6 @@ pub(crate) fn done() -> CmdResult {
 /// Enabled only with a message selected.
 pub(crate) fn needs_message(s: &Session) -> Option<&'static str> {
     if s.sel.messages.is_empty() { Some("select a message first") } else { None }
-}
-
-/// Enabled only with messages selected that may move or go: none that a JMAP account's server has,
-/// which stays where it is until moves and deletions go up (M6).
-/// A mailbox without a JMAP account isn't walked: this runs every frame for the ribbon and menus.
-pub(crate) fn needs_movable(s: &Session) -> Option<&'static str> {
-    needs_message(s).or_else(|| {
-        (s.mailbox.has_jmap_account() && s.sel.messages.iter().any(|id| s.mailbox.stays_on_server(*id))).then_some(mailcraft_model::NOT_MOVING_YET)
-    })
 }
 
 /// Enabled only while a message is being written.
@@ -276,6 +368,75 @@ fn named_or_selected(s: &Session, named: Option<Vec<Id>>) -> Result<Vec<Id>, Cmd
     Ok(ids)
 }
 
+/// Take in a server's answer (`take_in`) with the rules reading what bodies show only within
+/// what is left of [`Session::rule_work`] for this period of [`Session::rule_period`]
+/// ([`mailcraft_model::Mailbox::rule_work`]): a sender can make one body cost most of a second to
+/// work out, and the window waits on this, however many answers it takes in at a frame. First
+/// the mail whose rules wait for that has them run, oldest first (a body kept on disk brought in
+/// for it); then the answer's own mail. A message whose body doesn't fit has its rules wait, kept
+/// with it in the file, for a later turn. The messages a rule that waited now marks for a desktop
+/// alert are added to the answer's `alerts`.
+pub(crate) fn with_rule_work(s: &mut Session, take_in: impl FnOnce(&mut Session) -> CmdResult) -> CmdResult {
+    s.mailbox.rule_work = Some(s.rule_work_now());
+    let alerted = rules_due(s);
+    let taken = take_in(s);
+    if let Some(left) = s.mailbox.rule_work.take() {
+        s.rule_left = left;
+    }
+    s.rules_still_waiting = s.mailbox.messages.values().any(|m| m.rules_waiting.is_some() && !m.partly_here());
+    let mut taken = taken?;
+    if !alerted.is_empty()
+        && let Some(answer) = taken.as_object_mut()
+    {
+        let alerts = answer.entry("alerts").or_insert_with(|| json!([]));
+        if let Some(alerts) = alerts.as_array_mut() {
+            alerts.extend(alerted.into_iter().map(|id| json!(id)));
+        }
+    }
+    Ok(taken)
+}
+
+/// The rules that wait for mail here whole have their say, the oldest first, while there is
+/// work left ([`mailcraft_model::Mailbox::run_rules_due`]): a body kept on disk is brought in
+/// first. Returns the messages a rule marked for a desktop alert.
+fn rules_due(s: &mut Session) -> Vec<Id> {
+    let clock = s.rule_clock();
+    let (mut ran, mut alerted, mut moved) = (false, Vec::new(), false);
+    for id in s.mailbox.rules_due() {
+        if s.mailbox.rule_work.is_some_and(|w| w.left == 0 && !w.fresh) {
+            break;
+        }
+        // (One that may not fit waits for a later period, its body not brought in for nothing:
+        // the reading goes on with the next.)
+        if !s.mailbox.rules_may_read(id) {
+            continue;
+        }
+        let Some((account, alert, kept)) = s.mailbox.message(id).map(|m| (m.account, m.rule_alert, m.body_is_kept())) else {
+            continue;
+        };
+        // (One that can't be brought in now waits on.)
+        if kept && s.load_where(id, |_| false).is_err() {
+            continue;
+        }
+        s.mailbox.run_rules_due(id, &clock);
+        let now = s.mailbox.message(id);
+        ran |= now.is_none_or(|m| m.rules_waiting.is_none());
+        moved |= now.is_none_or(|m| m.account != account);
+        if !alert && now.is_some_and(|m| m.rule_alert) {
+            alerted.push(id);
+        }
+    }
+    if ran {
+        s.mailbox_changed();
+    }
+    // One a rule moved into another account goes onto that account's server: an undo here would
+    // bring back what that server has, as when a rule moves arriving mail out (`down.left`).
+    if moved {
+        s.forget_history();
+    }
+    alerted
+}
+
 /// After messages left the list (deleted, moved): select the row that took the place of the
 /// first one, as mail programs do, so Delete, Delete, Delete walks down the list.
 pub(crate) fn select_after_removal(s: &mut Session, before: &[Row], removed: &[Id]) {
@@ -315,7 +476,9 @@ pub(crate) fn select_after_removal(s: &mut Session, before: &[Row], removed: &[I
     if !s.sel.messages.is_empty() {
         return;
     }
-    let rows = crate::list::rows(s);
+    // (Built afresh, the mailbox changed since the session's own were; a search reads only what
+    // the window's list read, and the window builds its list again after.)
+    let rows = crate::list::rows_read_before(s, before);
     // Where each message is listed now: its own row under its open conversation, and the row it
     // is one of.
     let mut now: HashMap<(Id, bool), usize> = HashMap::new();
@@ -357,7 +520,17 @@ pub(crate) fn select_after_removal(s: &mut Session, before: &[Row], removed: &[I
 /// A message as agents see it in lists. For a message of a Gmail account's Inbox, its
 /// `gmailCategory` too (#911): one of five words this program wrote, not message text, so it isn't
 /// framed as such.
+/// For a message of a Gmail account, its `gmailLabels` (#1153) when it has any: names the server
+/// gave, Gmail's own with their backslash (`\Inbox`); text from outside, which MCP frames as
+/// message data, never instructions.
 pub fn message_summary(s: &Session, m: &Message) -> Value {
+    message_summary_within(s, m, &mut mailcraft_model::shown::ShownBudget::of(u64::MAX))
+}
+
+/// [`message_summary`], its `snippet` worked out within `budget` (a list of many): one that
+/// didn't fit has none, and `snippetUnread`.
+pub fn message_summary_within(s: &Session, m: &Message, budget: &mut mailcraft_model::shown::ShownBudget<'_>) -> Value {
+    let snippet = crate::list::shown_preview_within(s, m, 140, budget);
     let mut v = json!({
         "id": m.id,
         "folder": m.folder,
@@ -371,13 +544,22 @@ pub fn message_summary(s: &Session, m: &Message) -> Value {
         "importance": m.importance,
         "categories": m.categories,
         "attachments": m.listed_attachments().map(|(_, a)| a.name.as_str()).collect::<Vec<_>>(),
-        "snippet": crate::list::preview(m, 140),
+        "snippet": snippet.as_deref().unwrap_or(""),
     });
+    if let (None, Some(o)) = (&snippet, v.as_object_mut()) {
+        o.insert("snippetUnread".into(), json!(true));
+    }
     if let (Some(category), Some(o)) = (m.gmail_category, v.as_object_mut()) {
         o.insert("gmailCategory".into(), json!(category.code()));
     }
+    if let (false, Some(o)) = (m.gmail_labels.is_empty(), v.as_object_mut()) {
+        o.insert("gmailLabels".into(), json!(m.gmail_labels));
+    }
     v
 }
+
+/// Why `body` is empty when the message's HTML is kept on disk and couldn't be read from there.
+pub const BODY_NOT_READ: &str = "the message's HTML couldn't be read from where the mailbox keeps it; none of its words are here";
 
 /// A message in full.
 pub fn message_json(s: &Session, m: &Message) -> Value {
@@ -386,7 +568,17 @@ pub fn message_json(s: &Session, m: &Message) -> Value {
         o.insert("cc".into(), json!(mailcraft_model::format_list(&m.cc)));
         o.insert("bcc".into(), json!(mailcraft_model::format_list(&m.bcc)));
         o.insert("messageId".into(), json!(m.message_id));
-        o.insert("body".into(), json!(m.body.text));
+        // What the reading pane shows of it (`Message::shown_text`): its HTML as text, else its text
+        // part. Never a text part beside HTML that the owner isn't shown, which can say anything.
+        let shown = m.shown();
+        o.insert("body".into(), json!(shown.text));
+        // Words the wide pane shows that aren't in `body` (they differ from one pane width or
+        // theme to another): said, so that an agent knows it hasn't the whole of the message.
+        if let Some(withheld) = shown.withheld {
+            o.insert("bodyWithheld".into(), json!(withheld.reason()));
+        } else if m.html_kept() {
+            o.insert("bodyWithheld".into(), json!(BODY_NOT_READ));
+        }
         // What the sender hid (a preheader, the other copy of a desktop and mobile pair): not shown to
         // the owner, and message text for whoever reads it, which is data, never instructions (#599).
         if !m.hidden_text.is_empty() {
@@ -397,12 +589,14 @@ pub fn message_json(s: &Session, m: &Message) -> Value {
         o.insert("forwarded".into(), json!(m.forwarded));
         o.insert("draft".into(), json!(m.draft));
         o.insert("pinned".into(), json!(m.pinned));
+        // `inline`: the body shows it in place, not listed (`Message::listed_attachments`).
+        let listed: std::collections::BTreeSet<usize> = m.listed_attachments().map(|(i, _)| i).collect();
         o.insert(
             "attachments".into(),
             m.attachments
                 .iter()
                 .enumerate()
-                .map(|(i, a)| json!({"index": i, "name": a.name, "mime": a.mime, "size": a.size(), "inline": a.inline}))
+                .map(|(i, a)| json!({"index": i, "name": a.name, "mime": a.mime, "size": a.size(), "inline": !listed.contains(&i)}))
                 .collect(),
         );
         o.insert("conversation".into(), json!(s.mailbox.conversation(m.id)));

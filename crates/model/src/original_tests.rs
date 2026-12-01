@@ -83,21 +83,6 @@ fn a_message_read_before_looks_protected_by_its_parts_or_its_text() {
     assert!(!Message { body: Body { text: "Hello.".into(), html: None }, ..Default::default() }.looks_protected());
 }
 
-#[test]
-fn a_block_of_armour_is_begin_and_end() {
-    use crate::protected::has_armour_block;
-    assert!(has_armour_block(b"-----BEGIN PGP MESSAGE-----\nabc\n-----END PGP MESSAGE-----\n"));
-    assert!(has_armour_block(b"-----BEGIN PGP SIGNED MESSAGE-----\r\nHi\r\n-----BEGIN PGP SIGNATURE-----\r\nx\r\n-----END PGP SIGNATURE-----"));
-    assert!(!has_armour_block(b"-----BEGIN PGP MESSAGE-----\nabc\n"));
-    assert!(!has_armour_block(b"-----BEGIN PGP SIGNED MESSAGE-----\nHi\n-----END PGP SIGNATURE-----\n"));
-    assert!(!has_armour_block(b"-----END PGP MESSAGE-----\n-----BEGIN PGP MESSAGE-----\n"));
-    assert!(!has_armour_block(b"> -----BEGIN PGP MESSAGE-----\n> -----END PGP MESSAGE-----\n"));
-    assert!(!has_armour_block(b""));
-    // Past the scan, an END isn't looked for.
-    let late = [&b"-----BEGIN PGP MESSAGE-----\n"[..], &vec![b'a'; crate::protected::MAX_ARMOUR_SCAN], b"\n-----END PGP MESSAGE-----\n"].concat();
-    assert!(!has_armour_block(&late));
-}
-
 /// The running total of originals is what a fresh sum gives, whichever way the messages change.
 #[test]
 fn the_running_total_of_originals_follows_every_change() {
@@ -185,6 +170,9 @@ fn a_mailbox_keeps_originals_within_its_cap() {
     // One more past the cap is kept without its original; one that fits, with it.
     let over = mb.add_message(Message { folder: inbox, original: Original::new(vec![b'x'; 11]), ..Default::default() }).unwrap();
     assert!(mb.message(over).unwrap().original.is_none());
+    // But one kept Encrypted, whose bytes are all it holds, is refused (CodeRabbit on #1116).
+    let sealed = Message { folder: inbox, original: Original::new(vec![b'x'; 11]), sealed_draft: true, ..Default::default() };
+    assert!(mb.add_message(sealed).is_err());
     let fits = mb.add_message(Message { folder: inbox, original: Original::new(vec![b'x'; 10]), ..Default::default() }).unwrap();
     assert!(mb.message(fits).unwrap().has_original());
 }

@@ -72,6 +72,9 @@
 //!   create-reply, create-reply-all and create-forward, a draft's subject, body and recipients
 //!   changed in place, attachments added, listed and deleted, large ones through upload
 //!   sessions, and answers lost on demand ([`State::lose_next`]): [`drafts`].
+//! - **To Do and categories.** `/me/todo/lists[/{id}/tasks[/{id}]]` and
+//!   `/me/outlook/masterCategories[/{id}]` as the reference has them, each property of its type
+//!   ([`State::add_todo_list`], [`State::add_todo`], [`State::add_category`]).
 //! - **Time.** [`State::stale_views`] calendar views after a change are answered as the calendar
 //!   was before it: an answer may be older than the last change. [`State::keeps_times`] makes it
 //!   say yes to a change of time and not make it, which no client should take for done.
@@ -85,12 +88,16 @@ mod messages;
 mod people;
 mod search;
 mod send;
+mod signin;
+mod todo;
 
 pub use changes::Fault;
 pub use drafts::Attached;
 pub use messages::{Mail, Message};
 pub use people::{Access, Person};
 pub use send::Sent;
+pub use signin::REFRESH;
+pub use todo::{Category, TodoList, TodoTask};
 
 use std::cell::RefCell;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -144,10 +151,39 @@ impl Drop for LoopbackTokens {
     }
 }
 
-/// Where this thread's calls to Graph go instead, when a test has said so ([`route`]).
+/// Where this process's calls to Graph and to the sign-in's token endpoint go, once the phone's
+/// end-to-end build has said so ([`route_this_process`]).
+static EVERYWHERE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
+/// Where this thread's calls to Graph go instead, when a test has said so ([`route`]), or else
+/// where the whole process's go ([`route_this_process`]).
 pub(crate) fn routed() -> Option<String> {
-    ROUTE.with(|route| route.borrow().clone())
+    ROUTE.with(|route| route.borrow().clone()).or_else(routed_everywhere)
 }
+
+/// Where the whole process's calls go instead, when [`route_this_process`] said.
+pub(crate) fn routed_everywhere() -> Option<String> {
+    EVERYWHERE.get().cloned()
+}
+
+/// Have every call of this process to Graph, and every sign-in's token endpoint, go to `base` (a
+/// stand-in on this device's loopback address, `http://127.0.0.1:{port}`), for as long as the
+/// process lives; the sign-in page is named at an address that can't be reached
+/// ([`STAND_IN_PAGE`]), for the test to play. For the phone's end-to-end run alone, whose build
+/// is the only one that both has the stand-in and calls this; a test of this workspace never
+/// does, as it would hold for every test after it. The first base given stays; an address that
+/// isn't plain HTTP to loopback is refused (`false`).
+pub fn route_this_process(base: &str) -> bool {
+    let loopback = base
+        .strip_prefix("http://")
+        .and_then(|rest| rest.rsplit_once(':'))
+        .is_some_and(|(host, port)| crate::transport::is_loopback(host) && port.parse::<u16>().is_ok_and(|port| port != 0));
+    loopback && (EVERYWHERE.set(base.to_string()).is_ok() || EVERYWHERE.get().is_some_and(|kept| kept == base))
+}
+
+/// The sign-in page a process routed to a stand-in is sent to: under a name that is never found
+/// (RFC 6761 `.invalid`), so a page that escaped the test that plays it reaches nobody.
+pub const STAND_IN_PAGE: &str = "https://stand-in.invalid";
 
 /// A stand-in is being spoken to in Graph's place on this thread, for as long as this lives.
 pub struct Routed(Option<String>);
@@ -454,6 +490,10 @@ pub struct State {
     pub broken_lists: Vec<String>,
     /// A server that won't take a `$batch` at all (400): a client asks one request at a time.
     pub refuse_batches: bool,
+    /// What is changed on the server right after it next answers a list of what carries a
+    /// category (#851): each message or event named gets these categories, as when the owner
+    /// changes them elsewhere while a client works through the list.
+    pub meanwhile: Vec<(String, Vec<String>)>,
     /// Every request of a batch for a message's `conversationId` alone is answered with this
     /// status (403 for a mailbox that may not be read so, 429 for a busy one; #795).
     pub conversations_answer: Option<u16>,
@@ -461,6 +501,10 @@ pub struct State {
     pub prefixes: (String, String),
     /// The messages of every folder, and the rounds of their delta ([`messages`]).
     pub mailbox: Mail,
+    /// The owner's lists of Microsoft To Do, with their tasks ([`todo`]).
+    pub todo: Vec<TodoList>,
+    /// The owner's colour categories ([`todo`]).
+    pub categories: Vec<Category>,
     /// The mailboxes other than the owner's that it knows (#70); any other address is 404
     /// (`ErrorInvalidUser`).
     pub others: Vec<OtherMailbox>,
@@ -1096,6 +1140,9 @@ impl State {
             ["mailFolders", folder, rest @ ..] => self.mail_folders(asked, method, Some(folder), rest),
             ["messages", id, "$value"] if method == "GET" => self.message_value(id),
             ["messages"] if method == "GET" && asked.param("$search").is_some() => self.search_messages(asked, None),
+            ["messages"] if method == "GET" && asked.param("$filter").is_some_and(|f| f.starts_with("receivedDateTime ")) => {
+                self.listed_messages(asked, None)
+            }
             // Its drafts made, changed and sent, and its mail sent, there alone: the copy in its
             // own Sent Items (#70, slice 4). (A large attachment's upload is the owner's only.)
             ["messages"] if method == "POST" => self.create_message(asked),
@@ -2050,12 +2097,21 @@ impl State {
         {
             return self.upload_piece(asked, token);
         }
+        // The sign-in's token endpoint, for a client pointed here as a whole (`route_this_process`).
+        if signin::is_token_endpoint(&asked.path) {
+            return Ok(self.token(asked));
+        }
         if asked.header("authorization") != format!("Bearer {}", self.token) {
             return Err(refuse(401, "InvalidAuthenticationToken", "Access token validation failure."));
         }
-        let aimed = format!("{} /{}", asked.method, asked.path.join("/"));
-        if let Some(at) = self.fail_next.iter().position(|(method, _, _)| *method == asked.method || *method == aimed) {
+        if let Some(at) =
+            self.fail_next.iter().position(|(method, _, _)| *method == asked.method || drafts::aims_at(method, &asked.method, &asked.path))
+        {
             let (_, status, code) = self.fail_next.remove(at);
+            // (A 200 told to say so answers with an object that holds nothing it should.)
+            if status == 200 {
+                return Ok((200, Some(serde_json::json!({ "said": code }))));
+            }
             let code: &'static str = match code.as_str() {
                 "TooManyRequests" => "TooManyRequests",
                 "ErrorItemNotFound" => "ErrorItemNotFound",
@@ -2149,6 +2205,11 @@ impl State {
             }
             ["messages"] if method == "POST" => self.create_message(asked),
             ["messages"] if method == "GET" && asked.param("$search").is_some() => self.search_messages(asked, None),
+            ["messages"] if method == "GET" && asked.param("$filter").is_some_and(|f| f.starts_with("receivedDateTime ")) => {
+                self.listed_messages(asked, None)
+            }
+            // What carries a category, in the whole mailbox (#851): the owner's own alone.
+            ["messages"] if method == "GET" && asked.param("$filter").is_some() => self.messages_with_category(asked),
             ["sendMail"] if method == "POST" => self.send_mail(asked),
             ["messages", id, "send"] if method == "POST" => self.send_draft(asked, id),
             ["messages", id, "$value"] if method == "GET" => self.message_value(id),
@@ -2160,7 +2221,11 @@ impl State {
             ["messages", id, "attachments", attachment] => self.attachments_at(asked, method, id, Some(attachment)),
             ["messages", id] => self.message_at(asked, method, id, None),
             ["messages", id, action] => self.message_at(asked, method, id, Some(action)),
-            ["contacts"] | ["outlook", "masterCategories"] if method == "GET" => self.page(asked, Vec::new()),
+            ["todo", tail @ ..] => self.todo_at(asked, method, tail),
+            ["outlook", "masterCategories", tail @ ..] => self.categories_at(asked, method, tail),
+            ["contacts"] if method == "GET" => self.page(asked, Vec::new()),
+            // No contacts and no folders of them under the main one (#1917).
+            ["contactFolders"] if method == "GET" => self.page(asked, Vec::new()),
             ["mailboxSettings", "workingHours"] if method == "GET" => Ok((
                 200,
                 Some(json!({
@@ -2168,7 +2233,7 @@ impl State {
                     "startTime": "08:00:00.0000000", "endTime": "17:00:00.0000000", "timeZone": {"name": "UTC"},
                 })),
             )),
-            ["calendarView"] | ["calendars"] | ["calendarGroups"] | ["contacts"] => Err(no_way()),
+            ["calendarView"] | ["calendars"] | ["calendarGroups"] | ["contacts"] | ["contactFolders"] => Err(no_way()),
             [first, ..] => Err(refuse(400, "BadRequest", format!("Resource not found for the segment '{first}'."))),
             [] => Err(no_way()),
         }
@@ -2263,6 +2328,27 @@ impl State {
                 let made = self.json_of(&event, &look);
                 self.events.push(event);
                 Ok((201, Some(made)))
+            }
+            // The calendar's single events and series themselves ("List events"), those that
+            // carry a category when one is asked for (#851).
+            ("GET", []) => {
+                let home = calendar.map(str::to_string).unwrap_or_else(|| self.main_calendar());
+                let name = match asked.param("$filter") {
+                    None => None,
+                    Some(text) => Some(
+                        changes::category_filter(text)
+                            .ok_or_else(|| bad("The only filter this stand-in answers here is categories/any(c:c eq '…')."))?,
+                    ),
+                };
+                let listed = |event: &&Stored| {
+                    event.calendar == home && event.series.is_empty() && name.as_ref().is_none_or(|name| event.categories.contains(name))
+                };
+                let list = self.events.iter().filter(listed).map(|event| self.json_of(event, &look)).collect();
+                let page = self.page(asked, list);
+                if name.is_some() {
+                    self.changed_meanwhile();
+                }
+                page
             }
             ("GET", [id]) => match self.find(calendar, id) {
                 Ok(at) => Ok((200, self.events.get(at).map(|event| self.json_of(event, &look)))),
@@ -2469,6 +2555,17 @@ impl State {
         }
     }
 
+    /// [`State::meanwhile`], done.
+    fn changed_meanwhile(&mut self) {
+        for (id, categories) in std::mem::take(&mut self.meanwhile) {
+            if let Some(message) = self.mailbox.messages.get_mut(&id) {
+                message.categories = categories;
+            } else if let Some(event) = self.events.iter_mut().find(|event| event.id == id) {
+                event.categories = categories;
+            }
+        }
+    }
+
     /// Several requests in one (`POST /$batch`): each is answered by itself.
     fn batch(&mut self, asked: &Asked) -> Result<Answer, Refusal> {
         if self.refuse_batches {
@@ -2546,9 +2643,37 @@ fn parse_target(method: &str, target: &str, headers: Vec<(String, String)>, body
     }
 }
 
+/// How long one connection may take to send its whole request, and to take the answer.
+const REQUEST_DEADLINE: std::time::Duration = std::time::Duration::from_secs(5);
+const WRITE_DEADLINE: std::time::Duration = std::time::Duration::from_secs(3);
+
+/// A stream that gives up at a deadline for the whole request, or when told to stop, however
+/// slowly its client trickles bytes in.
+struct Bounded<'a> {
+    stream: TcpStream,
+    until: std::time::Instant,
+    stop: &'a std::sync::atomic::AtomicBool,
+}
+
+impl Read for Bounded<'_> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        loop {
+            if self.stop.load(std::sync::atomic::Ordering::SeqCst) || std::time::Instant::now() >= self.until {
+                return Err(std::io::ErrorKind::TimedOut.into());
+            }
+            match self.stream.read(buf) {
+                Err(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => continue,
+                other => return other,
+            }
+        }
+    }
+}
+
 /// Read one request from `stream`: the request line, the headers, and as much body as it says.
-fn read_request(stream: &TcpStream) -> Option<Asked> {
-    let mut reader = BufReader::new(stream.try_clone().ok()?);
+fn read_request(stream: &TcpStream, stop: &std::sync::atomic::AtomicBool) -> Option<Asked> {
+    let _ = stream.set_read_timeout(Some(std::time::Duration::from_millis(100)));
+    let until = std::time::Instant::now() + REQUEST_DEADLINE;
+    let mut reader = BufReader::new(Bounded { stream: stream.try_clone().ok()?, until, stop });
     let mut line = String::new();
     reader.read_line(&mut line).ok().filter(|n| *n > 0)?;
     let mut words = line.split_whitespace();
@@ -2577,13 +2702,33 @@ fn read_request(stream: &TcpStream) -> Option<Asked> {
 pub struct StandIn {
     pub port: u16,
     state: Arc<Mutex<State>>,
+    stop: Arc<std::sync::atomic::AtomicBool>,
+    thread: Option<std::thread::JoinHandle<()>>,
+}
+
+impl Drop for StandIn {
+    /// Let go of the port: say stop, wake the thread blocked in `accept` with a connection of
+    /// our own, and wait for it, so that the port is free again when this returns.
+    fn drop(&mut self) {
+        self.stop.store(true, std::sync::atomic::Ordering::SeqCst);
+        let _ = TcpStream::connect_timeout(&std::net::SocketAddr::from(([127, 0, 0, 1], self.port)), std::time::Duration::from_secs(2));
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
 }
 
 impl StandIn {
     /// Start one: a main calendar called "Calendar" with nothing in it, for the owner
     /// `owner@example.org`, taking [`TOKEN`].
     pub fn start() -> std::io::Result<StandIn> {
-        let listener = TcpListener::bind("127.0.0.1:0")?;
+        StandIn::start_on(0)
+    }
+
+    /// The same on a port of this computer's loopback address (0: one it picks). Never on any
+    /// other address: nothing here is for anybody else to reach.
+    pub fn start_on(port: u16) -> std::io::Result<StandIn> {
+        let listener = TcpListener::bind(("127.0.0.1", port))?;
         let port = listener.local_addr()?.port();
         let mut state = State {
             token: TOKEN.into(),
@@ -2614,11 +2759,21 @@ impl StandIn {
             }
         }
         state.add_hidden_folders();
+        // The lists of To Do every account has: its own, and the one that holds flagged mail.
+        state.add_todo_list("Tasks", "defaultList");
+        state.add_todo_list("Flagged Email", "flaggedEmails");
         let state = Arc::new(Mutex::new(state));
         let shared = state.clone();
-        std::thread::Builder::new().name("graph stand-in".into()).spawn(move || {
+        let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let stopped = stop.clone();
+        let thread = std::thread::Builder::new().name("graph stand-in".into()).spawn(move || {
             for mut stream in listener.incoming().flatten() {
-                let Some(mut asked) = read_request(&stream) else { continue };
+                if stopped.load(std::sync::atomic::Ordering::SeqCst) {
+                    break;
+                }
+                // A client that says nothing, or trickles, or never reads must not keep the thread, and so the port, for good.
+                let _ = stream.set_write_timeout(Some(WRITE_DEADLINE));
+                let Some(mut asked) = read_request(&stream, &stopped) else { continue };
                 let mut state = shared.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
                 let (status, body) = match state.answer(&asked) {
                     Ok(answer) => answer,
@@ -2673,7 +2828,7 @@ impl StandIn {
                 let _ = stream.write_all(answer.as_bytes());
             }
         })?;
-        Ok(StandIn { port, state })
+        Ok(StandIn { port, state, stop, thread: Some(thread) })
     }
 
     /// `http://127.0.0.1:{port}`.

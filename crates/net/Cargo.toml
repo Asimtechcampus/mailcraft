@@ -13,12 +13,16 @@ workspace = true
 mailcraft-time = { workspace = true }
 mailcraft-model = { workspace = true }
 mailcraft-mime = { workspace = true }
+mailcraft-mime-model = { workspace = true }
 mailcraft-proto = { workspace = true }
 mailcraft-i18n = { workspace = true }
 thiserror = { workspace = true }
 log = { workspace = true }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+# The runner of a calendar server job (#209, `dav`): the requests and the typed answers of CalDAV,
+# which open no sockets of their own.
+mailcraft-dav = { workspace = true }
 rustls = { workspace = true }
 rustls-platform-verifier = { workspace = true }
 # A picture that a web server sends packed although nobody asked it to (`Content-Encoding: gzip`)
@@ -38,12 +42,26 @@ quick-xml = { workspace = true }
 [target.'cfg(windows)'.dependencies]
 schannel = { workspace = true }
 
+# The roots Mozilla trusts for mail in NSS's own list (`libnssckbi.so`), where the system extracts
+# no bundle for mail (#30, `anchors_nss`): Debian, Ubuntu, Linux Mint, FreeBSD. The same PKCS#11
+# binding the desktop app reads tokens with (Apache-2.0); loading the module and calling it are
+# its unsafe, behind a safe API.
+[target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dependencies]
+cryptoki = "0.12.1"
+
 [features]
 # A stand-in for Microsoft Graph that holds a client to the documented contract
 # (`graph::standin`), for the tests of the crates that sit on this one. Never in a build that isn't a test's.
 stand-in = []
 
+# The stand-in as a server on loopback, for host tests (`examples/standin.rs`).
+[[example]]
+name = "standin"
+required-features = ["stand-in"]
+
 [dev-dependencies]
 proptest = { workspace = true }
+# A strict in-process calendar server for the runner's tests.
+mailcraft-dav = { workspace = true, features = ["stand-in"] }
 # Runtime-generated certificates for the loopback STARTTLS fake only.
 rcgen = { workspace = true }

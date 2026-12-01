@@ -128,6 +128,141 @@ fn a_server_that_gives_no_class_unless_asked_still_has_its_other_folders_left_ou
     }
 }
 
+/// Exchange leaves the folder above out of the Default shape: it is asked for by name, or every
+/// folder would be at the top.
+#[test]
+fn folders_inside_folders_come_with_the_folder_above_them() {
+    let standin = StandIn::new();
+    let id_of = |n: usize| format!("AAMkAGV4YW1wbGUtb3JnL2V3cy1zdGFuZC1pbgAuAAAAAACq{n:06}+Tk/Zm9sZGVyLWlkAAA=");
+    {
+        let mut s = standin.state();
+        let top = s.folders.iter().find(|f| f.distinguished == "msgfolderroot").unwrap().id.clone();
+        for (n, name, parent) in [(300, "Projects", top.clone()), (301, "Apollo", id_of(300)), (302, "Minutes", id_of(301))] {
+            let folder = crate::standin::Folder {
+                distinguished: String::new(),
+                id: id_of(n),
+                name: name.into(),
+                total: 0,
+                unread: 0,
+                parent,
+                class: "IPF.Note".into(),
+            };
+            s.folders.push(folder);
+        }
+    }
+    let (pieces, _) = run(&standin, &request());
+    let folders = pieces.iter().find_map(|p| p.folders.as_ref()).unwrap();
+    let parent_of = |name: &str| folders.changed.iter().find(|f| f.name == name).map(|f| f.parent.clone()).unwrap();
+    assert_eq!(parent_of("Projects"), "", "a folder at the top of the mail has none");
+    assert_eq!(parent_of("Inbox"), "");
+    assert_eq!(parent_of("Apollo"), id_of(300));
+    assert_eq!(parent_of("Minutes"), id_of(301));
+}
+
+/// A folder list read afresh that passed over a mail folder it couldn't read (here one without a
+/// name) says where that folder lies (the root is the top), so that what lies there here isn't
+/// taken away for not being in it; the rest of the list is whole.
+#[test]
+fn a_folder_list_read_afresh_past_a_mail_folder_it_could_not_read_says_where_it_lies() {
+    let whole = StandIn::new();
+    let (pieces, _) = run(&whole, &request());
+    assert!(pieces.iter().find_map(|p| p.folders.as_ref()).unwrap().afresh, "every folder read: a whole list");
+
+    let standin = StandIn::new();
+    {
+        let mut s = standin.state();
+        let top = s.folders.iter().find(|f| f.distinguished == "msgfolderroot").unwrap().id.clone();
+        let folder = crate::standin::Folder {
+            distinguished: String::new(),
+            id: "AAMkAGV4YW1wbGUtb3JnL2V3cy1zdGFuZC1pbgAuAAAAAACq000400+Tk/Zm9sZGVyLWlkAAA=".into(),
+            name: String::new(),
+            total: 0,
+            unread: 0,
+            parent: top,
+            class: "IPF.Note".into(),
+        };
+        s.folders.push(folder);
+    }
+    let (pieces, _) = run(&standin, &request());
+    let folders = pieces.iter().find_map(|p| p.folders.as_ref()).unwrap();
+    assert!(folders.afresh, "read from its start");
+    assert_eq!(folders.unreadable_in, [String::new()], "at the top of the mail");
+    assert!(!folders.unreadable_anywhere);
+    assert!(folders.changed.iter().any(|f| f.name == "Inbox"), "the folders that could be read still come");
+}
+
+/// One inside another folder is said to lie there, by the server's id of that folder.
+#[test]
+fn a_mail_folder_that_could_not_be_read_inside_another_is_said_to_lie_in_it() {
+    let standin = StandIn::new();
+    let projects = "AAMkAGV4YW1wbGUtb3JnL2V3cy1zdGFuZC1pbgAuAAAAAACq000500+Tk/Zm9sZGVyLWlkAAA=".to_string();
+    {
+        let mut s = standin.state();
+        let top = s.folders.iter().find(|f| f.distinguished == "msgfolderroot").unwrap().id.clone();
+        for (id, name, parent) in [
+            (projects.clone(), "Projects", top),
+            ("AAMkAGV4YW1wbGUtb3JnL2V3cy1zdGFuZC1pbgAuAAAAAACq000501+Tk/Zm9sZGVyLWlkAAA=".to_string(), "", projects.clone()),
+        ] {
+            s.folders.push(crate::standin::Folder {
+                distinguished: String::new(),
+                id,
+                name: name.into(),
+                total: 0,
+                unread: 0,
+                parent,
+                class: "IPF.Note".into(),
+            });
+        }
+    }
+    let (pieces, _) = run(&standin, &request());
+    let folders = pieces.iter().find_map(|p| p.folders.as_ref()).unwrap();
+    assert!(folders.afresh && !folders.unreadable_anywhere);
+    assert_eq!(folders.unreadable_in, [projects]);
+}
+
+/// Several unreadable folders in the same place name that place once, and each place once.
+#[test]
+fn unreadable_folders_in_the_same_place_name_it_once() {
+    let standin = StandIn::new();
+    let projects = "AAMkAGV4YW1wbGUtb3JnL2V3cy1zdGFuZC1pbgAuAAAAAACq000600+Tk/Zm9sZGVyLWlkAAA=".to_string();
+    {
+        let mut s = standin.state();
+        let top = s.folders.iter().find(|f| f.distinguished == "msgfolderroot").unwrap().id.clone();
+        let mut add = |n: u32, name: &str, parent: String| {
+            s.folders.push(crate::standin::Folder {
+                distinguished: String::new(),
+                id: format!("AAMkAGV4YW1wbGUtb3JnL2V3cy1zdGFuZC1pbgAuAAAAAACq{n:06}+Tk/Zm9sZGVyLWlkAAA="),
+                name: name.into(),
+                total: 0,
+                unread: 0,
+                parent,
+                class: "IPF.Note".into(),
+            });
+        };
+        add(601, "", top.clone());
+        add(602, "", top.clone());
+        add(603, "", projects.clone());
+        add(604, "", projects.clone());
+        s.folders.push(crate::standin::Folder {
+            distinguished: String::new(),
+            id: projects.clone(),
+            name: "Projects".into(),
+            total: 0,
+            unread: 0,
+            parent: top,
+            class: "IPF.Note".into(),
+        });
+    }
+    let (pieces, _) = run(&standin, &request());
+    let folders = pieces.iter().find_map(|p| p.folders.as_ref()).unwrap();
+    assert!(folders.afresh && !folders.unreadable_anywhere);
+    let mut places = folders.unreadable_in.clone();
+    places.sort();
+    let mut want = vec![String::new(), projects];
+    want.sort();
+    assert_eq!(places, want, "the top and Projects, once each");
+}
+
 /// Where each folder goes on from, as the pages of a run say: the last of each folder.
 fn states_of(pieces: &[EwsMailResult]) -> Vec<EwsFolderState> {
     let mut out: Vec<EwsFolderState> = Vec::new();
@@ -263,6 +398,80 @@ fn a_server_without_the_preview_is_asked_without_it() {
     let message = pieces.iter().flat_map(|p| &p.pages).flat_map(|page| &page.messages).next().unwrap();
     assert_eq!((message.subject.as_str(), message.preview.as_str()), ("Kickoff", ""));
     assert!(last(&pieces).whole, "what a server lacks is not trouble");
+}
+
+/// A meeting request, a response and a cancellation in the Inbox (#1457): the `Default` shape
+/// gives none of their times, size, sender, importance or `Message-ID`, which are asked for by
+/// name, in each shape a server may be read with.
+#[test]
+fn meeting_messages_come_with_their_times_sender_and_size() {
+    for (server, set) in [
+        ("a server with every property", (|_: &mut crate::standin::State| {}) as fn(&mut crate::standin::State)),
+        ("a server without the preview", |s| s.lacks_preview = true),
+        ("Exchange 2010", |s| s.exchange2010 = true),
+    ] {
+        let standin = StandIn::new();
+        {
+            let mut s = standin.state();
+            set(&mut s);
+            s.deliver_meeting("inbox", "Planning", "MeetingRequest");
+            s.deliver_meeting("inbox", "Accepted: Planning", "MeetingResponse");
+            s.deliver_meeting("inbox", "Canceled: Planning", "MeetingCancellation");
+            s.items.iter_mut().for_each(|i| i.importance = "High".into());
+        }
+        let (pieces, _) = run(&standin, &request());
+        let listed: Vec<_> = pieces.iter().flat_map(|p| &p.pages).flat_map(|page| &page.messages).collect();
+        assert_eq!(listed.len(), 3, "{server}");
+        for m in listed {
+            let what = format!("{server}: {}", m.subject);
+            assert!(m.received > 0 && m.sent > 0, "{what}: dated");
+            assert_eq!((m.from.email.as_str(), m.server.importance), ("zoe@example.org", mailcraft_model::Importance::High), "{what}");
+            assert!(m.server.size > 0 && m.message_id.ends_with("@example.org"), "{what}");
+        }
+        assert!(last(&pieces).whole && last(&pieces).errors.is_empty(), "{server}");
+    }
+}
+
+#[test]
+fn recipients_a_server_leaves_out_of_the_changes_are_asked_for_with_get_item() {
+    // Exchange 2013 to 2019 take the recipients in the listing's shape and answer without them
+    // (#1151): what was sent says who it went to all the same, first read and changed since.
+    let standin = StandIn::new();
+    let sent = {
+        let mut s = standin.state();
+        s.omits_recipients = true;
+        s.deliver("inbox", "Kickoff", false);
+        s.deliver("sentitems", "Sent one", true)
+    };
+    let (pieces, _) = run(&standin, &request());
+    assert!(last(&pieces).whole, "{:?}", last(&pieces).errors);
+    let messages: Vec<_> = pieces.iter().flat_map(|p| &p.pages).flat_map(|page| &page.messages).collect();
+    assert_eq!(messages.len(), 2);
+    for message in &messages {
+        assert_eq!(message.to.iter().map(|a| a.email.as_str()).collect::<Vec<_>>(), ["ada@example.org"], "{}", message.subject);
+        assert!(!message.preview.is_empty(), "the listing keeps the rest of its shape");
+    }
+    let asked =
+        |standin: &StandIn| standin.state().requests.iter().filter(|r| r.operation == "GetItem" && r.body.contains("message:ToRecipients")).count();
+    assert!(asked(&standin) > 0);
+    // A change since (the subject edited elsewhere) comes without them too, and is asked again.
+    standin.state().edit_subject(&sent, "Sent one (edited)");
+    let before = asked(&standin);
+    let hierarchy = pieces.iter().find_map(|p| (!p.hierarchy.is_empty()).then(|| p.hierarchy.clone())).unwrap();
+    let (delta, _) = run(&standin, &EwsMailRequest { hierarchy, states: states_of(&pieces), ..request() });
+    let changed = delta.iter().flat_map(|p| &p.pages).flat_map(|page| &page.messages).next().unwrap();
+    assert_eq!((changed.subject.as_str(), changed.to.len()), ("Sent one (edited)", 1));
+    assert_eq!(asked(&standin), before + 1);
+}
+
+#[test]
+fn a_server_that_lists_the_recipients_is_not_asked_for_them_again() {
+    let standin = StandIn::new();
+    standin.state().deliver("sentitems", "Sent one", true);
+    let (pieces, _) = run(&standin, &request());
+    assert!(last(&pieces).whole);
+    assert_eq!(pieces.iter().flat_map(|p| &p.pages).flat_map(|page| &page.messages).map(|m| m.to.len()).collect::<Vec<_>>(), [1]);
+    assert!(!standin.state().requests.iter().any(|r| r.operation == "GetItem" && r.body.contains("message:ToRecipients")));
 }
 
 #[test]
@@ -441,6 +650,54 @@ fn a_message_is_fetched_whole_and_the_missing_and_the_refused_are_told() {
     standin.state().hostile = Some(Hostile::NotXml);
     let got = block_on(fetch_messages(&client(), &standin, &fetch, &cancel, &mut |_| true)).unwrap();
     assert!(got.fetched.is_empty() && got.failed.len() == 2);
+}
+
+/// A server whose answer for one message is longer than the request's limit.
+struct TooBigFor<'a>(&'a StandIn, String);
+
+impl HttpExchange for TooBigFor<'_> {
+    fn exchange(&self, request: &HttpRequest) -> impl std::future::Future<Output = Result<HttpResponse, TransportError>> {
+        let big = String::from_utf8_lossy(request.body()).contains(&self.1);
+        let done = block_on(self.0.exchange(request)).unwrap();
+        std::future::ready(if big { Err(TransportError::BodyTooLarge) } else { done })
+    }
+}
+
+#[test]
+fn a_message_past_the_size_limit_is_passed_over_and_the_rest_is_fetched() {
+    let standin = StandIn::new();
+    let big = standin.state().deliver("inbox", "Huge attachment", false);
+    let small = standin.state().deliver("inbox", "Kickoff", false);
+    let fetch = EwsFetchRequest { email: "ada@example.org".into(), url: URL.into(), ids: vec![big.clone(), small.clone()], ..Default::default() };
+    let got = block_on(fetch_messages(&client(), &TooBigFor(&standin, big.clone()), &fetch, &AtomicBool::new(false), &mut |_| true)).unwrap();
+    // The one answer past the limit is that message's own trouble: not "can't reach the server".
+    assert_eq!(got.failed, vec![big]);
+    assert_eq!(got.fetched.len(), 1);
+    assert_eq!(got.fetched[0].id, small);
+    assert!(!got.offline && got.errors.is_empty(), "{:?}", got.errors);
+}
+
+#[test]
+fn a_fetch_stops_asking_once_the_batch_holds_as_much_as_it_may_and_leaves_the_rest_for_the_next() {
+    let standin = StandIn::new();
+    let ids: Vec<String> = (0..5).map(|n| standin.state().deliver("inbox", &format!("Message {n}"), false)).collect();
+    let fetch = |ids: &[String]| EwsFetchRequest { email: "ada@example.org".into(), url: URL.into(), ids: ids.to_vec(), ..Default::default() };
+    let cancel = AtomicBool::new(false);
+    let all = block_on(crate::run::fetch_batch(&client(), &standin, &fetch(&ids), &cancel, &mut |_| true, usize::MAX, 0)).unwrap();
+    assert_eq!(all.fetched.len(), 5);
+    // Room for the two first messages and one more of that size: it stops before the fourth.
+    let one = all.fetched[0].mime.len();
+    let got = block_on(crate::run::fetch_batch(&client(), &standin, &fetch(&ids), &cancel, &mut |_| true, 3 * one, one)).unwrap();
+    let taken = got.fetched.len();
+    assert!((2..5).contains(&taken), "{taken}");
+    // What it holds is within the limit, and one more answer of that size would not have fitted.
+    let held: usize = got.fetched.iter().map(|f| f.mime.len()).sum();
+    assert!(held <= 3 * one, "{held} held, limit {}", 3 * one);
+    assert!(held + one > 3 * one, "{held} held: one more would still fit");
+    assert!(got.missing.is_empty() && got.failed.is_empty() && !got.offline && got.errors.is_empty(), "{:?}", got.errors);
+    // The ids it didn't ask for are in no list: the next fetch takes them.
+    let next = block_on(crate::run::fetch_batch(&client(), &standin, &fetch(&ids[taken..]), &cancel, &mut |_| true, usize::MAX, 0)).unwrap();
+    assert_eq!(next.fetched.len(), 5 - taken);
 }
 
 #[test]

@@ -6,7 +6,8 @@
 //! **What goes where.** The address, then the password, only to the server Autodiscover found or
 //! the owner named, and only in answer to that server's own challenge during Autodiscover (the
 //! search never sends a credential unasked: `mailcraft_ews::Autodiscover`). The DNS lookups (the
-//! domain's mail exchangers, the `_autodiscover._tcp` SRV record) go over DNS-over-HTTPS with the
+//! domain's mail exchangers, the `_autodiscover._tcp` SRV record and the alias of
+//! `autodiscover.<domain>`) go over DNS-over-HTTPS with the
 //! domain and nothing else. A host outside the owner's domain is asked about first, naming it
 //! (`EwsSetupEvent::Consent`), and no password goes there before a yes. A mailbox in Microsoft 365
 //! is a Microsoft account: the search ends with that said, and nothing is sent there.
@@ -58,8 +59,9 @@ pub(crate) trait World {
     fn exchange(&self, request: &HttpRequest) -> Result<HttpResponse, TransportError>;
     /// The domain's mail exchangers; empty when they can't be had.
     fn mail_exchangers(&self, domain: &str) -> Vec<String>;
-    /// The hosts and ports of the domain's `_autodiscover._tcp` SRV record; `None` when the lookup failed.
-    fn srv(&self, name: &str) -> Option<Vec<(String, u16)>>;
+    /// The hosts and ports of the domain's `_autodiscover._tcp` SRV record (`None` when the lookup
+    /// failed), and the hosts `autodiscover.<domain>` is an alias of, kept apart.
+    fn srv(&self, name: &str) -> (Option<Vec<(String, u16)>>, Vec<String>);
     /// Test the account at `url`: one request for the Inbox.
     fn probe(&self, url: &str, who: &Who, trusted: &str) -> Probed;
     /// Look at the certificate of the server at `url`, signing nobody in.
@@ -97,10 +99,16 @@ impl World for Real {
         mailcraft_net::lookup_mx(domain).unwrap_or_default()
     }
 
-    fn srv(&self, name: &str) -> Option<Vec<(String, u16)>> {
-        // (The machine asks for `_autodiscover._tcp.<domain>`; the resolver adds the service itself.)
-        let domain = name.strip_prefix("_autodiscover._tcp.")?;
-        mailcraft_net::lookup_autodiscover(domain).ok().map(|targets| targets.into_iter().map(|t| (t.host, t.port)).collect())
+    fn srv(&self, name: &str) -> (Option<Vec<(String, u16)>>, Vec<String>) {
+        // (The machine asks for `_autodiscover._tcp.<domain>`; the resolver adds the service
+        // itself, and the host `autodiscover.<domain>` is an alias of: a split DNS may keep the
+        // SRV record from the public resolvers while the alias is public. The alias's host is
+        // no SRV record's word, and is handed over as what it is.)
+        let Some(domain) = name.strip_prefix("_autodiscover._tcp.") else { return (None, Vec::new()) };
+        match mailcraft_net::autodiscover_targets(domain) {
+            Ok(found) => (Some(found.srv.into_iter().map(|t| (t.host, t.port)).collect()), found.aliases),
+            Err(_) => (None, Vec::new()),
+        }
     }
 
     fn probe(&self, url: &str, who: &Who, trusted: &str) -> Probed {
@@ -173,11 +181,12 @@ fn reason_of(reason: ConsentReason) -> EwsConsentReason {
         ConsentReason::OtherDomain => EwsConsentReason::OtherDomain,
         ConsentReason::MailServer => EwsConsentReason::MailServer,
         ConsentReason::SignIn => EwsConsentReason::SignIn,
+        ConsentReason::Alias => EwsConsentReason::Alias,
     }
 }
 
 /// What the owner is asked, or told, about a certificate the test stopped at.
-fn certificate_end(url: &str, problem: CertificateProblem) -> EwsSetupEnd {
+fn certificate_end(url: &str, problem: CertificateProblem, cloud_archive: bool) -> EwsSetupEnd {
     let changed = matches!(problem, CertificateProblem::Changed(_));
     match problem {
         CertificateProblem::Unacceptable(fault, _) => EwsSetupEnd::Failed(EwsSetupFailure::Certificate(match fault {
@@ -193,6 +202,7 @@ fn certificate_end(url: &str, problem: CertificateProblem) -> EwsSetupEnd {
             not_before: info.not_before,
             not_after: info.not_after,
             changed,
+            cloud_archive,
         }),
     }
 }
@@ -210,12 +220,12 @@ fn answer(job: &EwsSetupJob) -> Option<bool> {
 }
 
 /// Test the account at each address in turn, the first that answers deciding.
-fn test(world: &dyn World, urls: &[String], who: &Who, trusted: &str) -> EwsSetupEnd {
+fn test(world: &dyn World, urls: &[String], who: &Who, trusted: &str, cloud_archive: bool) -> EwsSetupEnd {
     let mut last = EwsSetupFailure::Unreachable;
     for url in urls {
         match world.probe(url, who, trusted) {
-            Probed::Works(with) => return EwsSetupEnd::Works { url: url.clone(), signed_in_with: with.to_owned() },
-            Probed::Certificate(problem) => return certificate_end(url, problem),
+            Probed::Works(with) => return EwsSetupEnd::Works { url: url.clone(), signed_in_with: with.to_owned(), cloud_archive },
+            Probed::Certificate(problem) => return certificate_end(url, problem, cloud_archive),
             // (Only a server that wasn't there makes the next address worth a try.)
             Probed::Failed(EwsSetupFailure::Unreachable) => last = EwsSetupFailure::Unreachable,
             Probed::Failed(failure) => return EwsSetupEnd::Failed(failure),
@@ -238,7 +248,7 @@ fn decide(world: &dyn World, job: &EwsSetupJob, emit: &mut dyn FnMut(EwsSetupEve
             return EwsSetupEnd::ExchangeOnline;
         }
         return match world.look(&job.url, &job.trusted) {
-            Probed::Certificate(problem) => certificate_end(&job.url, problem),
+            Probed::Certificate(problem) => certificate_end(&job.url, problem, false),
             Probed::Works(_) => EwsSetupEnd::CertificateFine,
             Probed::Failed(failure) => EwsSetupEnd::Failed(failure),
         };
@@ -249,7 +259,9 @@ fn decide(world: &dyn World, job: &EwsSetupJob, emit: &mut dyn FnMut(EwsSetupEve
         if on_microsoft(&job.url) {
             return EwsSetupEnd::ExchangeOnline;
         }
-        return test(world, &[job.url.trim().to_owned()], &who, &job.trusted);
+        // (Typed, or the address a search found and whose certificate the owner then trusted: what
+        // that search found of the online archive holds, #1818.)
+        return test(world, &[job.url.trim().to_owned()], &who, &job.trusted, job.cloud_archive);
     }
     let name = if who.username.trim().is_empty() { who.email.trim() } else { who.username.trim() };
     let Ok(secret) = Secret::basic(name, &who.password) else { return EwsSetupEnd::Failed(EwsSetupFailure::BadSettings) };
@@ -265,7 +277,10 @@ fn decide(world: &dyn World, job: &EwsSetupJob, emit: &mut dyn FnMut(EwsSetupEve
             }
             match search.step() {
                 Step::Request(request) => search.response(world.exchange(&request)),
-                Step::LookupSrv(name) => search.srv(world.srv(name.as_str())),
+                Step::LookupSrv(name) => {
+                    let (srv, aliases) = world.srv(name.as_str());
+                    search.srv_and_aliases(srv, aliases);
+                }
                 Step::NeedsYes(consent) => {
                     emit(EwsSetupEvent::Consent { host: consent.host().to_owned(), reason: reason_of(consent.reason()) });
                     match answer(job) {
@@ -282,7 +297,9 @@ fn decide(world: &dyn World, job: &EwsSetupJob, emit: &mut dyn FnMut(EwsSetupEve
     match outcome {
         Outcome::Found(found) => {
             let urls: Vec<String> = found.urls().into_iter().map(str::to_owned).collect();
-            test(world, &urls, &who, &job.trusted)
+            // (An online archive kept in Exchange Online is told of, never sent anything, #1818.)
+            let cloud = found.archive().is_some_and(|archive| archive.in_exchange_online());
+            test(world, &urls, &who, &job.trusted, cloud)
         }
         Outcome::ExchangeOnline => EwsSetupEnd::ExchangeOnline,
         Outcome::Failed(failure) => EwsSetupEnd::Failed(failure_of(failure)),

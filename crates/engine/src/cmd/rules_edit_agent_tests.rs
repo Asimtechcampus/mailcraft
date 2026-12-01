@@ -41,7 +41,7 @@ fn rules_edit_to_delete_on_server_triggers_agent_question() {
         id: 1,
         name: "Server Rule".to_string(),
         account,
-        conditions: vec![Condition::FromContains("test@example.com".to_string())],
+        conditions: vec![Condition::FromContains(vec!["test@example.com".to_string()])],
         actions: vec![Action::MarkRead],
         enabled: true,
         stop: false,
@@ -89,7 +89,7 @@ fn rules_edit_to_file_to_another_account_folder_triggers_agent_question() {
         id: 1,
         name: "Server Rule".to_string(),
         account,
-        conditions: vec![Condition::FromContains("test@example.com".to_string())],
+        conditions: vec![Condition::FromContains(vec!["test@example.com".to_string()])],
         actions: vec![Action::MarkRead],
         enabled: true,
         stop: false,
@@ -199,7 +199,7 @@ fn rules_edit_server_rule_with_unknown_parts_refused() {
         id: 1,
         name: "Server Rule".to_string(),
         account,
-        conditions: vec![Condition::FromContains("test@example.com".to_string())],
+        conditions: vec![Condition::FromContains(vec!["test@example.com".to_string()])],
         actions: vec![Action::MarkRead],
         enabled: true,
         stop: false,
@@ -263,7 +263,7 @@ mod partial_params_tests {
             id: 1,
             name: "Server Rule".to_string(),
             account,
-            conditions: vec![Condition::FromContains("test@example.com".to_string())],
+            conditions: vec![Condition::FromContains(vec!["test@example.com".to_string()])],
             actions: vec![Action::MarkRead],
             enabled: true,
             stop: false,
@@ -371,7 +371,7 @@ mod agent_gate_tests {
             id: 1,
             name: "Local Rule".to_string(),
             account,
-            conditions: vec![Condition::FromContains("test@example.com".to_string())],
+            conditions: vec![Condition::FromContains(vec!["test@example.com".to_string()])],
             actions: vec![Action::MarkRead],
             enabled: true,
             stop: false,
@@ -391,7 +391,6 @@ mod agent_gate_tests {
         // Use rule_for_edit to build the rule as it would be after edit
         let result = rule_for_edit(&s, existing, &params);
         assert!(result.is_ok(), "rule_for_edit failed: {:?}", result);
-        let _rule_after_edit = result.unwrap();
 
         // Check server_rule_deletes through the agent gate
         let verdict = agent::check(&s, "rules.edit", &params, &[]);
@@ -419,7 +418,7 @@ mod agent_gate_tests {
             id: 1,
             name: "Server Rule".to_string(),
             account,
-            conditions: vec![Condition::FromContains("test@example.com".to_string())],
+            conditions: vec![Condition::FromContains(vec!["test@example.com".to_string()])],
             actions: vec![Action::MarkRead],
             enabled: true,
             stop: false,
@@ -439,7 +438,6 @@ mod agent_gate_tests {
         // Use rule_for_edit to build the rule as it would be after edit
         let result = rule_for_edit(&s, existing, &params);
         assert!(result.is_ok(), "rule_for_edit failed: {:?}", result);
-        let _rule_after_edit = result.unwrap();
 
         // Check rules_onto_another_server through the agent gate
         let verdict = agent::check(&s, "rules.edit", &params, &[]);
