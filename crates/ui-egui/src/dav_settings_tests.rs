@@ -33,6 +33,12 @@ fn the_window_opens_only_while_the_feature_is_on_and_for_an_account_that_may_hav
     assert!(DavSettings::open(&a, id).is_none());
     a.session.dav_enabled = true;
     assert!(DavSettings::open(&a, 999_999).is_none());
+    // A Microsoft account keeps its calendars through Microsoft: no window, named or not.
+    let microsoft = a.execute("account.add", json!({"email": "ada@example.net", "kind": "microsoft"})).unwrap()["id"].as_u64().unwrap();
+    assert!(DavSettings::open(&a, microsoft).is_none());
+    a.dialog = None;
+    let _ = a.execute("ui.dialog", json!({"name": "davSettings", "id": microsoft}));
+    assert!(a.dialog.is_none());
 }
 
 #[test]
