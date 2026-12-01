@@ -217,6 +217,69 @@ fn an_imap_account_is_never_offered_the_exchange_sign_in_again() {
     let imap =
         a.execute("account.add", json!({"email": "bo@imap.example", "incoming": {"host": "imap.example.org"}})).unwrap()["id"].as_u64().unwrap();
     a.jmap_refused.insert(imap);
+    a.ews_refused.insert(imap);
     assert!(!a.ews_turned_down(imap));
     assert_eq!(a.ews_to_sign_in(), None);
+}
+
+#[test]
+fn a_certificate_stop_is_not_a_refused_sign_in_once_its_password_is_forgotten_either() {
+    // A password the system remembered, and a round by itself that stops at a certificate.
+    let (mut a, id, pipe, _) = app();
+    a.ui.remember_sign_in = true;
+    let key = MailApp::secret_key("password", a.session.mailbox.account(id).unwrap());
+    a.secret_cache.insert(key, TYPED.into());
+    assert_eq!(a.execute("ui.sync", json!({"account": id, "quiet": true})).unwrap()["started"], true);
+    end(&mut a, &pipe, EwsMailResult { untrusted: "ab".repeat(32), ..piece(id) });
+    assert!(!a.ews_turned_down(id));
+    // Remembering turned off: the password is gone, but the server never turned it down (#2156
+    // review): nothing says it did, and the status bar has no Sign In Again.
+    a.execute("ui.rememberSignIn", json!({"value": false})).unwrap();
+    assert_eq!(a.ews_secret(id), None);
+    assert!(!a.ews_turned_down(id));
+    assert_eq!(a.ews_to_sign_in(), None);
+    let h = window(a);
+    assert!(h.state().hit.rect("signInAgain", id).is_none());
+}
+
+#[test]
+fn sign_in_again_waits_for_a_graph_job_without_pieces() {
+    let (mut a, id, pipe, _) = app();
+    a.adopt_password(id, TYPED.into());
+    assert_eq!(a.execute("ui.sync", json!({"account": id, "quiet": true})).unwrap()["started"], true);
+    end(&mut a, &pipe, refused(id));
+    // A job of Microsoft Graph that sends no pieces: a Send/Receive would be turned away as already
+    // running, so Sign In Again isn't offered meanwhile (#2156 review).
+    let (_keep, held) = mpsc::channel();
+    a.graph_rx = Some((id, true, false, a.session.openings(), held));
+    assert!(!a.syncing() && a.sync_would_wait());
+    let mut h = window(a);
+    assert!(h.state().hit.rect("signInAgain", id).is_none());
+    // Once it is over, it is.
+    h.state_mut().graph_rx = None;
+    h.run_steps(2);
+    assert!(h.state().hit.rect("signInAgain", id).is_some());
+}
+
+#[test]
+fn the_owners_password_typed_after_its_archive_was_turned_down_reads_the_archive_again() {
+    let (mut a, id, pipe, sent) = app();
+    let archive = a.session.mailbox.add_archive(id).unwrap();
+    a.adopt_password(id, TYPED.into());
+    // The owner asks to read the online archive, and the server turns the owner's password down.
+    assert_eq!(a.execute("ui.sync", json!({"account": archive})).unwrap()["started"], true);
+    a.archive_reads.insert(archive, 0);
+    end(&mut a, &pipe, refused(archive));
+    assert!(asks_for(&a, id), "the owner's password: {:?}", dialog(&a));
+    assert!(a.archive_read_failed(archive));
+    // The password typed in the dialog runs the owner's Send/Receive, and the archive is no
+    // longer waiting for a Refresh: once that run is through, its read goes again (#2156 review).
+    a.dialog = None;
+    assert_eq!(a.execute("ui.sync", json!({"account": id, "password": AGAIN})).unwrap()["started"], true);
+    assert!(!a.archive_read_failed(archive));
+    assert_eq!(a.archive_not_read(archive), None);
+    end(&mut a, &pipe, EwsMailResult { whole: true, ..piece(id) });
+    a.read_archive(archive);
+    assert!(a.syncing(), "the archive is read again");
+    assert_eq!(*sent.lock().unwrap(), vec![TYPED.to_string(), AGAIN.to_string(), AGAIN.to_string()]);
 }

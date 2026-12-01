@@ -604,8 +604,9 @@ pub fn status_bar(app: &mut MailApp, ui: &mut Ui) {
                             }
                         }
                         // An Exchange server account's server turned its password down (#971): a
-                        // click asks for it again, as the account's Send/Receive does.
-                        if !app.syncing()
+                        // click asks for it again, as the account's Send/Receive does. Not while one
+                        // would be turned away as already running (a Graph job too, #2156 review).
+                        if !app.sync_would_wait()
                             && let Some((account, address)) = app.ews_to_sign_in()
                         {
                             let link = ui.link(egui::RichText::new(tl!("Sign In Again")).size(STATUS_TEXT));

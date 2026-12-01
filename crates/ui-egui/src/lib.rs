@@ -2023,6 +2023,10 @@ pub struct MailApp {
     /// JMAP accounts whose server turned their credential down this session: no round that starts
     /// by itself goes back to one until the owner asks for its Send/Receive ([`jmap_mail`]).
     jmap_refused: std::collections::HashSet<Id>,
+    /// Exchange server accounts whose server turned their password down (#971), apart from
+    /// `jmap_refused`, which a run that stopped at a certificate is put in too: only these are
+    /// said to be turned down ([`MailApp::ews_turned_down`]). Cleared with `jmap_refused`.
+    ews_refused: std::collections::HashSet<Id>,
     control_rx: Option<Receiver<ControlRequest>>,
     shot_token: u64,
     queued_shots: Vec<(u64, f64, u32)>,
@@ -2348,6 +2352,7 @@ impl MailApp {
             ews_run_stopped: false,
             sync_password: None,
             jmap_refused: Default::default(),
+            ews_refused: Default::default(),
             control_rx: None,
             shot_token: 0,
             queued_shots: Vec::new(),
@@ -3036,6 +3041,7 @@ impl MailApp {
             self.dav_passwords.retain(|(id, _), _| *id != account);
             self.tokens.remove(&account);
             self.jmap_refused.remove(&account);
+            self.ews_refused.remove(&account);
             self.ews_unreadable.remove(&account);
             self.ews_signed_in.remove(&account);
             self.ews_certificate.remove(&account);
@@ -3069,6 +3075,7 @@ impl MailApp {
             self.graph_tokens.remove(&before.id);
             self.forget_favorites(before.id);
             self.jmap_refused.remove(&before.id);
+            self.ews_refused.remove(&before.id);
             self.ews_signed_in.remove(&before.id);
             self.ews_certificate.remove(&before.id);
         }
@@ -3084,6 +3091,7 @@ impl MailApp {
                     self.tokens.remove(&account);
                     self.graph_tokens.remove(&account);
                     self.jmap_refused.remove(&account);
+                    self.ews_refused.remove(&account);
                 }
             }
         }
@@ -4098,6 +4106,7 @@ impl MailApp {
     /// (it is remembered for later runs once the server has let the first one in).
     pub(crate) fn adopt_password(&mut self, account: Id, password: String) {
         self.jmap_refused.remove(&account);
+        self.ews_refused.remove(&account);
         self.passwords.insert(account, password);
     }
 
@@ -4443,6 +4452,7 @@ impl MailApp {
             self.tokens.clear();
             self.graph_tokens.clear();
             self.jmap_refused.clear();
+            self.ews_refused.clear();
             self.jmap_send_asks.clear();
             self.ews_ask_again = None;
             self.ews_unreadable.clear();
@@ -5229,6 +5239,14 @@ impl MailApp {
     /// the online archive's read, #1834 review).
     pub(crate) fn run_under_way(&self) -> bool {
         self.sync_rx.is_some() || self.graph_rx.is_some()
+    }
+
+    /// Whether a Send/Receive asked for now would be turned away as already running
+    /// (`start_sync`): a run, or a job of Microsoft Graph, under way (one without a stream of
+    /// pieces too; the Inbox checked by itself gives way), a run beside the first, or the send gate
+    /// held. What offers to start one (Sign In Again, #971) isn't offered meanwhile.
+    pub(crate) fn sync_would_wait(&self) -> bool {
+        self.sync_rx.is_some() || (self.graph_rx.is_some() && !self.inbox_check.under_way()) || self.ews_extra_syncing() || self.send_gate.is_some()
     }
 
     /// Whether a job of Microsoft Graph is under way for an account.

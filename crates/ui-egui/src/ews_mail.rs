@@ -75,9 +75,10 @@ impl MailApp {
 
     /// Whether the server of the Exchange server account `account` turned its password down and no
     /// other has been typed since (#971): the password dialog says so, and the status bar offers
-    /// Sign In Again. (A run that stopped at a certificate keeps its password, so it isn't one.)
+    /// Sign In Again. (A run that stopped at a certificate isn't one, even when its password is
+    /// forgotten after: turning remembering off, say.)
     pub(crate) fn ews_turned_down(&self, account: Id) -> bool {
-        self.jmap_refused.contains(&account)
+        self.ews_refused.contains(&account)
             && self.session.mailbox.account(account).is_some_and(|a| a.kind == mailcraft_model::AccountKind::Exchange)
             && self.ews_secret(account).is_none()
     }
@@ -100,7 +101,7 @@ impl MailApp {
     /// password down ([`MailApp::ews_turned_down`]), and its address: the one the status bar's Sign
     /// In Again is for.
     pub(crate) fn ews_to_sign_in(&self) -> Option<(Id, String)> {
-        if self.jmap_refused.is_empty() {
+        if self.ews_refused.is_empty() {
             return None;
         }
         self.session.mailbox.accounts_in_order().into_iter().find(|a| self.ews_turned_down(a.id)).map(|a| (a.id, a.email.clone()))
@@ -210,6 +211,7 @@ impl MailApp {
         let account = self.ews_credential_account(account);
         self.passwords.remove(&account);
         self.jmap_refused.insert(account);
+        self.ews_refused.insert(account);
         if let (Some(store), Some(a)) = (&self.services.secrets, self.session.mailbox.account(account)) {
             let key = Self::secret_key("password", a);
             store.delete(&key);
@@ -237,6 +239,11 @@ impl MailApp {
         let holder = self.ews_credential_account(account);
         if let Some(typed) = p.get("password").and_then(Value::as_str).filter(|typed| !typed.is_empty()) {
             self.passwords.insert(holder, typed.to_string());
+            // The password dialog that a read of an online archive asks with is its owner's, and
+            // runs the owner's Send/Receive: the archives it holds are read again with it (the
+            // folder on screen once this run is through), not only after another Refresh (#2156
+            // review).
+            self.read_archives_again(holder);
         }
         // An online archive whose read failed is read again only when the owner asks, never by a
         // round by itself (#1834 review).
@@ -253,9 +260,11 @@ impl MailApp {
         // The owner asked: a password turned down before is tried again.
         if !quiet {
             self.jmap_refused.remove(&account);
+            self.ews_refused.remove(&account);
             // (An archive's sign-in is its owner's, and so is a password turned down for it, #1818;
             // a read of it that failed is tried again too.)
             self.jmap_refused.remove(&holder);
+            self.ews_refused.remove(&holder);
             self.archive_failed.remove(&account);
         }
         let inbox_pass = p.get("inboxPass").and_then(Value::as_bool).unwrap_or(false);
@@ -433,6 +442,23 @@ impl MailApp {
             self.sync_password = None;
             self.note_pushed(account);
             return;
+        }
+    }
+
+    /// A password was typed for `owner`: each online archive it holds whose read failed, or that
+    /// was read already, is read again ([`Self::read_archive`]) rather than wait for a Refresh.
+    fn read_archives_again(&mut self, owner: Id) {
+        let held: Vec<Id> = self
+            .session
+            .mailbox
+            .accounts
+            .iter()
+            .filter(|a| a.is_archive() && a.id != owner && self.ews_credential_account(a.id) == owner)
+            .map(|a| a.id)
+            .collect();
+        for archive in held {
+            self.archive_failed.remove(&archive);
+            self.archive_reads.remove(&archive);
         }
     }
 
