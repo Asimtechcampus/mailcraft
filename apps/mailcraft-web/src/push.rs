@@ -78,7 +78,7 @@ struct Browser {
 
 impl PushHost for Browser {
     type Exchange = Fetch;
-    type Stream = Body;
+    type Stream = OpenStream;
 
     fn exchange(&self) -> Fetch {
         Fetch::new(self.cancel.clone())
@@ -88,7 +88,7 @@ impl PushHost for Browser {
         if self.typed.is_empty() { asked(self.hook.as_deref(), &self.email, &self.session).await } else { Some(self.typed.clone()) }
     }
 
-    async fn open(&self, request: &HttpRequest) -> Result<(HttpResponse, Body), TransportError> {
+    async fn open(&self, request: &HttpRequest) -> Result<(HttpResponse, OpenStream), TransportError> {
         if self.cancel.load(Ordering::Relaxed) {
             return Err(TransportError::Aborted);
         }
@@ -126,7 +126,7 @@ impl PushHost for Browser {
         } else {
             None
         };
-        Ok((head, Body { reader, _watch: watch }))
+        Ok((head, OpenStream { reader, _watch: watch }))
     }
 
     async fn pause(&self, seconds: u32) {
@@ -157,12 +157,12 @@ async fn sleep(ms: f64) {
 }
 
 /// The body of an open stream. Dropped, it is no longer read and the request is called off.
-struct Body {
+struct OpenStream {
     reader: Option<ReadableStreamDefaultReader>,
     _watch: Watch,
 }
 
-impl EventStream for Body {
+impl EventStream for OpenStream {
     async fn next(&mut self, within: u32) -> Result<Option<Vec<u8>>, TransportError> {
         let Some(reader) = &self.reader else { return Ok(None) };
         let window = web_sys::window().ok_or(TransportError::Other)?;
@@ -184,7 +184,7 @@ impl EventStream for Body {
     }
 }
 
-impl Drop for Body {
+impl Drop for OpenStream {
     fn drop(&mut self) {
         if let Some(reader) = &self.reader {
             let _ = reader.cancel();
