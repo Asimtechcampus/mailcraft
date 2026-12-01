@@ -123,6 +123,22 @@ fn hostile_html_is_read_as_any_pasted_signature_is() {
     apply_ews_mail(&mut s, result(account, Some(hostile))).unwrap();
     let plain = s.mailbox.signature(NAME).unwrap().plain();
     assert!(plain.contains("Ada") && !plain.contains("alert"), "{plain:?}");
+    // The HTML kept to be sent is cleaned as it comes in, not only as it goes out.
+    let html = s.mailbox.signature(NAME).unwrap().html().expect("sent as written").to_owned();
+    assert!(html.contains("Ada") && !html.contains("script") && !html.contains("alert") && !html.contains("onclick"), "{html:?}");
+}
+
+#[test]
+fn html_kept_to_be_sent_is_what_would_go_out() {
+    let (mut s, account) = session();
+    let found = EwsSignature {
+        html: "<p style=\"background:url(http://tracker.example/p.png)\">Ada</p><a href=\"javascript:x()\">here</a><iframe src=\"http://x.example\"></iframe>".into(),
+        ..server_signature()
+    };
+    apply_ews_mail(&mut s, result(account, Some(found.clone()))).unwrap();
+    let kept = s.mailbox.signature(NAME).unwrap().html().expect("sent as written").to_owned();
+    assert_eq!(kept, mailcraft_html::quotable(&found.html));
+    assert!(!kept.contains("url(") && !kept.contains("javascript:") && !kept.contains("iframe"), "{kept:?}");
 }
 
 #[test]
@@ -209,6 +225,20 @@ fn a_signature_of_the_owners_with_that_name_is_never_written_over() {
     assert_eq!(s.mailbox.signature(NAME).unwrap().plain().trim(), "My own");
     assert_eq!(s.mailbox.signature(second).unwrap().plain().trim(), "Ada L.");
     assert_eq!(s.mailbox.signatures.len(), 2);
+}
+
+#[test]
+fn when_nine_names_are_the_owners_the_next_free_one_is_taken() {
+    let (mut s, account) = session();
+    s.run("signature.set", &json!({"name": NAME, "text": "Mine"})).unwrap();
+    for n in 2..=9 {
+        s.run("signature.set", &json!({"name": format!("{ME} (Exchange {n})"), "text": "Mine"})).unwrap();
+    }
+    apply_ews_mail(&mut s, result(account, Some(server_signature()))).unwrap();
+    let tenth = format!("{ME} (Exchange 10)");
+    assert!(s.mailbox.signature(&tenth).expect("taken in under the next free name").plain().contains("Ada Lovelace"));
+    assert_eq!(s.mailbox.signatures.len(), 10);
+    assert!(s.mailbox.signatures.iter().filter(|x| x.name != tenth).all(|x| x.plain().trim() == "Mine"));
 }
 
 #[test]

@@ -822,6 +822,17 @@ fn a_server_too_busy_to_say_the_signature_leaves_the_run_whole() {
 }
 
 #[test]
+fn a_server_that_forbids_the_signature_alone_leaves_the_run_whole_and_says_nothing() {
+    // (The mail was read; only this request was refused. That is told in the log, never put in
+    // front of the owner on every run.)
+    let standin = with_signature();
+    standin.state().refuse_ops = Some((vec!["GetUserConfiguration".into()], 403));
+    let (pieces, _) = run(&standin, &EwsMailRequest { signature: true, ..request() });
+    assert!(last(&pieces).signature.is_none());
+    assert!(last(&pieces).errors.is_empty() && !last(&pieces).stopped && last(&pieces).whole, "{:?}", last(&pieces));
+}
+
+#[test]
 fn a_password_turned_down_at_the_signature_still_stops_the_run() {
     let standin = with_signature();
     standin.state().refuse_ops = Some((vec!["GetUserConfiguration".into()], 401));

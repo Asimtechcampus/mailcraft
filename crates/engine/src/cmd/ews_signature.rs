@@ -18,15 +18,21 @@
 //!   ([`mailcraft_model::EwsServer::signature_name`]), which follows it when the owner renames it
 //!   here. A signature the owner made is never written over, whatever it is called: when
 //!   `<address> (Exchange)` is the owner's own, the server's is called `<address> (Exchange 2)`, and
-//!   so on. One the owner removed here comes back only with a change of the server's, as a new
+//!   so on, until a name is free (there is always one while the mailbox has room for another
+//!   signature). One the owner removed here comes back only with a change of the server's, as a new
 //!   signature.
 //! - **An open copy follows.** When File › Options › Signatures has it open with no changes, the
 //!   open copy shows what came in; one with changes is the owner's, to save or to discard.
 //! - **Defaults only the first time.** When the account has no signature chosen yet, the one taken
 //!   in becomes what it starts new mail (and replies) with, as the server's options say; after that
 //!   File › Options › Signatures is the owner's.
-//! - **Hostile text.** The HTML goes through the same reader as any pasted signature (no script, no
-//!   style sheet, no picture fetched); what the signature's size or the mailbox's count of
+//! - **Hostile text.** The words and look go through the same reader as any pasted signature (no
+//!   script, no style sheet, no picture fetched). The HTML kept to be sent as written is cleaned as
+//!   it is taken in, by the same rules as an HTML signature that goes out
+//!   ([`mailcraft_html::quotable`]: no script, style sheet, frame, form or handler, no link but
+//!   `http`, `https`, `mailto`, `tel` or `cid`, no style that loads or runs anything), so what is
+//!   kept is what would be sent. Pictures and links by a web address stay, as in any HTML signature
+//!   and as Outlook on the web sends them. What the signature's size or the mailbox's count of
 //!   signatures does not allow is left out and the account is left as it was.
 //! - **Pictures the server keeps apart.** HTML that shows a picture by `cid:` (a part of the
 //!   message Outlook on the web would send with it, which this account is not given) is not sent as
@@ -41,8 +47,9 @@ use mailcraft_model::{Id, Mailbox, clean_name};
 /// Most signatures one mailbox keeps (`signature.set`'s).
 const MAX_SIGNATURES: usize = 100;
 
-/// Most names tried for the signature taken in when the ones before are the owner's own.
-const MAX_NAMES: usize = 9;
+/// Most names tried for the signature taken in when the ones before are the owner's own: one more
+/// than a mailbox keeps signatures, so a name is always free while there is room for one more.
+const MAX_NAMES: usize = MAX_SIGNATURES + 1;
 
 /// What a signature taken from the account `email` is called: the `n`th name tried, from 1.
 fn name_of(email: &str, n: usize) -> Option<String> {
@@ -102,7 +109,9 @@ pub(crate) fn take(mb: &mut Mailbox, account: Id, found: &EwsSignature) -> Optio
     let rich = (!html.is_empty()).then(|| mailcraft_mime_model::rich::from_html(html));
     // HTML sent as written, unless it shows pictures it would have to be sent with, or shows
     // nothing at all (then the plain text goes, as it does in the body below).
-    let as_written = rich.as_ref().is_some_and(|rich| !shows_parts(html) && shows_anything(html, rich));
+    // (Kept as it would go out: cleaned now, not only when it is sent.)
+    let cleaned = if html.is_empty() { String::new() } else { mailcraft_html::quotable(html) };
+    let as_written = rich.as_ref().is_some_and(|rich| !shows_parts(html) && !cleaned.trim().is_empty() && shows_anything(&cleaned, rich));
     // Its words and look as rich text; HTML with no words (a logo alone) shows its pictures'
     // descriptions, as `signature.html` does.
     let body = match rich {
@@ -117,7 +126,7 @@ pub(crate) fn take(mb: &mut Mailbox, account: Id, found: &EwsSignature) -> Optio
         return None;
     }
     let mut signature = at.and_then(|i| mb.signatures.get(i).cloned()).unwrap_or_else(|| Signature::plain_text(name.clone(), ""));
-    if signature.set_body(body).is_err() || signature.set_html(as_written.then(|| html.to_owned())).is_err() {
+    if signature.set_body(body).is_err() || signature.set_html(as_written.then_some(cleaned)).is_err() {
         return None;
     }
     match at.and_then(|i| mb.signatures.get_mut(i)) {

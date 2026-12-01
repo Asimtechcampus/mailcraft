@@ -627,7 +627,9 @@ impl<E: HttpExchange> Run<'_, E> {
                 log::info!("ews mail: the server was too busy to say the signature (it asked for {seconds} s); a later run asks again");
                 None
             }
-            Err(Asked::Stop(why)) => {
+            // (Only these stop the run. A server that won't give this one request, or a line lost at
+            // it, would otherwise put an error in front of the owner on every run, for a convenience.)
+            Err(Asked::Stop(why @ (Stop::Cancelled | Stop::Auth))) => {
                 outcome.stop(why);
                 None
             }
