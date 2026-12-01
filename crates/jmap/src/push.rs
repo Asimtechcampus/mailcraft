@@ -308,8 +308,9 @@ pub trait PushHost {
 
     /// Send `request` as an [`HttpExchange`] sends one (no cookies, no redirect followed, no cache), and hand
     /// back the answer's status and the fields of [`HttpResponse::FIELDS_READ`], without a body, and the
-    /// body to read as it comes.
-    fn open(&self, request: &HttpRequest) -> impl Future<Output = Result<(HttpResponse, Self::Stream), TransportError>>;
+    /// body to read as it comes. An answer whose head hasn't come within `within` seconds is called off
+    /// ([`TransportError::TimedOut`]); the body, once there, has no time limit.
+    fn open(&self, request: &HttpRequest, within: u32) -> impl Future<Output = Result<(HttpResponse, Self::Stream), TransportError>>;
 
     /// Wait `seconds`, or less once the watch's flag is set.
     fn pause(&self, seconds: u32) -> impl Future<Output = ()>;
@@ -398,7 +399,8 @@ async fn open<H: PushHost>(host: &H, request: &JmapMailRequest, credentials: Cre
     let connection = Connection::connect(host.exchange(), &request.session, credentials).await?;
     let client = connection.client().clone();
     let Some(sent) = client.event_source_request(&TYPES.join(","), false, timing.ping)? else { return Err(Unopened::NoPush) };
-    let (head, stream) = host.open(&sent).await?;
+    // A server that takes the request and withholds its answer is taken for gone, as a silent stream is.
+    let (head, stream) = host.open(&sent, silence_limit(timing.ping)).await?;
     judge_open(&sent, &head, client.redactor())?;
     Ok((client, stream))
 }

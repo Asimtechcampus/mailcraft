@@ -40,6 +40,9 @@ struct Host {
     withins: Rc<RefCell<Vec<u32>>>,
     /// The streams it opened (their requests), and the flag it sets once it has opened `stop_after`.
     opened: RefCell<Vec<HttpRequest>>,
+    /// The `within` of every opening, and how many openings get no answer at all (they time out).
+    open_withins: RefCell<Vec<u32>>,
+    unanswered: Cell<usize>,
     stop: AtomicBool,
     stop_after: Option<usize>,
     then: Then,
@@ -59,6 +62,8 @@ impl Host {
             paused: RefCell::default(),
             withins: Rc::default(),
             opened: RefCell::default(),
+            open_withins: RefCell::default(),
+            unanswered: Cell::new(0),
             stop: AtomicBool::new(false),
             stop_after: None,
             then: Then::Ends,
@@ -130,13 +135,19 @@ impl PushHost for Host {
         if secrets.len() > 1 { secrets.pop_front() } else { secrets.front().cloned() }
     }
 
-    async fn open(&self, request: &HttpRequest) -> Result<(HttpResponse, Chunks), TransportError> {
+    async fn open(&self, request: &HttpRequest, within: u32) -> Result<(HttpResponse, Chunks), TransportError> {
+        self.open_withins.borrow_mut().push(within);
         if let Some(changes) = self.changes.borrow_mut().pop_front() {
             self.server.with(|d| changes.iter().for_each(|types| d.announce(ACCOUNT, types)));
         }
         self.opened.borrow_mut().push(request.clone());
         if self.stop_after.is_some_and(|most| self.opened.borrow().len() >= most) {
             self.stop.store(true, Ordering::Relaxed);
+        }
+        if self.unanswered.get() > 0 {
+            self.unanswered.set(self.unanswered.get() - 1);
+            self.clock.set(self.clock.get() + i64::from(within));
+            return Err(TransportError::TimedOut);
         }
         let answer = self.server.exchange(request).await?;
         let mut head = HttpResponse::new(answer.status(), Vec::new());
@@ -405,6 +416,21 @@ fn a_silent_stream_is_opened_again() {
     assert_eq!(host.opened.borrow().len(), 2);
     assert_eq!(*host.paused.borrow(), [5]);
     assert_eq!(arrived(&notes), 2, "the catch-up of each opening");
+}
+
+#[test]
+fn an_opening_whose_answer_never_comes_is_called_off_and_made_again() {
+    let server = StandIn::new();
+    let mut host = Host::new(&server);
+    host.unanswered.set(1);
+    host.stop_after = Some(2);
+    let notes = host.watch();
+    assert_eq!(notes.last(), Some(&IdleNote::Ended(IdleEnd::Stopped)));
+    // Each opening may wait for its answer as long as a stream may be silent, no longer.
+    assert_eq!(*host.open_withins.borrow(), [silence_limit(60); 2]);
+    assert_eq!(host.opened.borrow().len(), 2);
+    assert_eq!(*host.paused.borrow(), [5], "the wait before the next opening, as after any failed one");
+    assert_eq!(arrived(&notes), 1, "the catch-up of the opening that was answered");
 }
 
 #[test]

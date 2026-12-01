@@ -10,9 +10,10 @@
 //!   `Authorization` field: a token in the address would end up in the server's logs and the
 //!   browser's history. The request goes as [`Fetch`] sends one (no cookies, no `Referer`, nothing
 //!   in the HTTP cache, no redirect followed), with the credential in its header field, and its body
-//!   is read a chunk at a time as it comes. It has no time limit: it lasts until the server ends it,
-//!   it says nothing for longer than the watch allows, or the watch is stopped (Stop, another mailbox,
-//!   Send/Receive turned off), which calls the request off at once.
+//!   is read a chunk at a time as it comes. Its answer's head has to come within the time the watch
+//!   allows; its body has no time limit: it lasts until the server ends it, it says nothing for longer
+//!   than the watch allows, or the watch is stopped (Stop, another mailbox, Send/Receive turned off),
+//!   which calls the request off at once.
 //! - **The credential** is the one the window hands over with the job, or, for an account the page
 //!   holds the credential of, the page's, asked for before each opening ([`asked`]), so that a token
 //!   the page renewed goes the next time.
@@ -88,7 +89,7 @@ impl PushHost for Browser {
         if self.typed.is_empty() { asked(self.hook.as_deref(), &self.email, &self.session).await } else { Some(self.typed.clone()) }
     }
 
-    async fn open(&self, request: &HttpRequest) -> Result<(HttpResponse, OpenStream), TransportError> {
+    async fn open(&self, request: &HttpRequest, within: u32) -> Result<(HttpResponse, OpenStream), TransportError> {
         if self.cancel.load(Ordering::Relaxed) {
             return Err(TransportError::Aborted);
         }
@@ -108,7 +109,13 @@ impl PushHost for Browser {
         init.set_redirect(RequestRedirect::Manual);
         init.set_referrer_policy(ReferrerPolicy::NoReferrer);
         init.set_signal(Some(&watch.controller.signal()));
-        let answer = JsFuture::from(window.fetch_with_str_and_init(request.url(), &init)).await.map_err(|e| failure(&e))?;
+        // The answer's head, or nothing (`undefined`) once `within` has passed without it: the request
+        // is then called off as `watch` is dropped.
+        let answer = js_sys::Promise::race(&js_sys::Array::of2(&window.fetch_with_str_and_init(request.url(), &init), &later(&window, within)));
+        let answer = JsFuture::from(answer).await.map_err(|e| failure(&e))?;
+        if !answer.is_object() {
+            return Err(TransportError::TimedOut);
+        }
         let response: Response = answer.dyn_into().map_err(|_| TransportError::Other)?;
         if response.type_() == ResponseType::Opaqueredirect {
             return Err(TransportError::RedirectRefused);
@@ -156,6 +163,14 @@ async fn sleep(ms: f64) {
     let _ = JsFuture::from(timer).await;
 }
 
+/// A promise that resolves to nothing (`undefined`) `seconds` from now, on the browser's timer.
+fn later(window: &web_sys::Window, seconds: u32) -> js_sys::Promise {
+    let ms = i32::try_from(u64::from(seconds).saturating_mul(1000)).unwrap_or(i32::MAX);
+    js_sys::Promise::new(&mut |resolve, _| {
+        let _ = window.set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, ms);
+    })
+}
+
 /// The body of an open stream. Dropped, it is no longer read and the request is called off.
 struct OpenStream {
     reader: Option<ReadableStreamDefaultReader>,
@@ -166,12 +181,8 @@ impl EventStream for OpenStream {
     async fn next(&mut self, within: u32) -> Result<Option<Vec<u8>>, TransportError> {
         let Some(reader) = &self.reader else { return Ok(None) };
         let window = web_sys::window().ok_or(TransportError::Other)?;
-        let ms = i32::try_from(u64::from(within).saturating_mul(1000)).unwrap_or(i32::MAX);
         // The next chunk, or nothing (`undefined`) once `within` has passed without one.
-        let late = js_sys::Promise::new(&mut |resolve, _| {
-            let _ = window.set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, ms);
-        });
-        let first = js_sys::Promise::race(&js_sys::Array::of2(&reader.read(), &late));
+        let first = js_sys::Promise::race(&js_sys::Array::of2(&reader.read(), &later(&window, within)));
         let value = JsFuture::from(first).await.map_err(|e| failure(&e))?;
         if !value.is_object() {
             return Err(TransportError::TimedOut);

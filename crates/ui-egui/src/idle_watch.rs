@@ -48,8 +48,10 @@ pub(crate) struct IdleWatches {
     /// What each running watch was started with ([`MailApp::idle_key`]): when it changes, the
     /// watch is stopped and made anew.
     keys: HashMap<Id, u64>,
-    /// When (the session's clock, seconds) an account may be watched again.
-    retry: HashMap<Id, i64>,
+    /// When (the session's clock, seconds) an account may be watched again, and, for a JMAP account,
+    /// what its watch was started with: once its server, its address or its secret change, the wait
+    /// is over.
+    retry: HashMap<Id, (i64, Option<u64>)>,
 }
 
 impl IdleWatches {
@@ -134,9 +136,14 @@ impl MailApp {
         }
         for (id, end) in ended {
             self.idle.running.remove(&id);
-            self.idle.keys.remove(&id);
+            let key = self.idle.keys.remove(&id);
+            let jmap = self.session.mailbox.account(id).is_some_and(|a| a.kind == AccountKind::Jmap);
+            // A JMAP account whose server turned its secret down waits for the owner, as its runs do.
+            if jmap && end == Some(IdleEnd::Refused) {
+                self.jmap_refused.insert(id);
+            }
             if let Some(wait) = end.map_or(Some(600), retry_after) {
-                self.idle.retry.insert(id, now.saturating_add(wait));
+                self.idle.retry.insert(id, (now.saturating_add(wait), key.filter(|_| jmap)));
             }
         }
         // New mail: the account's run is queued, once.
@@ -156,10 +163,13 @@ impl MailApp {
         }
         // Start the ones that should be running and aren't.
         for id in wanted {
-            if self.idle.running.contains_key(&id) || self.idle.retry.get(&id).is_some_and(|at| now < *at) {
+            if self.idle.running.contains_key(&id) {
                 continue;
             }
             let Some(key) = self.idle_key(id) else { continue };
+            if self.idle.retry.get(&id).is_some_and(|(at, ended)| now < *at && ended.is_none_or(|ended| ended == key)) {
+                continue;
+            }
             let jmap = self.session.mailbox.account(id).is_some_and(|a| a.kind == AccountKind::Jmap);
             let watch = if jmap {
                 self.push_job(id).zip(self.services.jmap_push.as_ref()).map(|(job, start)| start(job))

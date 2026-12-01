@@ -351,3 +351,70 @@ fn an_event_source_the_server_lacks_leaves_the_jmap_account_alone_for_a_day() {
     app.idle_tick();
     assert_eq!(host.lock().unwrap().asked.len(), 2);
 }
+
+#[test]
+fn a_jmap_watch_whose_secret_is_turned_down_waits_for_the_owner_and_an_imap_one_for_ten_minutes() {
+    let (mut app, account, host) = jmap_window();
+    app.passwords.insert(account, "token-typed".into());
+    app.idle_tick();
+    host.lock().unwrap().say[0].0.send(IdleNote::Ended(IdleEnd::Refused)).unwrap();
+    app.idle_tick();
+    assert!(app.jmap_refused.contains(&account) && !app.idle.watching(account));
+    // Not after the ten minutes either: the same secret would be turned down again.
+    app.session.clock.now = Some(app.session.now() + 3600);
+    app.idle_tick();
+    assert_eq!(host.lock().unwrap().asked.len(), 1);
+    // The owner's Send/Receive tries it again.
+    app.jmap_refused.remove(&account);
+    app.idle_tick();
+    assert_eq!(host.lock().unwrap().asked.len(), 2);
+
+    // An IMAP account is left alone for ten minutes, as before.
+    let (mut app, account, host) = window();
+    app.session.prefs.sync_minutes = 5;
+    app.passwords.insert(account, "hunter2".into());
+    app.idle_tick();
+    host.lock().unwrap().say[0].0.send(IdleNote::Ended(IdleEnd::Refused)).unwrap();
+    app.idle_tick();
+    assert!(!app.jmap_refused.contains(&account));
+    app.idle_tick();
+    assert_eq!(host.lock().unwrap().asked.len(), 1);
+    app.session.clock.now = Some(app.session.now() + 10 * 60 + 1);
+    app.idle_tick();
+    assert_eq!(host.lock().unwrap().asked.len(), 2);
+}
+
+#[test]
+fn a_jmap_account_changed_while_it_is_left_alone_is_listened_to_again_at_once() {
+    let (mut app, account, host) = jmap_window();
+    app.passwords.insert(account, "token-typed".into());
+    app.idle_tick();
+    host.lock().unwrap().say[0].0.send(IdleNote::Ended(IdleEnd::NoIdle)).unwrap();
+    app.idle_tick();
+    app.idle_tick();
+    assert_eq!(host.lock().unwrap().asked.len(), 1);
+    // Another server: the day's wait was for the old one.
+    app.session.mailbox.account_mut(account).unwrap().jmap.as_mut().unwrap().session = "https://jmap2.example.org/jmap/session".into();
+    app.idle_tick();
+    let asked = host.lock().unwrap().asked.clone();
+    assert_eq!(asked.len(), 2);
+    assert_eq!(asked[1].0.session, "https://jmap2.example.org/jmap/session");
+    // And another secret after the new one too said it has no event source.
+    host.lock().unwrap().say[1].0.send(IdleNote::Ended(IdleEnd::NoIdle)).unwrap();
+    app.idle_tick();
+    assert_eq!(host.lock().unwrap().asked.len(), 2);
+    app.passwords.insert(account, "token-renewed".into());
+    app.idle_tick();
+    assert_eq!(host.lock().unwrap().asked.len(), 3);
+
+    // An IMAP account keeps its wait, as before.
+    let (mut app, account, host) = window();
+    app.session.prefs.sync_minutes = 5;
+    app.passwords.insert(account, "hunter2".into());
+    app.idle_tick();
+    host.lock().unwrap().say[0].0.send(IdleNote::Ended(IdleEnd::NoIdle)).unwrap();
+    app.idle_tick();
+    app.session.mailbox.account_mut(account).unwrap().incoming.as_mut().unwrap().host = "imap2.example.org".into();
+    app.idle_tick();
+    assert_eq!(host.lock().unwrap().asked.len(), 1);
+}
