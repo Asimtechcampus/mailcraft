@@ -250,7 +250,7 @@ fn a_rule_opened_to_edit_is_saved_as_it_was_with_its_exceptions_and_alert() {
 
 #[test]
 fn a_word_with_a_semicolon_is_not_shown_in_the_builder() {
-    let rule = Rule { conditions: vec![Condition::SubjectContains(vec!["a;b".into()])], ..Default::default() };
+    let rule = Rule { account: 1, conditions: vec![Condition::SubjectContains(vec!["a;b".into()])], ..Default::default() };
     assert!(!RulesForm::can_edit(&rule));
 }
 
@@ -299,4 +299,10 @@ fn a_rule_whose_folder_is_gone_is_shown_so_and_not_saved_until_one_is_chosen() {
     assert!(f.lacks().is_some(), "not saved while the folder is gone");
     f.acts[0].folder = folder_id(&s, "Archive");
     assert!(f.lacks().is_none());
+}
+
+#[test]
+fn a_rule_for_every_account_is_not_opened_to_edit() {
+    let rule = Rule { account: 0, conditions: vec![Condition::SubjectContains(vec!["x".into()])], ..Default::default() };
+    assert!(!RulesForm::can_edit(&rule));
 }

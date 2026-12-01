@@ -5550,9 +5550,10 @@ pub(crate) mod rules {
             Some((conds, unless, rule.actions.iter().map(Act::of).collect()))
         }
 
-        /// Whether the Rules dialog can open `rule` for editing.
+        /// Whether the Rules dialog can open `rule` for editing: not one for every account's mail
+        /// (from before rules had accounts), which no list of the builder is for.
         pub fn can_edit(rule: &Rule) -> bool {
-            Self::parts_of(rule).is_some()
+            rule.account != 0 && Self::parts_of(rule).is_some()
         }
 
         /// The name Always Move Messages From This Sender gives a rule.

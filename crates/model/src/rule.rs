@@ -580,6 +580,17 @@ impl Keep {
     }
 }
 
+/// A part of a rule as a server keeps it, which a change sends alone: the actions with the
+/// folders mail is moved and copied to, and whether the rules after it stop.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum RulePart {
+    Name,
+    Conditions,
+    Exceptions,
+    Actions,
+}
+
 /// Whether two condition lists are the same, ignoring order and capitalization: the words of a
 /// condition compare as a rule matches them, in any order.
 pub fn same_conditions(here: &[Condition], there: &[Condition]) -> bool {
@@ -927,18 +938,34 @@ impl Rule {
             && other.iter().all(|b| self.actions.iter().any(|a| same(a, b)))
     }
 
-    /// Whether it was switched on or off, moved, or changed name/conditions/exceptions/actions/stop here since the server last had it.
+    /// What of it was changed here since the server last had it, beside the switch and the place:
+    /// only that is sent. Nothing when there is no baseline yet (a rule from before the server's
+    /// parts were kept, every real one of which has a condition), which the next download sets.
+    pub fn changed_parts(&self) -> Vec<RulePart> {
+        let Some(s) = self.server.as_ref().filter(|s| !s.id.is_empty() && !s.synced_conditions.is_empty()) else { return Vec::new() };
+        let mut parts = Vec::new();
+        if !self.name.eq_ignore_ascii_case(&s.synced_name) {
+            parts.push(RulePart::Name);
+        }
+        if !same_conditions(&self.conditions, &s.synced_conditions) {
+            parts.push(RulePart::Conditions);
+        }
+        if !same_conditions(&self.exceptions, &s.synced_exceptions) {
+            parts.push(RulePart::Exceptions);
+        }
+        if !self.actions_eq(&s.synced_actions) || self.stop != s.synced_stop {
+            parts.push(RulePart::Actions);
+        }
+        parts
+    }
+
+    /// Whether it was switched on or off, moved, or changed ([`Rule::changed_parts`]) here since
+    /// the server last had it.
     pub fn changed_here(&self) -> bool {
         self.server.as_ref().is_some_and(|s| {
             !s.id.is_empty()
                 && !self.synced_empty()
-                && (self.enabled != s.synced_enabled
-                    || s.sequence != s.synced_sequence
-                    || !self.name.eq_ignore_ascii_case(&s.synced_name)
-                    || !same_conditions(&self.conditions, &s.synced_conditions)
-                    || !same_conditions(&self.exceptions, &s.synced_exceptions)
-                    || !self.actions_eq(&s.synced_actions)
-                    || self.stop != s.synced_stop)
+                && (self.enabled != s.synced_enabled || s.sequence != s.synced_sequence || !self.changed_parts().is_empty())
         })
     }
 }

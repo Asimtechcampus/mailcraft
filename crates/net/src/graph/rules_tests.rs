@@ -557,3 +557,18 @@ fn a_change_whose_rule_cannot_be_sent_is_refused_not_cut_to_its_switch() {
     assert!(s.lock().unwrap().asked.is_empty(), "nothing goes to the server");
     assert_eq!(s.lock().unwrap().rules[0]["isEnabled"], true);
 }
+
+/// #1177 second review: a change sends the parts it names alone.
+#[test]
+fn a_change_sends_only_the_parts_it_names() {
+    let s = state(vec![
+        json!({"id": "A", "displayName": "One", "sequence": 1, "isEnabled": true, "conditions": {"subjectContains": ["web"]}, "actions": {}}),
+    ]);
+    let server = serve(&s);
+    let op: RuleOp = serde_json::from_value(json!({"kind": "update", "rule": 1, "id": "A", "body": news_rule(), "parts": ["name"]})).unwrap();
+    let done = push_rules_at(&server.url(""), TOKEN, &upload(vec![op]));
+    assert_eq!(done.outcomes[0].result, RuleResult::Done, "{:?}", done.outcomes[0]);
+    let there = s.lock().unwrap().rules[0].clone();
+    assert_eq!(there["displayName"], "News");
+    assert_eq!(there["conditions"], json!({"subjectContains": ["web"]}), "the conditions changed elsewhere stay");
+}

@@ -39,7 +39,7 @@ use std::collections::{HashMap, HashSet};
 use mailcraft_model::remote_rules::{
     MAX_RULE_OPS, MAX_SERVER_RULES, RemoteRule, RuleOp, RuleOpKind, RuleOutcome, RuleResult, RulesDownload, RulesUpload, RulesUploaded,
 };
-use mailcraft_model::{Action, Condition, Id, Keep, MAX_RULE_GONE, MAX_RULES, Mailbox, Rule, RuleGone, ServerRule, same_word};
+use mailcraft_model::{Action, Condition, Id, Keep, MAX_RULE_GONE, MAX_RULES, Mailbox, Rule, RuleGone, RulePart, ServerRule, same_word};
 use serde_json::{Value, json};
 
 use super::remote::{Merged, owner};
@@ -59,10 +59,10 @@ pub fn specs() -> Vec<CommandSpec> {
     vec![
         CommandSpec::new("sync.ruleChanges", "Rule Changes to Send", "Send / Receive", rule_changes_command)
             .pure()
-            .params(r#"{"account": number} — what that Microsoft account's server is to be told of rules made, switched on or off, moved or deleted here: {"account", "email", "ops": [{"kind": "create"|"update"|"delete", "rule": number, "id"?: string, "enabled"?: bool, "sequence"?: number, "body"?: RemoteRule}]}"#),
+            .params(r#"{"account": number} — what that Microsoft account's server is to be told of rules made, switched on or off, moved or deleted here: {"account", "email", "ops": [{"kind": "create"|"update"|"delete", "rule": number, "id"?: string, "enabled"?: bool, "sequence"?: number, "body"?: RemoteRule, "parts"?: ["name"|"conditions"|"exceptions"|"actions"] (of a change: the parts of `body` to send)}]}"#),
         CommandSpec::new("sync.applyRuleChanges", "Apply Sent Rule Changes", "Send / Receive", apply_rule_changes_command)
             .pure()
-            .params(r#"{"result": RulesUploaded} — what a host heard from the server: {"account": number, "email"?: string, "outcomes": [{"kind", "rule": number, "id"?: string, "result": "done"|"gone"|"denied"|"failed"|"refused", "enabled"?: bool, "sequence"?: number, "error"?: string}]} — answers {"done", "failed", "messages": [string]}"#),
+            .params(r#"{"result": RulesUploaded} — what a host heard from the server: {"account": number, "email"?: string, "outcomes": [{"kind", "rule": number, "id"?: string, "result": "done"|"gone"|"denied"|"failed"|"refused", "enabled"?: bool, "sequence"?: number, "error"?: string, "body"?: RemoteRule, "parts"?: ["name"|"conditions"|"exceptions"|"actions"] (the op's, given back as they went)}]} — answers {"done", "failed", "messages": [string]}"#),
         CommandSpec::new("sync.applyRules", "Apply Downloaded Rules", "Send / Receive", apply_rules_command)
             .pure()
             .params(r#"{"download": RulesDownload} — what a host brought from the account's server: {"account": number, "email"?: string, "complete": bool, "rules": [{"id", "name", "sequence", "enabled", "readOnly", "error", "conditions", "exceptions", "actions", "moveTo", "copyTo", "stop", "unknown": [string]}]} — answers {"added", "updated", "removed", "unchanged", "skipped", "complete"}"#),
@@ -123,9 +123,11 @@ fn upload_of(mailbox: &Mailbox, account: Id) -> Result<Vec<RuleOp>, CmdError> {
     let mine = || mailbox.rules.iter().filter(move |r| r.account == account);
     for rule in mine().filter(|r| r.changed_here() && !r.read_only()) {
         let Some(server) = rule.server.as_ref() else { continue };
-        // For rules with unknown parts, don't send body (only enabled/sequence)
-        // For known rules, send body with the full rule
-        let body = if rule.known() { Some(remote_of(mailbox, account, rule, server.sequence)) } else { None };
+        // The parts changed here, and only they (one with parts not known here is never rewritten,
+        // only switched and moved): what was changed elsewhere and not read yet stays as it is
+        // there.
+        let parts = if rule.known() { rule.changed_parts() } else { Vec::new() };
+        let body = (!parts.is_empty()).then(|| remote_of(mailbox, account, rule, server.sequence));
         ops.push(RuleOp {
             kind: RuleOpKind::Update,
             rule: rule.id,
@@ -133,6 +135,7 @@ fn upload_of(mailbox: &Mailbox, account: Id) -> Result<Vec<RuleOp>, CmdError> {
             enabled: (rule.enabled != server.synced_enabled).then_some(rule.enabled),
             sequence: (server.sequence != server.synced_sequence).then_some(server.sequence),
             body,
+            parts,
         });
     }
     // After every rule the server has.
@@ -465,6 +468,8 @@ fn in_server_order(mailbox: &mut Mailbox, account: Id) {
 
 /// A rule as it went to the server, as the mailbox keeps it ([`RuleOutcome::body`]).
 struct Sent {
+    /// The parts that went; none: all of it.
+    parts: Vec<RulePart>,
     name: String,
     conditions: Vec<Condition>,
     exceptions: Vec<Condition>,
@@ -475,9 +480,10 @@ struct Sent {
 }
 
 impl Sent {
-    fn of(mailbox: &Mailbox, account: Id, body: &RemoteRule) -> Sent {
+    fn of(mailbox: &Mailbox, account: Id, body: &RemoteRule, parts: &[RulePart]) -> Sent {
         let (actions, unknown) = local_of(mailbox, account, body);
         Sent {
+            parts: parts.to_vec(),
             name: body.name.clone(),
             conditions: body.conditions.clone(),
             exceptions: body.exceptions.clone(),
@@ -489,14 +495,27 @@ impl Sent {
     /// The server has it: it is what was last synced, in the owner's spelling and order where
     /// `rule` (as it is now) says the same, so that only a change made since differs.
     fn baseline(&self, server: &mut ServerRule, rule: &Rule) {
-        server.synced_name = if rule.name.eq_ignore_ascii_case(&self.name) { rule.name.clone() } else { self.name.clone() };
-        let spelt = |now: &[Condition], went: &[Condition]| if same_words(now, went) { now.to_vec() } else { went.to_vec() };
-        server.synced_conditions = spelt(&rule.conditions, &self.conditions);
-        server.synced_exceptions = spelt(&rule.exceptions, &self.exceptions);
-        if let Some(actions) = &self.actions {
-            server.synced_actions = if same_actions(&rule.actions, actions) { rule.actions.clone() } else { actions.clone() };
+        if self.went(RulePart::Name) {
+            server.synced_name = if rule.name.eq_ignore_ascii_case(&self.name) { rule.name.clone() } else { self.name.clone() };
         }
-        server.synced_stop = self.stop;
+        let spelt = |now: &[Condition], went: &[Condition]| if same_words(now, went) { now.to_vec() } else { went.to_vec() };
+        if self.went(RulePart::Conditions) {
+            server.synced_conditions = spelt(&rule.conditions, &self.conditions);
+        }
+        if self.went(RulePart::Exceptions) {
+            server.synced_exceptions = spelt(&rule.exceptions, &self.exceptions);
+        }
+        if self.went(RulePart::Actions) {
+            if let Some(actions) = &self.actions {
+                server.synced_actions = if same_actions(&rule.actions, actions) { rule.actions.clone() } else { actions.clone() };
+            }
+            server.synced_stop = self.stop;
+        }
+    }
+
+    /// Whether `part` went.
+    fn went(&self, part: RulePart) -> bool {
+        self.parts.is_empty() || self.parts.contains(&part)
     }
 }
 
@@ -516,9 +535,8 @@ pub fn apply_rule_outcomes(mailbox: &mut Mailbox, uploaded: &RulesUploaded) -> R
         let name = at.and_then(|i| mailbox.rules.get(i)).map(|r| r.name.clone()).unwrap_or_default();
         // What went, as the host gives it back ([`RuleOutcome::body`]): a switch or a place it
         // doesn't say went only when the change said it.
-        let sent = outcome.body.as_ref().map(|body| Sent::of(mailbox, account, body));
-        let sent_enabled = outcome.enabled.or(outcome.body.as_ref().map(|b| b.enabled));
-        let sent_sequence = outcome.sequence.or(outcome.body.as_ref().map(|b| b.sequence));
+        let sent = outcome.body.as_ref().map(|body| Sent::of(mailbox, account, body, &outcome.parts));
+        let (sent_enabled, sent_sequence) = (outcome.enabled, outcome.sequence);
         match (outcome.kind, outcome.result) {
             (RuleOpKind::Delete, RuleResult::Done | RuleResult::Gone | RuleResult::Refused) => {
                 mailbox.rule_gone.retain(|g| !(g.account == account && g.id == outcome.id));
@@ -601,20 +619,22 @@ pub fn apply_rule_outcomes(mailbox: &mut Mailbox, uploaded: &RulesUploaded) -> R
                     }
                     // (Not to a baseline there is none of, from before the server's parts were kept.)
                     if let Some(went) = sent.as_ref().filter(|_| !server.synced_conditions.is_empty()) {
-                        if rule.name.eq_ignore_ascii_case(&went.name) {
+                        if went.went(RulePart::Name) && rule.name.eq_ignore_ascii_case(&went.name) {
                             rule.name.clone_from(&server.synced_name);
                         }
-                        if same_words(&rule.conditions, &went.conditions) {
+                        if went.went(RulePart::Conditions) && same_words(&rule.conditions, &went.conditions) {
                             rule.conditions.clone_from(&server.synced_conditions);
                         }
-                        if same_words(&rule.exceptions, &went.exceptions) {
+                        if went.went(RulePart::Exceptions) && same_words(&rule.exceptions, &went.exceptions) {
                             rule.exceptions.clone_from(&server.synced_exceptions);
                         }
-                        if went.actions.as_ref().is_some_and(|a| same_actions(&rule.actions, a)) {
-                            rule.actions.clone_from(&server.synced_actions);
-                        }
-                        if rule.stop == went.stop {
-                            rule.stop = server.synced_stop;
+                        if went.went(RulePart::Actions) {
+                            if went.actions.as_ref().is_some_and(|a| same_actions(&rule.actions, a)) {
+                                rule.actions.clone_from(&server.synced_actions);
+                            }
+                            if rule.stop == went.stop {
+                                rule.stop = server.synced_stop;
+                            }
                         }
                     }
                 }

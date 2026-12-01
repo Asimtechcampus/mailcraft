@@ -22,7 +22,7 @@ use std::collections::HashMap;
 use mailcraft_model::remote_rules::{
     MAX_RULE_OPS, MAX_SERVER_RULES, RemoteRule, RuleOp, RuleOpKind, RuleOutcome, RuleResult, RulesDownload, RulesUpload, RulesUploaded,
 };
-use mailcraft_model::{Action, Condition, Importance, Sensitivity};
+use mailcraft_model::{Action, Condition, Importance, RulePart, Sensitivity};
 use serde_json::{Map, Value, json};
 
 use super::tasks::valid_id;
@@ -428,16 +428,29 @@ pub(super) fn rule_body(rule: &RemoteRule) -> Result<Value, &'static str> {
     Ok(body)
 }
 
-/// The body of a change: only what it changes, or the rule whole when it says it ([`RuleOp::body`]);
-/// why not when that rule can't be sent (never the switch or the place alone, which the server
-/// would take, and the rest of the change would then count as sent).
+/// The body of a change: only what it changes, the switch and the place and the parts of the rule
+/// it says ([`RuleOp::parts`], of [`RuleOp::body`]); why not when that rule can't be sent (never
+/// the switch or the place alone, which the server would take, and the rest of the change would
+/// then count as sent).
 fn change_body(op: &RuleOp) -> Result<Option<Value>, &'static str> {
+    let mut body = Map::new();
     if let Some(rule) = &op.body {
         let mut rule = rule.clone();
         rule.tidy();
-        return rule_body(&rule).map(Some);
+        let Value::Object(whole) = rule_body(&rule)? else { return Err("that isn't a rule the server could take") };
+        let all = op.parts.is_empty();
+        for (part, key) in [
+            (RulePart::Name, "displayName"),
+            (RulePart::Conditions, "conditions"),
+            (RulePart::Exceptions, "exceptions"),
+            (RulePart::Actions, "actions"),
+        ] {
+            if all || op.parts.contains(&part) {
+                // (No exceptions left: an empty set of them, so that the server's go too.)
+                body.insert(key.into(), whole.get(key).cloned().unwrap_or_else(|| json!({})));
+            }
+        }
     }
-    let mut body = Map::new();
     if let Some(enabled) = op.enabled {
         body.insert("isEnabled".into(), json!(enabled));
     }
@@ -463,6 +476,7 @@ pub(super) fn push_rules_at(base: &str, token: &str, upload: &RulesUpload) -> Ru
             sequence: op.sequence,
             error: error.into(),
             body: op.body.clone(),
+            parts: op.parts.clone(),
             ..Default::default()
         };
         if op.kind != RuleOpKind::Create && !valid_id(&op.id) {

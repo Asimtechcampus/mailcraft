@@ -2962,3 +2962,26 @@ fn exceptions_edited_here_go_to_the_server_and_a_download_keeps_them() {
     apply_rule_changes(&mut s, &answered(account, vec![told(&went, went.id.clone(), "done")])).unwrap();
     assert!(!rule(&s, id).changed_here());
 }
+
+/// #1177 second review: a switch, a move, or a mailbox from before the server's parts were kept,
+/// sends no part of the rule; an edit sends the parts it changed alone. What was changed in
+/// Outlook on the web and not read yet stays as it is there.
+#[test]
+fn a_change_sends_the_parts_changed_here_and_no_others() {
+    let (mut s, account, _, _) = session();
+    let id = taken_rule(&mut s, account);
+    run(&mut s, "rules.enable", json!({"id": id, "value": false}));
+    let op = op_for(&s, account, id);
+    assert!(op.body.is_none(), "a switch alone: {op:?}");
+    run(&mut s, "rules.enable", json!({"id": id, "value": true}));
+    run(&mut s, "rules.edit", json!({"id": id, "name": "B"}));
+    let op = serde_json::to_value(op_for(&s, account, id)).unwrap();
+    assert_eq!(op["parts"], json!(["name"]));
+    // Saved before the server's parts were kept: switched, it sends the switch alone.
+    let r = s.mailbox.rules.iter_mut().find(|r| r.id == id).unwrap();
+    let server = r.server.as_mut().unwrap();
+    (server.synced_name, server.synced_conditions, server.synced_actions) = (String::new(), Vec::new(), Vec::new());
+    r.enabled = !server.synced_enabled;
+    let op = op_for(&s, account, id);
+    assert!(op.body.is_none(), "{op:?}");
+}

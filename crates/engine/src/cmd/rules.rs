@@ -627,7 +627,6 @@ pub(crate) fn rule_for_edit(s: &Session, existing: &Rule, v: &Value) -> Result<R
     }
     // A rule is for the mail it was made for; `account` only says which (the Rules dialog's).
     if let Some(account) = p::id_strict(v, "account")?
-        && existing.account != 0
         && account != existing.account
     {
         return Err(fail("a rule stays for the mail of its own account: make a new one for another account's"));
