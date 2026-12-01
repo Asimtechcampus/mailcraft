@@ -6,7 +6,7 @@ use super::*;
 fn drag_week_rows_from_day_view() {
     let mut rig = Rig::sample();
     rig.run("view.day", json!({}));
-    let margin = |rig: &Rig, date| rig.day("miniWeek", date).unwrap().center();
+    let margin = |rig: &Rig, date| rig.day("miniWeek", date).unwrap_or_else(|| panic!("missing week margin for {date:?}")).center();
     let first = d(2026, 10, 25);
     let last = d(2026, 11, 8);
     let (from, to) = (margin(&rig, last), margin(&rig, first));
@@ -23,7 +23,7 @@ fn drag_week_rows_from_day_view() {
     rig.run("view.month", json!({}));
     assert_eq!(rig.range(), (d(2026, 9, 27), d(2026, 10, 31)));
 
-    rig.app.session.prefs.week_start = Weekday::Mon;
+    rig.run("file.options", json!({"weekStart": "mon"}));
     rig.run("view.day", json!({}));
     let (from, to) = (margin(&rig, d(2026, 10, 5)), margin(&rig, d(2026, 11, 23)));
     rig.drag(from, to);
