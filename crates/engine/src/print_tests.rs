@@ -178,3 +178,17 @@ fn a_print_of_several_messages_waits_for_each_one_not_downloaded() {
     assert_eq!(plan.messages, [b]);
     assert!(s.fetch_first_plan("file.print", &json!({"ids": [here]})).unwrap().is_none(), "nothing to wait for");
 }
+
+#[test]
+fn the_header_lists_the_files_the_reading_pane_lists() {
+    let mut s = sample();
+    // Marked inline by its sender, but no <img> asks for it: listed, as in the reading pane; the
+    // picture the body shows in place is not.
+    let marked = mailcraft_model::Attachment { inline: true, ..mailcraft_model::Attachment::new("report.pdf", "application/pdf", vec![1; 64]) };
+    let shown =
+        mailcraft_model::Attachment { content_id: "abc@x".into(), inline: true, ..mailcraft_model::Attachment::new("logo.png", "image/png", png()) };
+    let id = with_pictures(&mut s, r#"<img src="cid:abc@x">"#.into(), vec![marked, shown]);
+    let docs = s.print_docs(&Request { ids: vec![id], ..Request::default() }).unwrap();
+    let files = docs[0].fields.iter().find(|(label, _)| label == "Attachments:").map(|(_, v)| v.as_str());
+    assert_eq!(files, Some("report.pdf"));
+}

@@ -171,7 +171,7 @@ impl Session {
             let (cc, more) = mailcraft_model::format_list_capped(&m.cc, 200);
             fields.push((labels.cc.clone(), if more > 0 { format!("{cc}; +{more}") } else { cc }));
         }
-        let files: Vec<&str> = m.attachments.iter().filter(|a| !a.inline).map(|a| a.name.as_str()).take(200).collect();
+        let files: Vec<&str> = m.listed_attachments().map(|(_, a)| a.name.as_str()).take(200).collect();
         if !files.is_empty() {
             fields.push((labels.attachments.clone(), files.join("; ")));
         }

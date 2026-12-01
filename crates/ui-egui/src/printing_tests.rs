@@ -175,3 +175,13 @@ fn an_agent_s_print_comes_back_as_data_without_a_dialog() {
     assert!(r["data"].as_str().is_some_and(|d| !d.is_empty()), "{r}");
     assert!(h.state().dialog.is_none());
 }
+
+#[test]
+fn naming_messages_both_ways_opens_no_dialog() {
+    let (mut h, jobs, _) = window(true);
+    let id = h.state().session.sel.messages.first().copied().unwrap_or(1);
+    let _ = h.state_mut().run("file.print", json!({"id": id, "ids": [id]}));
+    h.run_steps(2);
+    assert!(!matches!(h.state().dialog.as_ref().map(|d| d.name()), Some("print")));
+    assert!(jobs.lock().unwrap().is_empty());
+}

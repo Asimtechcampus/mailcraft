@@ -210,8 +210,9 @@ impl PrintDialog {
     /// The dialog for the messages `params` names, or the selected ones; `None` when there is
     /// nothing to print (the command then says why).
     pub fn open(app: &MailApp, params: &Value) -> Option<PrintDialog> {
-        let mut ids: Vec<Id> = params.get("ids").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_u64).collect()).unwrap_or_default();
-        ids.extend(params.get("id").and_then(Value::as_u64));
+        // Named as the command names them (`id` or `ids`, not both): what it refuses, the dialog
+        // doesn't open for, and the command says why.
+        let ids: Vec<Id> = mailcraft_engine::p::ids_strict(params).ok()?.unwrap_or_default();
         let ids = app.session.print_ids(&ids).ok()?;
         let request = Request { ids: ids.clone(), labels: labels(), paper: None };
         // The messages are named, checked and their bodies read here; their pictures kept on
@@ -342,6 +343,10 @@ impl PrintDialog {
     pub fn show(&mut self, app: &mut MailApp, ui: &mut Ui, enter: bool) -> bool {
         let t = Tokens::get(ui.ctx());
         let mut done = self.pick_up(app);
+        // A job that has just been sent is done: Enter in the same frame sends no second one.
+        if done {
+            return true;
+        }
         let can_print = app.services.print.is_some() && !self.printers.is_empty();
         egui::Grid::new("printDialog").num_columns(2).spacing(vec2(16.0, 8.0)).show(ui, |ui| {
             ui.label(tl!("Printer"));
