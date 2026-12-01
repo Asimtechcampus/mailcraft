@@ -126,12 +126,18 @@ fn frame_sense(on: bool, menu: bool) -> Sense {
 
 /// Lay out and paint a small button of the classic ribbon: a 16 pt icon with its label beside it.
 pub(crate) fn small_frame(ui: &mut Ui, icon: &str, label: Option<&str>, on: bool, checked: bool, menu: bool) -> Response {
+    let width = small_width(label.map(|l| text_w(ui, l, 11.5)), menu);
+    small_frame_with_width(ui, icon, label, on, checked, menu, width)
+}
+
+pub(crate) fn small_frame_with_width(ui: &mut Ui, icon: &str, label: Option<&str>, on: bool, checked: bool, menu: bool, width: f32) -> Response {
     let t = Tokens::get(ui.ctx());
-    let (r, resp) = ui.allocate_exact_size(vec2(small_width(label.map(|l| text_w(ui, l, 11.5)), menu), 22.0), frame_sense(on, menu));
+    let (r, resp) = ui.allocate_exact_size(vec2(width, 22.0), frame_sense(on, menu));
     if on {
         bg(ui, r, &resp, checked, &t);
     }
-    let ic = Rect::from_center_size(pos2(r.min.x + 12.0, r.center().y), vec2(16.0, 16.0));
+    let icon_x = if label.is_some() { 12.0 } else { (width - if menu { 10.0 } else { 0.0 }) / 2.0 };
+    let ic = Rect::from_center_size(pos2(r.min.x + icon_x, r.center().y), vec2(16.0, 16.0));
     let (c, a) = if on { (t.icon, t.accent) } else { (t.text_disabled, t.text_disabled) };
     icons::paint(ui.painter(), ic, icon, c, a);
     if let Some(l) = label {
@@ -160,7 +166,7 @@ pub fn group(ui: &mut Ui, title: &str, app: &mut MailApp, add: impl FnOnce(&mut 
     let start = ui.cursor().min;
     let inner = ui.vertical(|ui| {
         ui.set_min_width(label_w + 10.0);
-        ui.allocate_ui_with_layout(vec2(ui.available_width(), CONTENT_H), egui::Layout::left_to_right(egui::Align::Min), |ui| {
+        ui.allocate_ui_with_layout(vec2(ui.available_width(), CONTENT_H), crate::rtl::start_to_end(egui::Align::Min), |ui| {
             ui.spacing_mut().item_spacing = vec2(1.0, 1.0);
             add(ui, app);
         });
@@ -293,6 +299,7 @@ pub fn icon_text_button(ui: &mut Ui, icon: &str, label: &str, enabled: bool) -> 
         if enabled { t.accent } else { c },
     );
     ui.painter().text(pos2(r.min.x + 26.0, r.center().y), Align2::LEFT_CENTER, label, regular(12.0), if enabled { t.text } else { t.text_disabled });
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, label));
     resp
 }
 
@@ -424,7 +431,7 @@ pub fn account_choice(
     };
     let choices = std::iter::once(AccountChoice::All).chain(accounts.iter().copied().map(AccountChoice::Account)).chain([AccountChoice::Here]);
     let mut picked = None;
-    ui.horizontal(|ui| {
+    crate::rtl::horizontal(ui, |ui| {
         ui.add_space(10.0);
         let width = (ui.available_width() - 10.0).max(60.0);
         egui::ComboBox::from_id_salt("account_choice").width(width).selected_text(label(current)).truncate().show_ui(ui, |ui| {
@@ -484,7 +491,7 @@ pub fn color_swatch_in(
         ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
         // (The twelve in two rows of six, Outlook's 25 in five rows of five.)
         for line in palette.chunks(if palette.len() == mailcraft_model::PALETTE.len() { 6 } else { 5 }) {
-            ui.horizontal(|ui| {
+            crate::rtl::horizontal(ui, |ui| {
                 for choice in line {
                     let (cell, cell_resp) = ui.allocate_exact_size(vec2(22.0, 22.0), Sense::click());
                     let current = Some(*choice) == color;

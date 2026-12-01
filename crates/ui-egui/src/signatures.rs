@@ -186,7 +186,7 @@ fn list(app: &mut MailApp, ui: &mut Ui, t: &Tokens, names: &[String], open: Opti
     if let Some(rename) = app.signature_rename.as_mut() {
         // Escape is the field's (it lets go of the name), never File's, which would close.
         let keys = egui::EventFilter { horizontal_arrows: true, vertical_arrows: true, tab: false, escape: true };
-        let edit = egui::TextEdit::singleline(&mut rename.text).id(field).desired_width(172.0).char_limit(100).event_filter(keys);
+        let edit = crate::rtl::singleline(&mut rename.text).id(field).desired_width(172.0).char_limit(100).event_filter(keys);
         let r = crate::text_menu::field(ui.add(edit));
         // Enter, or leaving the field any other way (a click elsewhere, Tab, choosing another
         // signature, Save; Back is `MailApp::leave_signature`), keeps the name; Escape lets go of
@@ -202,7 +202,7 @@ fn list(app: &mut MailApp, ui: &mut Ui, t: &Tokens, names: &[String], open: Opti
             finish_rename(app, true);
         }
     }
-    ui.horizontal(|ui| {
+    crate::rtl::horizontal(ui, |ui| {
         if ui.button(tl!("New")).clicked() {
             // "Signature", "Signature 2"… whichever is free.
             let name = (1..100)
@@ -258,28 +258,56 @@ pub(crate) fn finish_rename(app: &mut MailApp, keep: bool) {
 /// The open signature: rich text or HTML, then its formatting bar, the editor, the selected
 /// picture's width and description, and the size its pictures add; or its HTML source.
 fn editing(app: &mut MailApp, ui: &mut Ui, t: &Tokens) {
+    let Some(name) = app.session.signature_edit.as_ref().map(|e| e.signature.name.clone()) else { return };
+    let file = crate::signature_files::setting_for_name(app, &name);
+    let file_tab = file.enabled;
     let html = app.session.signature_edit.as_ref().and_then(|e| e.signature.html().map(str::to_string));
-    ui.horizontal(|ui| {
+    crate::rtl::horizontal(ui, |ui| {
         for (on, label) in [(html.is_none(), tl!("Rich text")), (html.is_some(), tl!("HTML"))] {
-            if ui.add(egui::Button::selectable(on, label)).clicked() && !on {
-                app.signature_note = None;
-                // HTML starts from what the signature is now.
-                let source = match (&html, app.session.signature_edit.as_ref()) {
-                    (None, Some(e)) => json!(mailcraft_engine::mime::rich::to_html(e.body.text())),
-                    _ => serde_json::Value::Null,
-                };
-                if let Err(why) = app.run("signature.html", json!({"html": source})) {
+            if ui.add(egui::Button::selectable(on && !file_tab, label)).clicked() {
+                if file_tab && let Err(why) = app.run("ui.signatureFile", json!({"name": name, "enabled": false})) {
                     refuse(app, why);
+                    continue;
+                }
+                if !on {
+                    app.signature_note = None;
+                    // HTML starts from what the signature is now.
+                    let source = match (&html, app.session.signature_edit.as_ref()) {
+                        (None, Some(e)) => json!(mailcraft_engine::mime::rich::to_html(e.body.text())),
+                        _ => serde_json::Value::Null,
+                    };
+                    if let Err(why) = app.run("signature.html", json!({"html": source})) {
+                        refuse(app, why);
+                    }
                 }
             }
         }
+        let tab = ui.add_enabled(!cfg!(target_arch = "wasm32"), egui::Button::selectable(file_tab, tl!("File")));
+        app.hit.add("signatureFileTab", 0, tab.rect);
+        if tab.clicked() {
+            if let Err(why) = app.run("ui.signatureFile", json!({"name": name, "enabled": true})) {
+                refuse(app, why);
+            } else {
+                app.signature_note = None;
+            }
+        }
     });
+    if crate::signature_files::setting_for_name(app, &name).enabled {
+        file_source(app, ui, &name);
+        if let Some(note) = &app.signature_note
+            && note.error
+        {
+            ui.colored_label(t.red, &note.text);
+        }
+        preview(app, ui, t);
+        return;
+    }
     match html {
         Some(source) => html_source(app, ui, t, source),
         None => rich(app, ui, t),
     }
     let dirty = app.session.signature_edit.as_ref().is_some_and(|e| e.dirty);
-    ui.horizontal(|ui| {
+    crate::rtl::horizontal(ui, |ui| {
         if ui.add_enabled(dirty, egui::Button::new(tl!("Save"))).clicked() {
             let _ = app.run("signature.save", json!({}));
         }
@@ -293,9 +321,48 @@ fn editing(app: &mut MailApp, ui: &mut Ui, t: &Tokens) {
     preview(app, ui, t);
 }
 
+/// How many characters of a signature file's path the box shows.
+const PATH_SHOWN: usize = 44;
+
+/// The last `max` characters of `path`, with an ellipsis before them when it is longer.
+pub(crate) fn path_tail(path: &str, max: usize) -> String {
+    let count = path.chars().count();
+    if count <= max {
+        return path.to_string();
+    }
+    let tail: String = path.chars().skip(count.saturating_sub(max.saturating_sub(1))).collect();
+    format!("…{tail}")
+}
+
+fn file_source(app: &mut MailApp, ui: &mut Ui, name: &str) {
+    let file = crate::signature_files::setting_for_name(app, name);
+    crate::rtl::horizontal(ui, |ui| {
+        // A long path shows its end, where the file name is; the whole of it is the hover text and
+        // what a screen reader reads.
+        let mut shown = path_tail(&file.path, PATH_SHOWN);
+        let hint = tl!("Choose a signature file");
+        let field = ui.add(egui::TextEdit::singleline(&mut shown).interactive(false).desired_width(350.0).hint_text(hint));
+        let field = if file.path.is_empty() { field } else { field.on_hover_text(file.path.as_str()) };
+        field.widget_info(|| egui::WidgetInfo::text_edit(false, file.path.as_str(), file.path.as_str(), hint));
+        let choose = ui.button(tl!("Choose…"));
+        app.hit.add("signatureFileChoose", 0, choose.rect);
+        if choose.clicked() {
+            if let Err(why) = app.run("ui.chooseSignatureFile", json!({"name": name})) {
+                refuse(app, why);
+            } else {
+                app.signature_note = None;
+            }
+        }
+    });
+    if ui.button(tl!("Refresh Preview")).clicked() {
+        app.signature_file_preview = None;
+    }
+    ui.label(tl!("Read again for each new message. If unavailable, the usual signature is used."));
+}
+
 /// An HTML signature's source, as the owner writes it.
 fn html_source(app: &mut MailApp, ui: &mut Ui, t: &Tokens, mut source: String) {
-    let edit = egui::TextEdit::multiline(&mut source)
+    let edit = crate::rtl::multiline(&mut source)
         .code_editor()
         .desired_rows(10)
         .desired_width(f32::INFINITY)
@@ -328,7 +395,7 @@ fn keeps_clicks(ui: &mut Ui, name: &str, content: impl FnOnce(&mut Ui)) {
 /// A rich signature: its formatting bar, the editor, its pictures and the size they add.
 fn rich(app: &mut MailApp, ui: &mut Ui, t: &Tokens) {
     let look = crate::ribbon::look_now(app);
-    ui.horizontal_wrapped(|ui| {
+    crate::rtl::horizontal_wrapped(ui, |ui| {
         // The font menu holds a field to search in: a click inside it is for the field, not a way
         // out of the menu (#1493).
         keeps_clicks(ui, tl!("Font"), |ui| crate::ribbon::font_menu(ui, app));
@@ -385,7 +452,7 @@ fn rich(app: &mut MailApp, ui: &mut Ui, t: &Tokens) {
     // What its pictures add to every message, counting those its text still holds.
     let held = e.body.text().pictures();
     let bytes: usize = e.signature.pictures().iter().filter(|p| held.contains(&p.id)).map(|p| p.data.len()).sum();
-    ui.horizontal_wrapped(|ui| {
+    crate::rtl::horizontal_wrapped(ui, |ui| {
         let kb = |n: usize| n.div_ceil(1024).to_string();
         let total = crate::i18n::fmt(tl!("Pictures: {n} KB of {max} KB"), &[("n", &kb(bytes)), ("max", &kb(MAX_PICTURES_BYTES))]);
         ui.label(egui::RichText::new(total).color(t.text_dim));
@@ -410,14 +477,14 @@ fn fields_of(d: mailcraft_model::signature::Details) -> [String; 8] {
 }
 
 const FIELDS: [(&str, &str); 8] = [
-    ("name", "Name"),
-    ("title", "Job title"),
-    ("organisation", "Organisation"),
-    ("phone", "Phone"),
-    ("mobile", "Mobile"),
-    ("email", "Email"),
-    ("website", "Website"),
-    ("address", "Address"),
+    ("name", tl_later!("Name")),
+    ("title", tl_later!("Job title")),
+    ("organisation", tl_later!("Organisation")),
+    ("phone", tl_later!("Phone")),
+    ("mobile", tl_later!("Mobile")),
+    ("email", tl_later!("Email")),
+    ("website", tl_later!("Website")),
+    ("address", tl_later!("Address")),
 ];
 
 /// Create from details (S14): the form; changing a field lays the signature out again while it
@@ -448,7 +515,7 @@ fn details_form(app: &mut MailApp, ui: &mut Ui, t: &Tokens) {
             for (i, (_, label)) in FIELDS.iter().enumerate() {
                 ui.label(tl!(label));
                 if let Some(text) = form.fields.get_mut(i) {
-                    let field = if i == 7 { egui::TextEdit::multiline(text).desired_rows(2) } else { egui::TextEdit::singleline(text) };
+                    let field = if i == 7 { crate::rtl::multiline(text).desired_rows(2) } else { crate::rtl::singleline(text) };
                     let field = crate::text_menu::field(ui.add(field.desired_width(320.0).char_limit(mailcraft_model::signature::MAX_DETAIL)));
                     changed |= field.changed();
                 }
@@ -507,12 +574,20 @@ fn preview(app: &mut MailApp, ui: &mut Ui, t: &Tokens) {
     if sig.set_body(e.body.text().clone()).is_err() {
         return;
     }
+    if let Some(file) = crate::signature_files::preview(app, &sig.name) {
+        match file {
+            Ok(loaded) => sig = loaded,
+            Err(why) => {
+                ui.colored_label(t.orange, why);
+            }
+        }
+    }
     let ctx = ui.ctx().clone();
     let key = egui::Id::unique("mailcraft-signature-preview");
     let stamp = (
         mailcraft_model::signature::text_hash(sig.body()),
         format!("{:?}", sig.layout),
-        sig.pictures().iter().map(|p| (p.id, p.width, p.alt.clone())).collect::<Vec<_>>(),
+        sig.pictures().iter().map(|p| (p.id, p.width, p.alt.clone(), p.data.clone())).collect::<Vec<_>>(),
         sig.html().map(str::to_string),
     );
     let kept: Option<(u64, std::sync::Arc<mailcraft_model::Message>)> = ctx.data(|d| d.get_temp(key));
@@ -577,13 +652,13 @@ fn picture(app: &mut MailApp, ui: &mut Ui) {
     let own = crate::reading::images::Pictures::of(ui.ctx()).lock().ok().and_then(|mut c| c.size(&p.data, frame)).map(|[w, _]| w);
     let mut width = p.width.or_else(|| own.and_then(|w| u16::try_from(w).ok())).unwrap_or(MAX_WIDTH).min(MAX_WIDTH);
     let mut alt = p.alt.clone();
-    ui.horizontal(|ui| {
+    crate::rtl::horizontal(ui, |ui| {
         ui.label(tl!("Width"));
         if crate::text_menu::field(ui.add(egui::DragValue::new(&mut width).range(8..=MAX_WIDTH).suffix(" px"))).changed() {
             let _ = app.run("signature.picture.set", json!({"id": id, "width": width}));
         }
         ui.label(tl!("Description"));
-        if crate::text_menu::field(ui.add(egui::TextEdit::singleline(&mut alt).desired_width(200.0).char_limit(200))).changed() {
+        if crate::text_menu::field(ui.add(crate::rtl::singleline(&mut alt).desired_width(200.0).char_limit(200))).changed() {
             let _ = app.execute("signature.picture.set", json!({"id": id, "alt": alt}));
         }
         if ui.button(tl!("Remove Picture")).clicked() {
@@ -619,10 +694,10 @@ fn defaults(app: &mut MailApp, ui: &mut Ui, names: &[String]) {
         for (id, email, new, reply) in accounts {
             ui.label(email);
             for (key, now, label) in [("new", new, tl!("New messages")), ("reply", reply, tl!("Replies and forwards"))] {
-                ui.horizontal(|ui| {
-                    ui.label(label);
+                crate::rtl::horizontal(ui, |ui| {
+                    let label = ui.label(label);
                     let shown = if now.is_empty() { tl!("(none)").to_string() } else { now.clone() };
-                    egui::ComboBox::from_id_salt(("signature_default", id, key)).selected_text(shown).width(150.0).show_ui(ui, |ui| {
+                    let combo = egui::ComboBox::from_id_salt(("signature_default", id, key)).selected_text(shown).width(150.0).show_ui(ui, |ui| {
                         for name in std::iter::once("").chain(names.iter().map(String::as_str)) {
                             let text = if name.is_empty() { tl!("(none)") } else { name };
                             if ui.selectable_label(name.eq_ignore_ascii_case(&now), text).clicked() {
@@ -630,6 +705,7 @@ fn defaults(app: &mut MailApp, ui: &mut Ui, names: &[String]) {
                             }
                         }
                     });
+                    combo.response.labelled_by(label.id);
                 });
             }
             ui.end_row();

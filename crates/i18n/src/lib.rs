@@ -35,13 +35,21 @@ macro_rules! said {
 }
 
 #[cfg(test)]
+mod arabic_tests;
+#[cfg(test)]
 mod chinese_tests;
 #[cfg(test)]
 mod czech_tests;
 #[cfg(test)]
+mod japanese_tests;
+#[cfg(test)]
 mod polish_tests;
 #[cfg(test)]
+mod portuguese_tests;
+#[cfg(test)]
 mod said_tests;
+#[cfg(test)]
+mod slovenian_tests;
 
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
@@ -71,9 +79,18 @@ pub enum Lang {
     Romanian,
     Hungarian,
     Polish,
+    Slovenian,
     Czech,
     ChineseSimplified,
     Georgian,
+    /// Arabic, written from the right: the window is laid out mirrored ([`Lang::is_rtl`]).
+    Arabic,
+    Japanese,
+    Hebrew,
+    /// Brazilian Portuguese (`pt_BR`).
+    PortugueseBrazil,
+    /// European Portuguese, as spoken in Portugal (`pt_PT`).
+    PortuguesePortugal,
     /// Accented look-alikes of the English text, for finding text that skips translation. Set by
     /// command only; never offered.
     Pseudo,
@@ -81,7 +98,7 @@ pub enum Lang {
 
 impl Lang {
     /// Every language there is a name for (whether or not it has a catalogue yet).
-    pub const ALL: [Lang; 13] = [
+    pub const ALL: [Lang; 19] = [
         Lang::English,
         Lang::French,
         Lang::German,
@@ -91,9 +108,15 @@ impl Lang {
         Lang::Romanian,
         Lang::Hungarian,
         Lang::Polish,
+        Lang::Slovenian,
         Lang::Czech,
         Lang::ChineseSimplified,
         Lang::Georgian,
+        Lang::Arabic,
+        Lang::Japanese,
+        Lang::Hebrew,
+        Lang::PortugueseBrazil,
+        Lang::PortuguesePortugal,
         Lang::Pseudo,
     ];
 
@@ -109,9 +132,15 @@ impl Lang {
             Lang::Romanian => "ro",
             Lang::Hungarian => "hu",
             Lang::Polish => "pl",
+            Lang::Slovenian => "sl",
             Lang::Czech => "cs",
             Lang::ChineseSimplified => "zh_CN",
             Lang::Georgian => "ka",
+            Lang::Arabic => "ar",
+            Lang::Japanese => "ja",
+            Lang::Hebrew => "he",
+            Lang::PortugueseBrazil => "pt_BR",
+            Lang::PortuguesePortugal => "pt_PT",
             Lang::Pseudo => "pseudo",
         }
     }
@@ -151,8 +180,19 @@ impl Lang {
             "ro" => Some(Lang::Romanian),
             "hu" => Some(Lang::Hungarian),
             "pl" => Some(Lang::Polish),
+            "sl" => Some(Lang::Slovenian),
             "cs" => Some(Lang::Czech),
             "ka" => Some(Lang::Georgian),
+            "ar" => Some(Lang::Arabic),
+            "ja" => Some(Lang::Japanese),
+            "he" | "iw" => Some(Lang::Hebrew),
+            // `pt` alone, or with a region other than Portugal's, is Brazilian Portuguese: the
+            // larger community, and the catalogue this language began with.
+            "pt" => Some(if tag.split(['-', '_']).skip(1).take_while(|part| part.len() > 1).any(|part| part.eq_ignore_ascii_case("PT")) {
+                Lang::PortuguesePortugal
+            } else {
+                Lang::PortugueseBrazil
+            }),
             _ => None,
         }
     }
@@ -169,9 +209,15 @@ impl Lang {
             Lang::Romanian => "Română",
             Lang::Hungarian => "Magyar",
             Lang::Polish => "Polski",
+            Lang::Slovenian => "Slovenščina",
             Lang::Czech => "Čeština",
             Lang::ChineseSimplified => "简体中文",
             Lang::Georgian => "ქართული",
+            Lang::Arabic => "العربية",
+            Lang::Japanese => "日本語",
+            Lang::Hebrew => "עברית",
+            Lang::PortugueseBrazil => "Português do Brasil",
+            Lang::PortuguesePortugal => "Português europeu",
             Lang::Pseudo => "Pseudo",
         }
     }
@@ -188,10 +234,23 @@ impl Lang {
                 | Lang::Romanian
                 | Lang::Hungarian
                 | Lang::Polish
+                | Lang::Slovenian
                 | Lang::Czech
                 | Lang::ChineseSimplified
                 | Lang::Georgian
+                | Lang::Arabic
+                | Lang::Japanese
+                | Lang::Hebrew
+                | Lang::PortugueseBrazil
+                | Lang::PortuguesePortugal
         )
+    }
+
+    /// Whether the language is written from the right (Arabic): its window is laid out as a
+    /// mirror of the English one, the panes that stand at the left standing at the right, and its
+    /// text aligned at the right.
+    pub fn is_rtl(self) -> bool {
+        matches!(self, Lang::Arabic)
     }
 
     /// Its name as the language picker shows it: in its own language, and, while it is a preview,
@@ -209,9 +268,9 @@ impl Lang {
     }
 
     /// A catalogue can be used for the interface when its glyphs are available on the target.
-    /// The browser has no system CJK fallback font yet.
+    /// The browser has no system CJK, Hebrew or Arabic fallback font yet.
     fn supported_on(self, browser: bool) -> bool {
-        self.has_catalogue() && !(browser && self == Lang::ChineseSimplified)
+        self.has_catalogue() && !(browser && matches!(self, Lang::ChineseSimplified | Lang::Japanese | Lang::Hebrew | Lang::Arabic))
     }
 
     fn supported(self) -> bool {
@@ -486,12 +545,20 @@ mod tests {
             "Română (previzualizare)",
             "Magyar (előzetes)",
             "Polski (wersja zapoznawcza)",
+            "Slovenščina (predogled)",
             "Čeština (náhled)",
         ];
         if !cfg!(target_arch = "wasm32") {
             expected.push("简体中文（预览）");
         }
         expected.push("ქართული (საცდელი)");
+        if !cfg!(target_arch = "wasm32") {
+            expected.push("العربية (معاينة)");
+            expected.push("日本語 (プレビュー)");
+            expected.push("עברית (תצוגה מקדימה)");
+        }
+        expected.push("Português do Brasil (pré-visualização)");
+        expected.push("Português europeu (pré-visualização)");
         assert_eq!(names, expected);
         assert_eq!(Lang::from_pref("auto", Some("de_AT.UTF-8")), Lang::German);
         assert_eq!(Lang::from_pref("auto", Some("es-MX")), Lang::Spanish);
@@ -503,8 +570,29 @@ mod tests {
         assert_eq!(Lang::from_pref("ro", None), Lang::Romanian);
         assert_eq!(Lang::from_pref("auto", Some("hu_HU.UTF-8")), Lang::Hungarian);
         assert_eq!(Lang::from_pref("hu", None), Lang::Hungarian);
+        assert_eq!(Lang::from_pref("auto", Some("sl_SI.UTF-8")), Lang::Slovenian);
+        assert_eq!(Lang::from_pref("sl", None), Lang::Slovenian);
         assert_eq!(Lang::from_pref("auto", Some("ka_GE.UTF-8")), Lang::Georgian);
         assert_eq!(Lang::from_pref("ka", None), Lang::Georgian);
+        // (Arabic is desktop only: the browser, with no Arabic face yet, falls back to English.)
+        let expected_ar = if cfg!(target_arch = "wasm32") { Lang::English } else { Lang::Arabic };
+        assert_eq!(Lang::from_pref("auto", Some("ar_SA.UTF-8")), expected_ar);
+        assert_eq!(Lang::from_pref("auto", Some("ar-EG")), expected_ar);
+        assert_eq!(Lang::from_pref("ar", None), expected_ar);
+        assert!(Lang::Arabic.is_rtl() && !Lang::English.is_rtl() && !Lang::Georgian.is_rtl());
+        // The browser has no Arabic face yet, as it has no Chinese one: desktop only.
+        assert!(Lang::Arabic.supported_on(false) && !Lang::Arabic.supported_on(true));
+        let expected_he = if cfg!(target_arch = "wasm32") { Lang::English } else { Lang::Hebrew };
+        assert_eq!(Lang::from_pref("auto", Some("he_IL.UTF-8")), expected_he);
+        assert_eq!(Lang::from_pref("auto", Some("iw_IL.UTF-8")), expected_he);
+        assert_eq!(Lang::from_pref("he", None), expected_he);
+        assert_eq!(Lang::from_pref("iw", None), expected_he);
+        assert!(Lang::Hebrew.supported_on(false));
+        assert!(!Lang::Hebrew.supported_on(true));
+        assert_eq!(Lang::from_pref("auto", Some("pt_BR.UTF-8")), Lang::PortugueseBrazil);
+        assert_eq!(Lang::from_pref("pt_BR", None), Lang::PortugueseBrazil);
+        assert_eq!(Lang::from_pref("auto", Some("pt_PT.UTF-8")), Lang::PortuguesePortugal);
+        assert_eq!(Lang::from_pref("pt-PT", None), Lang::PortuguesePortugal);
     }
 
     #[test]

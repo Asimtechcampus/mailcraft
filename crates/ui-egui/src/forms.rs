@@ -316,7 +316,7 @@ pub(crate) mod kit {
 
     /// A labelled row: the label on the left, the control after it.
     pub fn row(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui)) {
-        ui.horizontal(|ui| {
+        crate::rtl::horizontal(ui, |ui| {
             label_cell(ui, label);
             add(ui);
         });
@@ -330,10 +330,63 @@ pub(crate) mod kit {
         });
     }
 
+    /// The label column's width: that of the widest label the form's last pass drew, at least
+    /// [`LABEL_W`] and at most 2/5 of the row, so a translated label isn't cut and the controls
+    /// still start on one line. (The widest is learnt a pass late; it is the same pass after pass.)
+    fn label_width(ui: &Ui, label: &str) -> f32 {
+        let font = regular(12.5);
+        let need = ui.painter().layout_no_wrap(label.to_owned(), font, Color32::PLACEHOLDER).size().x + 6.0;
+        let (key, pass) = (egui::Id::NULL.with_salt(egui::IdSalt::new(("form label column", host().id))), ui.ctx().cumulative_pass_nr());
+        // (pass of `now`, widest so far in that pass, widest in the pass before)
+        let (at, now, before) = ui.data_mut(|d| d.get_temp::<(u64, f32, f32)>(key)).unwrap_or_default();
+        let (now, before) = if at == pass { (now, before) } else { (0.0, now) };
+        let now = now.max(need);
+        ui.data_mut(|d| d.insert_temp(key, (pass, now, before)));
+        // The pass's widest is known only once it ends: then ask for one more pass if it differs from the
+        // pass before's, so the column settles after growing and after shrinking (another language).
+        // One callback per Context serves every form; it drains the hosts measured in the pass.
+        let (list, hooked) = (
+            egui::Id::NULL.with_salt(egui::IdSalt::new("form label columns measured")),
+            egui::Id::NULL.with_salt(egui::IdSalt::new("form label columns hooked")),
+        );
+        ui.data_mut(|d| {
+            let (at, mut keys) = d.get_temp::<(u64, Vec<egui::Id>)>(list).unwrap_or_default();
+            if at != pass {
+                keys.clear();
+            }
+            if !keys.contains(&key) {
+                keys.push(key);
+            }
+            d.insert_temp(list, (pass, keys));
+        });
+        if !ui.data(|d| d.get_temp::<bool>(hooked).unwrap_or(false)) {
+            ui.data_mut(|d| d.insert_temp(hooked, true));
+            ui.ctx().on_end_pass(
+                "form label column",
+                std::sync::Arc::new(move |ui: &mut Ui| {
+                    let ctx = ui.ctx().clone();
+                    let (at, keys) = ctx.data_mut(|d| d.remove_temp::<(u64, Vec<egui::Id>)>(list)).unwrap_or_default();
+                    if at != ctx.cumulative_pass_nr() {
+                        return;
+                    }
+                    let pass_nr = ctx.cumulative_pass_nr();
+                    for key in keys {
+                        let (at, now, before) = ctx.data(|d| d.get_temp::<(u64, f32, f32)>(key)).unwrap_or_default();
+                        if at == pass_nr && now != before {
+                            ctx.request_repaint();
+                        }
+                    }
+                }),
+            );
+        }
+        now.max(before).max(LABEL_W).min((ui.available_width() * 0.4).max(LABEL_W))
+    }
+
     fn label_cell(ui: &mut Ui, label: &str) {
         let t = Tokens::get(ui.ctx());
-        let (r, _) = ui.allocate_exact_size(vec2(LABEL_W, ROW_H), Sense::hover());
-        paint_clipped(ui.painter(), pos2(r.min.x, r.center().y), LABEL_W - 6.0, label, regular(12.5), t.text);
+        let w = label_width(ui, label);
+        let (r, _) = ui.allocate_exact_size(vec2(w, ROW_H), Sense::hover());
+        paint_clipped(ui.painter(), pos2(r.min.x, r.center().y), w - 6.0, label, regular(12.5), t.text);
     }
 
     /// What the buttons at the bottom take of a form's height, with the gap over them.
@@ -433,7 +486,7 @@ pub(crate) mod kit {
 
         /// A one-line text field `width` points wide (infinity: the rest of the row).
         pub fn text(&mut self, ui: &mut Ui, key: impl Hash + Debug, value: &mut String, width: f32, hint: &str) -> Response {
-            let resp = ui.add(egui::TextEdit::singleline(value).id(field_id(key)).desired_width(width.max(16.0)).hint_text(hint.to_owned()));
+            let resp = ui.add(crate::rtl::singleline(value).id(field_id(key)).desired_width(width.max(16.0)).hint_text(hint.to_owned()));
             let resp = crate::text_menu::field(resp);
             self.field(&resp);
             resp
@@ -443,9 +496,9 @@ pub(crate) mod kit {
         /// field is wrong only when `required`.
         pub fn date_text(&mut self, ui: &mut Ui, key: impl Hash + Debug, text: &mut String, required: bool) -> Response {
             let resp = ui.add(
-                egui::TextEdit::singleline(text)
+                crate::rtl::singleline(text)
                     .id(field_id(key))
-                    .desired_width(84.0)
+                    .desired_width(100.0)
                     .char_limit(10)
                     .hint_text(egui::RichText::new(tl!("YYYY-MM-DD")).size(10.5)),
             );
@@ -499,11 +552,8 @@ pub(crate) mod kit {
         pub fn time(&mut self, ui: &mut Ui, key: impl Hash + Debug, text: &mut String, required: bool, after: Option<u32>) -> bool {
             let before = text.clone();
             let gap = std::mem::replace(&mut ui.spacing_mut().item_spacing.x, 2.0);
-            let resp = ui.add(egui::TextEdit::singleline(text).id(field_id(key)).desired_width(64.0).char_limit(11).hint_text(time_short(
-                9,
-                0,
-                self.twelve,
-            )));
+            let resp =
+                ui.add(crate::rtl::singleline(text).id(field_id(key)).desired_width(64.0).char_limit(11).hint_text(time_short(9, 0, self.twelve)));
             let resp = crate::text_menu::field(resp);
             self.field(&resp);
             if crate::text_menu::left(&resp)
@@ -623,7 +673,7 @@ pub(crate) mod kit {
     /// A multi-line text field of `rows` lines; a longer text scrolls inside it.
     pub fn multiline(ui: &mut Ui, key: impl Hash + Debug + Copy, value: &mut String, rows: usize) -> Response {
         let room = rows as f32 * 36.0 + 12.0;
-        let edit = egui::TextEdit::multiline(value).id(field_id(key)).desired_rows(rows).desired_width(f32::INFINITY);
+        let edit = crate::rtl::multiline(value).id(field_id(key)).desired_rows(rows).desired_width(f32::INFINITY);
         // Its own room, also when the field is below what the form shows without scrolling.
         ui.allocate_ui(vec2(ui.available_width().max(0.0), room), |ui| {
             egui::ScrollArea::vertical().id_salt(("form_lines", key)).max_height(room).show(ui, |ui| crate::text_menu::field(ui.add(edit))).inner
@@ -643,8 +693,7 @@ pub(crate) mod kit {
         let left = left.min(4000.0);
         // Down to the last point of it: whole lines first, then the rest of the height.
         let lines = (((left - 12.0) / line).floor() as usize).clamp(rows, 400);
-        let edit =
-            egui::TextEdit::multiline(value).id(field_id(key)).desired_rows(lines).desired_width(f32::INFINITY).min_size(vec2(0.0, left - 8.0));
+        let edit = crate::rtl::multiline(value).id(field_id(key)).desired_rows(lines).desired_width(f32::INFINITY).min_size(vec2(0.0, left - 8.0));
         ui.allocate_ui(vec2(ui.available_width().max(0.0), left), |ui| {
             egui::ScrollArea::vertical().id_salt(("form_lines", key)).max_height(left).show(ui, |ui| crate::text_menu::field(ui.add(edit))).inner
         })
@@ -746,7 +795,7 @@ pub(crate) mod kit {
             ui.label(egui::RichText::new(tl!("No categories yet")).color(t.text_dim));
             return;
         }
-        ui.horizontal_wrapped(|ui| {
+        crate::rtl::horizontal_wrapped(ui, |ui| {
             ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
             for (name, color) in chips {
                 let on = chosen.iter().any(|c| mailcraft_model::sync::same_category(c, &name));
@@ -788,7 +837,7 @@ pub(crate) mod kit {
             out.cancel = ui.add(egui::Button::new(tl!("Cancel")).min_size(vec2(72.0, 26.0))).clicked();
             out.ok = primary_button(ui, ok_label, ok_enabled).clicked();
             if delete {
-                ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                ui.with_layout(crate::rtl::start_to_end(egui::Align::Center), |ui| {
                     out.delete = ui.add(egui::Button::new(egui::RichText::new(tl!("Delete")).color(t.red)).min_size(vec2(72.0, 26.0))).clicked();
                 });
             }
@@ -807,7 +856,7 @@ pub(crate) mod kit {
     /// so the buttons stay right under the fields however much room the window has left.
     fn strip(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
         ui.add_space(4.0);
-        ui.allocate_ui_with_layout(vec2(ui.available_width().max(0.0), 26.0), egui::Layout::right_to_left(egui::Align::Center), add);
+        ui.allocate_ui_with_layout(vec2(ui.available_width().max(0.0), 26.0), crate::rtl::end_to_start(egui::Align::Center), add);
     }
 
     /// The fields of a JSON object; none for anything else.
@@ -978,7 +1027,7 @@ pub(crate) mod kit {
             let sheet = Rect::from_min_max(pos2(strip.min.x + SIDE, strip.min.y + OVER), pos2(strip.max.x - SIDE, strip.min.y + OVER + BAND_H));
             // In the dark the sheet stands out by itself; on a light window it needs its edge.
             let line = t.ribbon_edge;
-            ui.painter().rect(sheet, 8.0, t.ribbon, line, egui::StrokeKind::Inside);
+            ui.painter().rect(sheet, t.sheet_radius, t.ribbon, line, egui::StrokeKind::Inside);
             let edge = (BAND_H - BUTTON_H) / 2.0;
             let area = Rect::from_min_max(pos2(sheet.min.x + SIDE, sheet.min.y + edge), pos2(sheet.max.x - SIDE, sheet.max.y - edge));
             let names: Vec<f32> = items
@@ -1451,7 +1500,7 @@ mod event {
             }
         });
         let mut as_names = |ui: &Ui, _: &dyn egui::TextBuffer, _: f32| ui.painter().layout_job(names.clone().unwrap_or_default());
-        let mut edit = egui::TextEdit::singleline(text).id(id).desired_width(f32::INFINITY).hint_text(hint.to_owned());
+        let mut edit = crate::rtl::singleline(text).id(id).desired_width(f32::INFINITY).hint_text(hint.to_owned());
         if reading {
             edit = edit.layouter(&mut as_names);
         }
@@ -1766,7 +1815,7 @@ mod event {
                         if ui.radio(self.repeat.ends == Ends::Never, tl!("No end date")).clicked() {
                             self.repeat.ends = Ends::Never;
                         }
-                        ui.horizontal(|ui| {
+                        crate::rtl::horizontal(ui, |ui| {
                             if ui.radio(self.repeat.ends == Ends::After, tl!("After")).clicked() {
                                 self.repeat.ends = Ends::After;
                             }
@@ -1776,7 +1825,7 @@ mod event {
                             // (The number is in the box before it: only the word follows it.)
                             ui.label(tln!(self.repeat.count, "time", "times"));
                         });
-                        ui.horizontal(|ui| {
+                        crate::rtl::horizontal(ui, |ui| {
                             if ui.radio(self.repeat.ends == Ends::Until, tl!("By")).clicked() {
                                 self.repeat.ends = Ends::Until;
                             }
@@ -1811,7 +1860,7 @@ mod event {
                 }
                 enter = pass.submit;
                 ui.add_space(4.0);
-                ui.allocate_ui_with_layout(vec2(ui.available_width().max(0.0), 26.0), egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.allocate_ui_with_layout(vec2(ui.available_width().max(0.0), 26.0), crate::rtl::end_to_start(egui::Align::Center), |ui| {
                     if ui.add(egui::Button::new(tl!("Cancel")).min_size(vec2(72.0, 26.0))).clicked() {
                         left = Some(Left::Cancel);
                     }
@@ -1819,7 +1868,7 @@ mod event {
                         left = Some(Left::Ok);
                     }
                     if self.had_rule {
-                        ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                        ui.with_layout(crate::rtl::start_to_end(egui::Align::Center), |ui| {
                             if ui.add(egui::Button::new(tl!("Remove Recurrence")).min_size(vec2(72.0, 26.0))).clicked() {
                                 left = Some(Left::Remove);
                             }
@@ -1887,7 +1936,7 @@ mod event {
                 Freq::Daily => tall_row(ui, "", |ui| {
                     let weekdays = self.repeat.days.len() == WEEKDAYS.len() && WEEKDAYS.iter().all(|day| self.repeat.days.contains(day));
                     let chosen = !self.repeat.days.is_empty() && !weekdays;
-                    ui.horizontal(|ui| {
+                    crate::rtl::horizontal(ui, |ui| {
                         if ui.radio(self.repeat.days.is_empty(), tl!("Every")).clicked() {
                             self.repeat.days.clear();
                         }
@@ -1899,7 +1948,7 @@ mod event {
                     }
                     // A rule from elsewhere that keeps to other days stays what it is.
                     if chosen {
-                        ui.horizontal(|ui| {
+                        crate::rtl::horizontal(ui, |ui| {
                             let _ = ui.radio(true, tl!("Only on"));
                             ui.spacing_mut().item_spacing.x = 4.0;
                             self.day_chips(ui, week_start);
@@ -1918,7 +1967,7 @@ mod event {
                     });
                 }
                 Freq::Monthly => tall_row(ui, "", |ui| {
-                    ui.horizontal(|ui| {
+                    crate::rtl::horizontal(ui, |ui| {
                         if ui.radio(self.repeat.nth.is_none(), tl!("Day")).clicked() {
                             self.repeat.nth = None;
                         }
@@ -1928,7 +1977,7 @@ mod event {
                         ui.label(tl!("of every"));
                         every(ui, &mut self.repeat.interval);
                     });
-                    ui.horizontal(|ui| {
+                    crate::rtl::horizontal(ui, |ui| {
                         let mut nth = self.repeat.nth.unwrap_or_else(|| Date::parse_iso(&self.start).map_or(1, |day| nth_weekday(day).0));
                         let (before, weekday) = (nth, self.weekday);
                         if ui.radio(self.repeat.nth.is_some(), tl!("The")).clicked() {
@@ -1949,7 +1998,7 @@ mod event {
                         every(ui, &mut self.repeat.interval);
                     });
                     tall_row(ui, "", |ui| {
-                        ui.horizontal(|ui| {
+                        crate::rtl::horizontal(ui, |ui| {
                             if ui.radio(self.repeat.nth.is_none(), tl!("On")).clicked() {
                                 self.repeat.nth = None;
                             }
@@ -1958,7 +2007,7 @@ mod event {
                                 self.repeat.nth = None;
                             }
                         });
-                        ui.horizontal(|ui| {
+                        crate::rtl::horizontal(ui, |ui| {
                             let mut nth = self.repeat.nth.unwrap_or_else(|| Date::parse_iso(&self.start).map_or(1, |day| nth_weekday(day).0));
                             let (before, weekday) = (nth, self.weekday);
                             if ui.radio(self.repeat.nth.is_some(), tl!("On the")).clicked() {
@@ -2930,7 +2979,7 @@ mod event {
                     }
                     for (name, color) in &categories {
                         let on = self.categories.iter().any(|c| mailcraft_model::sync::same_category(c, name));
-                        ui.horizontal(|ui| {
+                        crate::rtl::horizontal(ui, |ui| {
                             let (r, _) = ui.allocate_exact_size(vec2(14.0, 14.0), egui::Sense::hover());
                             ui.painter().rect_filled(r.shrink(1.0), 3.0, *color);
                             if on {
@@ -3101,7 +3150,7 @@ mod event {
             } else if !self.categories.is_empty() {
                 // The categories it has, each taken off with a click (the bar adds them).
                 tall_row(ui, tl!("Categories"), |ui| {
-                    ui.horizontal_wrapped(|ui| {
+                    crate::rtl::horizontal_wrapped(ui, |ui| {
                         ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
                         let mut off = None;
                         for name in self.categories.iter().take(100) {
@@ -3473,6 +3522,60 @@ mod contact {
         });
     }
 
+    /// Where a new contact goes, `picked` or by itself: the folder (0: On this computer; `None`:
+    /// the account's main folder, made when the contact is) and its account (0: none).
+    pub(super) fn destination(s: &Session, picked: Option<Id>) -> (Option<Id>, Id) {
+        use mailcraft_engine::cmd::contacts_remote::{default_contact_folder, home};
+        let account_of = |f: Id| home(&s.mailbox, f).map_or(0, |f| f.account);
+        match picked.map(Ok).unwrap_or_else(|| default_contact_folder(s)) {
+            Ok(f) => (Some(f), account_of(f)),
+            Err(account) => (None, account),
+        }
+    }
+
+    /// The contacts folder a new contact goes in: those of each account it can go in, then On
+    /// this computer. Unpicked, it shows where `people.new` puts it by itself.
+    fn folder_combo(ui: &mut Ui, app: &MailApp, folder: &mut Option<Id>) {
+        let mailbox = &app.session.mailbox;
+        let name = |f: Id| crate::people_view::folder_name(mailbox, f);
+        let writable = |f: &Id| mailbox.contact_folder(*f).is_some_and(|f| f.writable);
+        let (current, account) = destination(&app.session, *folder);
+        // The main folder of the account a new contact goes to by itself, before it is made:
+        // offered as such (`None`), so it can be chosen again after another one was.
+        let unmade = match destination(&app.session, None) {
+            (None, account) => Some(account),
+            _ => None,
+        };
+        let label = |f: Option<Id>, account: Id| match f {
+            Some(f) => name(f),
+            None => {
+                crate::i18n::fmt(tl!("{folder} ({owner})"), &[("folder", tl!("Contacts")), ("owner", &crate::widgets::place_name(mailbox, account))])
+            }
+        };
+        let choices: Vec<Option<Id>> = unmade
+            .map(|_| None)
+            .into_iter()
+            .chain(
+                mailcraft_engine::cmd::people::contact_accounts(mailbox)
+                    .into_iter()
+                    .flat_map(|account| crate::address_book::contact_folders(mailbox, account))
+                    .filter(writable)
+                    .chain([0])
+                    .map(Some),
+            )
+            .collect();
+        egui::ComboBox::from_id_salt("contact_folder").width(ui.available_width()).selected_text(label(current, account)).truncate().show_ui(
+            ui,
+            |ui| {
+                for f in choices {
+                    if ui.selectable_label(current == f, label(f, unmade.unwrap_or(0))).clicked() {
+                        *folder = f;
+                    }
+                }
+            },
+        );
+    }
+
     /// The rows of e-mail addresses or phone numbers, with a button that adds one more.
     fn labeled_rows(ui: &mut Ui, pass: &mut Pass, title: &str, key: &'static str, rows: &mut Vec<Labeled>, labels: &[&str], more: &str) {
         let count = rows.len();
@@ -3518,6 +3621,9 @@ mod contact {
     pub struct ContactForm {
         /// The contact being edited; `None` for a new one.
         id: Option<Id>,
+        /// The contacts folder a new contact goes in, picked (0: On this computer); `None`: where
+        /// `people.new` puts it by itself, which the picker shows (#1917).
+        folder: Option<Id>,
         first: String,
         last: String,
         display: String,
@@ -3688,7 +3794,12 @@ mod contact {
                     m.insert("id".into(), json!(id));
                     ("people.edit", Value::Object(m))
                 }
-                None => ("people.new", Value::Object(m)),
+                None => {
+                    if let Some(folder) = self.folder {
+                        m.insert("folder".into(), json!(folder));
+                    }
+                    ("people.new", Value::Object(m))
+                }
             }
         }
 
@@ -3704,9 +3815,17 @@ mod contact {
         pub fn show(&mut self, app: &mut MailApp, ui: &mut Ui) -> bool {
             let mut add_key = false;
             let mut pass = Pass::new(ui, &app.session, &mut self.focus);
-            let account = self.id.and_then(|id| app.session.mailbox.contact(id)).map_or(0, |c| c.origin.account);
+            // A new contact takes the categories of the account it goes to.
+            let account = match self.id {
+                Some(id) => app.session.mailbox.contact(id).map_or(0, |c| c.origin.account),
+                None => destination(&app.session, self.folder).1,
+            };
             let categories = app.session.mailbox.categories_of(account).to_vec();
             body(ui, |ui| {
+                // Where a new contact goes, where there is more than one place (#1917).
+                if self.id.is_none() && !mailcraft_engine::cmd::people::contact_accounts(&app.session.mailbox).is_empty() {
+                    row(ui, tl!("Kept in"), |ui| folder_combo(ui, app, &mut self.folder));
+                }
                 row(ui, tl!("First name"), |ui| {
                     pass.text(ui, "first", &mut self.first, f32::INFINITY, "");
                 });
@@ -3767,7 +3886,7 @@ mod contact {
                     let t = crate::theme::Tokens::get(ui.ctx());
                     let mut gone = None;
                     for (i, k) in self.keys.iter().enumerate() {
-                        ui.horizontal(|ui| {
+                        crate::rtl::horizontal(ui, |ui| {
                             if ui.small_button(tl!("Remove")).on_hover_text(tl!("Take this key off the card")).clicked() {
                                 gone = Some(i);
                             }
@@ -4287,7 +4406,7 @@ mod categories {
             let mut ask_sync = None;
             body(ui, |ui| {
                 if lists.len() > 1 {
-                    ui.horizontal(|ui| {
+                    crate::rtl::horizontal(ui, |ui| {
                         ui.label(tl!("Account"));
                         let now = lists.iter().find(|(id, _)| *id == self.account).map(|(_, name)| name.clone()).unwrap_or_default();
                         egui::ComboBox::from_id_salt("categories_account").selected_text(now).width(280.0).show_ui(ui, |ui| {
@@ -4302,7 +4421,7 @@ mod categories {
                 }
                 // A list MailCraft may not change on its server is read-only here, and says so.
                 if let Some((line, allow)) = &read_only {
-                    ui.horizontal_wrapped(|ui| {
+                    crate::rtl::horizontal_wrapped(ui, |ui| {
                         ui.label(egui::RichText::new(line).color(t.text_dim));
                         let tip = tl!("Microsoft's page opens in your browser to ask for your permission, once.");
                         if *allow && ui.button(tl!("Allow")).on_hover_text(tip).clicked() {
@@ -4312,7 +4431,7 @@ mod categories {
                     ui.add_space(6.0);
                 }
                 for (i, c) in list.iter().enumerate() {
-                    ui.horizontal(|ui| {
+                    crate::rtl::horizontal(ui, |ui| {
                         ui.add_enabled_ui(editable, |ui| {
                             if let Some(color) = swatch(ui, c.color, palette) {
                                 run = Some(("category.set", self.on_list(json!({"name": c.name, "color": color.hex()}))));
@@ -4322,7 +4441,7 @@ mod categories {
                                 _ => c.name.clone(),
                             };
                             let width = (ui.available_width() - 44.0).max(40.0);
-                            let resp = ui.add(egui::TextEdit::singleline(&mut text).id(field_id(("category", i))).desired_width(width));
+                            let resp = ui.add(crate::rtl::singleline(&mut text).id(field_id(("category", i))).desired_width(width));
                             let resp = crate::text_menu::field(resp);
                             if resp.changed() {
                                 self.editing = Some((c.name.clone(), text));
@@ -4340,11 +4459,13 @@ mod categories {
                         });
                     });
                     if not_outlooks.get(i).copied().unwrap_or(false) {
-                        ui.horizontal(|ui| {
+                        crate::rtl::horizontal(ui, |ui| {
                             ui.add_space(ROW_H + ui.spacing().item_spacing.x);
                             match synced {
                                 Some(owner) => {
-                                    let kept = tl!("Not on Outlook's list: mail, events and to-dos you give it still carry its name to the account's server, where it has no colour");
+                                    let kept = tl!(
+                                        "Not on Outlook's list: mail, events and to-dos you give it still carry its name to the account's server, where it has no colour"
+                                    );
                                     ui.label(egui::RichText::new(tl!("Kept on this computer only")).small().color(t.text_dim)).on_hover_text(kept);
                                     let tip = tl!("Add this category to Outlook's list, in the nearest of Outlook's colours");
                                     if read_only.is_none() && ui.small_button(tl!("Add to Outlook")).on_hover_text(tip).clicked() {
@@ -4363,13 +4484,13 @@ mod categories {
                 }
                 ui.separator();
                 ui.add_enabled_ui(editable, |ui| {
-                    ui.horizontal(|ui| {
+                    crate::rtl::horizontal(ui, |ui| {
                         if let Some(color) = swatch(ui, self.new_color, palette) {
                             self.new_color = color;
                         }
                         let width = (ui.available_width() - 80.0).max(40.0);
                         let resp = ui.add(
-                            egui::TextEdit::singleline(&mut self.new_name)
+                            crate::rtl::singleline(&mut self.new_name)
                                 .id(field_id("new_category"))
                                 .desired_width(width)
                                 .hint_text(tl!("New category")),
@@ -4434,7 +4555,7 @@ pub(crate) mod rules {
     use mailcraft_engine::Session;
     use mailcraft_engine::cmd::rules::{NotOnServer, by_address, server_cannot, server_cannot_draft};
     use mailcraft_model::time::Date;
-    use mailcraft_model::{Action, FlagDue, FolderKind, Id, Importance, Keep, MAX_WORD, MAX_WORDS_EACH, Mailbox, Rule, Sensitivity};
+    use mailcraft_model::{Action, Condition, FlagDue, FolderKind, Id, Importance, Keep, MAX_WORD, MAX_WORDS_EACH, Mailbox, Rule, Sensitivity};
     use serde_json::{Value, json};
 
     use super::kit::{Pass, body, close_button, error, row, shown, tall_row};
@@ -4466,6 +4587,7 @@ pub(crate) mod rules {
         Subject,
         Body,
         SubjectOrBody,
+        Header,
         Attachment,
         Importance,
         Sensitivity,
@@ -4478,7 +4600,7 @@ pub(crate) mod rules {
     }
 
     impl When {
-        const ALL: [When; 21] = [
+        const ALL: [When; 22] = [
             When::Person,
             When::From,
             When::SentTo,
@@ -4491,6 +4613,7 @@ pub(crate) mod rules {
             When::Subject,
             When::Body,
             When::SubjectOrBody,
+            When::Header,
             When::Attachment,
             When::Importance,
             When::Sensitivity,
@@ -4516,6 +4639,7 @@ pub(crate) mod rules {
                 When::Subject => "Subject contains",
                 When::Body => "Body contains",
                 When::SubjectOrBody => "Subject or body contains",
+                When::Header => "Header contains",
                 When::Attachment => "Has an attachment",
                 When::Importance => "Importance is",
                 When::Sensitivity => "Sensitivity is",
@@ -4557,6 +4681,7 @@ pub(crate) mod rules {
                 When::Subject => "subjectContains",
                 When::Body => "bodyContains",
                 When::SubjectOrBody => "subjectOrBodyContains",
+                When::Header => "headerContains",
                 When::Attachment => "hasAttachment",
                 When::Importance => "importance",
                 When::Sensitivity => "sensitivity",
@@ -4572,7 +4697,7 @@ pub(crate) mod rules {
         /// The condition is words to look for, or people's addresses: several, any one of
         /// which is enough, set apart by semicolons.
         fn takes_text(self) -> bool {
-            matches!(self, When::Person | When::From | When::SentTo | When::To | When::Subject | When::Body | When::SubjectOrBody)
+            matches!(self, When::Person | When::From | When::SentTo | When::To | When::Subject | When::Body | When::SubjectOrBody | When::Header)
         }
 
         /// It takes people's whole addresses.
@@ -4882,7 +5007,10 @@ pub(crate) mod rules {
                 let current = if c.category.is_empty() { tl!("Choose a category").to_string() } else { shown(&c.category, 200) };
                 egui::ComboBox::from_id_salt((part, "category", i)).width(width).selected_text(current).truncate().show_ui(ui, |ui| {
                     for name in categories {
-                        if ui.selectable_label(mailcraft_model::sync::same_category(name, &c.category), shown(name, 200)).clicked() {
+                        if ui
+                            .selectable_label(mailcraft_model::sync::same_category(name, &c.category), crate::i18n::category_label(&shown(name, 200)))
+                            .clicked()
+                        {
                             c.category = name.clone();
                         }
                     }
@@ -4922,7 +5050,7 @@ pub(crate) mod rules {
     /// The button at the right end of a builder row that takes the row out. `true` when it was
     /// clicked.
     fn remove_button(ui: &mut Ui, tip: &str) -> bool {
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| icon_button(ui, "close", tip, 10.0, true).clicked()).inner
+        ui.with_layout(crate::rtl::end_to_start(egui::Align::Center), |ui| icon_button(ui, "close", tip, 10.0, true).clicked()).inner
     }
 
     /// The accounts the dialog shows the rules of (#566): every account but a shared mailbox and
@@ -4986,35 +5114,132 @@ pub(crate) mod rules {
         out
     }
 
+    /// A condition in words, in the interface language (the model's own wording is English, for
+    /// agents and logs).
+    fn condition_text(c: &Condition, addresses_only: bool) -> String {
+        use crate::i18n::fmt;
+        let words = |w: &[String]| w.iter().map(|t| mailcraft_model::said(t)).collect::<Vec<_>>().join(&format!(" {} ", tl!("or")));
+        let one = |s: &str, w: &[String]| fmt(s, &[("words", &words(w))]);
+        match c {
+            Condition::FromContains(t) if addresses_only => one(tl!("sender's address contains {words}"), t),
+            Condition::ToContains(t) if addresses_only => one(tl!("recipient's address contains {words}"), t),
+            Condition::FromContains(t) => one(tl!("from contains {words}"), t),
+            Condition::ToContains(t) => one(tl!("recipient contains {words}"), t),
+            Condition::SubjectContains(t) => one(tl!("subject contains {words}"), t),
+            Condition::BodyContains(t) => one(tl!("body contains {words}"), t),
+            Condition::HasAttachment => tl!("has an attachment").to_string(),
+            Condition::Importance(i) => {
+                let level = match i {
+                    Importance::Low => tl!("low"),
+                    Importance::Normal => tl!("normal"),
+                    Importance::High => tl!("high"),
+                };
+                fmt(tl!("importance is {level}"), &[("level", level)])
+            }
+            Condition::From(p) => one(tl!("from {words}"), p),
+            Condition::SentTo(p) => one(tl!("sent to {words}"), p),
+            Condition::SentOnlyToMe => tl!("sent only to me").to_string(),
+            Condition::ToMe => tl!("my address is in To").to_string(),
+            Condition::CcMe => tl!("my address is in Cc").to_string(),
+            Condition::ToOrCcMe => tl!("my address is in To or Cc").to_string(),
+            Condition::NotToMe => tl!("my address isn't in To").to_string(),
+            Condition::SubjectOrBodyContains(t) => one(tl!("subject or body contains {words}"), t),
+            Condition::HeaderContains(t) => one(tl!("header contains {words}"), t),
+            Condition::Sensitivity(s) => {
+                let level = match s {
+                    Sensitivity::Normal => tl!("normal"),
+                    Sensitivity::Personal => tl!("personal"),
+                    Sensitivity::Private => tl!("private"),
+                    Sensitivity::Confidential => tl!("confidential"),
+                };
+                fmt(tl!("sensitivity is {level}"), &[("level", level)])
+            }
+            Condition::SizeBetween { min, max } => fmt(tl!("size is {min} KB to {max} KB"), &[("min", &min.to_string()), ("max", &max.to_string())]),
+            Condition::MeetingRequest => tl!("is a meeting invitation or update").to_string(),
+            Condition::AutomaticReply => tl!("is an automatic reply").to_string(),
+            Condition::Category(c) => one(tl!("category is {words}"), c),
+            Condition::Flagged => tl!("is flagged").to_string(),
+            Condition::ReceivedBetween { from, to } => {
+                let day = |d: &mailcraft_time::Date| crate::dates::medium(*d);
+                match (from, to) {
+                    (Some(f), Some(t)) => fmt(tl!("received from {from} to {to}"), &[("from", &day(f)), ("to", &day(t))]),
+                    (Some(f), None) => fmt(tl!("received on or after {day}"), &[("day", &day(f))]),
+                    (None, Some(t)) => fmt(tl!("received on or before {day}"), &[("day", &day(t))]),
+                    (None, None) => tl!("received on any day").to_string(),
+                }
+            }
+        }
+    }
+
+    /// An action that names no folder, in the interface language.
+    fn action_text(a: &Action) -> String {
+        match a {
+            Action::MoveTo(_) => tl!("move it to a folder").to_string(),
+            Action::CopyTo(_) => tl!("copy it to a folder").to_string(),
+            Action::Categorize(c) => crate::i18n::fmt(tl!("categorize it as {category}"), &[("category", &mailcraft_model::said(c))]),
+            Action::Flag => tl!("flag it").to_string(),
+            Action::MarkRead => tl!("mark it as read").to_string(),
+            Action::SetImportance(i) => {
+                let level = match i {
+                    Importance::Low => tl!("low"),
+                    Importance::Normal => tl!("normal"),
+                    Importance::High => tl!("high"),
+                };
+                crate::i18n::fmt(tl!("set importance to {level}"), &[("level", level)])
+            }
+            Action::Delete => tl!("delete it").to_string(),
+            Action::FlagFor(f) => match f {
+                FlagDue::Today => tl!("flag it for today").to_string(),
+                FlagDue::Tomorrow => tl!("flag it for tomorrow").to_string(),
+                FlagDue::ThisWeek => tl!("flag it for this week").to_string(),
+                FlagDue::NextWeek => tl!("flag it for next week").to_string(),
+            },
+            Action::ClearFlag => tl!("clear its flag").to_string(),
+            Action::ClearCategories => tl!("clear its categories").to_string(),
+        }
+    }
+
     /// The rule in words, naming the folder a move goes to:
     /// `When from contains "x": move it to Inbox/Projects, flag it`.
     pub fn describe(mb: &Mailbox, r: &Rule) -> String {
         let addresses = mb.rule_reads_addresses(r);
-        let when = r.conditions.iter().map(|c| c.describe_as(addresses)).collect::<Vec<_>>().join(" and ");
-        let except = r.exceptions.iter().map(|c| c.describe_as(addresses)).collect::<Vec<_>>().join(" or ");
+        let when = r.conditions.iter().map(|c| condition_text(c, addresses)).collect::<Vec<_>>().join(&format!(" {} ", tl!("and")));
+        let except = r.exceptions.iter().map(|c| condition_text(c, addresses)).collect::<Vec<_>>().join(&format!(" {} ", tl!("or")));
         // (A rule for every account's mail names the account too: it is shown under each.)
-        let into = |verb: &str, f: Id| match mb.folder(f) {
-            Some(folder) if folder.account == r.account => format!("{verb} it to {}", crate::nav::folder_path(mb, f)),
-            Some(folder) if let Some(other) = mb.account(folder.account) => {
-                let who = if other.email.trim().is_empty() { other.name.trim() } else { other.email.trim() };
-                format!("{verb} it to {} - {who}", crate::nav::folder_path(mb, f))
+        let into = |copy: bool, f: Id| {
+            let (here, there, gone) = if copy {
+                (tl!("copy it to {folder}"), tl!("copy it to {folder} - {who}"), tl!("copy it to a folder that is gone"))
+            } else {
+                (tl!("move it to {folder}"), tl!("move it to {folder} - {who}"), tl!("move it to a folder that is gone"))
+            };
+            match mb.folder(f) {
+                Some(folder) if folder.account == r.account => crate::i18n::fmt(here, &[("folder", &crate::nav::folder_path(mb, f))]),
+                Some(folder) if let Some(other) = mb.account(folder.account) => {
+                    let who = if other.email.trim().is_empty() { other.name.trim() } else { other.email.trim() };
+                    crate::i18n::fmt(there, &[("folder", &crate::nav::folder_path(mb, f)), ("who", who)])
+                }
+                _ => gone.to_string(),
             }
-            _ => format!("{verb} it to a folder that is gone"),
         };
         let mut then: Vec<String> = r
             .actions
             .iter()
             .map(|a| match a {
-                Action::MoveTo(f) => into("move", *f),
-                Action::CopyTo(f) => into("copy", *f),
-                other => other.describe(),
+                Action::MoveTo(f) => into(false, *f),
+                Action::CopyTo(f) => into(true, *f),
+                other => action_text(other),
             })
             .collect();
         if r.alert {
-            then.push("show a desktop alert".into());
+            then.push(tl!("show a desktop alert").to_string());
         }
         let then = then.join(", ");
-        if except.is_empty() { format!("When {when}: {then}") } else { format!("When {when}, except if {except}: {then}") }
+        let f = crate::i18n::fmt;
+        if except.is_empty() {
+            f(tl!("When {when}: {then}"), &[("when", &when), ("then", &then)])
+        } else {
+            f(tl!("When {when}, except if {except}: {then}"), &[("when", &when), ("except", &except), ("then", &then)])
+        }
     }
 
     /// Where a rule is kept, and why, as the dialog says it under the rule (#566).
@@ -5085,7 +5310,7 @@ pub(crate) mod rules {
         } else {
             Vec::new()
         };
-        ui.horizontal(|ui| {
+        crate::rtl::horizontal(ui, |ui| {
             let mut on = r.enabled;
             let tip = if fixed { tl!("The server doesn't let this rule be changed") } else { tl!("Run this rule on mail as it arrives") };
             if ui.add_enabled(!fixed, egui::Checkbox::without_text(&mut on)).on_hover_text(tip).on_disabled_hover_text(tip).changed() {
@@ -5120,7 +5345,9 @@ pub(crate) mod rules {
                 }
                 [(only, address)] => {
                     let tip = crate::i18n::fmt(
-                        tl!("Keep this rule on the server of {address}: it then runs there whether MailCraft is open or not, for that account's mail"),
+                        tl!(
+                            "Keep this rule on the server of {address}: it then runs there whether MailCraft is open or not, for that account's mail"
+                        ),
                         &[("address", &shown(address, 80))],
                     );
                     if icon_button(ui, "server", &tip, 14.0, true).clicked() {
@@ -5128,7 +5355,9 @@ pub(crate) mod rules {
                     }
                 }
                 several => {
-                    let tip = tl!("Keep this rule on an account's server: choose which. It then runs there whether MailCraft is open or not, for that account's mail");
+                    let tip = tl!(
+                        "Keep this rule on an account's server: choose which. It then runs there whether MailCraft is open or not, for that account's mail"
+                    );
                     let resp = icon_button(ui, "server", tip, 14.0, true);
                     egui::Popup::menu(&resp).show(|ui| {
                         for (id, address) in several {
@@ -5437,7 +5666,7 @@ pub(crate) mod rules {
                 if there.is_empty() && here.is_empty() {
                     ui.label(egui::RichText::new(tl!("No rules yet. A rule files, flags or deletes mail as it arrives.")).color(t.text_dim));
                 }
-                ui.horizontal(|ui| {
+                crate::rtl::horizontal(ui, |ui| {
                     let tip = crate::i18n::fmt(tl!("Run every rule that is switched on over {folder}"), &[("folder", &folder_over)]);
                     let any = !(there.is_empty() && here.is_empty()) && reach;
                     let button = ui.add_enabled(any, egui::Button::new(tl!("Run Rules Now"))).on_hover_text(tip);
