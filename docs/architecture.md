@@ -1,6 +1,6 @@
 # MailCraft architecture
 
-> **Last reviewed:** 2026-10-11 · **Last updated:** 2026-11-17 · **Change:** minor · **Target:** Microsoft Outlook (Microsoft 365)
+> **Last reviewed:** 2026-10-11 · **Last updated:** 2026-11-23 · **Change:** minor · **Target:** Microsoft Outlook (Microsoft 365)
 
 How MailCraft is built today. Rules for working in the code are in [`AGENTS.md`](../AGENTS.md). The
 shape — layers, "everything is a command", the swappable egui front end, the control channel, MCP,
@@ -315,11 +315,16 @@ a made-up mailbox of 64,000 messages (ignored by `cargo test`).
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-11-23 | patch | `html` decides which of a message's bodies the reading pane shows (`shows_html`, `shown_text`), for the pane and every reader; `model` uses it (`Message::shown_text`), a fifth exception to the layers; one search or one step of the word index works out what bodies show within a budget |
+| 2026-11-23 | minor | #1797: the layer table lists `spell`, the built-in US English spelling checker (L0, no workspace crate) |
 | 2026-11-17 | patch | MB3.18: `host` holds the calendar's and the to-dos' jobs in flight (`calendar_job`, `tasks_job`), driven by the desktop and the phone alike |
 | 2026-11-17 | patch | MB3.15: the Android app row names its end-to-end run on an emulator against the Graph stand-in ([android.md](android.md)) |
+| 2026-11-16 | patch | #209 D5: `net` runs the requests `dav` builds (`mailcraft_net::dav`), the one same-layer edge between them; calendars read down from a CalDAV server |
 | 2026-11-15 | patch | 29 crates and 4 apps; rows for `smime` and `mobile` |
 | 2026-11-15 | patch | #209 D3: the `dav_discovery` fuzz target joins the list |
 | 2026-11-15 | patch | #209 D2: the `dav_answers` fuzz target joins the list |
+| 2026-11-14 | minor | #1393: `oab`, L2: a reader of Exchange Offline Address Books (version 4 Full Details files, [MS-OXOAB]) with an LZXD decompressor from [MS-PATCH], capped and without I/O or dependencies; an `oab` fuzz target |
+| 2026-11-14 | patch | #1393: `ews` downloads the Offline Address Book from the account's own server (`oab`) |
 | 2026-11-14 | patch | #1376: header blocks packed in a few files in the content folder (`store_pack.rs`), not one file each; a block that can't be read fails the fresh pack, Undo-held blocks count as named, packs a kept-aside file names stay |
 | 2026-11-13 | minor | #1232: `tnef`, L2: a reader of TNEF streams (`winmail.dat`) from [MS-OXTNEF], used by `mime` and using `pst`; a `tnef` fuzz target; 29 crates, and the layering exceptions name `mime-model` too |
 | 2026-11-13 | minor | MB3.1: the Android app (`apps/mailcraft-android`, Gradle, Kotlin and Compose over `crates/mobile`) and the rule for Kotlin and Swift: only under their app folders, for the interface and platform layer, never for parsing, lint-enforced never-crash |

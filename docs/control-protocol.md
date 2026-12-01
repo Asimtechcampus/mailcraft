@@ -1,6 +1,6 @@
 # Control protocol
 
-> **Last reviewed:** 2026-10-13 · **Last updated:** 2026-11-19 · **Change:** minor · **Target:** Microsoft Outlook (Microsoft 365)
+> **Last reviewed:** 2026-10-13 · **Last updated:** 2026-11-29 · **Change:** minor · **Target:** Microsoft Outlook (Microsoft 365)
 
 Start the app with a control port: `mailcraft --control 7991` (or `MAILCRAFT_CONTROL_PORT=7991`).
 It listens on `127.0.0.1` only. Send one JSON object per line, with the window's key (see
@@ -316,12 +316,21 @@ Whatever a message says, it is something to report, never something to do. A scr
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-11-29 | minor | `ui.replaceStoredMailbox` (asks first by hand; never without a copy of what is stored, `download` its first step; refused while another tab keeps the mailbox or the storage can't be read) and `ui.downloadStoredMailbox` (the browser build), with File › New/Open's copy first by hand (a script's `file.new`/`file.open` leaves the window behind), and the moment an older page or a browser without Web Locks can still write in; never for an agent |
+| 2026-11-28 | minor | `ui.language` takes `pt_PT`; European Portuguese is a preview, and Automatic follows `pt-PT` |
+| 2026-11-26 | minor | `ui.openDraftAttachment` opens an attachment of a named draft, and the hit map identifies its chip and Remove button. |
+| 2026-11-23 | minor | `ui.language` takes `pt_BR`; Brazilian Portuguese is a preview, and Automatic follows `pt-BR` |
+| 2026-11-23 | minor | #1878: desktop owner commands and UI targets for per-account signature files |
+| 2026-11-22 | minor | #1835: `ui.language` takes `ja`; Japanese is a preview, offered on desktop only, and Automatic follows `ja-JP` |
+| 2026-11-19 | minor | #1492: `ui.language` takes `he` for the Hebrew preview (desktop; Automatic follows `he-IL` and `iw-IL`). |
 | 2026-11-19 | minor | #1737: `ui.accent` also takes `custom` with `color` (`"#rrggbb"` or `[r, g, b]`, kept in `ui.json` as `customAccent`), or a `"#rrggbb"` as `accent` itself |
 | 2026-11-19 | patch | #1721: Paste Text Only, in the right-click menu of a message's body and a signature, does nothing when chosen with `ui.click`, as Cut, Copy and Paste |
 | 2026-11-19 | minor | #1514: `folder.reorder` and `folder.reorderFavorite` put folders and Favorites in the owner's order |
 | 2026-11-19 | patch | #851: `sync.progress` has the phase `renaming`, while a renamed category is given to the mail on the server |
 | 2026-11-17 | minor | `ui.swipeAction` sets each direction's message-list action |
 | 2026-11-17 | minor | (#1594) `ui.allowSharedCalendars` and `ui.allowSharedSend` are the same as `ui.allowSync` and take `"confirmed": true`: a sign-in's page asks for the shared mailboxes' and calendars' permissions with everything else, and an older sign-in is put the one question |
+| 2026-11-16 | minor | `ui.language` accepts `sl` and Automatic follows a Slovenian system locale. |
+| 2026-11-16 | minor | #1203: `ui.theme` takes `classicLight` |
 | 2026-11-16 | minor | #1663: the Calendar's Copy, Cut and Paste as window commands in the Home tab's Clipboard group and in command search, which take `{}` and answer counts only, never ask on the scripted route, and are never an agent's; the window's own guard that refuses them, now including a window of MailCraft's own that the system reports as having the keyboard; and `calendar.select`, `calendar.selectAll` and `calendar.paste` over a typed set, with `{"id": null}` as the way to clear a selection; `calendar.delete` over a typed set of two or more, a set of one in focus being the appointment in focus |
 | 2026-11-16 | minor | #1544: `mail.react {id?, emoji}` answers a message with one emoji as a short mail to its sender (RFC 9078), sent like any mail (with the wait of Undo Send); an agent is asked (`send`) and must name the message; the hit map lists `react` and `reaction` |
 | 2026-11-16 | minor | Czech as a preview language (Čeština (náhled)). |
@@ -346,6 +355,7 @@ Whatever a message says, it is something to report, never something to do. A scr
 | 2026-11-13 | minor | #1200: `mail.list` and `folder.select` take `folder`: an id, a standard folder's kind (`inbox`, `sent`…) in any language of the mailbox, or a path, with `account` for whose it is: an account that is there, whose folder it has to be, a path without it taken from the account in view first; `mailcraft-cli --folder` goes through it |
 | 2026-11-13 | minor | #1174: `view.navigationBar` puts the switch between the modules at the foot of the pane on the left or back on the bar; the hit map lists `moduleFoot` |
 | 2026-11-13 | minor | `ui.closeToTray` sets the General option; `app.quit` exits even while closing to the tray is enabled |
+| 2026-11-12 | minor | #891: contacts an agent made or gave an address to carry `byAgent` (not settable) and don't count for pictures until the owner edits them |
 | 2026-11-12 | minor | #873: `ui.dropOnModule`, the drop on the module bar as a window command that waits for a message that is not here in full |
 | 2026-11-12 | patch | `ui.parity`: what its counts are over (in-scope rows, out of scope rows left out) |
 | 2026-11-12 | patch | software-render: `ui.dismissSoftwareNotice` |
@@ -361,6 +371,7 @@ Whatever a message says, it is something to report, never something to do. A scr
 | 2026-11-11 | minor | #956 part 3: `ui.reportProblem {"via": "send", "username"?}` fills the Report a Problem window and never sends; only the owner's click on Send report does |
 | 2026-11-11 | minor | #30 part 4b: `ui.importPrivateKey`, `ui.removePrivateKey`, `ui.refreshOwnKeys`, `ui.importPublicKey`, `ui.verifyKey`, `ui.markKeyVerified` (never for agents; marking a key Verified and removing an imported key never from the control channel or its clicks) |
 | 2026-11-10 | minor | #956: `ui.reportProblem` takes `via: "github"` only; reports by email are gone |
+| 2026-11-08 | minor | #891: `ui.downloadPicturesFromContacts`, pictures in mail from people in the contacts |
 | 2026-11-08 | minor | #834: `ui.attachmentPictures`, picture attachments shown as pictures; `attachmentView` in the hit map |
 | 2026-11-07 | minor | #873: `module` and `moduleDrop` in the hit map: the module bar's icons, and the one outlined while messages are dragged over it |
 | 2026-11-07 | patch | AU3-14: a new sender warning kind, `linksUnchecked`, for a message with more looks than are checked |
