@@ -270,10 +270,28 @@ impl DavSettings {
             typed if list.first().is_some_and(|first| first == typed) => list.to_vec(),
             typed => vec![typed.to_string()],
         };
+        let (calendar_homes, contact_homes) = (homes(&self.calendars, &self.calendar_homes), homes(&self.contacts, &self.contact_homes));
+        // (A password that couldn't be held under the new settings (the old one under that name is
+        // still being removed) is known before anything is kept: the settings stay as they were,
+        // and the window, with what was typed, for another Save.)
+        let typed = self.own_password() && !self.password.is_empty();
+        if typed
+            && let Some(origin) = self.password_origin()
+            && let Some(mut after) = app.session.mailbox.account(self.account).cloned()
+        {
+            let mut server = after.dav.clone().unwrap_or_default();
+            (server.calendar_homes, server.contact_homes, server.username) =
+                (calendar_homes.clone(), contact_homes.clone(), self.username.trim().to_string());
+            after.dav = Some(server);
+            if MailApp::dav_secret_key(&after, &origin).is_some_and(|key| app.dav_forget_pending(&key)) {
+                self.error = tl!("MailCraft is still removing the old password for this server. Try Save again in a moment.").to_string();
+                return false;
+            }
+        }
         let params = json!({
             "id": self.account,
-            "calendarHomes": homes(&self.calendars, &self.calendar_homes),
-            "contactHomes": homes(&self.contacts, &self.contact_homes),
+            "calendarHomes": calendar_homes,
+            "contactHomes": contact_homes,
             "username": self.username.trim(),
             "separatePassword": self.own_password(),
         });
@@ -284,16 +302,10 @@ impl DavSettings {
         // (A change of the rule drops what was held under the old one now, not at the next tick,
         // which would take the password typed with it for an old one.)
         app.note_dav_own_password(self.account);
-        if self.own_password()
-            && !self.password.is_empty()
+        if typed
             && let Some(origin) = self.password_origin()
+            && app.hold_dav_password(self.account, &origin, &self.password)
         {
-            if !app.hold_dav_password(self.account, &origin, &self.password) {
-                // (The old one under its name is still being removed: the window stays, with what
-                // was typed, for another Save.)
-                self.error = tl!("MailCraft is still removing the old password for this server. Try Save again in a moment.").to_string();
-                return false;
-            }
             app.dav.trouble.remove(&self.account);
         }
         // (The settings are new: the job may look at once, and what the last one said of the old

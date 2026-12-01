@@ -518,9 +518,15 @@ fn a_password_that_must_wait_keeps_the_window() {
     a.dav_forget_queue.push(key);
     let mut d = DavSettings::open(&a, id).unwrap();
     d.password = "own".into();
+    d.username = "ada-dav".into();
+    // (The key under the settings as they would be: the new user name.)
+    let mut after = a.session.mailbox.account(id).unwrap().clone();
+    after.dav.as_mut().unwrap().username = "ada-dav".into();
+    a.dav_forget_queue.push(MailApp::dav_secret_key(&after, CAL).unwrap());
     assert!(!d.save(&mut a));
     assert!(!d.error.is_empty());
     assert_eq!(d.password, "own");
+    assert_eq!(a.session.mailbox.account(id).unwrap().dav.as_ref().unwrap().username, "", "the settings stay as they were");
     a.dav_forget_queue.clear();
     assert!(d.save(&mut a));
     assert_eq!(a.dav_password(id, CAL).as_deref(), Some("own"));
