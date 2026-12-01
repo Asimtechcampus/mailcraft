@@ -1031,3 +1031,22 @@ fn the_group_is_the_rows_even_when_another_message_heads_it() {
     run(&mut s, "view.collapseGroup", json!({}));
     assert!(s.prefs.is_collapsed(s.view.folder, &shown), "the group the row is in: {:?}", s.prefs.collapsed_groups);
 }
+
+/// Putting another mailbox in place never changes the file the session keeps its mailbox in
+/// (#929 review): `replace_mailbox` only decides from the file it is given whether the collapsed
+/// groups go. A host that saves by other means (the phone's Remove account and data) keeps its
+/// own path, and everything keyed on it (letting go of bodies, the word index) stays on.
+#[test]
+fn replacing_the_mailbox_leaves_the_path_as_it_was() {
+    let (mut s, group) = inbox();
+    let kept = std::env::temp_dir().join("mailcraft-929-kept.mailcraft");
+    s.path = Some(kept.clone());
+    run(&mut s, "view.collapseGroup", json!({"group": group}));
+
+    s.replace_mailbox(mailcraft_model::Mailbox::with_local_account("", ""), None);
+    assert_eq!(s.path.as_deref(), Some(kept.as_path()), "a mailbox from no file leaves the path alone");
+    assert!(s.prefs.collapsed_groups.is_empty(), "and its groups go with the mailbox before it");
+
+    s.replace_mailbox(mailcraft_model::Mailbox::with_local_account("", ""), Some(std::env::temp_dir().join("elsewhere.mailcraft")));
+    assert_eq!(s.path.as_deref(), Some(kept.as_path()), "nor does one from another file");
+}

@@ -69,6 +69,7 @@ fn new(s: &mut Session, v: &Value) -> CmdResult {
     let mailbox =
         if p::bool(v, "sample") == Some(true) { crate::sample::mailbox(s.now(), s.offset_at(s.now())) } else { Mailbox::with_local_account("", "") };
     s.replace_mailbox(mailbox, None);
+    s.path = None;
     Ok(json!({"sample": p::bool(v, "sample") == Some(true)}))
 }
 
@@ -177,7 +178,8 @@ fn open(s: &mut Session, v: &Value) -> CmdResult {
     let (mailbox, left) = read(v)?;
     // Only a real file is a place to save back to.
     let path: Option<std::path::PathBuf> = if v.get("data").is_some() { None } else { p::str(v, "path").map(Into::into) };
-    s.replace_mailbox(mailbox, path);
+    s.replace_mailbox(mailbox, path.clone());
+    s.path = path;
     let after = after_opening(s);
     let (favorites_now_graph, fetched_again) = (after.favorites_now_graph, after.fetched_again());
     Ok(json!({

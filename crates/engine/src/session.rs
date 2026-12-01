@@ -3486,7 +3486,9 @@ impl Session {
     }
 
     /// Replace the mailbox (File › New, File › Open): history and selection start over. `from` is
-    /// the file it comes from, and becomes [`Session::path`].
+    /// the file it comes from, compared with [`Session::path`] and never put there: the path is
+    /// the caller's (File › Open sets it, a host that keeps the mailbox in a file of its own keeps
+    /// it), because letting go of bodies and the word index are keyed on it.
     ///
     /// The groups kept collapsed are kept by the folder's id, and another mailbox file gives those
     /// ids to folders of its own (#929): kept, a heading of the one being left would collapse a
@@ -3499,7 +3501,6 @@ impl Session {
         if from.is_none() || from != self.path {
             self.prefs.collapsed_groups.clear();
         }
-        self.path = from;
         self.mailbox = mailbox;
         self.resident.clear();
         self.resident_bytes = 0;
