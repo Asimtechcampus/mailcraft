@@ -144,7 +144,7 @@ msgstr "\"{title}\" ملغى، لذلك لا يمكن إضافته إلى الت
 #. what a command says
 #: crates/engine/src/cmd/signing.rs
 msgid "'{subject}' couldn't be Digitally signed, so it wasn't sent: {why}. It is held in the Outbox."
-msgstr ""
+msgstr "تعذّر توقيع '{subject}' رقميًا فلم يُرسل: {why}. هو محفوظ في صندوق الصادر."
 
 #. what a command says
 #: crates/engine/src/undo.rs
@@ -486,7 +486,7 @@ msgstr "يجري استيراد ملف .pst: حاول مرة أخرى بعد ا�
 #. interface
 #: crates/ui-egui/src/digital_signatures.rs
 msgid "A Digital signature shows that a message from {account} came from you and wasn't changed on the way."
-msgstr ""
+msgstr "يبيّن التوقيع الرقمي أن رسالة من {account} جاءت منك ولم تتغير في الطريق."
 
 #. what a command says
 #: crates/model/src/mailbox_snooze.rs
@@ -875,7 +875,7 @@ msgstr "ملاحظة قصيرة فيها رابط تلك الصفحة، للصق
 #. interface
 #: crates/ui-egui/src/signature_files.rs
 msgid "A text signature file is at most 10,000 characters."
-msgstr ""
+msgstr "ملف التوقيع النصي لا يتجاوز 10,000 حرف."
 
 #. interface
 #: crates/ui-egui/src/dialogs.rs
@@ -1647,7 +1647,7 @@ msgstr "نقل رسائل هذا المرسل دائمًا"
 #. interface
 #: crates/ui-egui/src/digital_signatures.rs
 msgid "Always add a Digital signature to messages from this account"
-msgstr ""
+msgstr "أضف توقيعًا رقميًا دائمًا إلى رسائل هذا الحساب"
 
 #. interface
 #: crates/ui-egui/src/reading/remote.rs
@@ -1688,7 +1688,7 @@ msgstr "خادم Exchange أم IMAP؟"
 #. interface
 #: crates/ui-egui/src/signature_files.rs
 msgid "An HTML signature file is at most 64 KB."
-msgstr ""
+msgstr "ملف توقيع HTML لا يتجاوز 64 كيلوبايت."
 
 #. interface
 #: crates/ui-egui/src/security.rs
@@ -3682,12 +3682,12 @@ msgstr ""
 #. interface
 #: crates/ui-egui/src/signature_files.rs
 msgid "Choose a text, HTML, PNG, JPEG or GIF signature file."
-msgstr ""
+msgstr "اختر ملف توقيع نصيًا أو HTML أو PNG أو JPEG أو GIF."
 
 #. interface
 #: crates/ui-egui/src/signature_files.rs
 msgid "Choose an absolute local path for the signature file."
-msgstr ""
+msgstr "اختر مسارًا محليًا كاملًا لملف التوقيع."
 
 #. interface
 #: crates/ui-egui/src/signatures.rs
@@ -3727,7 +3727,7 @@ msgstr ""
 #. interface
 #: crates/ui-egui/src/digital_signatures.rs
 msgid "Chosen now: {key}"
-msgstr ""
+msgstr "المختار الآن: {key}"
 
 #. interface
 #: crates/ui-egui/src/forms.rs
@@ -5076,7 +5076,7 @@ msgstr "التوقيع الرقمي"
 #. command label, interface
 #: crates/engine/src/cmd/signing.rs crates/ui-egui/src/account_setup.rs crates/ui-egui/src/compose.rs crates/ui-egui/src/dialogs.rs
 msgid "Digital Signatures"
-msgstr ""
+msgstr "التوقيعات الرقمية"
 
 #. interface
 #: crates/ui-egui/src/account_setup.rs
@@ -5104,7 +5104,7 @@ msgstr "يُتحقق من التواقيع الرقمية بهذه. تُجمع �
 #. interface
 #: crates/ui-egui/src/digital_signatures.rs
 msgid "Digital signatures are made by the desktop program."
-msgstr ""
+msgstr "التوقيعات الرقمية يصنعها برنامج سطح المكتب."
 
 #. interface
 #: crates/ui-egui/src/reading/signature.rs
@@ -5452,7 +5452,7 @@ msgstr ""
 #. interface
 #: crates/ui-egui/src/reading/encrypted.rs
 msgid "Download the bytes this message came as again"
-msgstr ""
+msgstr "نزّل البايتات التي وصلت بها هذه الرسالة مرة أخرى"
 
 #. interface
 #: crates/ui-egui/src/reading/signature.rs
@@ -5854,12 +5854,12 @@ msgstr "تفعيل القاعدة"
 #. ribbon, ribbon location
 #: crates/engine/src/cmd/signing.rs crates/ui-egui/src/ribbon.rs
 msgid "Encrypt"
-msgstr ""
+msgstr "تشفير"
 
 #. interface
 #: crates/ui-egui/src/reading/encrypted.rs
 msgid "Encrypted"
-msgstr ""
+msgstr "مشفّرة"
 
 #. interface
 #: crates/ui-egui/src/forms.rs
@@ -6321,7 +6321,7 @@ msgstr "نوافذ اختيار الملفات غير متاحة هنا"
 #. interface
 #: crates/ui-egui/src/signature_files.rs
 msgid "File signature"
-msgstr ""
+msgstr "ملف توقيع"
 
 #. interface
 #: crates/ui-egui/src/security.rs
@@ -8351,12 +8351,12 @@ msgstr "صادرة لـ"
 #. what a command says
 #: crates/engine/src/cmd/signing.rs
 msgid "It couldn't be Digitally signed: {why}. It wasn't sent; Send Again tries again."
-msgstr ""
+msgstr "تعذّر توقيعها رقميًا: {why}. لم تُرسل؛ إرسال مرة أخرى يحاول من جديد."
 
 #. interface
 #: crates/ui-egui/src/reading/encrypted.rs
 msgid "It couldn't be opened: the key doesn't open it, or it was damaged."
-msgstr ""
+msgstr "تعذّر فتحها: المفتاح لا يفتحها، أو أنها تالفة."
 
 #. interface
 #: crates/ui-egui/src/meeting_dialogs.rs
@@ -8385,7 +8385,7 @@ msgstr "إنه معرّف، وليس سرًا. يحفظه MailCraft في إعد�
 #. interface
 #: crates/ui-egui/src/reading/encrypted.rs
 msgid "It is compressed with bzip2, which MailCraft can't open yet."
-msgstr ""
+msgstr "مضغوطة بـ bzip2، ولا يستطيع MailCraft فتحها بعد."
 
 #. interface
 #: crates/ui-egui/src/security.rs
@@ -8396,7 +8396,7 @@ msgstr "يُحفظ في الذاكرة لهذا الاستيراد فقط، ول
 #. interface
 #: crates/ui-egui/src/digital_signatures.rs
 msgid "It is held in memory until MailCraft closes, and never saved. Send Again sends a message that waits for it; an Encrypted message is opened again at once."
-msgstr ""
+msgstr "يبقى في الذاكرة حتى يُغلق MailCraft ولا يُحفظ أبدًا. إرسال مرة أخرى يرسل الرسالة التي تنتظره، وتُفتح الرسالة المشفّرة من جديد فورًا."
 
 #. what a command says
 #: crates/engine/src/cmd/people_merge.rs
@@ -8448,12 +8448,12 @@ msgstr "الأمر نفسه للنسخة المثبتة والمحمولة. يُ
 #. interface
 #: crates/ui-egui/src/digital_signatures.rs
 msgid "It isn't for this account's address: recipients will see the signer as not verified."
-msgstr ""
+msgstr "ليس لعنوان هذا الحساب: سيرى المستلمون أن الموقّع غير موثّق."
 
 #. interface
 #: crates/ui-egui/src/reading/encrypted.rs
 msgid "It isn't opened until you choose it. Select it, or press Open."
-msgstr ""
+msgstr "لا تُفتح حتى تختارها. حدّدها أو اضغط فتح."
 
 #. interface
 #: crates/ui-egui/src/forms.rs
@@ -8488,12 +8488,12 @@ msgstr "تنتظر على هذا الكمبيوتر حتى يُسمح بـ To Do
 #. interface
 #: crates/ui-egui/src/reading/encrypted.rs
 msgid "It was downloaded before MailCraft kept the bytes it came as: Check Again downloads them."
-msgstr ""
+msgstr "نُزّلت قبل أن يحتفظ MailCraft بالبايتات التي وصلت بها: تحقق مرة أخرى ينزّلها."
 
 #. interface
 #: crates/ui-egui/src/reading/encrypted.rs
 msgid "It was sent with an older encryption that can't tell whether it was changed on the way, so its pictures are never downloaded."
-msgstr ""
+msgstr "أُرسلت بتشفير أقدم لا يبيّن إن كانت قد تغيرت في الطريق، لذا لا تُنزَّل صورها أبدًا."
 
 #. android, command label, ribbon
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ComposerScreen.kt crates/engine/src/cmd/format.rs crates/ui-egui/src/ribbon.rs
@@ -9253,7 +9253,7 @@ msgstr "يجري البحث عن خادم Exchange الخاص بك…"
 #. interface
 #: crates/ui-egui/src/digital_signatures.rs
 msgid "Looking for your certificates and keys…"
-msgstr ""
+msgstr "نبحث عن شهاداتك ومفاتيحك…"
 
 #. interface
 #: crates/ui-egui/src/check_names.rs
@@ -11350,12 +11350,12 @@ msgstr "بلا فئة"
 #. interface
 #: crates/ui-egui/src/digital_signatures.rs
 msgid "No certificate or OpenPGP key that can sign was found on this computer: an S/MIME certificate with its private key in the system's certificate store (or on a smartcard), or an OpenPGP key in GnuPG."
-msgstr ""
+msgstr "لم نجد على هذا الكمبيوتر شهادة أو مفتاح OpenPGP يصلح للتوقيع: شهادة S/MIME مع مفتاحها الخاص في مخزن شهادات النظام (أو على بطاقة ذكية)، أو مفتاح OpenPGP في GnuPG."
 
 #. interface
 #: crates/ui-egui/src/digital_signatures.rs
 msgid "No certificate or key"
-msgstr ""
+msgstr "لا شهادة ولا مفتاح"
 
 #. interface
 #: crates/ui-egui/src/account_setup.rs
@@ -11789,7 +11789,7 @@ msgstr "لم تعد أي من تلك الرسائل في صندوق البريد
 #. interface
 #: crates/ui-egui/src/reading/encrypted.rs
 msgid "None of your keys on this computer is one this message was encrypted to."
-msgstr ""
+msgstr "لا يوجد بين مفاتيحك على هذا الكمبيوتر مفتاح شُفّرت له هذه الرسالة."
 
 #. interface
 #: crates/ui-egui/src/forms.rs
@@ -12644,7 +12644,7 @@ msgstr "فقط حين لا يكون MailCraft النافذة الأمامية، 
 #. interface
 #: crates/ui-egui/src/digital_signatures.rs
 msgid "Only you choose how this account signs, in the window"
-msgstr ""
+msgstr "أنت وحدك تختار طريقة توقيع هذا الحساب، في النافذة"
 
 #. android, interface, ribbon
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AttachmentsView.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ReadingScreen.kt crates/ui-egui/src/attachment_open.rs crates/ui-egui/src/calendar_view.rs crates/ui-egui/src/compose.rs crates/ui-egui/src/dialogs.rs crates/ui-egui/src/reading.rs crates/ui-egui/src/reading/encrypted.rs crates/ui-egui/src/ribbon.rs
@@ -12901,7 +12901,7 @@ msgstr "فتح هذا التقويم"
 #. interface
 #: crates/ui-egui/src/reading/encrypted.rs
 msgid "Open this message with your keys"
-msgstr ""
+msgstr "افتح هذه الرسالة بمفاتيحك"
 
 #. android, interface
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AttachmentsView.kt crates/ui-egui/src/attachment_open.rs
@@ -12912,7 +12912,7 @@ msgstr "فتح {name}؟ {why}"
 #. interface
 #: crates/ui-egui/src/digital_signatures.rs
 msgid "OpenPGP key"
-msgstr ""
+msgstr "مفتاح OpenPGP"
 
 #. interface
 #: crates/ui-egui/src/open_shared.rs
@@ -12923,7 +12923,7 @@ msgstr "فُتح تقويم {name}. هو مدرج تحت التقاويم الم
 #. interface
 #: crates/ui-egui/src/reading/encrypted.rs
 msgid "Opened with your key. What it says is held in memory only and never saved."
-msgstr ""
+msgstr "فُتحت بمفتاحك. ما فيها يبقى في الذاكرة فقط ولا يُحفظ أبدًا."
 
 #. interface
 #: crates/ui-egui/src/dialogs.rs
@@ -12940,7 +12940,7 @@ msgstr "فتح مرفق البريد"
 #. interface
 #: crates/ui-egui/src/reading/encrypted.rs
 msgid "Opening this message…"
-msgstr ""
+msgstr "نفتح هذه الرسالة…"
 
 #. interface
 #: crates/ui-egui/src/opening.rs
@@ -15044,7 +15044,7 @@ msgstr "شغّل هذه القاعدة على البريد عند وصوله"
 #. interface
 #: crates/ui-egui/src/digital_signatures.rs
 msgid "S/MIME certificate"
-msgstr ""
+msgstr "شهادة S/MIME"
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -16779,7 +16779,7 @@ msgstr "جنبًا إلى جنب"
 #. command label, ribbon
 #: crates/engine/src/cmd/signing.rs crates/ui-egui/src/ribbon.rs
 msgid "Sign"
-msgstr ""
+msgstr "توقيع"
 
 #. interface
 #: crates/ui-egui/src/dialogs.rs
@@ -16940,7 +16940,7 @@ msgstr "سجّل الدخول بالإرسال/الاستلام لترى متى 
 #. interface
 #: crates/ui-egui/src/digital_signatures.rs
 msgid "Sign with"
-msgstr ""
+msgstr "وقّع بـ"
 
 #. interface
 #: crates/ui-egui/src/lib.rs
@@ -16963,7 +16963,7 @@ msgstr "ملف التوقيع:"
 #. interface
 #: crates/ui-egui/src/signature_files.rs
 msgid "Signature files can only be configured by the owner in the desktop app."
-msgstr ""
+msgstr "لا يضبط ملفات التوقيع إلا المالك في تطبيق سطح المكتب."
 
 #. command label
 #: crates/ui-egui/src/lib.rs
@@ -18630,17 +18630,17 @@ msgstr "لم تصدر الشهادة عن جهة إصدار شهادات يثق 
 #. interface
 #: crates/ui-egui/src/digital_signatures.rs
 msgid "The certificates and keys couldn't be looked for."
-msgstr ""
+msgstr "تعذّر البحث عن الشهادات والمفاتيح."
 
 #. interface
 #: crates/ui-egui/src/digital_signatures.rs
 msgid "The chosen key is for {addresses}, not {account}: recipients will see the signer as not verified."
-msgstr ""
+msgstr "المفتاح المختار لـ {addresses} لا لـ {account}: سيرى المستلمون أن الموقّع غير موثّق."
 
 #. interface
 #: crates/ui-egui/src/digital_signatures.rs
 msgid "The chosen key names no e-mail address, so it isn't for {account}: recipients will see the signer as not verified."
-msgstr ""
+msgstr "المفتاح المختار لا يذكر عنوان بريد، فليس لـ {account}: سيرى المستلمون أن الموقّع غير موثّق."
 
 #. interface
 #: crates/ui-egui/src/account_setup.rs
@@ -19306,7 +19306,7 @@ msgstr "أُغلقت الصفحة، أو مرت خمس دقائق قبل إكم�
 #. interface
 #: crates/ui-egui/src/reading/encrypted.rs
 msgid "The passphrase or PIN you typed was wrong."
-msgstr ""
+msgstr "عبارة المرور أو الرقم السري الذي كتبته غير صحيح."
 
 #. interface
 #: crates/ui-egui/src/calendar_view.rs
@@ -19347,7 +19347,7 @@ msgstr "كانت الصورة كبيرة جدًا، فصُغّرت (بعرض {w}
 #. interface
 #: crates/ui-egui/src/reading/encrypted.rs
 msgid "The place your keys are kept (GnuPG, the system's certificates or a smartcard) can't be reached."
-msgstr ""
+msgstr "تعذّر الوصول إلى مكان حفظ مفاتيحك (GnuPG أو شهادات النظام أو بطاقة ذكية)."
 
 #. interface
 #: crates/ui-egui/src/account_setup.rs
@@ -19922,27 +19922,27 @@ msgstr "تعذر حفظ التوقيع: {why}. أغلق مرة أخرى لترك
 #. interface
 #: crates/ui-egui/src/signature_files.rs
 msgid "The signature file could not be read."
-msgstr ""
+msgstr "تعذّرت قراءة ملف التوقيع."
 
 #. interface
 #: crates/ui-egui/src/signature_files.rs
 msgid "The signature file is too large."
-msgstr ""
+msgstr "ملف التوقيع كبير جدًا."
 
 #. interface
 #: crates/ui-egui/src/signature_files.rs
 msgid "The signature file must be a regular file of at most 256 KB."
-msgstr ""
+msgstr "يجب أن يكون ملف التوقيع ملفًا عاديًا لا يتجاوز 256 كيلوبايت."
 
 #. interface
 #: crates/ui-egui/src/signature_files.rs
 msgid "The signature file must contain UTF-8 text."
-msgstr ""
+msgstr "يجب أن يحوي ملف التوقيع نص UTF-8."
 
 #. interface
 #: crates/ui-egui/src/signature_files.rs
 msgid "The signature image could not be decoded."
-msgstr ""
+msgstr "تعذّر فك ترميز صورة التوقيع."
 
 #. interface
 #: crates/ui-egui/src/compose.rs
@@ -19977,7 +19977,7 @@ msgstr "أبطل صاحبه مفتاح الموقّع."
 #. interface
 #: crates/ui-egui/src/digital_signatures.rs
 msgid "The smartcard {token} needs its PIN to add a Digital signature or open an Encrypted message."
-msgstr ""
+msgstr "تحتاج البطاقة الذكية {token} إلى رقمها السري لإضافة توقيع رقمي أو لفتح رسالة مشفّرة."
 
 #. interface
 #: crates/ui-egui/src/view_source.rs
@@ -20193,23 +20193,23 @@ msgstr ""
 #. interface
 #: crates/ui-egui/src/reading/encrypted.rs
 msgid "There was also text and files that weren't encrypted, and nobody signed them. They aren't shown here."
-msgstr ""
+msgstr "كان فيها أيضًا نص وملفات غير مشفّرة لم يوقّعها أحد. لا تظهر هنا."
 
 #. interface
 #: crates/ui-egui/src/reading/encrypted.rs
 msgid "There was also text that wasn't encrypted, and nobody signed it. It isn't shown here."
-msgstr ""
+msgstr "كان فيها أيضًا نص غير مشفّر لم يوقّعه أحد. لا يظهر هنا."
 
 #. interface
 #: crates/ui-egui/src/reading/encrypted.rs
 msgid "There was also {n} file that wasn't encrypted. It isn't shown here."
 msgid_plural "There were also {n} files that weren't encrypted. They aren't shown here."
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
-msgstr[3] ""
-msgstr[4] ""
-msgstr[5] ""
+msgstr[0] "كان فيها أيضًا {n} ملف غير مشفّر. لا يظهر هنا."
+msgstr[1] "كان فيها أيضًا ملف غير مشفّر ({n}). لا يظهر هنا."
+msgstr[2] "كان فيها أيضًا ملفان غير مشفّرين ({n}). لا يظهران هنا."
+msgstr[3] "كان فيها أيضًا {n} ملفات غير مشفّرة. لا تظهر هنا."
+msgstr[4] "كان فيها أيضًا {n} ملفًا غير مشفّر. لا تظهر هنا."
+msgstr[5] "كان فيها أيضًا {n} ملف غير مشفّر. لا تظهر هنا."
 
 #. interface
 #: crates/ui-egui/src/reading/signature.rs
@@ -21103,7 +21103,7 @@ msgstr "حان موعد هذه الرسالة وتذهب مع الإرسال/ا�
 #. interface
 #: crates/ui-egui/src/reading/encrypted.rs
 msgid "This message is encrypted in a way MailCraft can't open yet."
-msgstr ""
+msgstr "هذه الرسالة مشفّرة بطريقة لا يستطيع MailCraft فتحها بعد."
 
 #. what a command says
 #: crates/engine/src/cmd/unsubscribe.rs
@@ -21701,7 +21701,7 @@ msgstr "الشهادة الموثوقة (بصمة SHA-256):"
 #. interface
 #: crates/ui-egui/src/reading/encrypted.rs
 msgid "Try Again"
-msgstr ""
+msgstr "حاول مرة أخرى"
 
 #. command label
 #: crates/ui-egui/src/lib.rs
@@ -21724,7 +21724,7 @@ msgstr "حاول مرة أخرى"
 #. interface
 #: crates/ui-egui/src/reading/encrypted.rs
 msgid "Try to open this message again with your keys"
-msgstr ""
+msgstr "حاول فتح هذه الرسالة مرة أخرى بمفاتيحك"
 
 #. date and time, name
 #: crates/i18n/src/date.rs crates/time/src/lib.rs
@@ -22325,7 +22325,7 @@ msgstr "في انتظار تسجيل MailCraft لدى Google"
 #. interface
 #: crates/ui-egui/src/reading/encrypted.rs
 msgid "Waiting for another message to be opened first…"
-msgstr ""
+msgstr "ننتظر فتح رسالة أخرى أولًا…"
 
 #. interface
 #: crates/ui-egui/src/approval.rs
@@ -22446,7 +22446,7 @@ msgstr "مما يتكوّن"
 #. interface
 #: crates/ui-egui/src/reading/encrypted.rs
 msgid "What it opens to is larger than MailCraft keeps open at once."
-msgstr ""
+msgstr "ما تُفتح عليه أكبر مما يُبقيه MailCraft مفتوحًا دفعة واحدة."
 
 #. interface
 #: crates/ui-egui/src/sync_panel.rs
@@ -22885,7 +22885,7 @@ msgstr "عدتَ من صفحة Microsoft دون تسجيل الدخول: قلت�
 #. interface
 #: crates/ui-egui/src/reading/encrypted.rs
 msgid "You closed the question for your PIN or passphrase."
-msgstr ""
+msgstr "أغلقت السؤال عن رقمك السري أو عبارة المرور."
 
 #. interface
 #: crates/ui-egui/src/reading/invitation.rs
@@ -23261,7 +23261,7 @@ msgstr "اسمك أنت."
 #. interface
 #: crates/ui-egui/src/reading/encrypted.rs
 msgid "Your smartcard needs its PIN to open this message."
-msgstr ""
+msgstr "تحتاج بطاقتك الذكية إلى رقمها السري لفتح هذه الرسالة."
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
@@ -23853,12 +23853,12 @@ msgstr "اختر وقتًا خلال سنة"
 #. what a command says
 #: crates/engine/src/cmd/signing.rs
 msgid "choose the certificate or key to sign with before turning Always on"
-msgstr ""
+msgstr "اختر الشهادة أو المفتاح الذي توقّع به قبل تشغيل «دائمًا»"
 
 #. what a command says
 #: crates/engine/src/cmd/signing.rs
 msgid "choose the certificate or key to sign with first (File › Info › Settings › Digital Signatures), or turn Sign off"
-msgstr ""
+msgstr "اختر الشهادة أو المفتاح الذي توقّع به أولًا (ملف › معلومات › الإعدادات › التوقيعات الرقمية)، أو أطفئ التوقيع"
 
 #. interface
 #: crates/ui-egui/src/forms.rs
@@ -26610,7 +26610,7 @@ msgstr "كان هذا الإرسال/الاستلام للخادم {name} الم
 #. what a command says
 #: crates/engine/src/cmd/signing.rs
 msgid "this account doesn't send mail from here, so its messages can't be Digitally signed: turn Sign off"
-msgstr ""
+msgstr "هذا الحساب لا يرسل البريد من هنا فلا يمكن توقيع رسائله رقميًا: أطفئ التوقيع"
 
 #. what a command says
 #: crates/engine/src/cmd/compose.rs crates/engine/src/cmd/send_later.rs
@@ -29400,7 +29400,7 @@ msgstr "{read} من {total} ميجابايت"
 #. interface
 #: crates/ui-egui/src/signature_files.rs
 msgid "{reason} Using the account's usual signature instead."
-msgstr ""
+msgstr "{reason} نستخدم توقيع الحساب المعتاد بدلًا منه."
 
 #. interface
 #: crates/ui-egui/src/sync_panel.rs
