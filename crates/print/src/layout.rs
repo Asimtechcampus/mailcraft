@@ -215,7 +215,10 @@ fn deal(slabs: Vec<Slab>, pages: &mut Vec<Page>, top: f32, bottom: f32) {
     let keeps: Vec<f32> = (0..slabs.len())
         .map(|i| {
             let keep = slabs.get(i).is_some_and(|s| s.keep);
-            if keep { slabs.get(i + 1..).and_then(|rest| rest.iter().find(|s| !s.space)).map_or(0.0, |s| s.height) } else { 0.0 }
+            // What follows a kept slab: the gaps before the next content, and that content.
+            let rest = slabs.get(i + 1..).unwrap_or_default();
+            let gaps: f32 = rest.iter().take_while(|s| s.space).map(|s| s.height).sum();
+            if keep { rest.iter().find(|s| !s.space).map_or(0.0, |s| gaps + s.height) } else { 0.0 }
         })
         .collect();
     for (i, slab) in slabs.into_iter().enumerate() {
@@ -951,7 +954,9 @@ fn picture_bytes<'a>(doc: &'a Doc, block: &'a Block) -> Option<&'a [u8]> {
 /// Pictures side by side on a line, wrapping when it is full; one that can't be printed shows its
 /// alternative text.
 fn pictures_row(ctx: &mut Ctx, row: &[&Block], width: f32, out: &mut Vec<Slab>) {
-    let mut placed: Vec<(f32, f32, Vec<Op>)> = Vec::new();
+    // A picture as its width, height and drawing; or the lines of a missing one's alternative
+    // text, each a slab of its own so that a long text breaks across pages.
+    let mut placed: Vec<Result<(f32, f32, Vec<Op>), Vec<Slab>>> = Vec::new();
     for block in row {
         let BlockKind::Image { width: w_attr, height: h_attr, link, .. } = &block.kind else { continue };
         let pad = block.image_padding.unwrap_or_default();
@@ -961,16 +966,7 @@ fn pictures_row(ctx: &mut Ctx, row: &[&Block], width: f32, out: &mut Vec<Slab>) 
             let alt: Vec<Span> = block.spans.iter().filter(|s| !s.text.trim().is_empty()).cloned().collect();
             if !alt.is_empty() {
                 let para = Para { width, color: MUTED, ..Para::default() };
-                let lines = paragraph(ctx, &alt, &para);
-                let h: f32 = lines.iter().map(|s| s.height).sum();
-                let mut ops = Vec::new();
-                let mut y = 0.0;
-                for line in lines {
-                    ops.extend(line.ops.into_iter().map(|op| op.moved(0.0, y)));
-                    y += line.height;
-                }
-                let w = ops.iter().filter_map(|op| if let Op::Text { .. } = op { Some(width) } else { None }).next().unwrap_or(0.0);
-                placed.push((w.min(width), h, ops));
+                placed.push(Err(paragraph(ctx, &alt, &para)));
             }
             continue;
         };
@@ -998,7 +994,7 @@ fn pictures_row(ctx: &mut Ctx, row: &[&Block], width: f32, out: &mut Vec<Slab>) 
         if let Some(url) = link.as_deref().filter(|u| mailcraft_html::is_safe_url(u)) {
             ops.push(Op::Link { x: pl, y: pt, w, h, url: Arc::from(url) });
         }
-        placed.push((w + pl + pr, h + pt + pb, ops));
+        placed.push(Ok((w + pl + pr, h + pt + pb, ops)));
     }
     let align = row.first().map_or(Align::Left, |b| b.align);
     let mut line: Vec<(f32, f32, Vec<Op>)> = Vec::new();
@@ -1021,6 +1017,14 @@ fn pictures_row(ctx: &mut Ctx, row: &[&Block], width: f32, out: &mut Vec<Slab>) 
         out.push(Slab { height, ops, ..Slab::default() });
     };
     for item in placed {
+        let item = match item {
+            Ok(item) => item,
+            Err(lines) => {
+                emit(&mut line, out);
+                out.extend(lines);
+                continue;
+            }
+        };
         let used: f32 = line.iter().map(|p| p.0).sum();
         if used + item.0 > width + 0.5 && !line.is_empty() {
             emit(&mut line, out);
@@ -1293,7 +1297,13 @@ fn lay_table(ctx: &mut Ctx, table: &Table, align: Align, width: f32, depth: usiz
         for (col, span, cell) in row {
             let x = starts.get(*col).copied().unwrap_or(x0);
             let w = widths.iter().skip(*col).take(*span).sum::<f32>() + gap * (*span as f32 - 1.0);
-            let pad = padding(table, cell);
+            let mut pad = padding(table, cell);
+            // Padding wider than the column leaves its content 6 points: the sides shrink to fit.
+            let (sides, room) = (pad[1] + pad[3], (w - 6.0).max(0.0));
+            if sides > room {
+                pad[1] *= room / sides;
+                pad[3] *= room / sides;
+            }
             let mut slabs = Vec::new();
             let bold;
             let blocks = if cell.header {

@@ -212,6 +212,8 @@ fn the_dialog_stays_while_a_job_is_on_its_way() {
     press(&mut h, "printCancel");
     h.run_steps(3);
     assert!(sending(&h), "Cancel leaves it too");
+    assert!(h.state_mut().run("ui.closeDialog", json!({})).is_err(), "and so does ui.closeDialog");
+    assert!(sending(&h));
     release.send(()).unwrap();
     for _ in 0..400 {
         if h.state().dialog.is_none() {

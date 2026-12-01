@@ -5,7 +5,7 @@
 //! The text is drawn in the bundled faces, with the system's faces for other scripts behind them
 //! ([`Session::print_fallbacks`]); pictures attached to the message or written into it are printed,
 //! and nothing is fetched. A message whose body isn't on this computer yet is refused, not printed
-//! from its preview.
+//! from its preview; one with no server to fetch it from prints what is here.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -113,8 +113,9 @@ impl Session {
     }
 
     /// [`Session::print_targets`], each of them here whole: one whose body isn't downloaded yet
-    /// is refused (its preview is all that is here, and printing that would leave the rest out
-    /// unsaid).
+    /// from its server is refused (its preview is all that is here, and printing that would leave
+    /// the rest out unsaid). One with no server record has nothing to fetch, and prints what is
+    /// here.
     pub fn print_ids(&self, ids: &[Id]) -> Result<Vec<Id>, CmdError> {
         let ids = self.print_targets(ids)?;
         if ids.iter().filter_map(|id| self.mailbox.message(*id)).any(|m| m.unfetched && m.server.is_some()) {

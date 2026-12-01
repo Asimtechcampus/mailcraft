@@ -3312,6 +3312,10 @@ impl MailApp {
                     None => Err(format!("can't open the \"{name}\" dialog now")),
                 }
             }
+            // A print job on its way keeps its dialog, which says how the job went.
+            "ui.closeDialog" if matches!(&self.dialog, Some(dialogs::Dialog::Print(d)) if d.sending()) => {
+                Err("a print job is on its way: the Print dialog closes when it reports back".into())
+            }
             "ui.closeDialog" => {
                 self.set_dialog(None);
                 self.sync_panel = None;
