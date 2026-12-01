@@ -39,6 +39,9 @@ mod clipboard_mime;
 #[cfg(test)]
 mod control_challenge_flow;
 mod control_server;
+mod decrypting;
+#[cfg(test)]
+mod decrypting_tests;
 #[cfg(any(target_os = "linux", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd", target_os = "dragonfly"))]
 mod desktop_icons;
 #[cfg(any(target_os = "linux", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd", target_os = "dragonfly"))]
@@ -70,6 +73,9 @@ mod recent_attachments;
 #[cfg(target_os = "linux")]
 mod gnome_accounts;
 // OpenPGP keys kept in GnuPG, through gpg-agent (#30): signing and decrypting (parts 5 and 6) use it.
+mod encrypting;
+#[cfg(test)]
+mod encrypting_tests;
 #[cfg_attr(not(test), expect(dead_code, reason = "#30 part 5 signs through it"))]
 mod gpg_agent;
 #[cfg(test)]
@@ -78,7 +84,6 @@ mod gpg_agent_tests;
 mod graph_folders_flow;
 #[cfg(test)]
 mod graph_mail_flow;
-#[cfg(any(target_os = "windows", test))]
 mod graphics;
 mod install;
 #[cfg(test)]
@@ -1213,6 +1218,7 @@ fn services(
     let attachment_preview = attachment_render::service(&ctx);
     #[cfg(target_os = "linux")]
     let goa_ctx = ctx.clone();
+    let revoke_ctx = ctx.clone();
     let (sync_ctx, sign_in_ctx, graph_ctx, mx_ctx, test_ctx) = (ctx.clone(), ctx.clone(), ctx.clone(), ctx.clone(), ctx);
     let sync_cancel = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
     let cancel = sync_cancel.clone();
@@ -1312,6 +1318,17 @@ fn services(
             let ctx = sign_in_ctx.clone();
             background(&sign_in_ctx, "sign-in", move || sign_in(&ctx, request))
         })),
+        // A removed Google account's grant is revoked at Google (RFC 7009) on a thread of its
+        // own; the token is moved in for that one call. Only the outcome is logged, never why.
+        revoke_google: Some(Box::new(move |token: String| {
+            background(&revoke_ctx, "google-revoke", move || {
+                let revoked = mailcraft_net::oauth::revoke_google(&token).is_ok();
+                if !revoked {
+                    log::info!("a Google sign-in could not be revoked");
+                }
+                revoked
+            })
+        })),
         graph: Some(Box::new({
             let host = host.clone();
             move |request: GraphRequest| host_job(host.as_ref(), &graph_ctx, "microsoft graph", move || signed_graph(request))
@@ -1329,6 +1346,8 @@ fn services(
         ews_setup: Some(Box::new(move |job| ews_setup::run_setup(job, &ews_setup_ctx))),
         // Digital signatures (#30): the owner's keys, and a smartcard's PIN.
         signing: Some(signing::host()),
+        // Encrypted messages opened with the same keys (#30 part 6).
+        decrypting: Some(signing::host()),
         // Names looked up in its address list, on the owner's Check Names (#1262).
         ews_resolve: Some(Box::new(move |job| ews_runner::run_resolve(job, &ews_resolve_ctx))),
         // A Microsoft mailbox searched on its server, a page at a time, on the owner's click (R6.2).
@@ -1786,6 +1805,9 @@ fn main() -> eframe::Result {
     // (see graphics.rs).
     #[cfg(target_os = "windows")]
     graphics::configure(&mut options, eframe::wgpu::Backends::from_env(), eframe::wgpu::Dx12SwapchainKind::from_env());
+    // Ask the device for no more than the graphics chip offers, so a smaller one (a Raspberry Pi)
+    // still opens the window (#2069). After the Windows probe, which judges by what eframe wants.
+    graphics::fit_limits_to_adapter(&mut options);
     let (prefs, settings_unread) = load_prefs();
     let close_to_tray = prefs.as_ref().is_some_and(|ui| ui.close_to_tray);
     let restored = prefs.as_ref().and_then(|ui| ui.window).and_then(WindowGeometry::sanitized);
@@ -1849,6 +1871,8 @@ fn main() -> eframe::Result {
                 // Search answers from a word index kept beside the mailbox file, built in the
                 // background (R6.2).
                 session.index_words = true;
+                // A draft that is to be Encrypted is kept Encrypted to the owner's own key (#30).
+                session.sealer = Some(std::sync::Arc::new(encrypting::DraftSealer::new()));
                 // Calendar and contacts servers (#209) ship switched off: `MAILCRAFT_DAV=1` turns
                 // them on, until they are ready.
                 session.dav_enabled = std::env::var("MAILCRAFT_DAV").is_ok_and(|v| v == "1");
