@@ -200,13 +200,14 @@ impl Session {
         Options { paper: request.paper.unwrap_or_else(|| self.print_paper()), title, page_label: request.labels.page.clone() }
     }
 
-    /// The messages of `request` as a PDF, with how many pages and messages it has.
-    pub fn print_pdf(&self, request: &Request) -> Result<(Vec<u8>, usize, usize), CmdError> {
+    /// The messages of `request` as a PDF, with how many pages and messages it has, and whether
+    /// it stops at the most pages a print has, with something left out.
+    pub fn print_pdf(&self, request: &Request) -> Result<(Vec<u8>, usize, usize, bool), CmdError> {
         let docs = self.print_docs(request)?;
         let fonts = self.print_fonts()?;
         let options = self.print_options(&docs, request);
-        let (bytes, pages) = render(&docs, &fonts, &options).map_err(fail)?;
-        Ok((bytes, pages, docs.len()))
+        let (bytes, pages, cut) = render(&docs, &fonts, &options).map_err(fail)?;
+        Ok((bytes, pages, docs.len(), cut))
     }
 }
 
@@ -288,9 +289,10 @@ pub fn prints(id: &str) -> bool {
     matches!(id, "file.print" | "file.saveAsPdf")
 }
 
-/// `docs` laid out once as a PDF, with its page count; what is said when that can't be done.
+/// `docs` laid out once as a PDF, with its page count and whether it stops at the most pages with
+/// something left out; what is said when that can't be done.
 /// Needs no [`Session`]: the window runs it on a thread of its own.
-pub fn render(docs: &[Doc], fonts: &mailcraft_print::Fonts, options: &Options) -> Result<(Vec<u8>, usize), String> {
+pub fn render(docs: &[Doc], fonts: &mailcraft_print::Fonts, options: &Options) -> Result<(Vec<u8>, usize, bool), String> {
     mailcraft_print::pdf(docs, fonts, options).map_err(|e| e.to_string())
 }
 

@@ -3217,7 +3217,9 @@ pub fn show(app: &mut MailApp, ctx: &egui::Context) {
         Dialog::Print(dialog) => {
             let mut done = false;
             let open = window(ctx, tl!("Print"), crate::printing::WIDTH, |ui| done = dialog.show(app, ui, enter));
-            close |= !open || done;
+            // Escape and the window's close do nothing while a job is on its way (it reports back
+            // to the dialog); `done` is only true once it has.
+            close = (close || !open || done) && !dialog.sending();
         }
         Dialog::MoveContacts(dialog) => {
             let mut done = false;

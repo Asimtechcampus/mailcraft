@@ -54,7 +54,7 @@ println!("{x}");</pre>
 
 #[test]
 fn a_message_prints_as_a_pdf() {
-    let (bytes, pages) = pdf(&[doc(SAMPLE)], &fonts(), &Options::default()).unwrap();
+    let (bytes, pages, _) = pdf(&[doc(SAMPLE)], &fonts(), &Options::default()).unwrap();
     assert_eq!(pages, 1);
     dump("sample.pdf", &bytes);
     assert!(bytes.starts_with(b"%PDF-"));
@@ -105,7 +105,7 @@ fn attached_pictures_print_and_missing_ones_show_their_text() {
         r#"<p>Logo:</p><img src="cid:logo@example.org" width="120"><img src="cid:photo@example.org"><img src="https://example.org/x.png" alt="A remote chart">"#,
     );
     d.pictures = [("cid:logo@example.org".to_string(), png(40, 20, true).into()), ("cid:photo@example.org".to_string(), jpeg(64, 48).into())].into();
-    let (bytes, _) = pdf(&[d.clone()], &fonts(), &Options::default()).unwrap();
+    let (bytes, _, _) = pdf(&[d.clone()], &fonts(), &Options::default()).unwrap();
     dump("pictures.pdf", &bytes);
     let text = String::from_utf8_lossy(&bytes);
     assert_eq!(text.matches("/Subtype /Image").count(), 3, "two pictures and one soft mask");
@@ -119,7 +119,7 @@ fn a_character_the_font_lacks_comes_from_a_fallback() {
     let mono = f.mono.take().unwrap();
     f.fallbacks.push(mono);
     let d = doc("<p>Box: ┌─┐</p>");
-    let (bytes, _) = pdf(&[d], &f, &Options::default()).unwrap();
+    let (bytes, _, _) = pdf(&[d], &f, &Options::default()).unwrap();
     let text = String::from_utf8_lossy(&bytes);
     assert_eq!(text.matches("/Subtype /Type0").count(), 3, "Inter, its bold for the labels, and the fallback");
 }
@@ -140,7 +140,7 @@ fn long_messages_break_across_pages_and_each_message_starts_a_page() {
 
 #[test]
 fn letter_paper_is_letter_sized() {
-    let (bytes, _) = pdf(&[doc("<p>x</p>")], &fonts(), &Options { paper: Paper::LETTER, ..Options::default() }).unwrap();
+    let (bytes, _, _) = pdf(&[doc("<p>x</p>")], &fonts(), &Options { paper: Paper::LETTER, ..Options::default() }).unwrap();
     assert!(String::from_utf8_lossy(&bytes).contains("/MediaBox [0 0 612 792]"));
     assert_eq!(Paper::for_region("us"), Paper::LETTER);
     assert_eq!(Paper::for_region("CH"), Paper::A4);
@@ -239,17 +239,17 @@ fn a_picture_is_decoded_once_however_often_it_is_shown_and_only_kinds_the_pane_s
     let html: String = (0..300).map(|n| format!(r#"<img src="cid:Logo{n}@x">"#)).collect();
     let mut d = doc(&html);
     d.pictures = (0..300).map(|n| (format!("cid:Logo{n}@x"), shared.clone())).collect();
-    let (bytes, _) = pdf(&[d], &fonts(), &Options::default()).unwrap();
+    let (bytes, _, _) = pdf(&[d], &fonts(), &Options::default()).unwrap();
     assert_eq!(String::from_utf8_lossy(&bytes).matches("/Subtype /Image").count(), 1);
     let mut ico = std::io::Cursor::new(Vec::new());
     image::RgbaImage::from_pixel(8, 8, image::Rgba([1, 2, 3, 255])).write_to(&mut ico, image::ImageFormat::Ico).unwrap();
     let mut d = doc(r#"<img src="cid:t" alt="icon">"#);
     d.pictures = [("cid:t".to_string(), ico.into_inner().into())].into();
-    let (bytes, _) = pdf(&[d], &fonts(), &Options::default()).unwrap();
+    let (bytes, _, _) = pdf(&[d], &fonts(), &Options::default()).unwrap();
     assert_eq!(String::from_utf8_lossy(&bytes).matches("/Subtype /Image").count(), 0, "an icon file isn't shown in the pane");
     let mut d = doc(r#"<img src="cid:c">"#);
     d.pictures = [("cid:c".to_string(), cmyk_jpeg().into())].into();
-    let (bytes, _) = pdf(&[d], &fonts(), &Options::default()).unwrap();
+    let (bytes, _, _) = pdf(&[d], &fonts(), &Options::default()).unwrap();
     let text = String::from_utf8_lossy(&bytes);
     assert_eq!(text.matches("/Subtype /Image").count(), 1, "the CMYK picture prints");
     assert!(!text.contains("/DCTDecode"), "decoded and written again, never tagged RGB");
@@ -258,7 +258,7 @@ fn a_picture_is_decoded_once_however_often_it_is_shown_and_only_kinds_the_pane_s
 #[test]
 fn a_character_no_face_has_says_what_it_is() {
     let d = doc("<p>A \u{4e2d} B \u{65e5} C</p>");
-    let (bytes, _) = pdf(&[d], &fonts(), &Options::default()).unwrap();
+    let (bytes, _, _) = pdf(&[d], &fonts(), &Options::default()).unwrap();
     assert!(inflated(&bytes).contains("/ActualText"), "the run with the missing glyph carries its text");
     assert!(page_text(&[doc("<p>A \u{4e2d} B \u{65e5} C</p>")], &fonts(), &Options::default()).unwrap()[0].contains("A \u{4e2d} B \u{65e5} C"));
 }
@@ -300,8 +300,9 @@ fn a_row_taller_than_a_page_keeps_its_cells_in_place_with_their_colours() {
 fn what_is_past_the_last_page_is_never_laid_out() {
     let body = format!("<pre>{}</pre>", "a line\n".repeat(MAX_PAGES * 70));
     let started = std::time::Instant::now();
-    let (_, pages) = pdf(&[doc(&body), doc("<p>never</p>")], &fonts(), &Options::default()).unwrap();
+    let (_, pages, cut) = pdf(&[doc(&body), doc("<p>never</p>")], &fonts(), &Options::default()).unwrap();
     assert_eq!(pages, MAX_PAGES);
+    assert!(cut, "the print says it stopped short");
     assert!(started.elapsed() < std::time::Duration::from_secs(60));
 }
 
@@ -433,4 +434,19 @@ fn preformatted_indentation_wider_than_the_page_leaves_room_for_the_word() {
     assert!(wy - ty < 20.0, "the word is on the line after top, not one further down: {ty} {wy}");
     assert!(wx > tx + 100.0, "as much of the indentation as fits is kept: {tx} {wx}");
     assert!(wx < Paper::A4.width, "the word starts on the page: {wx}");
+}
+
+#[test]
+fn a_print_that_fits_is_not_said_to_be_cut() {
+    let (_, pages, cut) = pdf(&[doc(SAMPLE)], &fonts(), &Options::default()).unwrap();
+    assert!(pages > 0 && !cut);
+}
+
+#[test]
+fn a_message_longer_than_the_pages_left_says_the_print_is_cut() {
+    let mut f = font::FaceSet::new(&fonts()).unwrap();
+    let mut p = picture::Pictures::default();
+    let body = format!("<pre>{}</pre>", "a line\n".repeat(MAX_PAGES * 70));
+    let (_, cut) = layout::pages_cut(&[doc(&body)], &mut f, &mut p, &Options::default());
+    assert!(cut, "one message longer than the pages left");
 }

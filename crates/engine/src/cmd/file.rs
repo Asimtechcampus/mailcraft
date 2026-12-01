@@ -32,7 +32,7 @@ pub fn specs() -> Vec<CommandSpec> {
         ),
         CommandSpec::new("file.exportMessage", "Save Message As", "File › Save As", export_message).pure().params(r#"{"id"?: number, "path"?: string} — one message as .eml"#),
         CommandSpec::new("file.print", "Print", "File › Print", print).pure().key("Mod+P").params(
-            r#"{"ids"?: [number] (default the selected messages, at most 100), "path"?: string, "paper"?: "a4" | "letter" (default the region's), "labels"?: {"from"?, "sent"?, "to"?, "cc"?, "attachments"?, "page"? (with {n} and {m})}} — the messages laid out for printing, as a PDF written to `path` (without one, answered as base64 `data`), with {"pages", "messages"}. The window shows the Print dialog and prints on the printer the owner picks"#,
+            r#"{"ids"?: [number] (default the selected messages, at most 100), "path"?: string, "paper"?: "a4" | "letter" (default the region's), "labels"?: {"from"?, "sent"?, "to"?, "cc"?, "attachments"?, "page"? (with {n} and {m})}} — the messages laid out for printing, as a PDF written to `path` (without one, answered as base64 `data`), with {"pages", "messages"} (and `"truncated": true`, `"maxPages"` when the print stopped at the most pages with the rest left out). The window shows the Print dialog and prints on the printer the owner picks"#,
         ),
         CommandSpec::new("file.saveAsPdf", "Save as PDF", "File › Save As", save_as_pdf).pure().params(
             r#"{"ids"?: [number] (default the selected messages, at most 100), "path"?: string, "paper"?: "a4" | "letter" (default the region's), "labels"?: {"from"?, "sent"?, "to"?, "cc"?, "attachments"?, "page"?}} — the messages as they print, as .pdf"#,
@@ -426,16 +426,22 @@ pub fn pdf_name(s: &Session, ids: &[Id]) -> String {
 
 fn print(s: &mut Session, v: &Value) -> CmdResult {
     let request = print_request(v)?;
-    let (bytes, pages, messages) = s.print_pdf(&request)?;
+    let (bytes, pages, messages, cut) = s.print_pdf(&request)?;
     let r = deliver(v, &pdf_name(s, &request.ids), bytes)?;
-    Ok(with(with(r, "pages", json!(pages)), "messages", json!(messages)))
+    Ok(with_cut(with(with(r, "pages", json!(pages)), "messages", json!(messages)), cut))
 }
 
 fn save_as_pdf(s: &mut Session, v: &Value) -> CmdResult {
     let request = print_request(v)?;
-    let (bytes, pages, _) = s.print_pdf(&request)?;
+    let (bytes, pages, _, cut) = s.print_pdf(&request)?;
     let r = deliver(v, &pdf_name(s, &request.ids), bytes)?;
-    Ok(with(r, "pages", json!(pages)))
+    Ok(with_cut(with(r, "pages", json!(pages)), cut))
+}
+
+/// `r` with `"truncated": true` and the most pages a print has, when the print stopped there with
+/// something left out: never silently.
+fn with_cut(r: Value, cut: bool) -> Value {
+    if cut { with(with(r, "truncated", json!(true)), "maxPages", json!(mailcraft_print::MAX_PAGES)) } else { r }
 }
 
 /// The name of a message as a file of its own: its subject, fit for a file name, as `.eml`;

@@ -12679,6 +12679,14 @@ msgid "Only the first {n} are shown: type more of the name to find somebody else
 msgstr "Sono mostrati solo i primi {n}: digita più lettere del nome per trovare qualcun altro."
 
 #. interface
+#: crates/ui-egui/src/printing.rs
+#, fuzzy
+msgid "Only the first {n} page is printed: the rest is left out"
+msgid_plural "Only the first {n} pages are printed: the rest is left out"
+msgstr[0] "Viene stampata solo la prima pagina: il resto è omesso"
+msgstr[1] "Vengono stampate solo le prime {n} pagine: il resto è omesso"
+
+#. interface
 #: crates/ui-egui/src/meeting_dialogs.rs
 #, fuzzy
 msgid "Only the meeting's organizer can change its time."

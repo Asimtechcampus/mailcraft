@@ -192,3 +192,19 @@ fn the_header_lists_the_files_the_reading_pane_lists() {
     let files = docs[0].fields.iter().find(|(label, _)| label == "Attachments:").map(|(_, v)| v.as_str());
     assert_eq!(files, Some("report.pdf"));
 }
+
+#[test]
+fn a_print_that_stops_at_the_last_page_says_so() {
+    let mut s = sample();
+    let id = with_pictures(&mut s, format!("<pre>{}</pre>", "a line\n".repeat(mailcraft_print::MAX_PAGES * 70)), Vec::new());
+    let r = s.run("file.saveAsPdf", &json!({"id": id})).unwrap();
+    assert_eq!(r["pages"], mailcraft_print::MAX_PAGES);
+    assert_eq!(r["truncated"], true);
+    assert_eq!(r["maxPages"], mailcraft_print::MAX_PAGES);
+    let r = s.run("file.print", &json!({"id": id})).unwrap();
+    assert_eq!(r["truncated"], true);
+    // A print that fits says nothing of it.
+    let small = titled(&s, "Lunch next week?");
+    let r = s.run("file.print", &json!({"id": small})).unwrap();
+    assert!(r.get("truncated").is_none());
+}

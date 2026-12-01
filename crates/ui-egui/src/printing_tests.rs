@@ -185,3 +185,38 @@ fn naming_messages_both_ways_opens_no_dialog() {
     assert!(!matches!(h.state().dialog.as_ref().map(|d| d.name()), Some("print")));
     assert!(jobs.lock().unwrap().is_empty());
 }
+
+#[test]
+fn the_dialog_stays_while_a_job_is_on_its_way() {
+    let (mut h, _, _) = window(true);
+    // A printer that answers when told to: the job is on its way until then.
+    let (release, held) = std::sync::mpsc::channel::<()>();
+    let held = Mutex::new(held);
+    if let Some(host) = h.state_mut().services.print.as_mut() {
+        host.submit = Arc::new(move |_| {
+            let _ = held.lock().map(|rx| rx.recv());
+            Ok(())
+        });
+    }
+    h.state_mut().run("file.print", json!({})).unwrap();
+    settle(&mut h);
+    press(&mut h, "printGo");
+    h.run_steps(3);
+    let sending = |h: &Window| matches!(&h.state().dialog, Some(crate::dialogs::Dialog::Print(d)) if d.sending());
+    assert!(sending(&h), "the job is out");
+    testing::key(&mut h, egui::Key::Escape);
+    h.run_steps(3);
+    assert!(sending(&h), "Escape leaves the dialog while the job is out");
+    press(&mut h, "printCancel");
+    h.run_steps(3);
+    assert!(sending(&h), "Cancel leaves it too");
+    release.send(()).unwrap();
+    for _ in 0..400 {
+        if h.state().dialog.is_none() {
+            break;
+        }
+        h.run_steps(1);
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert!(h.state().dialog.is_none(), "it closes once the job has reported back");
+}

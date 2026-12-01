@@ -158,26 +158,37 @@ struct Ctx<'a> {
     /// How much may still be laid out at the top level, in points: what fills the pages left
     /// before [`MAX_PAGES`]. What is past it is never laid out.
     budget: f32,
+    /// Set when something was left out for want of pages.
+    cut: bool,
 }
 
 /// The pages of `docs`, each starting on a page of its own, with the page labels at their feet.
 pub(crate) fn pages(docs: &[Doc], faces: &mut FaceSet, pictures: &mut Pictures, options: &Options) -> Vec<Page> {
+    pages_cut(docs, faces, pictures, options).0
+}
+
+/// [`pages`], and whether something was left out for want of pages (past [`MAX_PAGES`]).
+pub(crate) fn pages_cut(docs: &[Doc], faces: &mut FaceSet, pictures: &mut Pictures, options: &Options) -> (Vec<Page>, bool) {
     let paper = options.paper;
     let width = (paper.width - 2.0 * MARGIN).max(72.0);
     let top = MARGIN;
     let bottom = (paper.height - MARGIN).max(top + 72.0);
     let mut pages: Vec<Page> = Vec::new();
+    let mut cut = false;
     for doc in docs {
         if pages.len() >= MAX_PAGES {
+            cut = true;
             break;
         }
         pictures.start_doc();
         let left = MAX_PAGES.saturating_sub(pages.len()) as f32;
-        let mut ctx = Ctx { faces, pictures, doc, page_height: bottom - top, budget: left * (bottom - top) };
+        let mut ctx = Ctx { faces, pictures, doc, page_height: bottom - top, budget: left * (bottom - top), cut: false };
         let mut slabs = header(&mut ctx, doc, width);
         lay_blocks(&mut ctx, &doc.blocks, width, 0, &mut slabs);
         deal(slabs, &mut pages, top, bottom);
+        cut |= ctx.cut;
     }
+    cut |= pages.len() > MAX_PAGES;
     pages.truncate(MAX_PAGES);
     if !options.page_label.is_empty() {
         let count = pages.len();
@@ -189,7 +200,7 @@ pub(crate) fn pages(docs: &[Doc], faces: &mut FaceSet, pictures: &mut Pictures, 
             page.ops.extend(line.ops(x, y));
         }
     }
-    pages
+    (pages, cut)
 }
 
 /// `slabs` onto pages from a new page on.
@@ -741,10 +752,12 @@ fn paragraph(ctx: &mut Ctx, spans: &[Span], para: &Para) -> Vec<Slab> {
     let mut breaker = Breaker::new(width, para.pre);
     let mut out = Vec::new();
     let mut laid = 0.0;
+    let mut cut = false;
     // The lines finished so far as slabs: false once the paragraph is taller than every page left.
     let mut lay = |breaker: &mut Breaker, out: &mut Vec<Slab>| -> bool {
         for line in breaker.lines.drain(..) {
             if laid > budget {
+                cut = true;
                 return false;
             }
             let ascent = line.runs.iter().map(|(_, r)| r.ascent).fold(asc * para.size, f32::max);
@@ -773,6 +786,7 @@ fn paragraph(ctx: &mut Ctx, spans: &[Span], para: &Para) -> Vec<Slab> {
         breaker.end();
         lay(&mut breaker, &mut out);
     }
+    ctx.cut |= cut;
     out
 }
 
@@ -902,6 +916,7 @@ fn lay_blocks(ctx: &mut Ctx, blocks: &[Block], width: f32, depth: usize, out: &m
         if depth == 0 {
             ctx.budget -= laid;
             if ctx.budget < 0.0 {
+                ctx.cut = true;
                 return;
             }
         }
@@ -1243,6 +1258,7 @@ fn lay_table(ctx: &mut Ctx, table: &Table, align: Align, width: f32, depth: usiz
         laid += out.iter().skip(seen).map(|s| s.height).sum::<f32>();
         seen = out.len();
         if depth == 0 && laid > ctx.budget {
+            ctx.cut = true;
             break;
         }
         let mut cells: Vec<(f32, f32, [f32; 4], Vec<Slab>, &Cell)> = Vec::new();
