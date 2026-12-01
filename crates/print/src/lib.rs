@@ -99,6 +99,8 @@ pub enum Error {
     Font,
     /// There is nothing to print.
     Empty,
+    /// The paper is too small for the margins and a line of text (or not a size at all).
+    Paper,
 }
 
 impl std::fmt::Display for Error {
@@ -106,6 +108,7 @@ impl std::fmt::Display for Error {
         match self {
             Error::Font => f.write_str("the font to print in can't be read"),
             Error::Empty => f.write_str("there is nothing to print"),
+            Error::Paper => f.write_str("the paper is too small to print on"),
         }
     }
 }
@@ -119,6 +122,9 @@ pub fn pdf(docs: &[Doc], fonts: &Fonts, options: &Options) -> Result<(Vec<u8>, u
     if docs.is_empty() {
         return Err(Error::Empty);
     }
+    if !layout::fits(options.paper) {
+        return Err(Error::Paper);
+    }
     let mut faces = font::FaceSet::new(fonts).ok_or(Error::Font)?;
     let mut pictures = picture::Pictures::default();
     let (pages, cut) = layout::pages_cut(docs, &mut faces, &mut pictures, options);
@@ -131,6 +137,9 @@ pub fn pdf(docs: &[Doc], fonts: &Fonts, options: &Options) -> Result<(Vec<u8>, u
 pub fn page_text(docs: &[Doc], fonts: &Fonts, options: &Options) -> Result<Vec<String>, Error> {
     if docs.is_empty() {
         return Err(Error::Empty);
+    }
+    if !layout::fits(options.paper) {
+        return Err(Error::Paper);
     }
     let mut faces = font::FaceSet::new(fonts).ok_or(Error::Font)?;
     let mut pictures = picture::Pictures::default();

@@ -58,6 +58,7 @@ fn settle(h: &mut Window) {
         }
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
+    panic!("the Print dialog was still busy after the wait");
 }
 
 /// The job and the PDF are made off the window thread: run frames (bounded) until `done`.
@@ -69,6 +70,7 @@ fn until(h: &mut Window, done: impl Fn() -> bool) {
         h.run_steps(1);
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
+    panic!("what the test waited for didn't happen in time");
 }
 
 fn press(h: &mut Window, kind: &str) {

@@ -209,6 +209,27 @@ fn a_print_that_stops_at_the_last_page_says_so() {
     assert!(r.get("truncated").is_none());
 }
 
+#[test]
+fn the_body_printed_is_the_one_the_reading_pane_shows() {
+    let mut s = sample();
+    let body = |s: &mut Session, html: &str| {
+        let inbox = s.mailbox.inbox().unwrap();
+        let mut m = mailcraft_model::Message { folder: inbox, subject: "Two bodies".into(), ..Default::default() };
+        m.body.html = Some(html.into());
+        m.body.text = "Words only the text part says".into();
+        let id = s.mailbox.add_message(m).unwrap();
+        let docs = s.print_docs(&Request { ids: vec![id], ..Request::default() }).unwrap();
+        format!("{:?}", docs[0].blocks)
+    };
+    // HTML that reads to text: the text part beside it is never printed.
+    assert!(!body(&mut s, "<p>What the pane shows</p>").contains("text part says"));
+    // HTML of nothing at all: the text part is.
+    assert!(body(&mut s, "<div></div>").contains("text part says"));
+    // Only a picture on the web, which the desktop pane offers to download: the HTML, as the pane.
+    let remote = body(&mut s, r#"<img src="https://pictures.example/a.png" alt="A chart" width="40" height="40">"#);
+    assert_eq!(remote.contains("text part says"), !mailcraft_model::shown::CAN_DOWNLOAD);
+}
+
 fn page_text(s: &Session, request: &Request) -> String {
     let docs = s.print_docs(request).unwrap();
     mailcraft_print::page_text(&docs, &s.print_fonts().unwrap(), &mailcraft_print::Options::default()).unwrap().join("\n")
