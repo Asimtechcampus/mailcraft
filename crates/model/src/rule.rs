@@ -942,9 +942,14 @@ impl Rule {
     /// only that is sent. Nothing when there is no baseline yet (a rule from before the server's
     /// parts were kept, every real one of which has a condition), which the next download sets.
     pub fn changed_parts(&self) -> Vec<RulePart> {
-        let Some(s) = self.server.as_ref().filter(|s| !s.id.is_empty() && !s.synced_conditions.is_empty()) else { return Vec::new() };
+        // (One with parts not known here is never rewritten: nothing of it goes but its switch and
+        // place.)
+        let Some(s) = self.server.as_ref().filter(|s| !s.id.is_empty() && !s.synced_conditions.is_empty() && s.unknown.is_empty()) else {
+            return Vec::new();
+        };
         let mut parts = Vec::new();
-        if !self.name.eq_ignore_ascii_case(&s.synced_name) {
+        // (A rename in capitals alone is a rename.)
+        if self.name != s.synced_name {
             parts.push(RulePart::Name);
         }
         if !same_conditions(&self.conditions, &s.synced_conditions) {

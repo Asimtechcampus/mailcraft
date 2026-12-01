@@ -9769,6 +9769,12 @@ msgstr "MailCraft map računa JMAP še ne preimenuje in ne premika: njegov stre�
 msgid "MailCraft doesn't support POP yet. Use your provider's IMAP server instead (usually imap.<your domain>, port 993)."
 msgstr "MailCraft še ne podpira POP. Namesto tega uporabite ponudnikov strežnik IMAP (običajno imap.<vaša domena>, vrata 993)."
 
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "MailCraft hasn't read this rule from the server yet: change it after the next Send/Receive"
+msgstr "MailCraft tega pravila s strežnika še ni prebral: spremenite ga po naslednjem Pošlji/prejmi"
+
 #. interface
 #: crates/ui-egui/src/dav_job.rs
 #, fuzzy

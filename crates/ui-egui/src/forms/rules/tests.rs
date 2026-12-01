@@ -306,3 +306,14 @@ fn a_rule_for_every_account_is_not_opened_to_edit() {
     let rule = Rule { account: 0, conditions: vec![Condition::SubjectContains(vec!["x".into()])], ..Default::default() };
     assert!(!RulesForm::can_edit(&rule));
 }
+
+/// #1177 third review: a rule the server has whose parts aren't known here yet is edited once
+/// the next look has read them.
+#[test]
+fn a_server_rule_with_no_baseline_yet_is_not_opened_to_edit() {
+    let server = mailcraft_model::ServerRule { id: "r1".into(), ..Default::default() };
+    let mut rule = Rule { account: 1, conditions: vec![Condition::SubjectContains(vec!["x".into()])], server: Some(server), ..Default::default() };
+    assert!(!RulesForm::can_edit(&rule));
+    rule.server.as_mut().unwrap().synced_conditions = rule.conditions.clone();
+    assert!(RulesForm::can_edit(&rule));
+}

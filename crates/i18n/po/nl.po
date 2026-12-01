@@ -9400,6 +9400,12 @@ msgstr "MailCraft hernoemt of verplaatst nog geen mappen van een JMAP-account: d
 msgid "MailCraft doesn't support POP yet. Use your provider's IMAP server instead (usually imap.<your domain>, port 993)."
 msgstr "MailCraft ondersteunt POP nog niet. Gebruik in plaats daarvan de IMAP-server van uw provider (meestal imap.<uw domein>, poort 993)."
 
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "MailCraft hasn't read this rule from the server yet: change it after the next Send/Receive"
+msgstr "MailCraft heeft deze regel nog niet van de server gelezen: wijzig hem na de volgende Verzenden/ontvangen"
+
 #. interface
 #: crates/ui-egui/src/dav_job.rs
 #, fuzzy

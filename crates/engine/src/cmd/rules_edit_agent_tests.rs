@@ -46,7 +46,12 @@ fn rules_edit_to_delete_on_server_triggers_agent_question() {
         enabled: true,
         stop: false,
         keep: Keep::Server,
-        server: Some(mailcraft_model::ServerRule { id: "rule-1".to_string(), sequence: 1, ..Default::default() }),
+        server: Some(mailcraft_model::ServerRule {
+            id: "rule-1".to_string(),
+            sequence: 1,
+            synced_conditions: vec![mailcraft_model::Condition::HasAttachment],
+            ..Default::default()
+        }),
         ..Default::default()
     };
     s.mailbox.rules.push(rule);
@@ -94,7 +99,12 @@ fn rules_edit_to_file_to_another_account_folder_is_refused_for_a_server_rule() {
         enabled: true,
         stop: false,
         keep: Keep::Server,
-        server: Some(mailcraft_model::ServerRule { id: "rule-1".to_string(), sequence: 1, ..Default::default() }),
+        server: Some(mailcraft_model::ServerRule {
+            id: "rule-1".to_string(),
+            sequence: 1,
+            synced_conditions: vec![mailcraft_model::Condition::HasAttachment],
+            ..Default::default()
+        }),
         ..Default::default()
     };
     s.mailbox.rules.push(rule);
@@ -269,7 +279,12 @@ mod partial_params_tests {
             enabled: true,
             stop: false,
             keep: Keep::Server,
-            server: Some(mailcraft_model::ServerRule { id: "rule-1".to_string(), sequence: 1, ..Default::default() }),
+            server: Some(mailcraft_model::ServerRule {
+                id: "rule-1".to_string(),
+                sequence: 1,
+                synced_conditions: vec![mailcraft_model::Condition::HasAttachment],
+                ..Default::default()
+            }),
             ..Default::default()
         };
         s.mailbox.rules.push(rule);
@@ -469,7 +484,12 @@ mod edit_gate {
             actions: vec![Action::MarkRead],
             enabled: true,
             keep: Keep::Server,
-            server: Some(ServerRule { id: "rule-1".to_string(), sequence: 1, ..Default::default() }),
+            server: Some(ServerRule {
+                id: "rule-1".to_string(),
+                sequence: 1,
+                synced_conditions: vec![mailcraft_model::Condition::HasAttachment],
+                ..Default::default()
+            }),
             ..Default::default()
         }
     }
@@ -528,4 +548,32 @@ mod edit_gate {
             other => panic!("{other:?}"),
         }
     }
+}
+
+/// #1177 third review: putting a mail-deleting rule on the server asks for Delete whether or not
+/// it is switched on, as `rules.keepOnServer` and `rules.move` do.
+#[test]
+fn a_switched_off_rule_edited_to_delete_on_the_server_asks_as_a_delete() {
+    let (mut s, account) = session_with_microsoft_account();
+    s.mailbox.rules.push(Rule {
+        id: 1,
+        name: "Off".to_string(),
+        account,
+        conditions: vec![Condition::SubjectContains(vec!["x".to_string()])],
+        actions: vec![Action::MarkRead],
+        enabled: false,
+        keep: Keep::Server,
+        server: Some(mailcraft_model::ServerRule {
+            id: "rule-1".to_string(),
+            sequence: 1,
+            synced_conditions: vec![Condition::SubjectContains(vec!["x".to_string()])],
+            ..Default::default()
+        }),
+        ..Default::default()
+    });
+    let params = json!({"id": 1, "actions": [{"type": "delete"}]});
+    assert!(matches!(
+        crate::agent::check(&s, "rules.edit", &params, &[crate::agent::Class::Settings]),
+        crate::agent::Verdict::Ask(crate::agent::Class::Delete, _)
+    ));
 }

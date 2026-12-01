@@ -9712,6 +9712,12 @@ msgstr "MailCraft は、JMAP アカウントのフォルダーの名前変更や
 msgid "MailCraft doesn't support POP yet. Use your provider's IMAP server instead (usually imap.<your domain>, port 993)."
 msgstr "MailCraft はまだ POP に対応していません。代わりにプロバイダーの IMAP サーバーを使用してください (通常は imap.<ドメイン名>、ポート 993)。"
 
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "MailCraft hasn't read this rule from the server yet: change it after the next Send/Receive"
+msgstr "MailCraft はまだこのルールをサーバーから読み込んでいません: 次の送受信の後で変更してください"
+
 #. interface
 #: crates/ui-egui/src/dav_job.rs
 #, fuzzy

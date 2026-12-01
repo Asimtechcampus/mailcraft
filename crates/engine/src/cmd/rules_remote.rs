@@ -126,17 +126,15 @@ fn upload_of(mailbox: &Mailbox, account: Id) -> Result<Vec<RuleOp>, CmdError> {
         // The parts changed here, and only they (one with parts not known here is never rewritten,
         // only switched and moved): what was changed elsewhere and not read yet stays as it is
         // there.
-        let parts = if rule.known() { rule.changed_parts() } else { Vec::new() };
+        let parts = rule.changed_parts();
         let body = (!parts.is_empty()).then(|| remote_of(mailbox, account, rule, server.sequence));
-        ops.push(RuleOp {
-            kind: RuleOpKind::Update,
-            rule: rule.id,
-            id: server.id.clone(),
-            enabled: (rule.enabled != server.synced_enabled).then_some(rule.enabled),
-            sequence: (server.sequence != server.synced_sequence).then_some(server.sequence),
-            body,
-            parts,
-        });
+        let enabled = (rule.enabled != server.synced_enabled).then_some(rule.enabled);
+        let sequence = (server.sequence != server.synced_sequence).then_some(server.sequence);
+        // (A change that says nothing would be refused at every look, for ever.)
+        if body.is_none() && enabled.is_none() && sequence.is_none() {
+            continue;
+        }
+        ops.push(RuleOp { kind: RuleOpKind::Update, rule: rule.id, id: server.id.clone(), enabled, sequence, body, parts });
     }
     // After every rule the server has.
     let last = mine().filter_map(|r| r.server.as_ref()).filter(|s| !s.id.is_empty()).map(|s| s.sequence.max(s.synced_sequence)).max().unwrap_or(0);
@@ -254,6 +252,12 @@ fn same_words(here: &[Condition], there: &[Condition]) -> bool {
     same_parts(here, there, alike)
 }
 
+/// What is said of a rule changed elsewhere, with a part MailCraft doesn't know, while it was
+/// changed here.
+fn changed_elsewhere(name: &str) -> String {
+    format!("The rule \"{name}\" was changed in Outlook or on the web in a way MailCraft can't show, so the change made to it here was let go of")
+}
+
 /// What is said of a rule deleted on the server while it was switched or moved here.
 fn deleted_elsewhere(name: &str) -> String {
     format!("The rule \"{name}\" was deleted in Outlook or on the web, so it is deleted here too, with the change made to it here")
@@ -334,8 +338,13 @@ pub fn merge_rules(mailbox: &mut Mailbox, download: &RulesDownload) -> Result<Me
             // stays; the rest is the server's, the owner's capitals kept (the server keeps words in
             // capitals). A rule saved before the server's values were kept has no baseline: all of
             // it is the server's.
-            let kept = !had.synced_conditions.is_empty();
-            let changed_name = kept && !rule.name.eq_ignore_ascii_case(&had.synced_name);
+            // One that has a part not known here now (added in Outlook or on the web) is the
+            // server's whole: a change made here couldn't go to it, and is let go of, and said.
+            let kept = !had.synced_conditions.is_empty() && unknown.is_empty();
+            if !unknown.is_empty() && !old.changed_parts().is_empty() {
+                merged.say(changed_elsewhere(&old.name));
+            }
+            let changed_name = kept && rule.name != had.synced_name;
             if !changed_name && !rule.name.eq_ignore_ascii_case(&remote.name) {
                 rule.name = remote.name.clone();
             }
@@ -496,7 +505,7 @@ impl Sent {
     /// `rule` (as it is now) says the same, so that only a change made since differs.
     fn baseline(&self, server: &mut ServerRule, rule: &Rule) {
         if self.went(RulePart::Name) {
-            server.synced_name = if rule.name.eq_ignore_ascii_case(&self.name) { rule.name.clone() } else { self.name.clone() };
+            server.synced_name.clone_from(&self.name);
         }
         let spelt = |now: &[Condition], went: &[Condition]| if same_words(now, went) { now.to_vec() } else { went.to_vec() };
         if self.went(RulePart::Conditions) {
@@ -619,7 +628,7 @@ pub fn apply_rule_outcomes(mailbox: &mut Mailbox, uploaded: &RulesUploaded) -> R
                     }
                     // (Not to a baseline there is none of, from before the server's parts were kept.)
                     if let Some(went) = sent.as_ref().filter(|_| !server.synced_conditions.is_empty()) {
-                        if went.went(RulePart::Name) && rule.name.eq_ignore_ascii_case(&went.name) {
+                        if went.went(RulePart::Name) && rule.name == went.name {
                             rule.name.clone_from(&server.synced_name);
                         }
                         if went.went(RulePart::Conditions) && same_words(&rule.conditions, &went.conditions) {

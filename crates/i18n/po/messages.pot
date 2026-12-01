@@ -8068,6 +8068,11 @@ msgstr ""
 msgid "MailCraft doesn't support POP yet. Use your provider's IMAP server instead (usually imap.<your domain>, port 993)."
 msgstr ""
 
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+msgid "MailCraft hasn't read this rule from the server yet: change it after the next Send/Receive"
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/dav_job.rs
 msgid "MailCraft holds as much from the calendar server of {account} as it can: some calendars or events were left out."

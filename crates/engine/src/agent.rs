@@ -1943,7 +1943,8 @@ fn server_rule_deletes(s: &Session, id: &str, params: &Value) -> bool {
             p::opt_bool(params, "value").is_ok_and(|value| named().is_some_and(|r| value.unwrap_or(!r.enabled) && there(r) && deletes(r)))
         }
         // The rule as the edit leaves it, kept on the server or waiting to go.
-        "rules.edit" => edited(s, params).is_some_and(|r| there(&r) && r.enabled && deletes(&r)),
+        // (Switched off or not, as for `rules.keepOnServer`: switching it on later asks nothing.)
+        "rules.edit" => edited(s, params).is_some_and(|r| there(&r) && deletes(&r)),
         _ => false,
     }
 }

@@ -5552,8 +5552,10 @@ pub(crate) mod rules {
 
         /// Whether the Rules dialog can open `rule` for editing: not one for every account's mail
         /// (from before rules had accounts), which no list of the builder is for.
+        /// Nor one the server has whose parts aren't read yet: `rules.edit` waits for the next look.
         pub fn can_edit(rule: &Rule) -> bool {
-            rule.account != 0 && Self::parts_of(rule).is_some()
+            let unread = rule.on_server() && rule.server.as_ref().is_some_and(|s| s.synced_conditions.is_empty());
+            rule.account != 0 && !unread && Self::parts_of(rule).is_some()
         }
 
         /// The name Always Move Messages From This Sender gives a rule.

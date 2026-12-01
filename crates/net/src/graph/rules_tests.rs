@@ -572,3 +572,19 @@ fn a_change_sends_only_the_parts_it_names() {
     assert_eq!(there["displayName"], "News");
     assert_eq!(there["conditions"], json!({"subjectContains": ["web"]}), "the conditions changed elsewhere stay");
 }
+
+/// #1177 third review: a part not sent isn't looked at: a rename goes even when another part of
+/// the rule is one the server couldn't take.
+#[test]
+fn a_part_not_sent_doesnt_stop_the_one_that_is() {
+    let s = state(vec![
+        json!({"id": "A", "displayName": "One", "sequence": 1, "isEnabled": true, "conditions": {"subjectContains": ["web"]}, "actions": {}}),
+    ]);
+    let server = serve(&s);
+    let mut flagged = news_rule();
+    flagged.actions.push(Action::Flag);
+    let op: RuleOp = serde_json::from_value(json!({"kind": "update", "rule": 1, "id": "A", "body": flagged, "parts": ["name"]})).unwrap();
+    let done = push_rules_at(&server.url(""), TOKEN, &upload(vec![op]));
+    assert_eq!(done.outcomes[0].result, RuleResult::Done, "{:?}", done.outcomes[0]);
+    assert_eq!(s.lock().unwrap().rules[0]["displayName"], "News");
+}

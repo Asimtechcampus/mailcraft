@@ -85,9 +85,11 @@ fn all_taken(s: &mut Session, account: Id) -> Value {
 fn told(op: &RuleOp, id: String, result: &str) -> RuleOutcome {
     serde_json::from_value(json!({
         "kind": op.kind, "rule": op.rule, "id": id, "result": result,
-        "enabled": op.enabled.or(op.body.as_ref().map(|b| b.enabled)),
-        "sequence": op.sequence.or(op.body.as_ref().map(|b| b.sequence)),
-        "status": 200, "body": op.body,
+        // As mailcraft-net says it: a change's switch and place as it sent them; a creation's as
+        // the rule it made has them.
+        "enabled": if op.kind == RuleOpKind::Create { op.body.as_ref().map(|b| b.enabled) } else { op.enabled },
+        "sequence": if op.kind == RuleOpKind::Create { op.body.as_ref().map(|b| b.sequence) } else { op.sequence },
+        "status": 200, "body": op.body, "parts": op.parts,
     }))
     .unwrap()
 }
@@ -2984,4 +2986,64 @@ fn a_change_sends_the_parts_changed_here_and_no_others() {
     r.enabled = !server.synced_enabled;
     let op = op_for(&s, account, id);
     assert!(op.body.is_none(), "{op:?}");
+}
+
+/// #1177 third review: the parts that went advance alone, and a refusal puts back those alone.
+#[test]
+fn a_change_of_some_parts_advances_and_puts_back_those_parts_alone() {
+    let (mut s, account, _, _) = session();
+    let id = taken_rule(&mut s, account);
+    run(&mut s, "rules.edit", json!({"id": id, "name": "B"}));
+    let went = op_for(&s, account, id);
+    run(&mut s, "rules.edit", json!({"id": id, "conditions": [{"type": "subjectContains", "value": "y"}]}));
+    apply_rule_changes(&mut s, &answered(account, vec![told(&went, went.id.clone(), "done")])).unwrap();
+    let server = rule(&s, id).server.clone().unwrap();
+    assert_eq!(server.synced_name, "B");
+    assert_eq!(server.synced_conditions, vec![Condition::SubjectContains(vec!["x".into()])], "the conditions didn't go");
+    let next = serde_json::to_value(op_for(&s, account, id)).unwrap();
+    assert_eq!(next["parts"], json!(["conditions"]));
+    // Refused, the conditions are put back; a rename made since stays to go.
+    let went = op_for(&s, account, id);
+    run(&mut s, "rules.edit", json!({"id": id, "name": "C"}));
+    apply_rule_changes(&mut s, &answered(account, vec![told(&went, went.id.clone(), "refused")])).unwrap();
+    let r = rule(&s, id);
+    assert_eq!((r.name.as_str(), &r.conditions), ("C", &vec![Condition::SubjectContains(vec!["x".into()])]));
+    assert_eq!(serde_json::to_value(op_for(&s, account, id)).unwrap()["parts"], json!(["name"]));
+}
+
+/// #1177 third review: a rename in capitals alone is a change too.
+#[test]
+fn a_rename_in_capitals_alone_goes_to_the_server() {
+    let (mut s, account, _, _) = session();
+    let id = taken_rule(&mut s, account);
+    run(&mut s, "rules.edit", json!({"id": id, "name": "a"}));
+    assert!(rule(&s, id).changed_here());
+    assert_eq!(serde_json::to_value(op_for(&s, account, id)).unwrap()["parts"], json!(["name"]));
+}
+
+/// #1177 third review: a rule that gained a part MailCraft doesn't know (in Outlook on the web)
+/// while it was renamed here is the server's: the rename can't go, is let go of and said, and
+/// nothing is left waiting that could never be sent.
+#[test]
+fn a_change_here_to_a_rule_that_gained_an_unknown_part_there_is_let_go_of_and_said() {
+    let (mut s, account, _, _) = session();
+    let id = taken_rule(&mut s, account);
+    run(&mut s, "rules.edit", json!({"id": id, "name": "Mine"}));
+    let server_id = rule(&s, id).server.as_ref().unwrap().id.clone();
+    let sequence = rule(&s, id).server.as_ref().unwrap().sequence;
+    let there = RemoteRule {
+        id: server_id,
+        name: "A".into(),
+        sequence,
+        enabled: true,
+        conditions: vec![Condition::SubjectContains(vec!["x".into()])],
+        actions: vec![Action::MarkRead],
+        unknown: vec!["forwardTo".into()],
+        ..Default::default()
+    };
+    let merged = merge_rules(&mut s.mailbox, &download(account, vec![there])).unwrap();
+    assert_eq!(rule(&s, id).name, "A");
+    assert!(merged.messages.iter().any(|m| m.contains("Mine") || m.contains("\"A\"")), "{:?}", merged.messages);
+    assert!(!rule(&s, id).changed_here());
+    assert!(rule_upload(&s.mailbox, account).unwrap().ops.is_empty());
 }

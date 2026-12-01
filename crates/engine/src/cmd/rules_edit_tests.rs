@@ -203,7 +203,12 @@ fn rules_edit_server_false_deletes_from_server() {
         enabled: true,
         stop: false,
         keep: Keep::Server,
-        server: Some(ServerRule { id: "rule-1".to_string(), sequence: 1, ..Default::default() }),
+        server: Some(ServerRule {
+            id: "rule-1".to_string(),
+            sequence: 1,
+            synced_conditions: vec![mailcraft_model::Condition::HasAttachment],
+            ..Default::default()
+        }),
         ..Default::default()
     };
     s.mailbox.rules.push(rule);
@@ -284,7 +289,12 @@ fn server_rule(s: &mut Session, account: u64) -> u64 {
         actions: vec![Action::MarkRead],
         enabled: true,
         keep: Keep::Server,
-        server: Some(ServerRule { id: "rule-1".to_string(), sequence: 1, ..Default::default() }),
+        server: Some(ServerRule {
+            id: "rule-1".to_string(),
+            sequence: 1,
+            synced_conditions: vec![mailcraft_model::Condition::HasAttachment],
+            ..Default::default()
+        }),
         ..Default::default()
     });
     1
@@ -381,4 +391,18 @@ fn an_edit_naming_another_account_is_refused() {
     assert!(s.run("rules.edit", &json!({"id": id, "nmae": "Typo"})).is_err());
     assert_eq!(s.mailbox.rules, before);
     s.run("rules.edit", &json!({"id": id, "name": "Mine", "account": account})).unwrap();
+}
+
+/// #1177 third review: a rule the server has whose parts aren't known here yet (a mailbox from
+/// before they were kept) would have its edit never sent and then taken back by the download.
+#[test]
+fn a_server_rule_with_no_baseline_yet_is_edited_after_the_next_look() {
+    let (mut s, account) = session_with_microsoft_account();
+    let id = server_rule(&mut s, account);
+    if let Some(server) = s.mailbox.rules[0].server.as_mut() {
+        server.synced_conditions.clear();
+    }
+    let before = s.mailbox.rules.clone();
+    assert!(s.run("rules.edit", &json!({"id": id, "name": "Lost"})).is_err());
+    assert_eq!(s.mailbox.rules, before);
 }
