@@ -189,8 +189,9 @@ pub fn valid_range(text: &str) -> bool {
     })
 }
 
-/// A print laid out for one paper: its bytes and page count, or why it couldn't be.
-type Laid = Result<(Arc<Vec<u8>>, usize), String>;
+/// A print laid out for one paper: its bytes, page count and whether it stops at the most pages
+/// with the rest left out, or why it couldn't be.
+type Laid = Result<(Arc<Vec<u8>>, usize, bool), String>;
 
 /// Where the reading of a print's pictures and fonts is.
 enum Read {
@@ -303,6 +304,11 @@ impl PrintDialog {
         &self.ids
     }
 
+    /// Whether a job is on its way to the printer: the dialog stays open until it reports back.
+    pub fn sending(&self) -> bool {
+        self.sending.is_some()
+    }
+
     /// Whether something is still being worked out: the pages, the printers, a job on its way.
     pub fn busy(&self) -> bool {
         self.listing.is_some()
@@ -354,7 +360,7 @@ impl PrintDialog {
             };
             let options = Options { paper: if self.letter { Paper::LETTER } else { Paper::A4 }, ..self.options.clone() };
             let rx = background("print-layout", move || {
-                mailcraft_engine::print::render(&docs, &fonts, &options).map(|(bytes, pages)| (Arc::new(bytes), pages))
+                mailcraft_engine::print::render(&docs, &fonts, &options).map(|(bytes, pages, cut)| (Arc::new(bytes), pages, cut))
             });
             *slot = Some(Layout::Busy(rx));
         }
@@ -410,6 +416,10 @@ impl PrintDialog {
     pub fn show(&mut self, app: &mut MailApp, ui: &mut Ui, enter: bool) -> bool {
         let t = Tokens::get(ui.ctx());
         let mut done = self.pick_up(app);
+        // A job that has just been sent is done: Enter in the same frame sends no second one.
+        if done {
+            return true;
+        }
         let can_print = app.services.print.is_some() && !self.printers.is_empty();
         egui::Grid::new("printDialog").num_columns(2).spacing(vec2(16.0, 8.0)).show(ui, |ui| {
             ui.label(tl!("Printer"));
@@ -485,8 +495,18 @@ impl PrintDialog {
             None => {
                 ui.label(RichText::new(tl!("Laying out the pages…")).color(t.text_dim));
             }
-            Some(Ok((_, pages))) => {
+            Some(Ok((_, pages, cut))) => {
                 ui.label(RichText::new(tln!(*pages, "{n} page", "{n} pages")).color(t.text_dim));
+                if *cut {
+                    ui.label(
+                        RichText::new(tln!(
+                            *pages,
+                            "Only the first {n} page is printed: the rest is left out",
+                            "Only the first {n} pages are printed: the rest is left out"
+                        ))
+                        .color(t.red),
+                    );
+                }
             }
             Some(Err(e)) => {
                 ui.label(RichText::new(e.as_str()).color(t.red));
@@ -502,7 +522,8 @@ impl PrintDialog {
         let ready = matches!(laid, Some(Ok(_))) && self.sending.is_none() && self.listing.is_none();
         ui.add_space(4.0);
         button_row(ui, |ui| {
-            let b = ui.add(egui::Button::new(tl!("Cancel")).min_size(vec2(72.0, 26.0)));
+            // Not while a job is on its way: the dialog stays to hear how it went.
+            let b = ui.add_enabled(self.sending.is_none(), egui::Button::new(tl!("Cancel")).min_size(vec2(72.0, 26.0)));
             app.hit.add("printCancel", 0, b.rect);
             done |= b.clicked();
             let b = primary_button(ui, tl!("Print"), range_ok && ready);
@@ -510,7 +531,7 @@ impl PrintDialog {
             if (b.clicked() || enter)
                 && range_ok
                 && ready
-                && let Some(Ok((pdf, pages))) = &laid
+                && let Some(Ok((pdf, pages, _))) = &laid
             {
                 self.error.clear();
                 match self.print(app, pdf, *pages) {

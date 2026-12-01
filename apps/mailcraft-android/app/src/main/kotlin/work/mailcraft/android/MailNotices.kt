@@ -9,10 +9,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.Paint
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -23,14 +19,15 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
-import androidx.core.graphics.createBitmap
-import androidx.core.graphics.drawable.IconCompat
 import uniffi.mailcraft_mobile.Event
 import uniffi.mailcraft_mobile.NotificationRecord
 import uniffi.mailcraft_mobile.NotificationTopic
 
 /** The tag every new-mail notification carries, so that its number never meets another kind's. */
 internal const val MAIL_NOTIFICATION_TAG = "mail"
+
+/** The tag every calendar-reminder notification carries. */
+internal const val REMINDER_NOTIFICATION_TAG = "reminder"
 
 /** The system's number for the core's notification [key]: both halves folded in, so nearby keys stay apart. */
 internal fun notificationId(key: ULong): Int = (key xor (key shr Int.SIZE_BITS)).toInt()
@@ -45,7 +42,7 @@ internal fun shouldAskForNotifications(sdk: Int, hasAccount: Boolean, askedBefor
     sdk >= Build.VERSION_CODES.TIRAMISU && hasAccount && !askedBefore && !granted
 
 /** Whether the app may post a new-mail notification: the right given, notifications on, the channel not off. */
-internal fun mailNotificationsAllowed(context: Context): Boolean {
+internal fun mailNotificationsAllowed(context: Context, channelId: String = CHANNEL_MAIL): Boolean {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
         ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
         PackageManager.PERMISSION_GRANTED
@@ -54,7 +51,7 @@ internal fun mailNotificationsAllowed(context: Context): Boolean {
     }
     val manager = NotificationManagerCompat.from(context)
     if (!manager.areNotificationsEnabled()) return false
-    val channel = manager.getNotificationChannel(CHANNEL_MAIL)
+    val channel = manager.getNotificationChannel(channelId)
     return channel == null || channel.importance != NotificationManager.IMPORTANCE_NONE
 }
 
@@ -101,71 +98,86 @@ internal fun AskForNotificationsOnce(hasAccount: Boolean, answered: () -> Unit) 
  * switch for the app and for the channel). The notification is private: where the system hides
  * private content on the lock screen (its sensitive-content setting), only "New mail" shows there
  * and what the message says waits until the phone is unlocked; where the owner lets the lock
- * screen show all of it, the sender and subject show there too. Tapping one opens the app.
+ * screen show all of it, the sender and subject show there too. Tapping one opens the app; a
+ * notification about one message has the buttons the owner chose ([NoticeButtons]), which Android
+ * 12 and later let be used only once the phone is unlocked.
  */
-internal class MailNotifier(private val context: Context, private val t: (String) -> String) {
+internal class MailNotifier(
+    private val context: Context,
+    private val t: (String) -> String,
+    /** The owner's privacy switch, read as each one is shown. */
+    private val onlyNewMail: () -> Boolean = { false },
+    /** The owner's Reminders switch, read as each one is shown: off, no calendar reminder is posted. */
+    private val remindersOn: () -> Boolean = { true },
+    /** The buttons the owner chose for new mail, read as each one is shown. */
+    private val buttons: () -> NoticeButtons = { NoticeButtons(emptyList()) },
+) {
     fun handle(event: Event) {
-        if (event is Event.Notification && event.notification.topic == NotificationTopic.MAIL) show(event.notification)
+        if (event !is Event.Notification) return
+        val sent = event.notification
+        if (!postsNotification(sent.topic, remindersOn())) return
+        show(sent)
     }
 
-    private fun show(record: NotificationRecord) {
+    private fun show(sent: NotificationRecord) {
+        val reminder = sent.topic == NotificationTopic.REMINDER
+        val channel = if (reminder) CHANNEL_REMINDERS else CHANNEL_MAIL
         // Checked again here: the owner may have turned them off since the core was told.
-        if (!mailNotificationsAllowed(context)) return
-        val icon = IconCompat.createWithBitmap(envelope())
+        if (!mailNotificationsAllowed(context, channel)) return
+        // The "New mail only" privacy switch is about mail; a reminder says what the core says.
+        val record = if (reminder) sent else privateRecord(sent, onlyNewMail(), t("New mail"))
         val open = PendingIntent.getActivity(
             context,
             0,
             Intent.makeMainActivity(ComponentName(context, MainActivity::class.java)),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val hidden = NotificationCompat.Builder(context, CHANNEL_MAIL)
-            .setSmallIcon(icon)
-            .setContentTitle(t("New mail"))
+        val hidden = NotificationCompat.Builder(context, channel)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(if (reminder) t("Reminders") else t("New mail"))
             .build()
-        val notification = NotificationCompat.Builder(context, CHANNEL_MAIL)
-            .setSmallIcon(icon)
+        val builder = NotificationCompat.Builder(context, channel)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(record.title)
             .setContentText(record.body)
-            .setCategory(NotificationCompat.CATEGORY_EMAIL)
+            .setCategory(if (reminder) NotificationCompat.CATEGORY_REMINDER else NotificationCompat.CATEGORY_EMAIL)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(hidden)
             .setContentIntent(open)
             .setAutoCancel(true)
-            .build()
+        // A notification about one message has the owner's buttons; they carry its number alone, and
+        // the version a locked screen shows (the hidden one) has none.
+        val about = record.message.takeIf { !reminder }
+        if (about != null) {
+            buttons().chosen.forEach { button ->
+                val press = noticePendingIntent(context, button, about)
+                val action = NotificationCompat.Action.Builder(0, button.label(t), press)
+                    // Nothing is done from a locked phone (Android 12 and later ask for it to be unlocked first).
+                    .setAuthenticationRequired(true)
+                    .build()
+                builder.addAction(action)
+            }
+        }
+        val notification = builder.build()
         try {
-            NotificationManagerCompat.from(context)
-                .notify(MAIL_NOTIFICATION_TAG, notificationId(record.key), notification)
+            val tag = if (reminder) REMINDER_NOTIFICATION_TAG else MAIL_NOTIFICATION_TAG
+            NotificationManagerCompat.from(context).notify(tag, notificationId(record.key), notification)
         } catch (_: SecurityException) {
             // The right was taken away between the check and the post: nothing is shown.
         }
     }
 }
 
-/** The status-bar icon, an envelope drawn here in white on nothing (the system tints it). */
-internal fun envelope(): Bitmap {
-    val size = ICON_PX
-    val bitmap = createBitmap(size, size)
-    val canvas = Canvas(bitmap)
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.WHITE
-        style = Paint.Style.STROKE
-        strokeWidth = size * STROKE
-        strokeJoin = Paint.Join.ROUND
-        strokeCap = Paint.Cap.ROUND
-    }
-    val left = size * MARGIN
-    val right = size - left
-    val top = size * TOP
-    val bottom = size - top
-    canvas.drawRoundRect(left, top, right, bottom, size * CORNER, size * CORNER, paint)
-    canvas.drawLine(left, top, size / 2f, size * FOLD, paint)
-    canvas.drawLine(size / 2f, size * FOLD, right, top, paint)
-    return bitmap
-}
+/**
+ * Whether a notification of [topic] is posted at all: new mail always (its own switches are the
+ * system's and the core's), a calendar reminder only while the owner's Reminders switch is [remindersOn].
+ */
+internal fun postsNotification(topic: NotificationTopic, remindersOn: Boolean): Boolean =
+    topic != NotificationTopic.REMINDER || remindersOn
 
-private const val ICON_PX = 96
-private const val STROKE = 0.08f
-private const val MARGIN = 0.12f
-private const val TOP = 0.24f
-private const val CORNER = 0.08f
-private const val FOLD = 0.55f
+/**
+ * What a notification says: the core's words, or with the owner's privacy switch on only
+ * [newMail] and nothing of the message, whatever the lock screen shows.
+ */
+internal fun privateRecord(record: NotificationRecord, onlyNewMail: Boolean, newMail: String): NotificationRecord =
+    if (onlyNewMail) record.copy(title = newMail, body = "", message = null) else record

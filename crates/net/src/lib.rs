@@ -33,6 +33,8 @@ mod autoconfig;
 #[cfg(not(target_arch = "wasm32"))]
 mod cert;
 #[cfg(not(target_arch = "wasm32"))]
+pub mod dav;
+#[cfg(not(target_arch = "wasm32"))]
 mod discover;
 #[cfg(not(target_arch = "wasm32"))]
 mod dns;
@@ -68,6 +70,8 @@ mod push;
 pub mod report;
 #[cfg(not(target_arch = "wasm32"))]
 mod send;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod subscription;
 #[cfg(not(target_arch = "wasm32"))]
 mod sync;
 #[cfg(not(target_arch = "wasm32"))]
@@ -118,12 +122,12 @@ mod native {
     pub use crate::discover::{PLACES, Places, discover, discover_at};
     pub use crate::dns::{lookup_mx, lookup_mx_at};
     pub use crate::dns_srv::{
-        AutodiscoverTargets, SrvTarget, autodiscover_hosts, autodiscover_hosts_at, autodiscover_targets, autodiscover_targets_at,
-        lookup_autodiscover, lookup_autodiscover_at,
+        AutodiscoverTargets, DavRecords, DavService, SrvTarget, autodiscover_hosts, autodiscover_hosts_at, autodiscover_targets,
+        autodiscover_targets_at, lookup_autodiscover, lookup_autodiscover_at, lookup_dav, lookup_dav_at,
     };
     pub use crate::pinned::pin_check_under_way;
     pub use crate::send::send;
-    pub use crate::sync::{sync, sync_with, token_may_go_to};
+    pub use crate::sync::{sync, sync_with, sync_with_password_retry, token_may_go_to};
 
     /// Whether this build can talk to mail servers.
     pub const AVAILABLE: bool = true;
@@ -317,3 +321,6 @@ mod anchors_nss_tests;
 #[cfg(test)]
 #[cfg(all(unix, not(target_os = "macos")))]
 mod anchors_tests;
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod imap_password_retry_tests;

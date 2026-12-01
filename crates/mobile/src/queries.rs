@@ -25,15 +25,15 @@ use crate::{Core, CoreError};
 /// (two lists would merge); a task whose list has a longer one is left out of the lists.
 const MAX_LIST_ID: usize = 1024;
 
-fn bad(message: &str) -> CoreError {
+pub(crate) fn bad(message: &str) -> CoreError {
     CoreError::BadRequest { reason: message.to_string() }
 }
 
-fn rgb(c: mailcraft_model::Rgb) -> u32 {
+pub(crate) fn rgb(c: mailcraft_model::Rgb) -> u32 {
     (u32::from(c.0) << 16) | (u32::from(c.1) << 8) | u32::from(c.2)
 }
 
-fn code<T: serde::Serialize>(v: &T) -> String {
+pub(crate) fn code<T: serde::Serialize>(v: &T) -> String {
     serde_json::to_value(v).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default()
 }
 
@@ -41,11 +41,11 @@ pub(crate) fn address(a: &Address) -> AddressRecord {
     AddressRecord { name: text::clip(&a.name, MAX_NAME), address: text::clip(&a.email, MAX_ADDRESS) }
 }
 
-fn categories(c: &[String]) -> Vec<String> {
+pub(crate) fn categories(c: &[String]) -> Vec<String> {
     text::first(c, MAX_CATEGORIES, |c| text::clip(c, MAX_NAME))
 }
 
-fn event_record(s: &Session, e: &Event, start: String, end: String) -> EventRecord {
+pub(crate) fn event_record(s: &Session, e: &Event, start: String, end: String) -> EventRecord {
     let color = s.mailbox.calendars.iter().find(|c| c.id == e.calendar).map_or(0, |c| rgb(c.color));
     EventRecord {
         event: e.id,
@@ -61,7 +61,34 @@ fn event_record(s: &Session, e: &Event, start: String, end: String) -> EventReco
         meeting: e.is_meeting(),
         cancelled: e.cancelled,
         categories: categories(&e.categories),
+        invited: e.origin.guest,
+        answer: my_answer(s, e),
     }
+}
+
+/// The most upcoming events Today lists, and how many days ahead it looks.
+const MAX_NEXT: usize = 10;
+const NEXT_DAYS: i64 = 7;
+
+/// What has not ended yet from now through the next week, in order (a day-long event of today
+/// counts until the day is over).
+fn next_events(s: &Session, today: Date) -> Vec<EventRecord> {
+    let now = s.local_now();
+    occurrences(s, today, today.add_days(NEXT_DAYS - 1))
+        .into_iter()
+        // (What is over is passed by before the count, so that a morning of short meetings that
+        // have ended leaves room for what is still to come.)
+        .filter(|o| o.end > now && s.mailbox.event(o.event).is_some_and(|e| !e.cancelled))
+        .take(MAX_NEXT)
+        .filter_map(|o| s.mailbox.event(o.event).map(|e| event_record(s, e, o.start.iso(), o.end.iso())))
+        .collect()
+}
+
+/// What the owner has answered to a meeting somebody else organizes: the response of the
+/// attendee that is one of the mailbox's own addresses (`none` when there isn't one).
+pub(crate) fn my_answer(s: &Session, e: &Event) -> String {
+    let mine = |a: &mailcraft_model::Attendee| s.mailbox.accounts.iter().any(|x| x.email.eq_ignore_ascii_case(&a.address.email));
+    code(&e.attendees.iter().find(|a| mine(a)).map_or(mailcraft_model::Response::None, |a| a.response))
 }
 
 fn events_between(s: &Session, from: Date, to: Date) -> Vec<EventRecord> {
@@ -72,7 +99,7 @@ fn events_between(s: &Session, from: Date, to: Date) -> Vec<EventRecord> {
         .collect()
 }
 
-fn task_record(t: &Task) -> TaskRecord {
+pub(crate) fn task_record(t: &Task) -> TaskRecord {
     TaskRecord {
         id: t.id,
         title: text::clip(&t.title, MAX_TITLE),
@@ -87,28 +114,14 @@ fn task_record(t: &Task) -> TaskRecord {
     }
 }
 
-/// The preview of the message of `r`: from a copy with its body read back when the mailbox kept it
-/// on disk (outside what the session holds in memory), without changing the mailbox. A body that
-/// can't be read leaves the preview empty and the row as it is.
-///
-/// A body kept on disk that is over [`MAX_PREVIEW_READ`] (by the length the store names for it) is
-/// not read at all: a phone must not allocate a whole body for each of up to 200 rows.
-fn preview_of(s: &Session, m: &Message) -> String {
-    if m.kept.as_deref().is_some_and(|k| kept_len(k) > MAX_PREVIEW_READ) {
-        return String::new();
-    }
-    s.loaded_message_where(m.id, |_| false).map(|loaded| mailcraft_engine::list::preview(&loaded, MAX_PREVIEW)).unwrap_or_default()
-}
-
-/// The most a body kept on disk may be for its row's preview to be read from it: 256 KiB, the
-/// text, the HTML and the hidden words together.
+/// The preview of the message of `r` ([`mailcraft_engine::list::row_preview`]): from a copy with
+/// its body read back when the mailbox kept it on disk, without changing the mailbox; empty when
+/// it can't be read, or is over [`mailcraft_engine::list::MAX_PREVIEW_READ`] (a phone must not allocate a whole body for
+/// each of up to 200 rows).
 // ponytail: the upgrade is a verified prefix read from the store (the engine would have to say
 // how a prefix is checked against the SHA-256 of the whole), so a long body still has a preview.
-pub(crate) const MAX_PREVIEW_READ: u64 = 256 * 1024;
-
-/// How many bytes reading back what is kept of a body would bring in, by the lengths the store names.
-fn kept_len(k: &mailcraft_model::KeptBody) -> u64 {
-    [k.text, k.html, k.hidden].into_iter().flatten().fold(0u64, |n, r| n.saturating_add(r.len))
+fn preview_of(s: &Session, m: &Message) -> String {
+    mailcraft_engine::list::row_preview(s, m, MAX_PREVIEW)
 }
 
 pub(crate) fn row(s: &Session, m: &Message, r: &mailcraft_engine::list::Row) -> MessageRow {
@@ -123,7 +136,7 @@ pub(crate) fn row(s: &Session, m: &Message, r: &mailcraft_engine::list::Row) -> 
         when: mailcraft_engine::list::when(m),
         unread: r.unread > 0,
         flagged: m.flag == mailcraft_model::FlagStatus::Flagged,
-        has_attachments: m.attachments.iter().any(|a| !a.inline),
+        has_attachments: m.has_attachments(),
         important: m.importance == Importance::High,
         answered: m.answered,
         forwarded: m.forwarded,
@@ -134,6 +147,7 @@ pub(crate) fn row(s: &Session, m: &Message, r: &mailcraft_engine::list::Row) -> 
         member_ids: r.members.iter().copied().take(text::MAX_ROW_MEMBERS).collect(),
         group_is_category: r.group.is_some() && r.category,
         group: r.group.as_deref().map(|g| text::clip(g, MAX_NAME)),
+        low_importance: m.importance == Importance::Low,
     }
 }
 
@@ -149,12 +163,12 @@ fn person(c: &Contact) -> PersonRecord {
     }
 }
 
-fn date_of(s: &str) -> Result<Date, CoreError> {
+pub(crate) fn date_of(s: &str) -> Result<Date, CoreError> {
     Date::parse_iso(s).ok_or_else(|| bad("a date is written YYYY-MM-DD"))
 }
 
 /// The kind of an account in the words the app reads.
-fn account_kind(kind: mailcraft_model::AccountKind) -> &'static str {
+pub(crate) fn account_kind(kind: mailcraft_model::AccountKind) -> &'static str {
     use mailcraft_model::AccountKind;
     match kind {
         AccountKind::Microsoft => "microsoft",
@@ -302,7 +316,8 @@ impl Core {
             let counts = s.folder_counts();
             let unread =
                 s.mailbox.folders.iter().filter(|f| f.kind == FolderKind::Inbox).map(|f| counts.unread(f.id)).fold(0usize, usize::saturating_add);
-            Ok(TodayRecord { rev: s.rev(), date: today.iso(), events, tasks, unread: text::count_of(unread) })
+            let next_events = next_events(s, today);
+            Ok(TodayRecord { rev: s.rev(), date: today.iso(), events, next_events, tasks, unread: text::count_of(unread) })
         })
         .await
     }

@@ -54,7 +54,7 @@ println!("{x}");</pre>
 
 #[test]
 fn a_message_prints_as_a_pdf() {
-    let (bytes, pages) = pdf(&[doc(SAMPLE)], &fonts(), &Options::default()).unwrap();
+    let (bytes, pages, _) = pdf(&[doc(SAMPLE)], &fonts(), &Options::default()).unwrap();
     assert_eq!(pages, 1);
     dump("sample.pdf", &bytes);
     assert!(bytes.starts_with(b"%PDF-"));
@@ -105,7 +105,7 @@ fn attached_pictures_print_and_missing_ones_show_their_text() {
         r#"<p>Logo:</p><img src="cid:logo@example.org" width="120"><img src="cid:photo@example.org"><img src="https://example.org/x.png" alt="A remote chart">"#,
     );
     d.pictures = [("cid:logo@example.org".to_string(), png(40, 20, true).into()), ("cid:photo@example.org".to_string(), jpeg(64, 48).into())].into();
-    let (bytes, _) = pdf(&[d.clone()], &fonts(), &Options::default()).unwrap();
+    let (bytes, _, _) = pdf(&[d.clone()], &fonts(), &Options::default()).unwrap();
     dump("pictures.pdf", &bytes);
     let text = String::from_utf8_lossy(&bytes);
     assert_eq!(text.matches("/Subtype /Image").count(), 3, "two pictures and one soft mask");
@@ -119,7 +119,7 @@ fn a_character_the_font_lacks_comes_from_a_fallback() {
     let mono = f.mono.take().unwrap();
     f.fallbacks.push(mono);
     let d = doc("<p>Box: ┌─┐</p>");
-    let (bytes, _) = pdf(&[d], &f, &Options::default()).unwrap();
+    let (bytes, _, _) = pdf(&[d], &f, &Options::default()).unwrap();
     let text = String::from_utf8_lossy(&bytes);
     assert_eq!(text.matches("/Subtype /Type0").count(), 3, "Inter, its bold for the labels, and the fallback");
 }
@@ -140,7 +140,7 @@ fn long_messages_break_across_pages_and_each_message_starts_a_page() {
 
 #[test]
 fn letter_paper_is_letter_sized() {
-    let (bytes, _) = pdf(&[doc("<p>x</p>")], &fonts(), &Options { paper: Paper::LETTER, ..Options::default() }).unwrap();
+    let (bytes, _, _) = pdf(&[doc("<p>x</p>")], &fonts(), &Options { paper: Paper::LETTER, ..Options::default() }).unwrap();
     assert!(String::from_utf8_lossy(&bytes).contains("/MediaBox [0 0 612 792]"));
     assert_eq!(Paper::for_region("us"), Paper::LETTER);
     assert_eq!(Paper::for_region("CH"), Paper::A4);
@@ -239,17 +239,17 @@ fn a_picture_is_decoded_once_however_often_it_is_shown_and_only_kinds_the_pane_s
     let html: String = (0..300).map(|n| format!(r#"<img src="cid:Logo{n}@x">"#)).collect();
     let mut d = doc(&html);
     d.pictures = (0..300).map(|n| (format!("cid:Logo{n}@x"), shared.clone())).collect();
-    let (bytes, _) = pdf(&[d], &fonts(), &Options::default()).unwrap();
+    let (bytes, _, _) = pdf(&[d], &fonts(), &Options::default()).unwrap();
     assert_eq!(String::from_utf8_lossy(&bytes).matches("/Subtype /Image").count(), 1);
     let mut ico = std::io::Cursor::new(Vec::new());
     image::RgbaImage::from_pixel(8, 8, image::Rgba([1, 2, 3, 255])).write_to(&mut ico, image::ImageFormat::Ico).unwrap();
     let mut d = doc(r#"<img src="cid:t" alt="icon">"#);
     d.pictures = [("cid:t".to_string(), ico.into_inner().into())].into();
-    let (bytes, _) = pdf(&[d], &fonts(), &Options::default()).unwrap();
+    let (bytes, _, _) = pdf(&[d], &fonts(), &Options::default()).unwrap();
     assert_eq!(String::from_utf8_lossy(&bytes).matches("/Subtype /Image").count(), 0, "an icon file isn't shown in the pane");
     let mut d = doc(r#"<img src="cid:c">"#);
     d.pictures = [("cid:c".to_string(), cmyk_jpeg().into())].into();
-    let (bytes, _) = pdf(&[d], &fonts(), &Options::default()).unwrap();
+    let (bytes, _, _) = pdf(&[d], &fonts(), &Options::default()).unwrap();
     let text = String::from_utf8_lossy(&bytes);
     assert_eq!(text.matches("/Subtype /Image").count(), 1, "the CMYK picture prints");
     assert!(!text.contains("/DCTDecode"), "decoded and written again, never tagged RGB");
@@ -258,7 +258,7 @@ fn a_picture_is_decoded_once_however_often_it_is_shown_and_only_kinds_the_pane_s
 #[test]
 fn a_character_no_face_has_says_what_it_is() {
     let d = doc("<p>A \u{4e2d} B \u{65e5} C</p>");
-    let (bytes, _) = pdf(&[d], &fonts(), &Options::default()).unwrap();
+    let (bytes, _, _) = pdf(&[d], &fonts(), &Options::default()).unwrap();
     assert!(inflated(&bytes).contains("/ActualText"), "the run with the missing glyph carries its text");
     assert!(page_text(&[doc("<p>A \u{4e2d} B \u{65e5} C</p>")], &fonts(), &Options::default()).unwrap()[0].contains("A \u{4e2d} B \u{65e5} C"));
 }
@@ -300,8 +300,9 @@ fn a_row_taller_than_a_page_keeps_its_cells_in_place_with_their_colours() {
 fn what_is_past_the_last_page_is_never_laid_out() {
     let body = format!("<pre>{}</pre>", "a line\n".repeat(MAX_PAGES * 70));
     let started = std::time::Instant::now();
-    let (_, pages) = pdf(&[doc(&body), doc("<p>never</p>")], &fonts(), &Options::default()).unwrap();
+    let (_, pages, cut) = pdf(&[doc(&body), doc("<p>never</p>")], &fonts(), &Options::default()).unwrap();
     assert_eq!(pages, MAX_PAGES);
+    assert!(cut, "the print says it stopped short");
     assert!(started.elapsed() < std::time::Duration::from_secs(60));
 }
 
@@ -347,8 +348,16 @@ fn preformatted_text_keeps_its_indentation_and_tab_columns() {
     let (bar, c) = (x_of(tabbed, "abcdefgh").unwrap(), x_of(tabbed, "c").unwrap());
     let mono = 0.6 * 10.5 * 0.9;
     assert!((c - bar - 8.0 * mono).abs() < 2.0, "{bar} {c}");
-    let mut column = 2;
-    assert_eq!(layout::expand_tabs("\tc\nab\tc", &mut column), "      c\nab      c");
+    let tabbed = "<pre>abcdefgh|\nab\tc</pre>";
+    let (bar, c) = (x_of(tabbed, "abcdefgh").unwrap(), x_of(tabbed, "ab").unwrap());
+    assert!((c - bar).abs() < 0.5, "the line starts where the one above does");
+    let found = |html: &str| {
+        let mut faces = font::FaceSet::new(&fonts()).unwrap();
+        let mut pictures = picture::Pictures::default();
+        let pages = layout::pages(&[doc(html)], &mut faces, &mut pictures, &Options::default());
+        pages[0].text()
+    };
+    assert!(found(tabbed).contains("ab      c"), "the tab after ab is six spaces");
     assert!(x_of("<p>   words</p>", "words").unwrap() < outer + 1.0, "ordinary text keeps no leading spaces");
 }
 
@@ -402,4 +411,84 @@ fn shares_of_the_width_never_push_a_table_off_the_page() {
     ] {
         assert!(rightmost(&html) < edge, "{html}: text starts past the margin at {}", rightmost(&html));
     }
+}
+
+/// The x, the y and the text of each piece of text on the first page of `html`.
+fn texts(html: &str) -> Vec<(f32, f32, String)> {
+    let mut faces = font::FaceSet::new(&fonts()).unwrap();
+    let mut pictures = picture::Pictures::default();
+    let pages = layout::pages(&[doc(html)], &mut faces, &mut pictures, &Options::default());
+    pages[0]
+        .ops
+        .iter()
+        .filter_map(|op| match op {
+            layout::Op::Text { x, y, text, .. } => Some((*x, *y, text.clone())),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn hostile_preformatted_text_prints_in_bounded_memory() {
+    // A long link round a tab and a letter, over and over: every tab used to be eight atoms, each
+    // with its own copy of the address, all made before the page budget was looked at.
+    let href = format!("https://example.org/{}", "a".repeat(1_500));
+    let reps = 900_000;
+    let html = format!(r#"<pre><a href="{href}">{}</a></pre>"#, "\tx".repeat(reps));
+    let mut faces = font::FaceSet::new(&fonts()).unwrap();
+    let mut pictures = picture::Pictures::default();
+    layout::ATOMS_MADE.with(|n| n.set(0));
+    let pages = layout::pages(&[doc(&html)], &mut faces, &mut pictures, &Options::default());
+    let made = layout::ATOMS_MADE.with(|n| n.get());
+    assert!(!pages.is_empty() && pages.len() <= MAX_PAGES);
+    // A tab's spaces are one atom and the letter another: two for each repetition at most.
+    assert!(made <= 2 * reps + reps / 100, "{made} atoms");
+    let urls: Vec<&Arc<str>> =
+        pages.iter().flat_map(|p| &p.ops).filter_map(|op| if let layout::Op::Link { url, .. } = op { Some(url) } else { None }).collect();
+    assert!(!urls.is_empty() && urls.iter().all(|u| Arc::ptr_eq(u, urls[0])), "one address shared by every link");
+    // A run of spaces alone is one atom however long.
+    layout::ATOMS_MADE.with(|n| n.set(0));
+    let spaces = format!("<pre>a{}b</pre>", "\t \t".repeat(200_000));
+    layout::pages(&[doc(&spaces)], &mut faces, &mut pictures, &Options::default());
+    assert!(layout::ATOMS_MADE.with(|n| n.get()) < 64);
+}
+
+#[test]
+fn a_paragraph_is_made_no_further_than_the_pages_left_can_show() {
+    let lines = MAX_PAGES * 200;
+    let html = format!("<pre>{}</pre>", "a line\n".repeat(lines));
+    let mut faces = font::FaceSet::new(&fonts()).unwrap();
+    let mut pictures = picture::Pictures::default();
+    layout::ATOMS_MADE.with(|n| n.set(0));
+    let pages = layout::pages(&[doc(&html)], &mut faces, &mut pictures, &Options::default());
+    let made = layout::ATOMS_MADE.with(|n| n.get());
+    assert_eq!(pages.len(), MAX_PAGES);
+    // About 70 lines fit a page; each is four atoms ("a", " ", "line", the break).
+    assert!(made < MAX_PAGES * 80 * 4, "{made} of {} atoms made", lines * 4);
+}
+
+#[test]
+fn preformatted_indentation_wider_than_the_page_leaves_room_for_the_word() {
+    let html = format!("<pre>top\n{}word</pre>", " ".repeat(400));
+    let found = texts(&html);
+    let (tx, ty, _) = found.iter().find(|t| t.2 == "top").cloned().unwrap();
+    let (wx, wy, _) = found.iter().find(|t| t.2 == "word").cloned().unwrap();
+    assert!(wy - ty < 20.0, "the word is on the line after top, not one further down: {ty} {wy}");
+    assert!(wx > tx + 100.0, "as much of the indentation as fits is kept: {tx} {wx}");
+    assert!(wx < Paper::A4.width, "the word starts on the page: {wx}");
+}
+
+#[test]
+fn a_print_that_fits_is_not_said_to_be_cut() {
+    let (_, pages, cut) = pdf(&[doc(SAMPLE)], &fonts(), &Options::default()).unwrap();
+    assert!(pages > 0 && !cut);
+}
+
+#[test]
+fn a_message_longer_than_the_pages_left_says_the_print_is_cut() {
+    let mut f = font::FaceSet::new(&fonts()).unwrap();
+    let mut p = picture::Pictures::default();
+    let body = format!("<pre>{}</pre>", "a line\n".repeat(MAX_PAGES * 70));
+    let (_, cut) = layout::pages_cut(&[doc(&body)], &mut f, &mut p, &Options::default());
+    assert!(cut, "one message longer than the pages left");
 }

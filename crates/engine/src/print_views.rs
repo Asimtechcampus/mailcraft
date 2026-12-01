@@ -5,7 +5,7 @@
 //! What is printed is what the module shows: the calendar's days in view, the contacts the
 //! People list holds, the tasks the Tasks list holds, in their order.
 
-use mailcraft_html::{Block, BlockKind, Cell, Insets, Line, Rgb, Row, Sides, Span, Table, VAlign};
+use mailcraft_html::{Block, BlockKind, Cell, Insets, Rgb, Row, Span, Table, VAlign};
 use mailcraft_i18n::date::{self, Day};
 use mailcraft_model::{Contact, Id, Importance, Task};
 use mailcraft_print::Doc;
@@ -73,19 +73,7 @@ fn small(mut span: Span) -> Span {
 }
 
 fn cell(blocks: Vec<Block>) -> Cell {
-    Cell {
-        blocks,
-        header: false,
-        colspan: 1,
-        rowspan: 1,
-        background: None,
-        width: None,
-        border: Sides::default(),
-        lines: [Line::default(); 4],
-        padding: Some(Insets { top: 4, right: 5, bottom: 4, left: 5 }),
-        radius: 0,
-        valign: Some(VAlign::Top),
-    }
+    Cell { blocks, padding: Some(Insets { top: 4, right: 5, bottom: 4, left: 5 }), valign: Some(VAlign::Top), ..Cell::default() }
 }
 
 fn header_cell(label: &str) -> Cell {

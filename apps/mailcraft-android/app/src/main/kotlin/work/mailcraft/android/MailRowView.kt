@@ -15,11 +15,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
@@ -32,12 +34,15 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -45,8 +50,10 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
 private val Gutter = 16.dp
-private val RowGap = 2.dp
+private val RowGap = 0.dp
+private val MinRow = 48.dp
 private val SmallIcon = 16.dp
+private const val FLAG_TINT = 0.35f
 private val SwipeIcon = 24.dp
 private val Gap8 = Arrangement.spacedBy(space = 8.dp)
 private val Gap4 = Arrangement.spacedBy(space = 4.dp)
@@ -55,6 +62,8 @@ private val Gap4 = Arrangement.spacedBy(space = 4.dp)
 internal class RowActions(
     val onTriage: (Triage) -> Unit,
     val onMenu: () -> Unit,
+    /** The row was tapped: open its message. */
+    val onOpen: () -> Unit = {},
 )
 
 /** A row that swipes: to the right does [SwipeConfig.start], to the left [SwipeConfig.end]. */
@@ -65,6 +74,7 @@ internal fun SwipeableRow(
     swipe: SwipeConfig,
     actions: RowActions,
     modifier: Modifier = Modifier,
+    avatar: AvatarState? = null,
 ) {
     val current by rememberUpdatedState(row)
     val config by rememberUpdatedState(swipe)
@@ -90,7 +100,7 @@ internal fun SwipeableRow(
             }
         },
     ) {
-        MailRowContent(texts, row, swipe, actions)
+        MailRowContent(texts, row, swipe, actions, avatar)
     }
 }
 
@@ -148,14 +158,20 @@ internal fun SwipeAction.icon(): ImageVector = when (this) {
 
 /** One message (or conversation) as a line of the list. */
 @Composable
-internal fun MailRowContent(texts: Texts, row: InboxRow, swipe: SwipeConfig, actions: RowActions) {
+internal fun MailRowContent(
+    texts: Texts,
+    row: InboxRow,
+    swipe: SwipeConfig,
+    actions: RowActions,
+    avatar: AvatarState? = null,
+) {
     val weight = if (row.unread) FontWeight.Bold else FontWeight.Normal
     val description = rowDescription(texts, row)
-    Column(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface)
-            .combinedClickable(onClick = {}, onLongClick = actions.onMenu)
+            .background(rowFill(row))
+            .combinedClickable(onClick = actions.onOpen, onLongClick = actions.onMenu)
             .semantics(mergeDescendants = true) {
                 stateDescription = description
                 customActions = listOf(swipe.start, swipe.end).distinct().map { action ->
@@ -168,39 +184,71 @@ internal fun MailRowContent(texts: Texts, row: InboxRow, swipe: SwipeConfig, act
                     true
                 }
             }
-            .padding(horizontal = Gutter, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(RowGap),
+            .heightIn(min = MinRow)
+            .padding(start = Gutter, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Gap8,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Gap8) {
-            Line(row.sender, weight, Modifier.weight(1f))
-            if (row.members > 1) Text("${row.members}", style = MaterialTheme.typography.labelMedium)
-            val whenText = formatWhen(row.whenSeconds, LocalMessageZone.current, LocalMessageLocale.current)
-            Text(whenText, style = MaterialTheme.typography.labelSmall)
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Gap4) {
-            Line(row.subject, weight, Modifier.weight(1f))
-            if (row.hasAttachments) MarkIcon(ListIcons.Attachment)
-            if (row.flagged) MarkIcon(ListIcons.Flag, MaterialTheme.colorScheme.error)
-        }
-        Text(row.preview, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        if (row.categories.isNotEmpty()) {
+        if (avatar != null) SenderAvatar(row, avatar)
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(RowGap)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Gap8) {
+                Line(row.sender, weight, Modifier.weight(1f), MaterialTheme.typography.bodyMedium)
+                if (row.members > 1) Text("${row.members}", style = MaterialTheme.typography.labelMedium)
+                val whenText = formatWhen(row.whenSeconds, LocalMessageZone.current, LocalMessageLocale.current)
+                Text(whenText, style = MaterialTheme.typography.labelSmall)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Gap4) {
+                Line(row.subject, weight, Modifier.weight(1f), MaterialTheme.typography.bodyMedium)
+                ImportanceMark(row)
+                if (row.hasAttachments) MarkIcon(ListIcons.Attachment)
+                if (row.flagged) MarkIcon(ListIcons.FlagFilled, MaterialTheme.colorScheme.error)
+            }
             Text(
-                row.categories.joinToString(" · "),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary,
+                row.preview,
+                style = MaterialTheme.typography.bodySmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (row.categories.isNotEmpty()) {
+                Text(
+                    row.categories.joinToString(" · "),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
+        // The visible way to the row's actions (the long press and the screen reader's "More actions" stay).
+        MoreButton(actions.onMenu)
+    }
+}
+
+/** The row's more button; the screen reader reaches the same sheet by the row's "More actions". */
+@Composable
+private fun MoreButton(onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.clearAndSetSemantics {}) {
+        Icon(AppIcons.More, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @Composable
-private fun Line(text: String, weight: FontWeight, modifier: Modifier) {
-    Text(text, fontWeight = weight, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier)
+private fun Line(text: String, weight: FontWeight, modifier: Modifier, style: TextStyle) {
+    Text(
+        text, fontWeight = weight, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier, style = style,
+    )
+}
+
+/** A flagged row is tinted, so it is seen from across the list and not only by its small mark. */
+@Composable
+private fun rowFill(row: InboxRow): Color {
+    val surface = MaterialTheme.colorScheme.surface
+    if (!row.flagged) return surface
+    return MaterialTheme.colorScheme.errorContainer.copy(alpha = FLAG_TINT).compositeOver(surface)
 }
 
 @Composable
-private fun MarkIcon(icon: ImageVector, tint: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
+internal fun MarkIcon(icon: ImageVector, tint: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
     Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(SmallIcon))
 }

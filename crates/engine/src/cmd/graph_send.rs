@@ -51,7 +51,9 @@ pub fn sends(s: &Session, account: Id) -> Vec<SendUp> {
     let exchange = kind == Some(mailcraft_model::AccountKind::Exchange);
     // A JMAP account's message always goes whole: its server keeps no draft of this program's.
     let jmap = kind == Some(mailcraft_model::AccountKind::Jmap);
-    let mut waiting: Vec<_> = mb.messages_in(outbox).filter(|m| m.held.is_empty() && !from_server(m)).map(|m| m.id).collect();
+    // (Not what waits for its Send time: due is judged here, at each run, #950.)
+    let now = s.now();
+    let mut waiting: Vec<_> = mb.messages_in(outbox).filter(|m| m.held.is_empty() && !m.waits_until(now) && !from_server(m)).map(|m| m.id).collect();
     waiting.sort_unstable();
     waiting
         .into_iter()
@@ -63,18 +65,28 @@ pub fn sends(s: &Session, account: Id) -> Vec<SendUp> {
                 None
             }
         })
+        .map(|m| super::signing::decided(mb, m.as_ref().clone()))
         .map(|m| match m.server_draft.as_ref().and(super::graph_drafts::draft_up_whole(&m)) {
+            // A Digitally signed message goes as its own bytes (#30 R19): sending the draft the
+            // server has would have Microsoft build the message again, and the signature break.
+            // The draft it was saved as is taken away once it has gone.
+            Some(draft) if m.sign_with.is_some() && !exchange && !jmap => {
+                SendUp { message: m.id, draft: None, mime: Some(Box::new(m.clone())), discard: draft.id }
+            }
             // An Exchange server account's message always goes as its MIME, with the server filing
             // the copy in Sent Items (not every server files one when a saved draft is sent); the
             // draft it was saved as is named so that the run takes it away once the send is clear
             // (E8).
-            Some(draft) if exchange => SendUp { message: m.id, draft: Some(draft), mime: Some(Box::new(m.as_ref().clone())) },
+            Some(draft) if exchange => SendUp { message: m.id, draft: Some(draft), mime: Some(Box::new(m.clone())), discard: String::new() },
             // Sent as it is here, every field and attachment written over what the server has:
             // whatever was changed on the server meanwhile is the owner's to lose (AU2-14).
-            Some(draft) if !jmap => {
-                SendUp { message: m.id, draft: Some(mailcraft_model::sync::DraftUp { change_key: String::new(), ..draft }), mime: None }
-            }
-            _ => SendUp { message: m.id, draft: None, mime: Some(Box::new(m.as_ref().clone())) },
+            Some(draft) if !jmap => SendUp {
+                message: m.id,
+                draft: Some(mailcraft_model::sync::DraftUp { change_key: String::new(), ..draft }),
+                mime: None,
+                discard: String::new(),
+            },
+            _ => SendUp { message: m.id, draft: None, mime: Some(Box::new(m.clone())), discard: String::new() },
         })
         .collect()
 }
@@ -95,13 +107,25 @@ pub fn date_undated(mb: &mut Mailbox, account: Id, now: i64) -> bool {
 }
 
 /// How many messages of `account` wait in its Outbox to be sent (held ones aren't).
-pub fn waiting(mb: &Mailbox, account: Id) -> usize {
-    mb.folder_of_kind(account, FolderKind::Outbox).map_or(0, |outbox| mb.messages_in(outbox).filter(|m| m.held.is_empty() && !from_server(m)).count())
+pub fn waiting(s: &Session, account: Id) -> usize {
+    waiting_at(&s.mailbox, s.now(), account)
+}
+
+/// [`waiting`] against a mailbox and a clock: a message with a Send time ahead of `now` doesn't wait to go.
+pub fn waiting_at(mb: &Mailbox, now: i64, account: Id) -> usize {
+    mb.folder_of_kind(account, FolderKind::Outbox)
+        .map_or(0, |outbox| mb.messages_in(outbox).filter(|m| m.held.is_empty() && !m.waits_until(now) && !from_server(m)).count())
 }
 
 /// Take in what became of one message sent. Whether anything changed; a line for the owner when
 /// it is held.
 pub fn send_done(mb: &mut Mailbox, account: Id, done: &SendDone, lang: mailcraft_i18n::Lang, said: &mut Vec<String>) -> bool {
+    send_done_at(mb, account, done, lang, said, None)
+}
+
+/// [`send_done`] at `now`: a message's follow-up reminder set as "after so many days" counts them
+/// from the moment it went (#948), and one whose copy the server files in Sent Items waits for it.
+pub fn send_done_at(mb: &mut Mailbox, account: Id, done: &SendDone, lang: mailcraft_i18n::Lang, said: &mut Vec<String>, now: Option<i64>) -> bool {
     let mut changed = false;
     // Whether the owner queued it here, as it stood before the answer: `draft_done` may take away
     // the pending change that alone says so of a draft begun elsewhere without a marker (#738).
@@ -159,6 +183,9 @@ pub fn send_done(mb: &mut Mailbox, account: Id, done: &SendDone, lang: mailcraft
                 changed = true;
             }
             mb.mark_answered(done.message);
+            if let Some(now) = now {
+                mb.follow_up_sent(done.message, now);
+            }
             // Sent as the draft its server has (`…/messages/{id}/send`): Exchange files it in
             // Sent Items under the same id, but the delta may list it in Drafts, a draft, a while
             // longer. Kept here as the message sent, in Sent Items, under that id, it is that
@@ -172,6 +199,8 @@ pub fn send_done(mb: &mut Mailbox, account: Id, done: &SendDone, lang: mailcraft
                 m.sent_here = true;
                 return true;
             }
+            // The server's copy comes down as a message of its own: it takes the reminder.
+            mb.keep_follow_up_for_copy(done.message, now.unwrap_or_default());
             mb.forget_message(done.message).is_ok() || changed
         }
         // Exchange won't let the owner send as the shared mailbox nor on its behalf (#70): said
@@ -336,7 +365,9 @@ fn hold_sends(s: &mut Session, v: &Value) -> CmdResult {
     }
     let why = p::str(v, "why").and_then(hold_reason).ok_or_else(|| bad("`why` is declined, approval or organisation"))?;
     let Some(outbox) = s.mailbox.folder_of_kind(account, FolderKind::Outbox) else { return Ok(json!({"held": []})) };
-    let waiting: Vec<Id> = s.mailbox.messages_in(outbox).filter(|m| m.held.is_empty()).map(|m| m.id).take(MAX_SENDS).collect();
+    let now = s.now();
+    // (A delayed message that isn't due isn't waiting to go, so there is nothing to hold.)
+    let waiting: Vec<Id> = s.mailbox.messages_in(outbox).filter(|m| m.held.is_empty() && !m.waits_until(now)).map(|m| m.id).take(MAX_SENDS).collect();
     let mut said = Vec::new();
     for id in &waiting {
         let done =
@@ -356,9 +387,26 @@ fn send_again(s: &mut Session, v: &Value) -> CmdResult {
     if m.held.is_empty() {
         return Err(fail("that message isn't held"));
     }
+    // A draft goes with Send, which asks what it asks of the recipients first (#509); Send Again
+    // would let it go unasked (#1747).
+    if m.draft {
+        return Err(fail("that message is a draft: open it and send it"));
+    }
+    // To be Digitally signed still (#30), with the key its account signs with now: one the owner
+    // chose since it was held, when the one it was to go with couldn't sign.
+    let key = m.sign_with.is_some().then(|| {
+        s.mailbox
+            .account(m.account)
+            .and_then(|a| a.signing.key.as_ref())
+            .and_then(mailcraft_model::signing::SigningKey::checked)
+            .unwrap_or_else(super::signing::no_usable_key)
+    });
     let m = s.mailbox.message_mut(id)?;
     m.held.clear();
     m.sending = false;
+    if key.is_some() {
+        m.sign_with = key;
+    }
     s.mailbox_changed();
     Ok(json!({"id": id, "held": false}))
 }

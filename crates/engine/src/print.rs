@@ -258,7 +258,7 @@ impl Session {
             let (cc, more) = mailcraft_model::format_list_capped(&m.cc, 200);
             fields.push((labels.cc.clone(), if more > 0 { format!("{cc}; +{more}") } else { cc }));
         }
-        let files: Vec<&str> = m.attachments.iter().filter(|a| !a.inline).map(|a| a.name.as_str()).take(200).collect();
+        let files: Vec<&str> = m.listed_attachments().map(|(_, a)| a.name.as_str()).take(200).collect();
         if !files.is_empty() {
             fields.push((labels.attachments.clone(), files.join("; ")));
         }
@@ -287,13 +287,14 @@ impl Session {
         Options { paper: request.paper.unwrap_or_else(|| self.print_paper()), title, page_label: request.labels.page.clone() }
     }
 
-    /// The messages of `request` as a PDF, with how many pages and messages it has.
-    pub fn print_pdf(&self, request: &Request) -> Result<(Vec<u8>, usize, usize), CmdError> {
+    /// The messages of `request` as a PDF, with how many pages and messages it has, and whether
+    /// it stops at the most pages a print has, with something left out.
+    pub fn print_pdf(&self, request: &Request) -> Result<(Vec<u8>, usize, usize, bool), CmdError> {
         let docs = self.print_docs(request)?;
         let fonts = self.print_fonts()?;
         let options = self.print_options(&docs, request);
-        let (bytes, pages) = render(&docs, &fonts, &options).map_err(fail)?;
-        Ok((bytes, pages, docs.len()))
+        let (bytes, pages, cut) = render(&docs, &fonts, &options).map_err(fail)?;
+        Ok((bytes, pages, docs.len(), cut))
     }
 }
 
@@ -378,9 +379,10 @@ pub fn prints(id: &str) -> bool {
     matches!(id, "file.print" | "file.saveAsPdf")
 }
 
-/// `docs` laid out once as a PDF, with its page count; what is said when that can't be done.
+/// `docs` laid out once as a PDF, with its page count and whether it stops at the most pages with
+/// something left out; what is said when that can't be done.
 /// Needs no [`Session`]: the window runs it on a thread of its own.
-pub fn render(docs: &[Doc], fonts: &mailcraft_print::Fonts, options: &Options) -> Result<(Vec<u8>, usize), String> {
+pub fn render(docs: &[Doc], fonts: &mailcraft_print::Fonts, options: &Options) -> Result<(Vec<u8>, usize, bool), String> {
     mailcraft_print::pdf(docs, fonts, options).map_err(|e| e.to_string())
 }
 
@@ -399,7 +401,7 @@ fn print_doc(s: &Session, m: &Message, labels: &Labels) -> (Doc, Vec<Wanted>) {
         if !named.insert(src.to_string()) {
             continue;
         }
-        let Some(index) = mailcraft_model::shown::cid_part(m, src) else { continue };
+        let Some(index) = mailcraft_model::shown::part_for(&m.attachments, src).map(|(i, _)| i) else { continue };
         let slot = by_place.entry(index).or_insert_with(|| {
             // Judged by its size and kind before a byte of it is read.
             let a = m.attachments.get(index)?;
@@ -486,7 +488,7 @@ fn body_blocks(m: &Message) -> Vec<mailcraft_html::Block> {
         let read = mailcraft_html::parse_in(html, &env);
         let shows_picture = mailcraft_html::images(&read.blocks).iter().any(|b| match &b.kind {
             BlockKind::Image { data: Some(_), .. } => true,
-            BlockKind::Image { src, .. } => mailcraft_model::shown::cid_part(m, src).is_some(),
+            BlockKind::Image { src, .. } => mailcraft_model::shown::part_for(&m.attachments, src).map(|(i, _)| i).is_some(),
             _ => false,
         });
         if mailcraft_html::has_text(&read.blocks) || shows_picture || m.body.text.trim().is_empty() {

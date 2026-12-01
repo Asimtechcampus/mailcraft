@@ -31,7 +31,7 @@ fn session() -> Session {
     s
 }
 
-type Runner = dyn Fn(GraphRequest) -> GraphResult + Send + Sync;
+pub(crate) type Runner = dyn Fn(GraphRequest) -> GraphResult + Send + Sync;
 
 fn core_with(platform: Arc<FakePlatform>, make: impl FnOnce() -> Session + Send + 'static, runner: Arc<Runner>) -> Arc<Core> {
     Core::start_with(platform, make, SendReceive::with_runner(move |req| runner(req))).unwrap()
@@ -46,7 +46,7 @@ fn account_of(core: &Core) -> (u64, String) {
 }
 
 /// A platform that has a refresh token kept for the account, as an earlier sign-in left it.
-fn signed_in(runner: Arc<Runner>) -> (Arc<Core>, Arc<FakePlatform>, u64) {
+pub(crate) fn signed_in(runner: Arc<Runner>) -> (Arc<Core>, Arc<FakePlatform>, u64) {
     let platform = FakePlatform::new();
     let core = core_with(platform.clone(), session, runner);
     let (id, key) = account_of(&core);
@@ -97,7 +97,7 @@ fn second_run(req: &GraphRequest) -> GraphMailResult {
 
 /// A runner that brings the first download and then one new message, counting its calls and what
 /// refresh token each was given.
-fn stand_in() -> (Arc<Runner>, Arc<Mutex<Vec<String>>>) {
+pub(crate) fn stand_in() -> (Arc<Runner>, Arc<Mutex<Vec<String>>>) {
     let seen = Arc::new(Mutex::new(Vec::new()));
     let log = seen.clone();
     let runner: Arc<Runner> = Arc::new(move |req: GraphRequest| {
@@ -116,7 +116,7 @@ fn stand_in() -> (Arc<Runner>, Arc<Mutex<Vec<String>>>) {
 }
 
 /// What is waiting in the event stream now, without waiting for more.
-fn drain(core: &Core) -> Vec<Event> {
+pub(crate) fn drain(core: &Core) -> Vec<Event> {
     let mut out = Vec::new();
     let mut cx = Context::from_waker(Waker::noop());
     loop {
@@ -135,6 +135,11 @@ fn until_finished(core: &Core) -> Vec<Event> {
     loop {
         all.extend(drain(core));
         if all.iter().any(|e| matches!(e, Event::SyncFinished { .. })) {
+            // The round's end is pushed from inside the job that finished it, and the session
+            // thread pushes that job's `RevChanged` only after the job returns. A call is a job
+            // behind it, so once it has answered that push has been made.
+            let _ = block_on(core.call(|_| Ok(())));
+            all.extend(drain(core));
             return all;
         }
         assert!(Instant::now() < deadline, "the round never ended: {all:?}");
@@ -172,6 +177,19 @@ fn sync_now_brings_mail_in_and_the_app_learns_through_events() {
         .collect();
     assert_eq!(told.len(), 1, "{second:?}");
     assert_eq!((told[0].topic, told[0].title.as_str(), told[0].body.as_str()), (NotificationTopic::Mail, "Ada Lovelace", "Budget review"));
+    // One message told of names it, for the notification's buttons: the one the inbox now has.
+    let budget = block_on(core.call(|s| Ok(s.mailbox.messages.values().find(|m| m.subject == "Budget review").map(|m| (m.id, m.folder))))).unwrap();
+    let about = told[0].message.expect("one message told of names it");
+    assert_eq!(Some((about.id, about.folder)), budget);
+    // Its button acts while the message is where it was found, and never a second time.
+    assert!(matches!(block_on(core.notice_command(about.id, about.folder, "mail.deletePermanently".into())), Err(CoreError::BadRequest { .. })));
+    assert!(!block_on(core.notice_command(about.id, about.folder.wrapping_add(1), "mail.delete".into())).unwrap());
+    assert!(block_on(core.notice_command(about.id, about.folder, "mail.delete".into())).unwrap());
+    let moved = block_on(core.call(move |s| Ok(s.mailbox.message(about.id).map(|m| m.folder)))).unwrap();
+    assert!(moved.is_some_and(|f| f != about.folder), "deleted once, into Deleted Items: {moved:?}");
+    assert!(!block_on(core.notice_command(about.id, about.folder, "mail.delete".into())).unwrap());
+    assert!(block_on(core.call(move |s| Ok(s.mailbox.message(about.id).is_some()))).unwrap(), "a second Delete deletes nothing for good");
+    assert!(!block_on(core.notice_command(u64::MAX, about.folder, "mail.delete".into())).unwrap());
     assert!(second.iter().any(|e| matches!(e, Event::SyncFinished { new_mail: 1, finished: true })));
     // The stored sign-in was what the runs began with, and no secret went anywhere else.
     assert_eq!(*seen.lock().unwrap(), ["stored-refresh", "stored-refresh"]);
@@ -192,6 +210,63 @@ fn new_mail_notifications_can_be_switched_off_and_many_are_counted() {
     let events = until_finished(&core);
     assert!(!events.iter().any(|e| matches!(e, Event::Notification { .. })), "{events:?}");
     assert!(events.iter().any(|e| matches!(e, Event::SyncFinished { new_mail: 1, .. })));
+}
+
+#[test]
+fn the_privacy_switch_makes_a_notification_say_new_mail_and_nothing_else() {
+    let (runner, _) = stand_in();
+    let (core, _, _) = signed_in(runner);
+    core.set_notify_new_mail_only(true);
+    block_on(core.sync_now()).unwrap();
+    until_finished(&core);
+    block_on(core.sync_now()).unwrap();
+    let events = until_finished(&core);
+    let told: Vec<_> = events
+        .iter()
+        .filter_map(|e| match e {
+            Event::Notification { notification } => Some(notification.clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(told.len(), 1, "{events:?}");
+    assert_eq!((told[0].topic, told[0].title.as_str(), told[0].body.as_str()), (NotificationTopic::Mail, "New mail", ""));
+    // Nothing of the message is anywhere in what the app is told, not even which one it is.
+    assert_eq!(told[0].message, None);
+    let all = format!("{told:?}");
+    assert!(!all.contains("Ada") && !all.contains("Budget"), "{all}");
+}
+
+#[test]
+fn the_primary_switch_drops_the_arrivals_gmail_put_in_other_categories() {
+    let (runner, _) = stand_in();
+    let (core, _, _) = signed_in(runner);
+    block_on(core.sync_now()).unwrap();
+    until_finished(&core);
+    let kept = block_on(core.call(|s| {
+        let ids: Vec<_> = s.mailbox.messages.keys().copied().collect();
+        let found: Vec<_> = ids
+            .iter()
+            .map(|id| mailcraft_engine::arrivals::Arrival {
+                message: *id,
+                account: 0,
+                folder: 0,
+                sender: String::new(),
+                subject: String::new(),
+                rule: false,
+            })
+            .collect();
+        assert_eq!(crate::sync::primary_only(&s.mailbox, &found).len(), found.len(), "no category: kept");
+        for m in s.mailbox.messages.values_mut() {
+            std::sync::Arc::make_mut(m).gmail_category = Some(mailcraft_model::GmailCategory::Promotions);
+        }
+        let other = crate::sync::primary_only(&s.mailbox, &found).len();
+        for m in s.mailbox.messages.values_mut() {
+            std::sync::Arc::make_mut(m).gmail_category = Some(mailcraft_model::GmailCategory::Primary);
+        }
+        Ok((other, crate::sync::primary_only(&s.mailbox, &found).len(), found.len()))
+    }))
+    .unwrap();
+    assert_eq!((kept.0, kept.1), (0, kept.2));
 }
 
 #[test]

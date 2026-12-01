@@ -60,6 +60,17 @@ fn settle(h: &mut Window) {
     }
 }
 
+/// The job and the PDF are made off the window thread: run frames (bounded) until `done`.
+fn until(h: &mut Window, done: impl Fn() -> bool) {
+    for _ in 0..400 {
+        if done() {
+            return;
+        }
+        h.run_steps(1);
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+}
+
 fn press(h: &mut Window, kind: &str) {
     let r = h.state().hit.rect_in(0, kind, 0).unwrap_or_else(|| panic!("no {kind}"));
     click(h, r.center(), PointerButton::Primary, 1);
@@ -79,6 +90,7 @@ fn the_job_goes_to_the_default_printer_as_the_owner_set_it_up() {
     press(&mut h, "printLetter");
     settle(&mut h);
     press(&mut h, "printGo");
+    until(&mut h, || !jobs.lock().unwrap().is_empty());
     settle(&mut h);
     assert!(h.state().dialog.is_none());
     let jobs = jobs.lock().unwrap();
@@ -98,6 +110,7 @@ fn without_a_printer_the_pdf_opens_in_the_viewer() {
     h.state_mut().run("file.print", json!({})).unwrap();
     settle(&mut h);
     press(&mut h, "printGo");
+    until(&mut h, || !opened.lock().unwrap().is_empty());
     assert_eq!(*opened.lock().unwrap(), ["Your October invoice is ready.pdf"]);
 }
 
@@ -136,7 +149,7 @@ fn the_dialog_prints_what_it_counted_though_the_selection_moves_on() {
     let Some(crate::dialogs::Dialog::Print(d)) = &h.state().dialog else { panic!("no dialog") };
     assert_eq!(d.ids(), [INVOICE]);
     press(&mut h, "printGo");
-    settle(&mut h);
+    until(&mut h, || !jobs.lock().unwrap().is_empty());
     assert_eq!(jobs.lock().unwrap()[0].title, "Your October invoice is ready");
 }
 
@@ -161,6 +174,51 @@ fn an_agent_s_print_comes_back_as_data_without_a_dialog() {
     h.state_mut().session.agent = None;
     assert!(r["data"].as_str().is_some_and(|d| !d.is_empty()), "{r}");
     assert!(h.state().dialog.is_none());
+}
+
+#[test]
+fn naming_messages_both_ways_opens_no_dialog() {
+    let (mut h, jobs, _) = window(true);
+    let id = h.state().session.sel.messages.first().copied().unwrap_or(1);
+    let _ = h.state_mut().run("file.print", json!({"id": id, "ids": [id]}));
+    h.run_steps(2);
+    assert!(!matches!(h.state().dialog.as_ref().map(|d| d.name()), Some("print")));
+    assert!(jobs.lock().unwrap().is_empty());
+}
+
+#[test]
+fn the_dialog_stays_while_a_job_is_on_its_way() {
+    let (mut h, _, _) = window(true);
+    // A printer that answers when told to: the job is on its way until then.
+    let (release, held) = std::sync::mpsc::channel::<()>();
+    let held = Mutex::new(held);
+    if let Some(host) = h.state_mut().services.print.as_mut() {
+        host.submit = Arc::new(move |_| {
+            let _ = held.lock().map(|rx| rx.recv());
+            Ok(())
+        });
+    }
+    h.state_mut().run("file.print", json!({})).unwrap();
+    settle(&mut h);
+    press(&mut h, "printGo");
+    h.run_steps(3);
+    let sending = |h: &Window| matches!(&h.state().dialog, Some(crate::dialogs::Dialog::Print(d)) if d.sending());
+    assert!(sending(&h), "the job is out");
+    testing::key(&mut h, egui::Key::Escape);
+    h.run_steps(3);
+    assert!(sending(&h), "Escape leaves the dialog while the job is out");
+    press(&mut h, "printCancel");
+    h.run_steps(3);
+    assert!(sending(&h), "Cancel leaves it too");
+    release.send(()).unwrap();
+    for _ in 0..400 {
+        if h.state().dialog.is_none() {
+            break;
+        }
+        h.run_steps(1);
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert!(h.state().dialog.is_none(), "it closes once the job has reported back");
 }
 
 #[test]

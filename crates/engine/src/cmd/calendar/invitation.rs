@@ -260,7 +260,10 @@ fn with_uid<'a>(s: &'a Session, uid: &str, account: Id) -> Vec<&'a Event> {
     if uid.is_empty() {
         return Vec::new();
     }
-    let same = |event: &&Arc<Event>| event.uid.trim().eq_ignore_ascii_case(uid);
+    // (Not a copy of somebody's calendar on the web: it isn't the owner's meeting, has no organizer
+    // and is replaced at its next refresh.)
+    let same =
+        |event: &&Arc<Event>| event.uid.trim().eq_ignore_ascii_case(uid) && !s.mailbox.calendar(event.calendar).is_some_and(|c| c.is_subscribed());
     let mut found: Vec<&Event> = s.mailbox.events.values().filter(same).map(Arc::as_ref).take(1_000).collect();
     found
         .sort_by_key(|event| (event.origin.account != account, event.recurrence.is_none() && !event.origin.series.is_empty(), event.start, event.id));
@@ -996,7 +999,7 @@ pub(super) fn forward_message(s: &Session, event: &Event, to: &[Address], note: 
     // (With its times as the item has them: in its own zone, or the one the calendar is shown in.)
     let ics = mailcraft_ical::write_in(&[&item], &[], &WriteOptions { method: "PUBLISH".into(), now }, Some(s.zone()));
     let title: String = event.title.chars().filter(|c| !c.is_control()).take(200).collect();
-    let twelve = s.prefs.twelve_hour;
+    let twelve = s.dated().conventions.twelve_hour; // text for recipients: the language's clock, not the owner's display choice
     let when = if event.all_day {
         let last = event.end.add_minutes(-1).date.max(event.start.date);
         if last == event.start.date { event.start.date.long() } else { format!("{} – {}", event.start.date.long(), last.long()) }
