@@ -194,7 +194,8 @@ pub struct RuleOp {
     pub enabled: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sequence: Option<i32>,
-    /// For a creation: the rule, with what the server calls the folder it moves mail to.
+    /// For a creation, and a change of a rule known here whole: the rule, with what the server
+    /// calls the folder it moves mail to.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub body: Option<RemoteRule>,
 }
@@ -243,12 +244,24 @@ pub struct RuleOutcome {
     pub status: u16,
     /// Why not, in a few words (never what was sent).
     pub error: String,
+    /// The rule as it went (its [`RuleOp::body`], given back as it was): what the server has once
+    /// it took it, and what it didn't take when it refused it. A change made here since is not in
+    /// it, and stays to be sent.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub body: Option<RemoteRule>,
 }
 
 impl RuleOutcome {
     pub fn tidy(&mut self) {
         self.id = key(&self.id);
         self.error = line(&self.error, MAX_WHY);
+        // Cut as a download is; one that couldn't be kept whole says nothing of what went.
+        if let Some(body) = self.body.as_mut() {
+            body.tidy();
+            if !body.unknown.is_empty() {
+                self.body = None;
+            }
+        }
     }
 }
 

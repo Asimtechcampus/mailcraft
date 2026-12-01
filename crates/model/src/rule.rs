@@ -580,6 +580,22 @@ impl Keep {
     }
 }
 
+/// Whether two condition lists are the same, ignoring order and capitalization: the words of a
+/// condition compare as a rule matches them, in any order.
+pub fn same_conditions(here: &[Condition], there: &[Condition]) -> bool {
+    let same = |a: &Condition, b: &Condition| match (a.words(), b.words()) {
+        (Some(x), Some(y)) => {
+            std::mem::discriminant(a) == std::mem::discriminant(b)
+                && x.len() == y.len()
+                && x.iter().all(|v| y.iter().any(|w| same_word(a.word_kind(), v, w)))
+                && y.iter().all(|w| x.iter().any(|v| same_word(a.word_kind(), v, w)))
+        }
+        (None, None) => a == b,
+        _ => false,
+    };
+    here.len() == there.len() && here.iter().all(|c| there.iter().any(|d| same(c, d))) && there.iter().all(|d| here.iter().any(|c| same(c, d)))
+}
+
 fn is_false(b: &bool) -> bool {
     !*b
 }
@@ -597,10 +613,13 @@ pub struct ServerRule {
     /// changed here since is the difference ([`Rule::changed_here`]), and only that is sent.
     pub synced_enabled: bool,
     pub synced_sequence: i32,
-    /// The name, conditions, actions, and stop flag as the server last had them. What was
-    /// changed here since is the difference ([`Rule::changed_here`]), and only that is sent.
+    /// The name, conditions, exceptions, actions, and stop flag as the server last had them:
+    /// what it last confirmed taking, or what it last gave. What was changed here since is the
+    /// difference ([`Rule::changed_here`]), and only that is sent.
     pub synced_name: String,
     pub synced_conditions: Vec<Condition>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub synced_exceptions: Vec<Condition>,
     pub synced_actions: Vec<Action>,
     pub synced_stop: bool,
     /// The parts of it this version doesn't know, by the server's names (`forwardTo`,
@@ -884,6 +903,7 @@ impl Rule {
         self.server.as_ref().is_some_and(|s| {
             s.synced_name.is_empty()
                 && s.synced_conditions.is_empty()
+                && s.synced_exceptions.is_empty()
                 && s.synced_actions.is_empty()
                 && !s.synced_stop
                 && !s.synced_enabled
@@ -894,24 +914,6 @@ impl Rule {
     /// Whether the server doesn't let it be changed or deleted.
     pub fn read_only(&self) -> bool {
         self.server.as_ref().is_some_and(|s| s.read_only)
-    }
-
-    /// Whether two condition lists are the same, ignoring order and capitalization.
-    fn conditions_eq(&self, other: &[Condition]) -> bool {
-        // The words of a condition compare as a rule matches them, in any order.
-        let same = |a: &Condition, b: &Condition| match (a.words(), b.words()) {
-            (Some(x), Some(y)) => {
-                std::mem::discriminant(a) == std::mem::discriminant(b)
-                    && x.len() == y.len()
-                    && x.iter().all(|v| y.iter().any(|w| same_word(a.word_kind(), v, w)))
-                    && y.iter().all(|w| x.iter().any(|v| same_word(a.word_kind(), v, w)))
-            }
-            (None, None) => a == b,
-            _ => false,
-        };
-        self.conditions.len() == other.len()
-            && self.conditions.iter().all(|c| other.iter().any(|d| same(c, d)))
-            && other.iter().all(|d| self.conditions.iter().any(|c| same(c, d)))
     }
 
     /// Whether two action lists are the same, ignoring order and capitalization.
@@ -925,7 +927,7 @@ impl Rule {
             && other.iter().all(|b| self.actions.iter().any(|a| same(a, b)))
     }
 
-    /// Whether it was switched on or off, moved, or changed name/conditions/actions/stop here since the server last had it.
+    /// Whether it was switched on or off, moved, or changed name/conditions/exceptions/actions/stop here since the server last had it.
     pub fn changed_here(&self) -> bool {
         self.server.as_ref().is_some_and(|s| {
             !s.id.is_empty()
@@ -933,7 +935,8 @@ impl Rule {
                 && (self.enabled != s.synced_enabled
                     || s.sequence != s.synced_sequence
                     || !self.name.eq_ignore_ascii_case(&s.synced_name)
-                    || !self.conditions_eq(&s.synced_conditions)
+                    || !same_conditions(&self.conditions, &s.synced_conditions)
+                    || !same_conditions(&self.exceptions, &s.synced_exceptions)
                     || !self.actions_eq(&s.synced_actions)
                     || self.stop != s.synced_stop)
         })

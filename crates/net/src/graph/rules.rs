@@ -428,8 +428,15 @@ pub(super) fn rule_body(rule: &RemoteRule) -> Result<Value, &'static str> {
     Ok(body)
 }
 
-/// The body of a change: only what it changes.
-fn change_body(op: &RuleOp) -> Option<Value> {
+/// The body of a change: only what it changes, or the rule whole when it says it ([`RuleOp::body`]);
+/// why not when that rule can't be sent (never the switch or the place alone, which the server
+/// would take, and the rest of the change would then count as sent).
+fn change_body(op: &RuleOp) -> Result<Option<Value>, &'static str> {
+    if let Some(rule) = &op.body {
+        let mut rule = rule.clone();
+        rule.tidy();
+        return rule_body(&rule).map(Some);
+    }
     let mut body = Map::new();
     if let Some(enabled) = op.enabled {
         body.insert("isEnabled".into(), json!(enabled));
@@ -437,14 +444,7 @@ fn change_body(op: &RuleOp) -> Option<Value> {
     if let Some(sequence) = op.sequence {
         body.insert("sequence".into(), json!(sequence.max(1)));
     }
-    // If body is set, use it for the full rule update
-    if let Some(rule) = &op.body
-        && let Ok(body_val) = rule_body(rule)
-        && let Value::Object(obj) = body_val
-    {
-        body = obj;
-    }
-    if body.is_empty() { None } else { Some(Value::Object(body)) }
+    Ok(if body.is_empty() { None } else { Some(Value::Object(body)) })
 }
 
 pub(super) fn push_rules_at(base: &str, token: &str, upload: &RulesUpload) -> RulesUploaded {
@@ -462,6 +462,7 @@ pub(super) fn push_rules_at(base: &str, token: &str, upload: &RulesUpload) -> Ru
             enabled: op.enabled,
             sequence: op.sequence,
             error: error.into(),
+            body: op.body.clone(),
             ..Default::default()
         };
         if op.kind != RuleOpKind::Create && !valid_id(&op.id) {
@@ -482,9 +483,13 @@ pub(super) fn push_rules_at(base: &str, token: &str, upload: &RulesUpload) -> Ru
                 }
             }
             RuleOpKind::Update => match change_body(op) {
-                Some(body) => ("PATCH", one, Some(body)),
-                None => {
+                Ok(Some(body)) => ("PATCH", one, Some(body)),
+                Ok(None) => {
                     uploaded.outcomes.push(outcome(RuleResult::Refused, "the change says nothing that could be sent"));
+                    continue;
+                }
+                Err(why) => {
+                    uploaded.outcomes.push(outcome(RuleResult::Refused, why));
                     continue;
                 }
             },

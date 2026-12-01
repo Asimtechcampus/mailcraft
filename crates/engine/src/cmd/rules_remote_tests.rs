@@ -4,7 +4,7 @@
 //! server, what it made of it, and its rules merged. The server's side is written out by hand, as
 //! `mailcraft-net` brings it.
 
-use mailcraft_model::remote_rules::{RemoteRule, RuleOpKind, RuleOutcome, RuleResult, RulesDownload, RulesUploaded};
+use mailcraft_model::remote_rules::{RemoteRule, RuleOp, RuleOpKind, RuleOutcome, RuleResult, RulesDownload, RulesUploaded};
 use mailcraft_model::{Action, Address, Condition, FolderKind, Id, Keep, Message, Rule, ServerFolder};
 use serde_json::{Value, json};
 
@@ -74,19 +74,22 @@ fn all_taken(s: &mut Session, account: Id) -> Value {
     let outcomes = upload
         .ops
         .iter()
-        .map(|op| RuleOutcome {
-            kind: op.kind,
-            rule: op.rule,
-            id: if op.kind == RuleOpKind::Create { format!("made-{}", op.rule) } else { op.id.clone() },
-            result: RuleResult::Done,
-            enabled: op.enabled.or(op.body.as_ref().map(|b| b.enabled)),
-            sequence: op.sequence.or(op.body.as_ref().map(|b| b.sequence)),
-            status: 200,
-            error: String::new(),
-        })
+        .map(|op| told(op, if op.kind == RuleOpKind::Create { format!("made-{}", op.rule) } else { op.id.clone() }, "done"))
         .collect();
     let merged = apply_rule_changes(s, &answered(account, outcomes)).unwrap();
     json!({"messages": merged.messages, "done": merged.added + merged.updated + merged.removed})
+}
+
+/// What a host says of `op`: `result`, with the rule as it went given back, as
+/// `mailcraft-net` gives it.
+fn told(op: &RuleOp, id: String, result: &str) -> RuleOutcome {
+    serde_json::from_value(json!({
+        "kind": op.kind, "rule": op.rule, "id": id, "result": result,
+        "enabled": op.enabled.or(op.body.as_ref().map(|b| b.enabled)),
+        "sequence": op.sequence.or(op.body.as_ref().map(|b| b.sequence)),
+        "status": 200, "body": op.body,
+    }))
+    .unwrap()
 }
 
 fn arriving(s: &mut Session, account: Id, from: &str, subject: &str) -> Id {
@@ -2873,4 +2876,89 @@ fn a_rules_edit_made_here_survives_a_download_and_goes_up_and_the_rest_is_the_se
     let r = rule(&s, id);
     assert_eq!((r.name.as_str(), r.stop, r.conditions.as_slice()), ("Bills", true, [Condition::HasAttachment].as_slice()));
     assert!(r.changed_here(), "the name and the stop wait to go up");
+}
+
+// #1177 review. Invariant: what counts as on the server is what went there and was taken (or what
+// a download said); a change made here after it went stays to be sent, and a refusal puts back
+// only what went.
+
+/// A rule the server has, made here and taken there whole ("made-<id>"), its baseline set.
+fn taken_rule(s: &mut Session, account: Id) -> Id {
+    let id = add(s, account, "A", json!([{"type": "subjectContains", "value": "x"}]), json!([{"type": "markRead"}]));
+    all_taken(s, account);
+    assert!(rule(s, id).on_server() && !rule(s, id).changed_here(), "{:?}", rule(s, id));
+    id
+}
+
+fn op_for(s: &Session, account: Id, id: Id) -> RuleOp {
+    let upload = rule_upload(&s.mailbox, account).unwrap();
+    upload.ops.into_iter().find(|op| op.rule == id).unwrap_or_else(|| panic!("nothing to send for {id}"))
+}
+
+#[test]
+fn a_rule_made_there_counts_as_made_as_it_went_not_as_it_is_now() {
+    let (mut s, account, _, _) = session();
+    let id = add(&mut s, account, "B", json!([{"type": "subjectContains", "value": "x"}]), json!([{"type": "markRead"}]));
+    let went = op_for(&s, account, id);
+    assert_eq!(went.kind, RuleOpKind::Create);
+    run(&mut s, "rules.edit", json!({"id": id, "name": "C"}));
+    apply_rule_changes(&mut s, &answered(account, vec![told(&went, "made-1".into(), "done")])).unwrap();
+    let r = rule(&s, id);
+    assert_eq!((r.name.as_str(), r.server.as_ref().unwrap().synced_name.as_str()), ("C", "B"));
+    assert!(r.changed_here());
+    assert_eq!(op_for(&s, account, id).body.unwrap().name, "C");
+}
+
+#[test]
+fn a_change_taken_there_counts_as_sent_as_it_went_and_a_later_one_still_goes() {
+    let (mut s, account, _, _) = session();
+    let id = taken_rule(&mut s, account);
+    run(&mut s, "rules.edit", json!({"id": id, "name": "B"}));
+    let went = op_for(&s, account, id);
+    run(&mut s, "rules.edit", json!({"id": id, "name": "C"}));
+    apply_rule_changes(&mut s, &answered(account, vec![told(&went, went.id.clone(), "done")])).unwrap();
+    let r = rule(&s, id);
+    assert_eq!((r.name.as_str(), r.server.as_ref().unwrap().synced_name.as_str()), ("C", "B"));
+    assert_eq!(op_for(&s, account, id).body.unwrap().name, "C");
+    // Taken with nothing said of what went: nothing of it counts as sent.
+    let went = op_for(&s, account, id);
+    let mut bare = serde_json::to_value(told(&went, went.id.clone(), "done")).unwrap();
+    bare.as_object_mut().unwrap().remove("body");
+    let bare: RuleOutcome = serde_json::from_value(bare).unwrap();
+    apply_rule_changes(&mut s, &answered(account, vec![bare])).unwrap();
+    assert!(rule(&s, id).changed_here());
+}
+
+#[test]
+fn a_refusal_puts_back_what_went_and_keeps_a_change_made_since() {
+    let (mut s, account, _, _) = session();
+    let id = taken_rule(&mut s, account);
+    run(&mut s, "rules.edit", json!({"id": id, "name": "B"}));
+    let went = op_for(&s, account, id);
+    run(&mut s, "rules.edit", json!({"id": id, "name": "C"}));
+    apply_rule_changes(&mut s, &answered(account, vec![told(&went, went.id.clone(), "refused")])).unwrap();
+    assert_eq!(rule(&s, id).name, "C", "the change made since wasn't refused");
+    assert!(rule(&s, id).changed_here());
+    // With nothing changed since, the refused change is put back.
+    let went = op_for(&s, account, id);
+    apply_rule_changes(&mut s, &answered(account, vec![told(&went, went.id.clone(), "refused")])).unwrap();
+    assert_eq!(rule(&s, id).name, "A");
+    assert!(!rule(&s, id).changed_here());
+}
+
+#[test]
+fn exceptions_edited_here_go_to_the_server_and_a_download_keeps_them() {
+    let (mut s, account, _, _) = session();
+    let id = taken_rule(&mut s, account);
+    run(&mut s, "rules.edit", json!({"id": id, "exceptions": [{"type": "subjectContains", "value": "re"}]}));
+    assert!(rule(&s, id).changed_here());
+    let went = op_for(&s, account, id);
+    assert_eq!(went.body.as_ref().unwrap().exceptions.len(), 1);
+    // A download before it went keeps it.
+    let there = RemoteRule { id: went.id.clone(), name: "A".into(), sequence: rule(&s, id).server.as_ref().unwrap().sequence, ..remote("", "A", 0) };
+    let there = RemoteRule { conditions: vec![Condition::SubjectContains(vec!["x".into()])], ..there };
+    merge_rules(&mut s.mailbox, &download(account, vec![there])).unwrap();
+    assert_eq!(rule(&s, id).exceptions.len(), 1);
+    apply_rule_changes(&mut s, &answered(account, vec![told(&went, went.id.clone(), "done")])).unwrap();
+    assert!(!rule(&s, id).changed_here());
 }
