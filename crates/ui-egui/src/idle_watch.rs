@@ -138,9 +138,12 @@ impl MailApp {
             self.idle.running.remove(&id);
             let key = self.idle.keys.remove(&id);
             let jmap = self.session.mailbox.account(id).is_some_and(|a| a.kind == AccountKind::Jmap);
-            // A JMAP account whose server turned its secret down waits for the owner, as its runs do.
+            // A JMAP account whose server turned its secret down waits for the owner, as its runs do,
+            // and for nothing else: once the owner's Send/Receive clears it, it is listened to again.
             if jmap && end == Some(IdleEnd::Refused) {
                 self.jmap_refused.insert(id);
+                self.idle.retry.remove(&id);
+                continue;
             }
             if let Some(wait) = end.map_or(Some(600), retry_after) {
                 self.idle.retry.insert(id, (now.saturating_add(wait), key.filter(|_| jmap)));
@@ -163,7 +166,8 @@ impl MailApp {
         }
         // Start the ones that should be running and aren't.
         for id in wanted {
-            if self.idle.running.contains_key(&id) {
+            // (One turned down just now was still wanted when this frame began.)
+            if self.idle.running.contains_key(&id) || self.jmap_refused.contains(&id) {
                 continue;
             }
             let Some(key) = self.idle_key(id) else { continue };

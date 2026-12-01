@@ -368,6 +368,27 @@ fn a_jmap_watch_whose_secret_is_turned_down_waits_for_the_owner_and_an_imap_one_
     app.jmap_refused.remove(&account);
     app.idle_tick();
     assert_eq!(host.lock().unwrap().asked.len(), 2);
+    // Turned down again: the owner's Send/Receive within the ten minutes, with the same secret,
+    // has it listened to again at once; no timed wait is kept beside the owner's.
+    host.lock().unwrap().say[1].0.send(IdleNote::Ended(IdleEnd::Refused)).unwrap();
+    app.idle_tick();
+    assert!(app.jmap_refused.contains(&account) && !app.idle.watching(account));
+    app.jmap_refused.remove(&account);
+    app.idle_tick();
+    assert_eq!(host.lock().unwrap().asked.len(), 3);
+    assert!(app.idle.watching(account));
+
+    // So does one whose host holds the credential (its key has no secret in it).
+    let (mut app, account, host) = jmap_window();
+    app.services.jmap_host_credentials = Some(Box::new(|_| true));
+    app.idle_tick();
+    host.lock().unwrap().say[0].0.send(IdleNote::Ended(IdleEnd::Refused)).unwrap();
+    app.idle_tick();
+    app.idle_tick();
+    assert_eq!(host.lock().unwrap().asked.len(), 1);
+    app.jmap_refused.remove(&account);
+    app.idle_tick();
+    assert_eq!(host.lock().unwrap().asked.len(), 2);
 
     // An IMAP account is left alone for ten minutes, as before.
     let (mut app, account, host) = window();
