@@ -309,7 +309,7 @@ fn print_doc(s: &Session, m: &Message, labels: &Labels) -> (Doc, Vec<Wanted>) {
         if !named.insert(src.to_string()) {
             continue;
         }
-        let Some(index) = mailcraft_model::shown::cid_part(m, src) else { continue };
+        let Some(index) = mailcraft_model::shown::part_for(&m.attachments, src).map(|(i, _)| i) else { continue };
         let slot = by_place.entry(index).or_insert_with(|| {
             // Judged by its size and kind before a byte of it is read.
             let a = m.attachments.get(index)?;
@@ -396,7 +396,7 @@ fn body_blocks(m: &Message) -> Vec<mailcraft_html::Block> {
         let read = mailcraft_html::parse_in(html, &env);
         let shows_picture = mailcraft_html::images(&read.blocks).iter().any(|b| match &b.kind {
             BlockKind::Image { data: Some(_), .. } => true,
-            BlockKind::Image { src, .. } => mailcraft_model::shown::cid_part(m, src).is_some(),
+            BlockKind::Image { src, .. } => mailcraft_model::shown::part_for(&m.attachments, src).map(|(i, _)| i).is_some(),
             _ => false,
         });
         if mailcraft_html::has_text(&read.blocks) || shows_picture || m.body.text.trim().is_empty() {
