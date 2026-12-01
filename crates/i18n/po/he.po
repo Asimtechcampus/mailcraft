@@ -13002,7 +13002,7 @@ msgstr "לוח השנה של {name} נפתח. הוא מופיע תחת \"לוח�
 #: crates/ui-egui/src/reading/encrypted.rs
 #, fuzzy
 msgid "Opened with your key. What it says is held in memory only and never saved."
-msgstr "נפתחה באמצעות המפתח שלך. תוכנה נשמר בזיכרון בלבד ולעולם לא נשמר."
+msgstr "נפתחה באמצעות המפתח שלך. תוכנה מוחזק בזיכרון בלבד ואינו נשמר לעולם."
 
 #. interface
 #: crates/ui-egui/src/dialogs.rs
@@ -19464,7 +19464,7 @@ msgstr "התמונה הייתה גדולה מדי ולכן הוקטנה (רוח�
 #: crates/ui-egui/src/reading/encrypted.rs
 #, fuzzy
 msgid "The place your keys are kept (GnuPG, the system's certificates or a smartcard) can't be reached."
-msgstr "לא ניתן להגיע למקום שבו נשמרים המפתחות שלך (GnuPG, אישורי המערכת או כרטיס חכם)."
+msgstr "לא ניתן להגיע למקום שבו נשמרים המפתחות שלך (GnuPG, תעודות המערכת או כרטיס חכם)."
 
 #. interface
 #: crates/ui-egui/src/account_setup.rs
