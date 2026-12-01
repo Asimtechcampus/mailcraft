@@ -13,14 +13,18 @@
 //!   one of the session's accounts' contacts, says [`IdleNote::Arrived`], at most once a chunk, and the
 //!   window queues the account's Send/Receive. Nothing of the change itself is passed on: the run reads
 //!   what changed. Each `ping` event says how often the server pings ([`read_event`]).
+//! - **The first StateChange of a stream.** A server may send the states it has as soon as the stream
+//!   is open (§7.3); the catch-up run of the opening reads what they say, so the first StateChange after
+//!   each opening is only kept as the baseline and says nothing ([`Heard`]). The ones after it are heard
+//!   as above.
 //! - **Silence.** A stream that says nothing (not a ping, not a comment) for twice its ping interval and ten
 //!   seconds more is taken for gone ([`silence_limit`]).
 //! - **Reopened.** A stream that ends, goes silent or breaks a limit is opened again after a wait that
 //!   doubles from five seconds to five minutes, or the longer reconnection time the stream asked for; one
 //!   that had lasted five minutes starts the wait afresh. No more than [`Timing::attempts`] openings that
 //!   didn't last go in an hour; then the watch gives up ([`IdleEnd::TooOften`]) and the window decides when
-//!   to try again ([`Reopen`]). Every opening but the first says [`IdleNote::Arrived`] once it is open, so
-//!   that what came while the stream was down is read.
+//!   to try again ([`Reopen`]). Every opening, the first too, says [`IdleNote::Arrived`] once it is open,
+//!   so that what came while the stream was down, or before it was first opened, is read.
 //! - **Refused.** When the server turns the credential down (401), the host is asked for the credential
 //!   once more, so that a page that holds a renewed token hands it over, and the stream is opened again at
 //!   once; the same credential, or none, ends the watch ([`IdleEnd::Refused`]). A busy server (429, 503) is
@@ -183,8 +187,7 @@ impl Default for Timing {
     }
 }
 
-/// When a watch opens the stream again: the wait that doubles, the openings of the last hour, and whether
-/// one opening has been made already (every later one is followed by a catch-up run).
+/// When a watch opens the stream again: the wait that doubles and the openings of the last hour.
 #[derive(Clone, Debug)]
 pub struct Reopen {
     timing: Timing,
@@ -192,14 +195,12 @@ pub struct Reopen {
     tried: VecDeque<i64>,
     /// The next wait, in seconds.
     wait: u32,
-    /// Openings made so far.
-    made: usize,
 }
 
 impl Reopen {
     /// A watch that has opened nothing yet.
     pub fn new(timing: Timing) -> Reopen {
-        Reopen { timing, tried: VecDeque::new(), wait: timing.backoff, made: 0 }
+        Reopen { timing, tried: VecDeque::new(), wait: timing.backoff }
     }
 
     /// Before an opening, at `now` (seconds): `None` to go on with it, or the end of the watch when the
@@ -212,13 +213,7 @@ impl Reopen {
             return Some(IdleEnd::TooOften);
         }
         self.tried.push_back(now);
-        self.made = self.made.saturating_add(1);
         None
-    }
-
-    /// The stream is open: whether a catch-up run is due (every opening but the first).
-    pub fn opened(&self) -> bool {
-        self.made > 1
     }
 
     /// The opening failed with `error`: how many seconds to wait before the next, or the end of the watch.
@@ -255,6 +250,37 @@ impl Reopen {
         let wait = self.wait;
         self.wait = wait.saturating_mul(2).min(self.timing.backoff_most);
         wait
+    }
+}
+
+/// What the StateChanges of one opening of the stream say. The first is taken for the states the server
+/// had when the stream opened (RFC 8620 §7.3 lets a server send them right away): the catch-up run of the
+/// opening reads what they say, so it is only kept as the baseline and is no news. Every later one is
+/// news when it [`concerns`] the run. A new opening starts with a new `Heard`.
+#[derive(Clone, Debug, Default)]
+pub struct Heard {
+    /// The first StateChange of the opening, once it has come.
+    baseline: Option<StateChange>,
+}
+
+impl Heard {
+    /// An opening that has heard nothing yet.
+    pub fn new() -> Heard {
+        Heard::default()
+    }
+
+    /// `change` came on the stream: whether it is news for the run of `client`'s account.
+    pub fn changed(&mut self, change: StateChange, client: &Client) -> bool {
+        if self.baseline.is_none() {
+            self.baseline = Some(change);
+            return false;
+        }
+        concerns(&change, client)
+    }
+
+    /// The baseline: the first StateChange of the opening, once it has come.
+    pub fn baseline(&self) -> Option<&StateChange> {
+        self.baseline.as_ref()
     }
 }
 
@@ -352,9 +378,8 @@ async fn watching<H: PushHost>(host: &H, request: &JmapMailRequest, stop: &Atomi
             },
             Ok((client, stream)) => {
                 turned_down = None;
-                if reopen.opened() {
-                    note(IdleNote::Arrived);
-                }
+                // The catch-up run, for what came while the stream was closed.
+                note(IdleNote::Arrived);
                 let began = host.now();
                 let retry = listen(&client, stream, stop, timing, note).await;
                 if stop.load(Ordering::Relaxed) {
@@ -382,6 +407,7 @@ async fn open<H: PushHost>(host: &H, request: &JmapMailRequest, credentials: Cre
 /// time it asked for.
 async fn listen<S: EventStream>(client: &Client, mut stream: S, stop: &AtomicBool, timing: Timing, note: &mut dyn FnMut(IdleNote)) -> Option<u64> {
     let mut parser = EventParser::new();
+    let mut heard = Heard::new();
     let mut ping = timing.ping;
     let mut read = 0usize;
     while !stop.load(Ordering::Relaxed) {
@@ -408,7 +434,7 @@ async fn listen<S: EventStream>(client: &Client, mut stream: S, stop: &AtomicBoo
         let mut arrived = false;
         for event in &events {
             match read_event(event) {
-                PushEvent::Changed(change) => arrived |= concerns(&change, client),
+                PushEvent::Changed(change) => arrived |= heard.changed(change, client),
                 PushEvent::Ping(Some(interval)) => ping = interval,
                 PushEvent::Ping(None) | PushEvent::Other => {}
             }

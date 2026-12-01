@@ -26,14 +26,16 @@ sync` refuses it.
   §7.3) keeps one request to that address open, and hears there what changes: its mailboxes, mail
   delivered, its address books and contacts. When the server says something changed, the account's
   Send/Receive is queued quietly, once, as a change made here is; it brings the mail the way it
-  always does. The request asks for a ping every minute; one that says nothing for over two minutes
+  always does. A Send/Receive follows each opening of the stream, for what came while it was closed
+  (or before it was first opened); the server may send its states as soon as the stream is open, so
+  the first change it tells of after each opening is only kept as the starting point and queues
+  nothing more. The request asks for a ping every minute; one that says nothing for over two minutes
   (or twice the server's own ping interval), ends, or brings more than 16 MB is opened again after a
-  wait that doubles from five seconds to five minutes (longer when the stream asks for that), and a
-  Send/Receive follows each reopening, for what came while it was closed. More than twelve openings
-  in an hour that didn't last five minutes, and the account is left alone for an hour; a server that
-  has no event source, or answers with anything but an event stream, for a day; one that turns the
-  password or token down, for ten minutes. Without push, or while it is left alone, the timer reads
-  the account as before. It is the same rule as for an IMAP account's IDLE: only with the password
+  wait that doubles from five seconds to five minutes (longer when the stream asks for that). More
+  than twelve openings in an hour that didn't last five minutes, and the account is left alone for an
+  hour; a server that has no event source, or answers with anything but an event stream, for a day;
+  one that turns the password or token down, for ten minutes. Without push, or while it is left
+  alone, the timer reads the account as before. It is the same rule as for an IMAP account's IDLE: only with the password
   or token in memory (or held by the page), never while Send/Receive is off or you work offline, and
   stopped when the account changes, is removed or another mailbox is opened. The desktop app has no
   push for JMAP accounts.
