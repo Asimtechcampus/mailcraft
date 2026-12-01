@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The GIF the emoji panel puts on the clipboard by its web address (`web_gif`).
 
-use super::{file_name, from_clipboard, gif_address};
-use crate::RichClipboard;
+use super::{file_name, gif_address, taken};
 
 /// What Windows' emoji panel puts on the clipboard: the GIF's address and nothing else.
 const PANEL: &str = r#"<!DOCTYPE><HTML><BODY><!--StartFragment --><img src="https://media2.giphy.com/media/v1.Y2lk/TJaB1LL040UeY/giphy.gif?cid=abc&ep=v1"><!--EndFragment --></BODY></HTML>"#;
@@ -51,74 +50,17 @@ fn a_gif_is_put_in_the_message_under_the_last_part_of_its_address() {
     assert_eq!(file_name("https://pics.example/"), "picture.gif");
 }
 
-/// A clipboard with HTML, and a web that has `served` at the one address.
-struct Board {
-    html: Option<String>,
-    served: Option<Vec<u8>>,
-    asked: std::cell::RefCell<Vec<String>>,
-}
-
-impl RichClipboard for Board {
-    fn put(&self, _: &str, _: &str) -> Result<(), String> {
-        Ok(())
-    }
-    fn html(&self) -> Option<String> {
-        self.html.clone()
-    }
-    fn download_picture(&self, url: &str) -> Option<Vec<u8>> {
-        self.asked.borrow_mut().push(url.to_string());
-        self.served.clone()
-    }
-}
-
-fn board(html: Option<&str>, served: Option<Vec<u8>>) -> Board {
-    Board { html: html.map(String::from), served, asked: Default::default() }
-}
-
 #[test]
-fn what_was_downloaded_is_a_gif_or_the_still_picture_stays() {
+fn what_was_downloaded_is_a_gif_by_its_own_bytes_or_it_is_not_taken() {
+    let address = "https://media2.giphy.com/media/x/giphy.gif";
     let gif = b"GIF89a\x01\x00\x01\x00".to_vec();
-    let b = board(Some(PANEL), Some(gif.clone()));
-    assert_eq!(from_clipboard(&b), Some(("giphy.gif".to_string(), gif.clone())));
-    assert_eq!(b.asked.borrow().len(), 1, "one download");
-    assert_eq!(from_clipboard(&board(Some(PANEL), Some(b"GIF87a..".to_vec()))).map(|(_, b)| b.len()), Some(8));
-    // Not a GIF whatever the address says, nothing came, or too large: not taken.
-    assert_eq!(from_clipboard(&board(Some(PANEL), Some(b"<html>not found</html>".to_vec()))), None);
-    assert_eq!(from_clipboard(&board(Some(PANEL), Some(b"\x89PNG\r\n\x1a\n".to_vec()))), None);
-    assert_eq!(from_clipboard(&board(Some(PANEL), None)), None);
+    assert_eq!(taken(address, gif.clone()), Some(("giphy.gif".to_string(), gif)));
+    assert_eq!(taken(address, b"GIF87a..".to_vec()).map(|(_, b)| b.len()), Some(8));
+    // Not a GIF whatever the address says, or too large: not taken.
+    assert_eq!(taken(address, b"<html>not found</html>".to_vec()), None);
+    assert_eq!(taken(address, b"\x89PNG\r\n\x1a\n".to_vec()), None);
+    assert_eq!(taken(address, Vec::new()), None);
     let mut big = b"GIF89a".to_vec();
     big.resize(mailcraft_model::pictures::MAX_PICTURE_BYTES + 1, 0);
-    assert_eq!(from_clipboard(&board(Some(PANEL), Some(big))), None);
-}
-
-#[test]
-fn a_paste_that_has_read_the_html_does_not_read_it_again() {
-    struct Once(std::cell::Cell<u32>);
-    impl RichClipboard for Once {
-        fn put(&self, _: &str, _: &str) -> Result<(), String> {
-            Ok(())
-        }
-        fn html(&self) -> Option<String> {
-            self.0.set(self.0.get() + 1);
-            (self.0.get() == 1).then(|| PANEL.to_string())
-        }
-        fn download_picture(&self, _: &str) -> Option<Vec<u8>> {
-            Some(b"GIF89a".to_vec())
-        }
-    }
-    let board = Once(Default::default());
-    let html = board.html().unwrap();
-    assert_eq!(super::from_html(&board, &html).map(|(name, _)| name).as_deref(), Some("giphy.gif"));
-    assert_eq!(board.0.get(), 1, "from_html asked the clipboard again");
-    // The one that has not read it reads it once, and this one can't be read twice.
-    assert_eq!(from_clipboard(&board), None);
-}
-
-#[test]
-fn nothing_is_downloaded_unless_the_html_is_a_gif_alone() {
-    for html in [None, Some("<p>text</p>"), Some(r#"<img src="https://pics.example/cat.png">"#)] {
-        let b = board(html, Some(b"GIF89a".to_vec()));
-        assert_eq!(from_clipboard(&b), None);
-        assert!(b.asked.borrow().is_empty(), "{html:?} asked the web");
-    }
+    assert_eq!(taken(address, big), None);
 }

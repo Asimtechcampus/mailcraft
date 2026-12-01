@@ -711,6 +711,9 @@ impl Services {
     }
 }
 
+/// Downloads the picture at a secure web address ([`RichClipboard::picture_downloader`]).
+pub type PictureDownloader = std::sync::Arc<dyn Fn(&str) -> Option<Vec<u8>> + Send + Sync>;
+
 /// The system's clipboard with HTML on it ([`Services::clipboard`]).
 pub trait RichClipboard {
     /// Put `html` on the clipboard with `text` beside it for programs that take text.
@@ -729,11 +732,12 @@ pub trait RichClipboard {
     fn has_image(&self) -> bool {
         self.image().is_some()
     }
-    /// The bytes of the picture at the secure web address `url`, which the clipboard's HTML names
-    /// as a GIF (`web_gif`): the host downloads it with the limits of every picture from the web.
-    /// None when it can't (the default: nothing is downloaded), and the picture on the clipboard is
-    /// pasted as before.
-    fn download_picture(&self, _url: &str) -> Option<Vec<u8>> {
+    /// What downloads the picture at a secure web address, for the GIF the clipboard's HTML names
+    /// beside its still frame (`web_gif`): it runs on a thread of its own, with the limits of every
+    /// picture from the web, and gives the bytes, or None when it can't. None (the default): this
+    /// host downloads nothing, and the still frame stays. The host gives one only where the system's
+    /// own emoji panel puts a GIF on the clipboard that way (Windows).
+    fn picture_downloader(&self) -> Option<PictureDownloader> {
         None
     }
     /// The text on the clipboard, all of it, for Paste in a text's menu (`text_menu`): a key press
@@ -1735,6 +1739,8 @@ pub struct MailApp {
     /// The system's certification authorities for mail, read off the window's thread by the host
     /// (#30): handed to the session when they come, and the window never waits for them.
     pub trust_anchors_arriving: Option<std::sync::mpsc::Receiver<Vec<Vec<u8>>>>,
+    /// The GIFs being downloaded for pictures pasted as a still frame (`web_gif`).
+    pub(crate) gifs_arriving: Vec<web_gif::Arriving>,
     /// How many rows of the list may still have their Digital signature checked this frame, and
     /// whether one was left for the next (#30: the list never checks many in one frame).
     pub(crate) row_checks_left: u32,
@@ -2163,6 +2169,7 @@ impl MailApp {
         MailApp {
             session,
             trust_anchors_arriving: None,
+            gifs_arriving: Vec::new(),
             row_checks_left: 1,
             row_checks_wanted: false,
             security: security::State::default(),
@@ -5385,6 +5392,8 @@ impl MailApp {
                 Err(std::sync::mpsc::TryRecvError::Empty) => {}
             }
         }
+        // A GIF that has come takes the place of the still frame pasted for it.
+        web_gif::poll(self);
         // One row's Digital signature a frame (#30); one left over asks for the next frame.
         self.row_checks_left = 1;
         if std::mem::take(&mut self.row_checks_wanted) {

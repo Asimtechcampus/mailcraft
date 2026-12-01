@@ -95,6 +95,25 @@ pub fn add(
     Ok(id)
 }
 
+/// Put `data` in place of the bytes of picture `id`, under `name`: its width and description stay.
+/// The new bytes pass the checks a new picture does, the other pictures' bytes counted without the
+/// old ones. A picture that is not there is an error.
+pub fn replace(pictures: &mut [Picture], id: u32, name: &str, data: Vec<u8>) -> Result<(), ModelError> {
+    let mime = picture_mime(&data).ok_or_else(|| ModelError::Invalid("a picture in a message is a PNG, JPEG, GIF or WebP file".into()))?;
+    if data.len() > MAX_PICTURE_BYTES {
+        return Err(ModelError::Invalid(format!("a picture in a message is at most {} MB", MAX_PICTURE_BYTES >> 20)));
+    }
+    let others = pictures.iter().filter(|p| p.id != id).map(|p| p.data.len()).fold(data.len(), usize::saturating_add);
+    if others > MAX_PICTURES_BYTES {
+        return Err(ModelError::Invalid(format!("a message's pictures are at most {} MB together", MAX_PICTURES_BYTES >> 20)));
+    }
+    let picture = pictures.iter_mut().find(|p| p.id == id).ok_or_else(|| ModelError::Invalid(format!("no picture {id} was put in this message")))?;
+    picture.name = clean_name(name);
+    picture.mime = mime.to_string();
+    picture.data = Arc::new(data);
+    Ok(())
+}
+
 /// A picture as a draft hands it back (any id, any bytes): `None` unless it is one that may be
 /// kept, given the pictures already `kept`.
 pub fn take(kept: &[Picture], id: u32, name: &str, data: Vec<u8>, alt: &str, width: Option<u16>) -> Option<Picture> {
