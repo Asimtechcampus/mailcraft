@@ -1394,7 +1394,7 @@ pub struct Mailbox {
     #[serde(skip_serializing_if = "Vec::is_empty", deserialize_with = "crate::sync::lenient_list")]
     pub event_checks: Vec<crate::remote::EventCheck>,
     /// Searches saved from Advanced Search, newest first, shown at the top of Favorites.
-    #[serde(skip_serializing_if = "Vec::is_empty", deserialize_with = "crate::load_limit::capped_vec")]
+    #[serde(skip_serializing_if = "Vec::is_empty", deserialize_with = "crate::sync::lenient_list")]
     pub search_favorites: Vec<SearchFavorite>,
     /// The Favorites of the accounts whose server has a list of them ([`ServerFavorites`]), one
     /// entry an account at most ([`Mailbox::server_favorites`]). Nothing is written of it until

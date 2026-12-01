@@ -1410,3 +1410,16 @@ fn left_out_counts_the_messages_given_up_on_for_one_account() {
     mb.folders.push(Folder { id: 7, account: 2, failing: [(1, given_up)].into(), ..Default::default() });
     assert_eq!((mb.left_out(1), mb.left_out(2), mb.left_out(3)), (3, 1, 0));
 }
+
+/// One wrongly typed saved search in a damaged file costs that entry, not the whole mailbox.
+#[test]
+fn a_wrongly_typed_saved_search_is_skipped_and_the_mailbox_still_opens() {
+    let (mut mb, _) = mailbox();
+    mb.search_favorites = vec![SearchFavorite { id: 4, name: "Ada".into(), query: "from:ada".into(), scope: "folder".into(), folder: 0 }];
+    let mut value = serde_json::to_value(&mb).unwrap();
+    let list = value["searchFavorites"].as_array_mut().unwrap();
+    list.insert(0, serde_json::json!({ "id": "x", "name": "Bad", "query": "y" }));
+    let opened = from_json(value.to_string().as_bytes(), usize::MAX).expect("one bad saved search must not stop the mailbox opening");
+    assert_eq!(opened.search_favorites.len(), 1);
+    assert_eq!(opened.search_favorites[0].name, "Ada");
+}
