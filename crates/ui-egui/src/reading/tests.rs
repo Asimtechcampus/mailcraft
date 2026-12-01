@@ -4353,6 +4353,7 @@ fn the_selection_commands_take_anything_and_never_panic() {
 // ---- meetings that arrive as mail ----
 
 mod bg_pictures;
+mod copy_html;
 mod inline_blocks;
 mod invitation;
 mod picture_lines;

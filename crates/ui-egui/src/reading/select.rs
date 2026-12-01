@@ -14,7 +14,8 @@
 //! The header's fields (subject, sender, address, date, recipients) are selected the same way,
 //! by themselves: as in Outlook, a selection is in the header or in the body, not across both.
 //!
-//! What is copied is plain text, put together from what the layout knows of each text
+//! What is copied is plain text (and, beside it, HTML with the look the message gave the text, for
+//! what it is pasted into: [`super::copy_html`]), put together from what the layout knows of each text
 //! ([`super::layout::Join`]): a line break between blocks and the blank lines the message has between its
 //! paragraphs, a tab between the cells of a table row, list markers in front of their items, a
 //! link's words rather than its address, nothing for a picture that is shown and the description
@@ -1218,8 +1219,27 @@ fn copy(app: &mut MailApp, p: &Value) -> Result<Value, String> {
         return Err(nothing());
     }
     let chars = text.chars().count();
-    ctx.copy_text(for_clipboard(&text));
+    let html = selected_html(&ctx, state);
+    let plain = for_clipboard(&text);
+    // The look goes beside the text, for what it is pasted into (a signature, a message, a
+    // document); a system that can't take HTML gets the text alone, as before.
+    match (html, app.services.clipboard.as_ref()) {
+        (Some(html), Some(board)) if board.put(&html, &plain).is_ok() => {}
+        _ => ctx.copy_text(plain),
+    }
     Ok(json!({"chars": chars}))
+}
+
+/// What is selected in the body at `place` as HTML, with the look the message gave it
+/// ([`super::copy_html`]). `None` when there is none to keep: the selection is in the header, the
+/// body is not laid out to the end of it, or the text is plain.
+fn selected_html(ctx: &egui::Context, state: &PlaceState) -> Option<String> {
+    let selection = state.selection.as_ref().filter(|selection| selection.zone == Zone::Body && state.body_visible)?;
+    super::view::with_laid(ctx, state.place, state.message, |laid| {
+        let (lo, hi) = range(laid, selection)?;
+        super::copy_html::copied_html(laid, lo, hi)
+    })
+    .flatten()
 }
 
 /// Select the whole body of the message that is read at a place.
