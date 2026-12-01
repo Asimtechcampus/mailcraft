@@ -1439,6 +1439,11 @@ msgid "An Agent Is Asking"
 msgstr ""
 
 #. interface
+#: crates/ui-egui/src/dav_settings.rs
+msgid "An Exchange server account's password never goes to these servers: they need their own."
+msgstr ""
+
+#. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
 msgid "An Exchange server or IMAP?"
 msgstr ""
@@ -8114,6 +8119,11 @@ msgid "MailCraft doesn't delete a JMAP account's folders yet: the next Send/Rece
 msgstr ""
 
 #. interface
+#: crates/ui-egui/src/dav_settings.rs
+msgid "MailCraft doesn't have the account's mail password yet: Send/Receive asks for it. Or tick the box above and type it here."
+msgstr ""
+
+#. interface
 #: crates/ui-egui/src/account_setup.rs
 msgid "MailCraft doesn't know the settings for this address. The servers below are only a guess made from its domain: check them with your provider or administrator before you connect."
 msgstr ""
@@ -12981,7 +12991,7 @@ msgstr ""
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
-msgid "Saving sends nothing. MailCraft reads the servers at its next run."
+msgid "Saving sends nothing itself. MailCraft then reads the servers on its own."
 msgstr ""
 
 #. interface

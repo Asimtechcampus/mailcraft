@@ -863,8 +863,9 @@ msgstr "Shranjevanje nabiralnika še poteka: poskusite znova čez trenutek"
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "A secure connection to the server couldn't be set up. Check the address."
-msgstr ""
+msgstr "Varne povezave s strežnikom ni bilo mogoče vzpostaviti. Preverite naslov."
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -886,8 +887,9 @@ msgstr "Niza, ki ga hrani strežnik računa, od tod ni mogoče premakniti v drug
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "A server asked for a password without saying it keeps calendars or contacts, so none was sent. Type the server's address."
-msgstr ""
+msgstr "Strežnik je zahteval geslo, ne da bi povedal, da hrani koledarje ali stike, zato ni bilo poslano nič. Vnesite naslov strežnika."
 
 #. what a command says
 #: crates/engine/src/cmd/auto_replies.rs
@@ -1730,6 +1732,12 @@ msgstr "Vedno predvajaj"
 #, fuzzy
 msgid "An Agent Is Asking"
 msgstr "Agent sprašuje"
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "An Exchange server account's password never goes to these servers: they need their own."
+msgstr "Geslo računa strežnika Exchange nikoli ne gre na te strežnike: ti potrebujejo svoje."
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -3055,23 +3063,27 @@ msgstr "Koledar in stiki potrebujejo vaše dovoljenje: Datoteka › Informacije 
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Calendars"
-msgstr ""
+msgstr "Koledarji"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Calendars and Contacts"
-msgstr ""
+msgstr "Koledarji in stiki"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Calendars and contacts: not set up"
-msgstr ""
+msgstr "Koledarji in stiki: ni nastavljeno"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Calendars and contacts: {server}"
-msgstr ""
+msgstr "Koledarji in stiki: {server}"
 
 #. interface
 #: crates/ui-egui/src/backstage.rs
@@ -6591,8 +6603,9 @@ msgstr "Poišči pisavo"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Find asks the typed addresses, or else public name servers and the usual places for your address's domain. The password goes only to a server of yours that asks for it, or one you agree to."
-msgstr ""
+msgstr "Najdi vpraša vpisane naslove ali pa javne imenske strežnike in običajna mesta za domeno vašega naslova. Geslo gre le na vaš strežnik, ki ga zahteva, ali na tak, s katerim se strinjate."
 
 #. interface
 #: crates/ui-egui/src/spelling.rs
@@ -6944,8 +6957,9 @@ msgstr "Pozabite shranjene slike; znova se prenesejo, ko jih zahtevate."
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Forget these addresses and what was read from them. The calendars and contacts on the servers stay as they are."
-msgstr ""
+msgstr "Pozabi te naslove in kar je bilo prebrano z njih. Koledarji in stiki na strežnikih ostanejo, kakršni so."
 
 #. ribbon, ribbon location
 #: crates/engine/src/cmd/format.rs crates/ui-egui/src/ribbon.rs
@@ -7047,8 +7061,9 @@ msgstr "Najdeno v {path}. Nič se ne uvozi, dokler ne pritisnete Uvozi."
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Found {calendars} and {books}. Save keeps them."
-msgstr ""
+msgstr "Najdeno: {calendars} in {books}. Shrani jih obdrži."
 
 #. what a command says
 #: crates/model/src/sync/progress.rs
@@ -7276,8 +7291,9 @@ msgstr "Najprej mu dajte naslov"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Give the password first."
-msgstr ""
+msgstr "Najprej vnesite geslo."
 
 #. interface
 #: crates/ui-egui/src/dav_password_ask.rs
@@ -9257,8 +9273,9 @@ msgstr "Pustite prazno, da se strežnik poišče iz vašega naslova. Začeti se 
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Leave it empty to sign in with the account's address."
-msgstr ""
+msgstr "Pustite prazno za prijavo z naslovom računa."
 
 #. interface
 #: crates/ui-egui/src/security.rs
@@ -9472,8 +9489,9 @@ msgstr "Poišči to srečanje v koledarju"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Look for the servers now."
-msgstr ""
+msgstr "Zdaj poišči strežnike."
 
 #. interface
 #: crates/ui-egui/src/security.rs
@@ -9810,6 +9828,12 @@ msgstr "MailCraft ni mogel odložiti shranjenega poštnega predala, ki ga ni mog
 #, fuzzy
 msgid "MailCraft doesn't delete a JMAP account's folders yet: the next Send/Receive would bring them back"
 msgstr "MailCraft map računa JMAP še ne briše: naslednje Pošlji/prejmi bi jih vrnilo"
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "MailCraft doesn't have the account's mail password yet: Send/Receive asks for it. Or tick the box above and type it here."
+msgstr "MailCraft še nima poštnega gesla računa: Pošlji/prejmi ga zahteva. Ali pa označite polje zgoraj in ga vnesite tukaj."
 
 #. interface
 #: crates/ui-egui/src/account_setup.rs
@@ -11627,8 +11651,9 @@ msgstr "Brez gumbov"
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "No calendar or contacts server was found for this address. Type the server's address."
-msgstr ""
+msgstr "Za ta naslov ni bilo najdenega strežnika za koledarje ali stike. Vnesite naslov strežnika."
 
 #. interface
 #: crates/ui-egui/src/forms.rs
@@ -11920,8 +11945,9 @@ msgstr "Zapomnjen ni noben pošiljatelj. „Vedno prenesi slike od“ nad sporo�
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "No server answered at the usual places for this address. Check the connection, or type the server's address."
-msgstr ""
+msgstr "Na običajnih mestih za ta naslov se ni odzval noben strežnik. Preverite povezavo ali vnesite naslov strežnika."
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -15711,8 +15737,9 @@ msgstr "Shranjevanje kopije vašega nabiralnika pred preklopom…"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
-msgid "Saving sends nothing. MailCraft reads the servers at its next run."
-msgstr ""
+#, fuzzy
+msgid "Saving sends nothing itself. MailCraft then reads the servers on its own."
+msgstr "Shranjevanje samo po sebi ne pošlje ničesar. MailCraft nato prebere strežnike sam."
 
 #. interface
 #: crates/ui-egui/src/lib.rs
@@ -16114,8 +16141,9 @@ msgstr "Pošlji preklic"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Send It There"
-msgstr ""
+msgstr "Pošlji tja"
 
 #. command label, interface, name
 #: crates/engine/src/cmd/send_later.rs crates/ui-egui/src/send_later.rs
@@ -16627,8 +16655,9 @@ msgstr "Nastavi naslove pošiljatelja"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Set Up…"
-msgstr ""
+msgstr "Nastavi…"
 
 #. name
 #: crates/ui-egui/src/forms.rs
@@ -17874,8 +17903,9 @@ msgstr "Ne zaupajte več temu potrdilu za ta račun. Če ga strežnik znova poka
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Stop using these servers"
-msgstr ""
+msgstr "Ne uporabljaj več teh strežnikov"
 
 #. interface, what a command says
 #: crates/engine/src/cmd/account.rs crates/ui-egui/src/sync_panel.rs
@@ -18713,8 +18743,9 @@ msgstr "Računa, prek katerega je odprt {address}, ni več."
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "The account's mail password is used, and only for these addresses."
-msgstr ""
+msgstr "Uporabi se poštno geslo računa, in to samo za te naslove."
 
 #. interface
 #: crates/ui-egui/src/address_book.rs crates/ui-egui/src/check_names.rs
@@ -18766,8 +18797,9 @@ msgstr "Strežnik računa ga ustvari, ko je srečanje poslano; povezava za pridr
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "The address doesn't lead to calendars or contacts. Check it in Change…."
-msgstr ""
+msgstr "Naslov ne vodi do koledarjev ali stikov. Preverite ga v Spremeni…."
 
 #. interface
 #: crates/ui-egui/src/check_names.rs
@@ -19145,8 +19177,9 @@ msgstr "Obrazec stika je bil zaprt: znova ga odprite, da dodate ključ"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "The contacts are on another server: File › Info asks for its password."
-msgstr ""
+msgstr "Stiki so na drugem strežniku: Datoteka › Informacije zahteva njegovo geslo."
 
 #. interface, what a command says
 #: crates/engine/src/sync_driver/calendar_plan.rs crates/ui-egui/src/lib.rs
@@ -19370,8 +19403,9 @@ msgstr "Sivine, v katerih je narisana temna tema: nevtralne ali z modrim odtenko
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "The https:// addresses your provider gives for calendars (CalDAV) and contacts (CardDAV). Either may be left empty."
-msgstr ""
+msgstr "Naslovi https://, ki jih ponudnik daje za koledarje (CalDAV) in stike (CardDAV). Kateri koli je lahko prazen."
 
 #. interface
 #: crates/ui-egui/src/security.rs
@@ -19525,8 +19559,9 @@ msgstr "Poštnega predala ni bilo mogoče prebrati."
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "The mailbox holds as much from this server as it may."
-msgstr ""
+msgstr "Poštni predal hrani s tega strežnika, kolikor lahko."
 
 #. interface
 #: crates/ui-egui/src/opening.rs
@@ -19980,18 +20015,21 @@ msgstr "Iskanje vašega strežnika Exchange je bilo preusmerjeno na {host}, ki n
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "The search found {host} in your mail domain. It isn't your mail server, and may be a web site rather than a calendar server. Send your password there?"
-msgstr ""
+msgstr "Iskanje je v vaši poštni domeni našlo {host}. To ni vaš poštni strežnik in je morda spletno mesto, ne strežnik za koledarje. Pošljem geslo tja?"
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "The search was sent to {host}, which isn't one of your servers. Send your password there?"
-msgstr ""
+msgstr "Iskanje je bilo poslano na {host}, ki ni eden od vaših strežnikov. Pošljem geslo tja?"
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "The search went on too long without an end. Type the server's address."
-msgstr ""
+msgstr "Iskanje je trajalo predolgo brez konca. Vnesite naslov strežnika."
 
 #. interface
 #: crates/ui-egui/src/backstage.rs
@@ -20055,8 +20093,9 @@ msgstr "Niz potrebuje dan, do katerega traja"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "The server answered some requests with errors. MailCraft asks again later."
-msgstr ""
+msgstr "Strežnik je na nekatere zahteve odgovoril z napakami. MailCraft vpraša znova pozneje."
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -20072,8 +20111,9 @@ msgstr "Strežnik je odgovoril, vendar ne tako, kot odgovori strežnik Exchange.
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "The server couldn't be reached. MailCraft tries again later."
-msgstr ""
+msgstr "Strežnika ni bilo mogoče doseči. MailCraft poskusi znova pozneje."
 
 #. what a command says
 #: crates/mobile/src/fetch.rs
@@ -20089,8 +20129,9 @@ msgstr "Strežnik ni sprejel uporabniškega imena in gesla. Preverite ju ali v n
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "The server didn't accept the user name and password. Nothing else was tried."
-msgstr ""
+msgstr "Strežnik ni sprejel uporabniškega imena in gesla. Nič drugega ni bilo poskušeno."
 
 #. what a command says
 #: crates/engine/src/cmd/contacts_remote.rs
@@ -20118,8 +20159,9 @@ msgstr "Strežnik ni povedal, kdaj so drugi zasedeni"
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "The server didn't say where your calendars or contacts are. Type the server's address."
-msgstr ""
+msgstr "Strežnik ni povedal, kje so vaši koledarji ali stiki. Vnesite naslov strežnika."
 
 #. interface
 #: crates/ui-egui/src/graph_fetch.rs
@@ -20201,8 +20243,9 @@ msgstr[3] "Strežnik računa {account} obvesti {n} povabljenih oseb, da vedo, da
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "The server or the organisation wouldn't give its calendars or contacts. Ask your administrator."
-msgstr ""
+msgstr "Strežnik ali organizacija ni dala svojih koledarjev ali stikov. Vprašajte skrbnika."
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -20242,13 +20285,15 @@ msgstr "Strežnik je zavrnil prijavo za {name}: prijavite se znova"
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "The server wants a way of signing in that MailCraft can't do yet."
-msgstr ""
+msgstr "Strežnik zahteva način prijave, ki ga MailCraft še ne zna."
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "The server wouldn't sign in."
-msgstr ""
+msgstr "Strežnik ni dovolil prijave."
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -20264,8 +20309,9 @@ msgstr "Naslova strežnika ali uporabniškega imena ni mogoče uporabiti. Prever
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "The server's answer couldn't be read, or led somewhere that isn't followed. Type the server's address."
-msgstr ""
+msgstr "Odgovora strežnika ni bilo mogoče prebrati ali pa je vodil na mesto, ki mu ne sledimo. Vnesite naslov strežnika."
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -20299,8 +20345,9 @@ msgstr "Potrdilo strežnika je za drugo ime strežnika, zato se MailCraft nanj n
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "The server's certificate isn't trusted, so nothing was sent to it."
-msgstr ""
+msgstr "Potrdilo strežnika ni zaupanja vredno, zato mu ni bilo poslano nič."
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -20842,13 +20889,15 @@ msgstr "Ti prejemniki nimajo javnega ključa, zato sporočila zanje ni mogoče �
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "These servers have a password of their own"
-msgstr ""
+msgstr "Ti strežniki imajo svoje geslo"
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "These settings can't be used as they are: check the addresses (https://) and the user name."
-msgstr ""
+msgstr "Teh nastavitev ni mogoče uporabiti take, kot so: preverite naslove (https://) in uporabniško ime."
 
 #. interface
 #: crates/ui-egui/src/task_sync.rs
@@ -21366,13 +21415,15 @@ msgstr "To vabilo ima ID srečanja v vašem koledarju, a navaja drugega organiza
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "This is a Google address: calendars and contacts from Google aren't read this way. Nothing was sent."
-msgstr ""
+msgstr "To je naslov Google: koledarji in stiki Googla se ne berejo na ta način. Nič ni bilo poslano."
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "This is a Microsoft address: its calendars and contacts come with the Microsoft account. Nothing was sent."
-msgstr ""
+msgstr "To je naslov Microsoft: njegovi koledarji in stiki pridejo z računom Microsoft. Nič ni bilo poslano."
 
 #. interface
 #: crates/ui-egui/src/updates.rs
@@ -23196,8 +23247,9 @@ msgstr "Kje"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Where the calendars and contacts of {account} are kept"
-msgstr ""
+msgstr "Kje so shranjeni koledarji in stiki računa {account}"
 
 #. interface
 #: crates/ui-egui/src/security.rs
@@ -23213,8 +23265,9 @@ msgstr "Kjer se razlikujejo, ima ohranjeni stik:"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Where this account's calendars and contacts are kept"
-msgstr ""
+msgstr "Kje so shranjeni koledarji in stiki tega računa"
 
 #. what a command says
 #: crates/engine/src/cmd/calendar.rs
@@ -23512,8 +23565,9 @@ msgstr "To srečanje je zavrnjeno."
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "You didn't agree to send the password to the server the search led to. Type the server's address."
-msgstr ""
+msgstr "Niste se strinjali s pošiljanjem gesla na strežnik, do katerega je vodilo iskanje. Vnesite naslov strežnika."
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -28642,12 +28696,13 @@ msgstr[3] "{n} računov ima podpis"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "{n} address book"
 msgid_plural "{n} address books"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
-msgstr[3] ""
+msgstr[0] "{n} imenik"
+msgstr[1] "{n} imenika"
+msgstr[2] "{n} imeniki"
+msgstr[3] "{n} imenikov"
 
 #. interface
 #: crates/ui-egui/src/calendar_view.rs
@@ -28711,12 +28766,13 @@ msgstr[3] "{n} bajtov"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "{n} calendar"
 msgid_plural "{n} calendars"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
-msgstr[3] ""
+msgstr[0] "{n} koledar"
+msgstr[1] "{n} koledarja"
+msgstr[2] "{n} koledarji"
+msgstr[3] "{n} koledarjev"
 
 #. interface
 #: crates/ui-egui/src/import_pst.rs
@@ -28740,12 +28796,13 @@ msgstr[3] "{n} predmetov koledarja izbranih"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "{n} calendar or address book read"
 msgid_plural "{n} calendars and address books read"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
-msgstr[3] ""
+msgstr[0] "Prebran {n} koledar ali imenik"
+msgstr[1] "Prebrana {n} koledarja ali imenika"
+msgstr[2] "Prebrani {n} koledarji ali imeniki"
+msgstr[3] "Prebranih {n} koledarjev ali imenikov"
 
 #. what a command says
 #: crates/engine/src/undo.rs
@@ -29623,12 +29680,13 @@ msgstr[3] "{n} odprtih opravil"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "{n} other item isn't read (a task list, a plain file)"
 msgid_plural "{n} other items aren't read (task lists, plain files)"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
-msgstr[3] ""
+msgstr[0] "{n} drug element ni prebran (seznam opravil, navadna datoteka)"
+msgstr[1] "{n} druga elementa nista prebrana (seznami opravil, navadne datoteke)"
+msgstr[2] "{n} drugi elementi niso prebrani (seznami opravil, navadne datoteke)"
+msgstr[3] "{n} drugih elementov ni prebranih (seznami opravil, navadne datoteke)"
 
 #. interface
 #: crates/ui-egui/src/lib.rs

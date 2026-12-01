@@ -866,8 +866,9 @@ msgstr "A postafiók mentése még mindig folyamatban van: próbálja újra egy 
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "A secure connection to the server couldn't be set up. Check the address."
-msgstr ""
+msgstr "Nem sikerült biztonságos kapcsolatot létesíteni a kiszolgálóval. Ellenőrizze a címet."
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -889,8 +890,9 @@ msgstr "A kiszolgálón tárolt sorozat innen nem helyezhető át másik naptár
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "A server asked for a password without saying it keeps calendars or contacts, so none was sent. Type the server's address."
-msgstr ""
+msgstr "Egy kiszolgáló jelszót kért, anélkül hogy jelezte volna, hogy naptárakat vagy névjegyeket tárol, ezért nem küldtünk jelszót. Adja meg a kiszolgáló címét."
 
 #. what a command says
 #: crates/engine/src/cmd/auto_replies.rs
@@ -1731,6 +1733,12 @@ msgstr "Mindig játssz"
 #, fuzzy
 msgid "An Agent Is Asking"
 msgstr "Egy ügynök kérdezi"
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "An Exchange server account's password never goes to these servers: they need their own."
+msgstr "Az Exchange-kiszolgálós fiók jelszava soha nem kerül ezekhez a kiszolgálókhoz: nekik saját jelszó kell."
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -3048,23 +3056,27 @@ msgstr "Naptár és kapcsolatok kell az engedély: Fájl › Info › Csatlakozt
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Calendars"
-msgstr ""
+msgstr "Naptárak"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Calendars and Contacts"
-msgstr ""
+msgstr "Naptárak és névjegyek"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Calendars and contacts: not set up"
-msgstr ""
+msgstr "Naptárak és névjegyek: nincs beállítva"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Calendars and contacts: {server}"
-msgstr ""
+msgstr "Naptárak és névjegyek: {server}"
 
 #. interface
 #: crates/ui-egui/src/backstage.rs
@@ -6552,8 +6564,9 @@ msgstr "Find a font"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Find asks the typed addresses, or else public name servers and the usual places for your address's domain. The password goes only to a server of yours that asks for it, or one you agree to."
-msgstr ""
+msgstr "A Keresés a megadott címeket kérdezi le, ennek hiányában nyilvános névkiszolgálókat és a címe tartományának szokásos helyeit. A jelszót csak az Ön olyan kiszolgálójának küldjük, amely kéri, vagy olyannak, amelyhez hozzájárul."
 
 #. interface
 #: crates/ui-egui/src/spelling.rs
@@ -6901,8 +6914,9 @@ msgstr "Elfelejti a megőrzött képeket; kérésére újra letöltődnek."
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Forget these addresses and what was read from them. The calendars and contacts on the servers stay as they are."
-msgstr ""
+msgstr "Ezek a címek és a belőlük beolvasott adatok elfelejtődnek. A kiszolgálókon lévő naptárak és névjegyek változatlanok maradnak."
 
 #. ribbon, ribbon location
 #: crates/engine/src/cmd/format.rs crates/ui-egui/src/ribbon.rs
@@ -7002,8 +7016,9 @@ msgstr "Megtalálva itt: {path}. Az importálás az Importálás gombbal indíth
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Found {calendars} and {books}. Save keeps them."
-msgstr ""
+msgstr "Talált: {calendars} és {books}. A Mentés megtartja őket."
 
 #. what a command says
 #: crates/model/src/sync/progress.rs
@@ -7227,8 +7242,9 @@ msgstr "Először adjon meg egy címet"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Give the password first."
-msgstr ""
+msgstr "Előbb adja meg a jelszót."
 
 #. interface
 #: crates/ui-egui/src/dav_password_ask.rs
@@ -9200,8 +9216,9 @@ msgstr "Hagyja üresen, ha az e-mail-cím alapján szeretné megkeresni a kiszol
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Leave it empty to sign in with the account's address."
-msgstr ""
+msgstr "Hagyja üresen, ha a fiók címével szeretne bejelentkezni."
 
 #. interface
 #: crates/ui-egui/src/security.rs
@@ -9415,8 +9432,9 @@ msgstr "Keresd meg ezt a találkozót a naptárban"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Look for the servers now."
-msgstr ""
+msgstr "Kiszolgálók keresése most."
 
 #. interface
 #: crates/ui-egui/src/security.rs
@@ -9753,6 +9771,12 @@ msgstr "A MailCraft nem tudta félretenni az olvashatatlan mentett postafiókot,
 #, fuzzy
 msgid "MailCraft doesn't delete a JMAP account's folders yet: the next Send/Receive would bring them back"
 msgstr "A MailCraft még nem törli JMAP fiók mappáit: a következő Küldés/fogadó visszahozná őket"
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "MailCraft doesn't have the account's mail password yet: Send/Receive asks for it. Or tick the box above and type it here."
+msgstr "A MailCraft még nem ismeri a fiók levelezési jelszavát: a Küldés/fogadás kéri majd. Vagy jelölje be fent a négyzetet, és írja be itt."
 
 #. interface
 #: crates/ui-egui/src/account_setup.rs
@@ -11560,8 +11584,9 @@ msgstr "Nincs gomb"
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "No calendar or contacts server was found for this address. Type the server's address."
-msgstr ""
+msgstr "Ehhez a címhez nem található naptár- vagy névjegykiszolgáló. Adja meg a kiszolgáló címét."
 
 #. interface
 #: crates/ui-egui/src/forms.rs
@@ -11853,8 +11878,9 @@ msgstr "Nem emlékeznek a feladókra. \"Mindig tölts le képeket\" felett egy �
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "No server answered at the usual places for this address. Check the connection, or type the server's address."
-msgstr ""
+msgstr "Ehhez a címhez egyik szokásos helyen sem válaszolt kiszolgáló. Ellenőrizze a kapcsolatot, vagy adja meg a kiszolgáló címét."
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -15634,8 +15660,9 @@ msgstr "A postafiókod egy példányát mentettem el a csere előtt…"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
-msgid "Saving sends nothing. MailCraft reads the servers at its next run."
-msgstr ""
+#, fuzzy
+msgid "Saving sends nothing itself. MailCraft then reads the servers on its own."
+msgstr "A mentés önmagában nem küld semmit. A MailCraft ezután magától olvassa be a kiszolgálókat."
 
 #. interface
 #: crates/ui-egui/src/lib.rs
@@ -16037,8 +16064,9 @@ msgstr "Törlés küldése"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Send It There"
-msgstr ""
+msgstr "Küldés oda"
 
 #. command label, interface, name
 #: crates/engine/src/cmd/send_later.rs crates/ui-egui/src/send_later.rs
@@ -16544,8 +16572,9 @@ msgstr "Feladócímek beállítása"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Set Up…"
-msgstr ""
+msgstr "Beállítás…"
 
 #. name
 #: crates/ui-egui/src/forms.rs
@@ -17789,8 +17818,9 @@ msgstr "Ha a szerver újra megmutatja, és ez a számítógép nem bízik benne,
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Stop using these servers"
-msgstr ""
+msgstr "Ezeknek a kiszolgálóknak a használatának leállítása"
 
 #. interface, what a command says
 #: crates/engine/src/cmd/account.rs crates/ui-egui/src/sync_panel.rs
@@ -18628,8 +18658,9 @@ msgstr "A(z) {address} megnyitásához használt fiók már nincs meg."
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "The account's mail password is used, and only for these addresses."
-msgstr ""
+msgstr "A fiók levelezési jelszavát használjuk, és csak ezekhez a címekhez."
 
 #. interface
 #: crates/ui-egui/src/address_book.rs crates/ui-egui/src/check_names.rs
@@ -18681,8 +18712,9 @@ msgstr "A fiók kiszolgálója a meghívó elküldésekor hozza létre az értek
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "The address doesn't lead to calendars or contacts. Check it in Change…."
-msgstr ""
+msgstr "A cím nem vezet naptárakhoz vagy névjegyekhez. Ellenőrizze a Módosítás… alatt."
 
 #. interface
 #: crates/ui-egui/src/check_names.rs
@@ -19056,8 +19088,9 @@ msgstr "A kapcsolatfelvételi űrlapot lezárták: nyissa meg újra, hogy a kulc
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "The contacts are on another server: File › Info asks for its password."
-msgstr ""
+msgstr "A névjegyek másik kiszolgálón vannak: a Fájl › Info kéri el a jelszavát."
 
 #. interface, what a command says
 #: crates/engine/src/sync_driver/calendar_plan.rs crates/ui-egui/src/lib.rs
@@ -19279,8 +19312,9 @@ msgstr "A szürke a sötét téma rajzolva: semleges, vagy színezett kék. A f�
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "The https:// addresses your provider gives for calendars (CalDAV) and contacts (CardDAV). Either may be left empty."
-msgstr ""
+msgstr "A szolgáltatója által megadott https:// címek a naptárakhoz (CalDAV) és a névjegyekhez (CardDAV). Bármelyik üresen hagyható."
 
 #. interface
 #: crates/ui-egui/src/security.rs
@@ -19434,8 +19468,9 @@ msgstr "A postafiókát nem lehetett elolvasni."
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "The mailbox holds as much from this server as it may."
-msgstr ""
+msgstr "A postafiók annyit tárol ebből a kiszolgálóból, amennyit csak lehet."
 
 #. interface
 #: crates/ui-egui/src/opening.rs
@@ -19889,18 +19924,21 @@ msgstr "Az Exchange-kiszolgáló keresését átirányították ide: {host}. Ez 
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "The search found {host} in your mail domain. It isn't your mail server, and may be a web site rather than a calendar server. Send your password there?"
-msgstr ""
+msgstr "A keresés a levelezési tartományában talált egy {host} nevű gépet. Ez nem a levelezési kiszolgálója, és lehet, hogy weboldal, nem naptárkiszolgáló. Elküldi oda a jelszavát?"
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "The search was sent to {host}, which isn't one of your servers. Send your password there?"
-msgstr ""
+msgstr "A keresés a(z) {host} gépre ment, amely nem az Ön kiszolgálója. Elküldi oda a jelszavát?"
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "The search went on too long without an end. Type the server's address."
-msgstr ""
+msgstr "A keresés túl sokáig tartott, és nem fejeződött be. Adja meg a kiszolgáló címét."
 
 #. interface
 #: crates/ui-egui/src/backstage.rs
@@ -19964,8 +20002,9 @@ msgstr "A sorozathoz záró nap szükséges"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "The server answered some requests with errors. MailCraft asks again later."
-msgstr ""
+msgstr "A kiszolgáló néhány kérésre hibával válaszolt. A MailCraft később újra megkérdezi."
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -19981,8 +20020,9 @@ msgstr "A kiszolgáló válaszolt, de nem úgy, mint egy Exchange szerver. Ellen
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "The server couldn't be reached. MailCraft tries again later."
-msgstr ""
+msgstr "A kiszolgáló nem érhető el. A MailCraft később újra megpróbálja."
 
 #. what a command says
 #: crates/mobile/src/fetch.rs
@@ -19998,8 +20038,9 @@ msgstr "A szerver nem fogadta el a felhasználó nevét és jelszavát. Ellenőr
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "The server didn't accept the user name and password. Nothing else was tried."
-msgstr ""
+msgstr "A kiszolgáló nem fogadta el a felhasználónevet és a jelszót. Mást nem próbáltunk."
 
 #. what a command says
 #: crates/engine/src/cmd/contacts_remote.rs
@@ -20027,8 +20068,9 @@ msgstr "A szerver nem mondta, hogy mikor vannak mások elfoglaltak."
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "The server didn't say where your calendars or contacts are. Type the server's address."
-msgstr ""
+msgstr "A kiszolgáló nem árulta el, hol vannak a naptárai vagy névjegyei. Adja meg a kiszolgáló címét."
 
 #. interface
 #: crates/ui-egui/src/graph_fetch.rs
@@ -20104,8 +20146,9 @@ msgstr[1] "A(z) {account} kiszolgálója értesíti a(z) {n} meghívott személy
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "The server or the organisation wouldn't give its calendars or contacts. Ask your administrator."
-msgstr ""
+msgstr "A kiszolgáló vagy a szervezet nem adta ki a naptárait vagy névjegyeit. Forduljon a rendszergazdához."
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -20145,13 +20188,15 @@ msgstr "A szerver lehalkította a {name} bejelentkezését: jelentkezzen be újr
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "The server wants a way of signing in that MailCraft can't do yet."
-msgstr ""
+msgstr "A kiszolgáló olyan bejelentkezési módot kér, amelyet a MailCraft még nem ismer."
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "The server wouldn't sign in."
-msgstr ""
+msgstr "A kiszolgáló nem engedte be."
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -20167,8 +20212,9 @@ msgstr "A kiszolgáló címe vagy a felhasználó neve nem használható. Ellen�
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "The server's answer couldn't be read, or led somewhere that isn't followed. Type the server's address."
-msgstr ""
+msgstr "A kiszolgáló válaszát nem lehetett olvasni, vagy olyan helyre vezetett, amelyet nem követünk. Adja meg a kiszolgáló címét."
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -20202,8 +20248,9 @@ msgstr "A szerver tanúsítványa egy másik szerver nevére szól, így a MailC
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "The server's certificate isn't trusted, so nothing was sent to it."
-msgstr ""
+msgstr "A kiszolgáló tanúsítványa nem megbízható, ezért semmit nem küldtünk neki."
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -20737,13 +20784,15 @@ msgstr "Ezeknek a címzetteknek nincs nyilvános kulcsuk, ezért az üzenet nem 
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "These servers have a password of their own"
-msgstr ""
+msgstr "Ezeknek a kiszolgálóknak saját jelszavuk van"
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "These settings can't be used as they are: check the addresses (https://) and the user name."
-msgstr ""
+msgstr "Ezek a beállítások így nem használhatók: ellenőrizze a címeket (https://) és a felhasználónevet."
 
 #. interface
 #: crates/ui-egui/src/task_sync.rs
@@ -21247,13 +21296,15 @@ msgstr "Ez a meghívás egy találkozó azonosítóját tartalmazza a naptáradb
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "This is a Google address: calendars and contacts from Google aren't read this way. Nothing was sent."
-msgstr ""
+msgstr "Ez egy Google-cím: a Google naptárait és névjegyeit nem így olvassuk be. Semmit nem küldtünk."
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "This is a Microsoft address: its calendars and contacts come with the Microsoft account. Nothing was sent."
-msgstr ""
+msgstr "Ez egy Microsoft-cím: a naptárai és névjegyei a Microsoft-fiókkal érkeznek. Semmit nem küldtünk."
 
 #. interface
 #: crates/ui-egui/src/updates.rs
@@ -23059,8 +23110,9 @@ msgstr "Ahol"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Where the calendars and contacts of {account} are kept"
-msgstr ""
+msgstr "Itt vannak a(z) {account} naptárai és névjegyei"
 
 #. interface
 #: crates/ui-egui/src/security.rs
@@ -23076,8 +23128,9 @@ msgstr "Amennyiben ezek különböznek, a fenntartott kapcsolat:"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Where this account's calendars and contacts are kept"
-msgstr ""
+msgstr "Itt vannak a fiók naptárai és névjegyei"
 
 #. what a command says
 #: crates/engine/src/cmd/calendar.rs
@@ -23371,8 +23424,9 @@ msgstr "Elutasította ezt az értekezletet."
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "You didn't agree to send the password to the server the search led to. Type the server's address."
-msgstr ""
+msgstr "Nem járult hozzá, hogy a jelszót elküldjük a kiszolgálónak, amelyhez a keresés vezetett. Adja meg a kiszolgáló címét."
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -28479,10 +28533,11 @@ msgstr[1] "{n} fióknak van"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "{n} address book"
 msgid_plural "{n} address books"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} címjegyzék"
+msgstr[1] "{n} címjegyzék"
 
 #. interface
 #: crates/ui-egui/src/calendar_view.rs
@@ -28534,10 +28589,11 @@ msgstr[1] "{n} bájt"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "{n} calendar"
 msgid_plural "{n} calendars"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} naptár"
+msgstr[1] "{n} naptár"
 
 #. interface
 #: crates/ui-egui/src/import_pst.rs
@@ -28557,10 +28613,11 @@ msgstr[1] "{n} naptárelem kijelölve"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "{n} calendar or address book read"
 msgid_plural "{n} calendars and address books read"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} naptár vagy címjegyzék beolvasva"
+msgstr[1] "{n} naptár és címjegyzék beolvasva"
 
 #. what a command says
 #: crates/engine/src/undo.rs
@@ -29268,10 +29325,11 @@ msgstr[1] "{n} nyitott feladat"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "{n} other item isn't read (a task list, a plain file)"
 msgid_plural "{n} other items aren't read (task lists, plain files)"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} másik elemet nem olvasunk be (feladatlista, sima fájl)"
+msgstr[1] "{n} másik elemet nem olvasunk be (feladatlisták, sima fájlok)"
 
 #. interface
 #: crates/ui-egui/src/lib.rs

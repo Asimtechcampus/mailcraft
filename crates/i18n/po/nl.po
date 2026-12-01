@@ -860,8 +860,9 @@ msgstr "Het opslaan van het postvak is nog bezig: probeer het zo meteen opnieuw"
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "A secure connection to the server couldn't be set up. Check the address."
-msgstr ""
+msgstr "Er kon geen beveiligde verbinding met de server worden opgezet. Controleer het adres."
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -883,8 +884,9 @@ msgstr "Een reeks die de server van het account bewaart, kan vanaf hier niet naa
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "A server asked for a password without saying it keeps calendars or contacts, so none was sent. Type the server's address."
-msgstr ""
+msgstr "Een server vroeg om een wachtwoord zonder te zeggen dat hij agenda's of contactpersonen bewaart, dus er is niets verstuurd. Typ het adres van de server."
 
 #. what a command says
 #: crates/engine/src/cmd/auto_replies.rs
@@ -1690,6 +1692,12 @@ msgstr "Altijd afspelen"
 #, fuzzy
 msgid "An Agent Is Asking"
 msgstr "Een agent vraagt"
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "An Exchange server account's password never goes to these servers: they need their own."
+msgstr "Het wachtwoord van een Exchange-serveraccount gaat nooit naar deze servers: ze hebben een eigen wachtwoord nodig."
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -2957,23 +2965,27 @@ msgstr "Agenda en contactpersonen hebben uw toestemming nodig: Bestand › Info 
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Calendars"
-msgstr ""
+msgstr "Agenda's"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Calendars and Contacts"
-msgstr ""
+msgstr "Agenda's en contactpersonen"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Calendars and contacts: not set up"
-msgstr ""
+msgstr "Agenda's en contactpersonen: niet ingesteld"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Calendars and contacts: {server}"
-msgstr ""
+msgstr "Agenda's en contactpersonen: {server}"
 
 #. interface
 #: crates/ui-egui/src/backstage.rs
@@ -6338,8 +6350,9 @@ msgstr "Find a font"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Find asks the typed addresses, or else public name servers and the usual places for your address's domain. The password goes only to a server of yours that asks for it, or one you agree to."
-msgstr ""
+msgstr "Zoeken vraagt de ingetypte adressen na, of anders openbare naamservers en de gebruikelijke plekken voor het domein van uw adres. Het wachtwoord gaat alleen naar een server van u die erom vraagt, of een server waarmee u akkoord gaat."
 
 #. interface
 #: crates/ui-egui/src/spelling.rs
@@ -6671,8 +6684,9 @@ msgstr "De bewaarde afbeeldingen vergeten; ze worden opnieuw gedownload wanneer 
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Forget these addresses and what was read from them. The calendars and contacts on the servers stay as they are."
-msgstr ""
+msgstr "Vergeet deze adressen en wat ervan is gelezen. De agenda's en contactpersonen op de servers blijven zoals ze zijn."
 
 #. ribbon, ribbon location
 #: crates/engine/src/cmd/format.rs crates/ui-egui/src/ribbon.rs
@@ -6762,8 +6776,9 @@ msgstr "Gevonden in {path}. Er wordt niets geïmporteerd totdat u op Importeren 
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Found {calendars} and {books}. Save keeps them."
-msgstr ""
+msgstr "Gevonden: {calendars} en {books}. Opslaan bewaart ze."
 
 #. what a command says
 #: crates/model/src/sync/progress.rs
@@ -6981,8 +6996,9 @@ msgstr "Geef het eerst een titel"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Give the password first."
-msgstr ""
+msgstr "Geef eerst het wachtwoord op."
 
 #. interface
 #: crates/ui-egui/src/dav_password_ask.rs
@@ -8904,8 +8920,9 @@ msgstr "Laat het leeg om de server te zoeken aan de hand van uw adres. Het moet 
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Leave it empty to sign in with the account's address."
-msgstr ""
+msgstr "Laat leeg om u aan te melden met het adres van het account."
 
 #. interface
 #: crates/ui-egui/src/security.rs
@@ -9108,8 +9125,9 @@ msgstr "Deze vergadering in de agenda zoeken"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Look for the servers now."
-msgstr ""
+msgstr "Zoek nu naar de servers."
 
 #. interface
 #: crates/ui-egui/src/security.rs
@@ -9441,6 +9459,12 @@ msgstr "MailCraft kon de opgeslagen postbus die het niet kon lezen niet apart ze
 #: crates/model/src/mailbox.rs
 msgid "MailCraft doesn't delete a JMAP account's folders yet: the next Send/Receive would bring them back"
 msgstr "MailCraft verwijdert nog geen mappen van een JMAP-account: de volgende Verzenden/ontvangen zou die terugbrengen"
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "MailCraft doesn't have the account's mail password yet: Send/Receive asks for it. Or tick the box above and type it here."
+msgstr "MailCraft heeft het e-mailwachtwoord van het account nog niet: Verzenden/ontvangen vraagt erom. Of vink het vakje hierboven aan en typ het hier."
 
 #. interface
 #: crates/ui-egui/src/account_setup.rs
@@ -11184,8 +11208,9 @@ msgstr "Geen knoppen"
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "No calendar or contacts server was found for this address. Type the server's address."
-msgstr ""
+msgstr "Voor dit adres is geen agenda- of contactenserver gevonden. Typ het adres van de server."
 
 #. interface
 #: crates/ui-egui/src/forms.rs
@@ -11476,8 +11501,9 @@ msgstr "Er zijn geen afzenders onthouden. „Altijd afbeeldingen downloaden van�
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "No server answered at the usual places for this address. Check the connection, or type the server's address."
-msgstr ""
+msgstr "Er antwoordde geen server op de gebruikelijke plekken voor dit adres. Controleer de verbinding of typ het adres van de server."
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -15147,8 +15173,9 @@ msgstr "Bezig met opslaan van een kopie van uw postvak vóór de overstap…"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
-msgid "Saving sends nothing. MailCraft reads the servers at its next run."
-msgstr ""
+#, fuzzy
+msgid "Saving sends nothing itself. MailCraft then reads the servers on its own."
+msgstr "Opslaan verstuurt zelf niets. MailCraft leest de servers daarna zelf."
 
 #. interface
 #: crates/ui-egui/src/lib.rs
@@ -15531,8 +15558,9 @@ msgstr "Annulering verzenden"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Send It There"
-msgstr ""
+msgstr "Daarheen sturen"
 
 #. command label, interface, name
 #: crates/engine/src/cmd/send_later.rs crates/ui-egui/src/send_later.rs
@@ -16031,8 +16059,9 @@ msgstr "Afzenderadressen instellen"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Set Up…"
-msgstr ""
+msgstr "Instellen…"
 
 #. name
 #: crates/ui-egui/src/forms.rs
@@ -17244,8 +17273,9 @@ msgstr "U vertrouwt dit certificaat niet meer voor dit account. Als de server he
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Stop using these servers"
-msgstr ""
+msgstr "Deze servers niet meer gebruiken"
 
 #. interface, what a command says
 #: crates/engine/src/cmd/account.rs crates/ui-egui/src/sync_panel.rs
@@ -18065,8 +18095,9 @@ msgstr "Het account waarmee {address} is geopend, is verdwenen."
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "The account's mail password is used, and only for these addresses."
-msgstr ""
+msgstr "Het e-mailwachtwoord van het account wordt gebruikt, en alleen voor deze adressen."
 
 #. interface
 #: crates/ui-egui/src/address_book.rs crates/ui-egui/src/check_names.rs
@@ -18118,8 +18149,9 @@ msgstr "De server van het account maakt deze aan wanneer de vergadering wordt ve
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "The address doesn't lead to calendars or contacts. Check it in Change…."
-msgstr ""
+msgstr "Het adres leidt niet naar agenda's of contactpersonen. Controleer het via Wijzigen…."
 
 #. interface
 #: crates/ui-egui/src/check_names.rs
@@ -18493,8 +18525,9 @@ msgstr "Het formulier van de contactpersoon is gesloten: open het opnieuw om de 
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "The contacts are on another server: File › Info asks for its password."
-msgstr ""
+msgstr "De contactpersonen staan op een andere server: Bestand › Info vraagt om het wachtwoord ervan."
 
 #. interface, what a command says
 #: crates/engine/src/sync_driver/calendar_plan.rs crates/ui-egui/src/lib.rs
@@ -18714,8 +18747,9 @@ msgstr "De grijstinten waarin het donkere thema wordt getekend: neutraal, of bla
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "The https:// addresses your provider gives for calendars (CalDAV) and contacts (CardDAV). Either may be left empty."
-msgstr ""
+msgstr "De https://-adressen die uw provider geeft voor agenda's (CalDAV) en contactpersonen (CardDAV). Beide mogen leeg blijven."
 
 #. interface
 #: crates/ui-egui/src/security.rs
@@ -18869,8 +18903,9 @@ msgstr "De postbus kon niet worden gelezen."
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "The mailbox holds as much from this server as it may."
-msgstr ""
+msgstr "De mailbox bewaart zoveel van deze server als is toegestaan."
 
 #. interface
 #: crates/ui-egui/src/opening.rs
@@ -19324,18 +19359,21 @@ msgstr "Het zoeken naar uw Exchange-server is doorgestuurd naar {host}, dat niet
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "The search found {host} in your mail domain. It isn't your mail server, and may be a web site rather than a calendar server. Send your password there?"
-msgstr ""
+msgstr "De zoekopdracht vond {host} in uw maildomein. Dat is niet uw mailserver en kan een website zijn in plaats van een agendaserver. Wachtwoord daarheen sturen?"
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "The search was sent to {host}, which isn't one of your servers. Send your password there?"
-msgstr ""
+msgstr "De zoekopdracht is naar {host} gestuurd, dat geen server van u is. Wachtwoord daarheen sturen?"
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "The search went on too long without an end. Type the server's address."
-msgstr ""
+msgstr "De zoekopdracht duurde te lang zonder einde. Typ het adres van de server."
 
 #. interface
 #: crates/ui-egui/src/backstage.rs
@@ -19399,8 +19437,9 @@ msgstr "De reeks heeft een einddag nodig"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "The server answered some requests with errors. MailCraft asks again later."
-msgstr ""
+msgstr "De server beantwoordde sommige verzoeken met fouten. MailCraft vraagt het later opnieuw."
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -19416,8 +19455,9 @@ msgstr "De server antwoordde, maar niet zoals een Exchange-server dat doet. Cont
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "The server couldn't be reached. MailCraft tries again later."
-msgstr ""
+msgstr "De server was niet bereikbaar. MailCraft probeert het later opnieuw."
 
 #. what a command says
 #: crates/mobile/src/fetch.rs
@@ -19433,8 +19473,9 @@ msgstr "De server heeft de gebruikersnaam en het wachtwoord niet geaccepteerd. C
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "The server didn't accept the user name and password. Nothing else was tried."
-msgstr ""
+msgstr "De server accepteerde de gebruikersnaam en het wachtwoord niet. Er is niets anders geprobeerd."
 
 #. what a command says
 #: crates/engine/src/cmd/contacts_remote.rs
@@ -19462,8 +19503,9 @@ msgstr "De server heeft niet aangegeven wanneer andere personen bezet zijn"
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "The server didn't say where your calendars or contacts are. Type the server's address."
-msgstr ""
+msgstr "De server zei niet waar uw agenda's of contactpersonen staan. Typ het adres van de server."
 
 #. interface
 #: crates/ui-egui/src/graph_fetch.rs
@@ -19539,8 +19581,9 @@ msgstr[1] "De server van {account} licht de {n} uitgenodigde personen in, zodat 
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "The server or the organisation wouldn't give its calendars or contacts. Ask your administrator."
-msgstr ""
+msgstr "De server of de organisatie wilde de agenda's of contactpersonen niet geven. Vraag het uw beheerder."
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -19580,13 +19623,15 @@ msgstr "De server heeft de aanmelding voor {name} geweigerd: meld u opnieuw aan"
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "The server wants a way of signing in that MailCraft can't do yet."
-msgstr ""
+msgstr "De server wil een aanmeldmethode die MailCraft nog niet kan."
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "The server wouldn't sign in."
-msgstr ""
+msgstr "De server wilde niet aanmelden."
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -19602,8 +19647,9 @@ msgstr "Het adres van de server of de gebruikersnaam kan niet worden gebruikt. C
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "The server's answer couldn't be read, or led somewhere that isn't followed. Type the server's address."
-msgstr ""
+msgstr "Het antwoord van de server kon niet worden gelezen, of leidde naar iets dat niet wordt gevolgd. Typ het adres van de server."
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -19637,8 +19683,9 @@ msgstr "Het certificaat van de server is voor de naam van een andere server, dus
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "The server's certificate isn't trusted, so nothing was sent to it."
-msgstr ""
+msgstr "Het certificaat van de server wordt niet vertrouwd, dus er is niets naartoe gestuurd."
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -20168,13 +20215,15 @@ msgstr "Deze ontvangers hebben geen openbare sleutel, dus het bericht kan niet v
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "These servers have a password of their own"
-msgstr ""
+msgstr "Deze servers hebben een eigen wachtwoord"
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "These settings can't be used as they are: check the addresses (https://) and the user name."
-msgstr ""
+msgstr "Deze instellingen kunnen zo niet worden gebruikt: controleer de adressen (https://) en de gebruikersnaam."
 
 #. interface
 #: crates/ui-egui/src/task_sync.rs
@@ -20675,13 +20724,15 @@ msgstr "Deze uitnodiging heeft de id van een vergadering in uw agenda, maar noem
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "This is a Google address: calendars and contacts from Google aren't read this way. Nothing was sent."
-msgstr ""
+msgstr "Dit is een Google-adres: agenda's en contactpersonen van Google worden niet op deze manier gelezen. Er is niets verstuurd."
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "This is a Microsoft address: its calendars and contacts come with the Microsoft account. Nothing was sent."
-msgstr ""
+msgstr "Dit is een Microsoft-adres: de agenda's en contactpersonen komen mee met het Microsoft-account. Er is niets verstuurd."
 
 #. interface
 #: crates/ui-egui/src/updates.rs
@@ -22459,8 +22510,9 @@ msgstr "Waar"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Where the calendars and contacts of {account} are kept"
-msgstr ""
+msgstr "Waar de agenda's en contactpersonen van {account} staan"
 
 #. interface
 #: crates/ui-egui/src/security.rs
@@ -22476,8 +22528,9 @@ msgstr "Waar ze verschillen, heeft de behouden contactpersoon:"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Where this account's calendars and contacts are kept"
-msgstr ""
+msgstr "Waar de agenda's en contactpersonen van dit account staan"
 
 #. what a command says
 #: crates/engine/src/cmd/calendar.rs
@@ -22762,8 +22815,9 @@ msgstr "U hebt deze vergadering geweigerd."
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "You didn't agree to send the password to the server the search led to. Type the server's address."
-msgstr ""
+msgstr "U hebt niet ingestemd met het sturen van het wachtwoord naar de server waar de zoekopdracht toe leidde. Typ het adres van de server."
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -27851,10 +27905,11 @@ msgstr[1] "{n} accounts hebben er een"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "{n} address book"
 msgid_plural "{n} address books"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} adresboek"
+msgstr[1] "{n} adresboeken"
 
 #. interface
 #: crates/ui-egui/src/calendar_view.rs
@@ -27906,10 +27961,11 @@ msgstr[1] "{n} bytes"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "{n} calendar"
 msgid_plural "{n} calendars"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} agenda"
+msgstr[1] "{n} agenda's"
 
 #. interface
 #: crates/ui-egui/src/import_pst.rs
@@ -27929,10 +27985,11 @@ msgstr[1] "{n} agenda-items geselecteerd"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "{n} calendar or address book read"
 msgid_plural "{n} calendars and address books read"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} agenda of adresboek gelezen"
+msgstr[1] "{n} agenda's en adresboeken gelezen"
 
 #. what a command says
 #: crates/engine/src/undo.rs
@@ -28639,10 +28696,11 @@ msgstr[1] "{n} openstaande taken"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "{n} other item isn't read (a task list, a plain file)"
 msgid_plural "{n} other items aren't read (task lists, plain files)"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} ander item wordt niet gelezen (een takenlijst, een gewoon bestand)"
+msgstr[1] "{n} andere items worden niet gelezen (takenlijsten, gewone bestanden)"
 
 #. interface
 #: crates/ui-egui/src/lib.rs

@@ -813,8 +813,9 @@ msgstr "Das Speichern des Postfachs läuft noch. Bitte versuchen Sie es gleich n
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "A secure connection to the server couldn't be set up. Check the address."
-msgstr ""
+msgstr "Es konnte keine sichere Verbindung zum Server hergestellt werden. Prüfen Sie die Adresse."
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -835,8 +836,9 @@ msgstr "Eine Serie, die auf dem Server des Kontos liegt, kann von hier aus nicht
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "A server asked for a password without saying it keeps calendars or contacts, so none was sent. Type the server's address."
-msgstr ""
+msgstr "Ein Server hat nach einem Kennwort gefragt, ohne zu sagen, dass er Kalender oder Kontakte führt. Deshalb wurde keines gesendet. Geben Sie die Adresse des Servers ein."
 
 #. what a command says
 #: crates/engine/src/cmd/auto_replies.rs
@@ -1653,6 +1655,12 @@ msgstr "Immer abspielen"
 #, fuzzy
 msgid "An Agent Is Asking"
 msgstr "Ein Agent fragt an"
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "An Exchange server account's password never goes to these servers: they need their own."
+msgstr "Das Kennwort eines Exchange-Server-Kontos wird nie an diese Server gesendet: Sie brauchen ein eigenes."
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -2900,23 +2908,27 @@ msgstr "Kalender und Kontakte brauchen Ihre Erlaubnis: Datei › Informationen �
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Calendars"
-msgstr ""
+msgstr "Kalender"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Calendars and Contacts"
-msgstr ""
+msgstr "Kalender und Kontakte"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Calendars and contacts: not set up"
-msgstr ""
+msgstr "Kalender und Kontakte: nicht eingerichtet"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Calendars and contacts: {server}"
-msgstr ""
+msgstr "Kalender und Kontakte: {server}"
 
 #. interface
 #: crates/ui-egui/src/backstage.rs
@@ -6221,8 +6233,9 @@ msgstr "Find a font"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Find asks the typed addresses, or else public name servers and the usual places for your address's domain. The password goes only to a server of yours that asks for it, or one you agree to."
-msgstr ""
+msgstr "Suchen fragt die eingegebenen Adressen ab, sonst öffentliche Namensserver und die üblichen Stellen für die Domain Ihrer Adresse. Das Kennwort geht nur an einen Ihrer Server, der danach fragt, oder an einen, dem Sie zustimmen."
 
 #. interface
 #: crates/ui-egui/src/spelling.rs
@@ -6557,8 +6570,9 @@ msgstr "Aufbewahrte Bilder vergessen; sie werden auf Anforderung erneut herunter
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Forget these addresses and what was read from them. The calendars and contacts on the servers stay as they are."
-msgstr ""
+msgstr "Diese Adressen und das, was daraus gelesen wurde, vergessen. Die Kalender und Kontakte auf den Servern bleiben unverändert."
 
 #. ribbon, ribbon location
 #: crates/engine/src/cmd/format.rs crates/ui-egui/src/ribbon.rs
@@ -6653,8 +6667,9 @@ msgstr "Gefunden unter {path}. Es wird nichts importiert, bis Sie auf „Importi
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Found {calendars} and {books}. Save keeps them."
-msgstr ""
+msgstr "Gefunden: {calendars} und {books}. Mit Speichern werden sie behalten."
 
 #. what a command says
 #: crates/model/src/sync/progress.rs
@@ -6862,8 +6877,9 @@ msgstr "Geben Sie zuerst einen Titel ein"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Give the password first."
-msgstr ""
+msgstr "Geben Sie zuerst das Kennwort ein."
 
 #. interface
 #: crates/ui-egui/src/dav_password_ask.rs
@@ -8699,8 +8715,9 @@ msgstr "Lassen Sie das Feld leer, damit der Server anhand Ihrer Adresse gesucht 
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Leave it empty to sign in with the account's address."
-msgstr ""
+msgstr "Leer lassen, um sich mit der Adresse des Kontos anzumelden."
 
 #. interface
 #: crates/ui-egui/src/security.rs
@@ -8897,8 +8914,9 @@ msgstr "Diese Besprechung im Kalender suchen"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Look for the servers now."
-msgstr ""
+msgstr "Jetzt nach den Servern suchen."
 
 #. interface
 #: crates/ui-egui/src/security.rs
@@ -9217,6 +9235,12 @@ msgstr "MailCraft konnte das gespeicherte Postfach, das nicht gelesen werden kon
 #: crates/model/src/mailbox.rs
 msgid "MailCraft doesn't delete a JMAP account's folders yet: the next Send/Receive would bring them back"
 msgstr "MailCraft löscht die Ordner eines JMAP-Kontos noch nicht: Beim nächsten Senden/Empfangen würden sie wiederhergestellt"
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "MailCraft doesn't have the account's mail password yet: Send/Receive asks for it. Or tick the box above and type it here."
+msgstr "MailCraft hat das Mail-Kennwort des Kontos noch nicht: Senden/Empfangen fragt danach. Oder aktivieren Sie das Kästchen oben und geben Sie es hier ein."
 
 #. interface
 #: crates/ui-egui/src/account_setup.rs
@@ -10929,8 +10953,9 @@ msgstr "Keine Schaltflächen"
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "No calendar or contacts server was found for this address. Type the server's address."
-msgstr ""
+msgstr "Für diese Adresse wurde kein Kalender- oder Kontakteserver gefunden. Geben Sie die Adresse des Servers ein."
 
 #. interface
 #: crates/ui-egui/src/forms.rs
@@ -11204,8 +11229,9 @@ msgstr "Keine Absender gespeichert. „Bilder immer herunterladen von“ über e
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "No server answered at the usual places for this address. Check the connection, or type the server's address."
-msgstr ""
+msgstr "An den üblichen Stellen für diese Adresse hat kein Server geantwortet. Prüfen Sie die Verbindung oder geben Sie die Adresse des Servers ein."
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -14776,8 +14802,9 @@ msgstr "Vor dem Wechsel wird eine Kopie Ihres Postfachs gespeichert…"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
-msgid "Saving sends nothing. MailCraft reads the servers at its next run."
-msgstr ""
+#, fuzzy
+msgid "Saving sends nothing itself. MailCraft then reads the servers on its own."
+msgstr "Das Speichern sendet selbst nichts. MailCraft liest die Server danach selbstständig."
 
 #. interface
 #: crates/ui-egui/src/lib.rs
@@ -15161,8 +15188,9 @@ msgstr "Absage senden"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Send It There"
-msgstr ""
+msgstr "Dorthin senden"
 
 #. command label, interface, name
 #: crates/engine/src/cmd/send_later.rs crates/ui-egui/src/send_later.rs
@@ -15642,8 +15670,9 @@ msgstr "Absenderadressen festlegen"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Set Up…"
-msgstr ""
+msgstr "Einrichten…"
 
 #. name
 #: crates/ui-egui/src/forms.rs
@@ -16839,8 +16868,9 @@ msgstr "Diesem Zertifikat für dieses Konto nicht mehr vertrauen. Wenn der Serve
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Stop using these servers"
-msgstr ""
+msgstr "Diese Server nicht mehr verwenden"
 
 #. interface, what a command says
 #: crates/engine/src/cmd/account.rs crates/ui-egui/src/sync_panel.rs
@@ -17617,8 +17647,9 @@ msgstr "Das Konto {address}, über das der Kalender geöffnet wurde, ist nicht m
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "The account's mail password is used, and only for these addresses."
-msgstr ""
+msgstr "Das Mail-Kennwort des Kontos wird verwendet, und nur für diese Adressen."
 
 #. interface
 #: crates/ui-egui/src/address_book.rs crates/ui-egui/src/check_names.rs
@@ -17670,8 +17701,9 @@ msgstr "Der Server des Kontos erstellt sie, wenn die Besprechung gesendet wird; 
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "The address doesn't lead to calendars or contacts. Check it in Change…."
-msgstr ""
+msgstr "Die Adresse führt nicht zu Kalendern oder Kontakten. Prüfen Sie sie unter Ändern…."
 
 #. interface
 #: crates/ui-egui/src/check_names.rs
@@ -18022,8 +18054,9 @@ msgstr "Das Kontaktformular wurde geschlossen: Öffnen Sie es erneut, um den Sch
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "The contacts are on another server: File › Info asks for its password."
-msgstr ""
+msgstr "Die Kontakte liegen auf einem anderen Server: Datei › Informationen fragt nach dessen Kennwort."
 
 #. interface, what a command says
 #: crates/engine/src/sync_driver/calendar_plan.rs crates/ui-egui/src/lib.rs
@@ -18229,8 +18262,9 @@ msgstr "Die Grautöne, in denen das dunkle Design dargestellt wird: neutral oder
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "The https:// addresses your provider gives for calendars (CalDAV) and contacts (CardDAV). Either may be left empty."
-msgstr ""
+msgstr "Die https://-Adressen, die Ihr Anbieter für Kalender (CalDAV) und Kontakte (CardDAV) angibt. Eine davon darf leer bleiben."
 
 #. interface
 #: crates/ui-egui/src/security.rs
@@ -18372,8 +18406,9 @@ msgstr "Das Postfach konnte nicht gelesen werden."
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "The mailbox holds as much from this server as it may."
-msgstr ""
+msgstr "Das Postfach enthält so viel von diesem Server, wie es darf."
 
 #. interface
 #: crates/ui-egui/src/opening.rs
@@ -18810,18 +18845,21 @@ msgstr "Die Suche nach Ihrem Exchange-Server wurde an {host} weitergeleitet. Die
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "The search found {host} in your mail domain. It isn't your mail server, and may be a web site rather than a calendar server. Send your password there?"
-msgstr ""
+msgstr "Die Suche hat {host} in Ihrer Mail-Domain gefunden. Das ist nicht Ihr Mailserver und könnte eher eine Website als ein Kalenderserver sein. Kennwort dorthin senden?"
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "The search was sent to {host}, which isn't one of your servers. Send your password there?"
-msgstr ""
+msgstr "Die Suche wurde an {host} gesendet, das keiner Ihrer Server ist. Kennwort dorthin senden?"
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "The search went on too long without an end. Type the server's address."
-msgstr ""
+msgstr "Die Suche hat zu lange gedauert, ohne ein Ende zu finden. Geben Sie die Adresse des Servers ein."
 
 #. interface
 #: crates/ui-egui/src/backstage.rs
@@ -18884,8 +18922,9 @@ msgstr "Die Serie braucht ein Enddatum"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "The server answered some requests with errors. MailCraft asks again later."
-msgstr ""
+msgstr "Der Server hat einige Anfragen mit Fehlern beantwortet. MailCraft fragt später erneut."
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -18899,8 +18938,9 @@ msgstr "Der Server hat geantwortet, aber nicht wie ein Exchange-Server. Überpr�
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "The server couldn't be reached. MailCraft tries again later."
-msgstr ""
+msgstr "Der Server war nicht erreichbar. MailCraft versucht es später erneut."
 
 #. what a command says
 #: crates/mobile/src/fetch.rs
@@ -18915,8 +18955,9 @@ msgstr "Der Server hat den Benutzernamen und das Passwort nicht akzeptiert. Übe
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "The server didn't accept the user name and password. Nothing else was tried."
-msgstr ""
+msgstr "Der Server hat Benutzername und Kennwort nicht akzeptiert. Es wurde nichts anderes versucht."
 
 #. what a command says
 #: crates/engine/src/cmd/contacts_remote.rs
@@ -18944,8 +18985,9 @@ msgstr "Der Server hat nicht mitgeteilt, wann andere gebucht sind"
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "The server didn't say where your calendars or contacts are. Type the server's address."
-msgstr ""
+msgstr "Der Server hat nicht gesagt, wo Ihre Kalender oder Kontakte liegen. Geben Sie die Adresse des Servers ein."
 
 #. interface
 #: crates/ui-egui/src/graph_fetch.rs
@@ -19018,8 +19060,9 @@ msgstr[1] "Der Server von {account} benachrichtigt die {n} eingeladenen Personen
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "The server or the organisation wouldn't give its calendars or contacts. Ask your administrator."
-msgstr ""
+msgstr "Der Server oder die Organisation gibt ihre Kalender oder Kontakte nicht heraus. Fragen Sie Ihren Administrator."
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -19054,13 +19097,15 @@ msgstr "Der Server hat die Anmeldung für {name} abgelehnt: Melden Sie sich erne
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "The server wants a way of signing in that MailCraft can't do yet."
-msgstr ""
+msgstr "Der Server verlangt eine Anmeldeart, die MailCraft noch nicht beherrscht."
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "The server wouldn't sign in."
-msgstr ""
+msgstr "Der Server hat die Anmeldung abgelehnt."
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -19074,8 +19119,9 @@ msgstr "Die Serveradresse oder der Benutzername kann nicht verwendet werden. Üb
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "The server's answer couldn't be read, or led somewhere that isn't followed. Type the server's address."
-msgstr ""
+msgstr "Die Antwort des Servers konnte nicht gelesen werden oder führte an eine Stelle, der nicht gefolgt wird. Geben Sie die Adresse des Servers ein."
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -19104,8 +19150,9 @@ msgstr "Das Serverzertifikat gilt für den Namen eines anderen Servers. MailCraf
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "The server's certificate isn't trusted, so nothing was sent to it."
-msgstr ""
+msgstr "Dem Zertifikat des Servers wird nicht vertraut, deshalb wurde nichts an ihn gesendet."
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -19602,13 +19649,15 @@ msgstr "Diese Empfänger haben keinen öffentlichen Schlüssel, daher kann die N
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "These servers have a password of their own"
-msgstr ""
+msgstr "Diese Server haben ein eigenes Kennwort"
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "These settings can't be used as they are: check the addresses (https://) and the user name."
-msgstr ""
+msgstr "Diese Einstellungen sind so nicht verwendbar: Prüfen Sie die Adressen (https://) und den Benutzernamen."
 
 #. interface
 #: crates/ui-egui/src/task_sync.rs
@@ -20088,13 +20137,15 @@ msgstr "Diese Einladung enthält die ID einer Besprechung in Ihrem Kalender, nen
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "This is a Google address: calendars and contacts from Google aren't read this way. Nothing was sent."
-msgstr ""
+msgstr "Das ist eine Google-Adresse: Kalender und Kontakte von Google werden nicht auf diese Weise gelesen. Es wurde nichts gesendet."
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "This is a Microsoft address: its calendars and contacts come with the Microsoft account. Nothing was sent."
-msgstr ""
+msgstr "Das ist eine Microsoft-Adresse: Ihre Kalender und Kontakte kommen mit dem Microsoft-Konto. Es wurde nichts gesendet."
 
 #. interface
 #: crates/ui-egui/src/updates.rs
@@ -21827,8 +21878,9 @@ msgstr "Wo"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Where the calendars and contacts of {account} are kept"
-msgstr ""
+msgstr "Wo die Kalender und Kontakte von {account} liegen"
 
 #. interface
 #: crates/ui-egui/src/security.rs
@@ -21842,8 +21894,9 @@ msgstr "Bei unterschiedlichen Angaben übernimmt der beibehaltene Kontakt:"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "Where this account's calendars and contacts are kept"
-msgstr ""
+msgstr "Wo die Kalender und Kontakte dieses Kontos liegen"
 
 #. what a command says
 #: crates/engine/src/cmd/calendar.rs
@@ -22126,8 +22179,9 @@ msgstr "Sie haben diese Besprechung abgelehnt."
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
+#, fuzzy
 msgid "You didn't agree to send the password to the server the search led to. Type the server's address."
-msgstr ""
+msgstr "Sie haben nicht zugestimmt, das Kennwort an den Server zu senden, zu dem die Suche geführt hat. Geben Sie die Adresse des Servers ein."
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -26989,10 +27043,11 @@ msgstr[1] "{n} Konten haben eine"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "{n} address book"
 msgid_plural "{n} address books"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} Adressbuch"
+msgstr[1] "{n} Adressbücher"
 
 #. interface
 #: crates/ui-egui/src/calendar_view.rs
@@ -27044,10 +27099,11 @@ msgstr[1] "{n} Bytes"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "{n} calendar"
 msgid_plural "{n} calendars"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} Kalender"
+msgstr[1] "{n} Kalender"
 
 #. interface
 #: crates/ui-egui/src/import_pst.rs
@@ -27066,10 +27122,11 @@ msgstr[1] "{n} Kalenderelemente ausgewählt"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "{n} calendar or address book read"
 msgid_plural "{n} calendars and address books read"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} Kalender oder Adressbuch gelesen"
+msgstr[1] "{n} Kalender und Adressbücher gelesen"
 
 #. what a command says
 #: crates/engine/src/undo.rs
@@ -27736,10 +27793,11 @@ msgstr[1] "{n} offene Aufgaben"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
 msgid "{n} other item isn't read (a task list, a plain file)"
 msgid_plural "{n} other items aren't read (task lists, plain files)"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} anderer Eintrag wird nicht gelesen (eine Aufgabenliste, eine einfache Datei)"
+msgstr[1] "{n} andere Einträge werden nicht gelesen (Aufgabenlisten, einfache Dateien)"
 
 #. interface
 #: crates/ui-egui/src/lib.rs
