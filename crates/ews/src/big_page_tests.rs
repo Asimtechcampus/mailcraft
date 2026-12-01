@@ -140,3 +140,31 @@ fn the_folder_after_a_heavy_one_is_asked_at_the_full_page_again() {
     assert!(inbox.iter().any(|m| *m < crate::run::PAGE as usize && *m > 1), "the heavy inbox pages halved: {inbox:?}");
     assert_eq!(sent.first().copied(), Some(crate::run::PAGE as usize), "the folder after the heavy one starts at the full page: {sent:?}");
 }
+
+/// The three answers of a too-heavy response, told by who was asked (#1783 with #1947):
+/// a read that is not a folder's page is that read's own trouble, a folder's page is asked
+/// smaller, and a mutation's answer stays main's — lost, outcome unknown, never a plain failure.
+#[test]
+fn a_refused_weight_is_told_by_who_was_asked() {
+    use crate::run::{Asked, Run};
+    use std::future::ready;
+    struct AlwaysRefused;
+    impl HttpExchange for AlwaysRefused {
+        fn exchange(&self, _request: &HttpRequest) -> impl Future<Output = Result<HttpResponse, TransportError>> {
+            ready(Err(TransportError::BodyTooLarge))
+        }
+    }
+    let client = client();
+    let cancel = AtomicBool::new(false);
+    let refused = AlwaysRefused;
+    let never = |_reply: &Reply| -> Result<(), Error> { Err(Error::Unexpected) };
+    let ask = |op: &str, once: bool| -> Result<(), Asked> {
+        let mut wait = |_: u32| true;
+        let mut run: Run<'_, AlwaysRefused> = Run::new(&client, &refused, &cancel, &mut wait);
+        let op = Element::new(op);
+        if once { block_on(run.ask_once(&op, &never)).unwrap() } else { block_on(run.ask(&op, &never)).unwrap() }
+    };
+    assert!(matches!(ask("m:GetItem", false), Err(Asked::Bad)), "a read of one item: that read's own trouble, as #1947 has it");
+    assert!(matches!(ask(crate::items::SyncFolderItems::NAME, false), Err(Asked::TooLarge)), "a folder's page: asked smaller, #1783");
+    assert!(matches!(ask("m:CreateItem", true), Err(Asked::Lost)), "a mutation: lost, outcome unknown — main's answer, kept");
+}
