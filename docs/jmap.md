@@ -88,7 +88,8 @@ sync` refuses it.
   draft-ietf-jmap-calendars-35, events as JSCalendar, RFC 8984): with a Send/Receive, after the
   contacts, at most every quarter of an hour, a month back and a year ahead. Every calendar of the
   account you subscribe to is in Calendar under the account, its default one ticked and the others
-  listed to be ticked, and so is each calendar a person shared with you, under their name. A
+  listed to be ticked, and so is each calendar a person shared with you, under their name (when
+  the account has no calendar of its own, the first shared one is ticked in its place). A
   repeating event comes as its occurrences, each an event of its own (the server works them out).
   An event shows its title, place, text, times and time zone, whole days, the organizer and the
   people invited with their answers, free or busy, private, cancelled, its reminder and its

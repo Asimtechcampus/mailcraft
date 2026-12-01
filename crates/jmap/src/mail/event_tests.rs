@@ -129,7 +129,9 @@ fn durations_and_date_times_are_read_as_rfc_8984_writes_them() {
     assert_eq!(duration("P1DT2H3M4S"), Some((1, 7_384)));
     assert_eq!(duration("PT0S"), Some((0, 0)));
     assert_eq!(signed_duration("-PT15M"), Some((0, -900)));
-    for bad in ["", "P", "PT", "1D", "P1", "PT1D", "P1H", "-P1D", "P99999999999999999999D", "P1DX"] {
+    assert_eq!(duration("PT1.5S"), Some((0, 1)), "a fraction of a second is left out");
+    assert_eq!(duration("PT1H0.250S"), Some((0, 3_600)));
+    for bad in ["", "P", "PT", "1D", "P1", "PT1D", "P1H", "-P1D", "P99999999999999999999D", "P1DX", "PT1.S", "PT.5S", "PT1.5M", "PT1.5", "PT1.2.3S"] {
         assert_eq!(duration(bad), None, "{bad}");
     }
     assert_eq!(local_date_time("2026-01-02T03:04:05.250").map(|d| (d.hour, d.minute, d.second)), Some((3, 4, 5)));

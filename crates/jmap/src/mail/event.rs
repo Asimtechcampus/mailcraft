@@ -29,7 +29,7 @@ use mailcraft_time::{Date, DateTime, Timestamp, Zone};
 use serde_json::{Map, Value};
 
 /// The properties of an event that are read.
-pub(super) const EVENT_PROPERTIES: [&str; 20] = [
+pub(super) const EVENT_PROPERTIES: [&str; 21] = [
     "id",
     "calendarIds",
     "uid",
@@ -46,6 +46,7 @@ pub(super) const EVENT_PROPERTIES: [&str; 20] = [
     "privacy",
     "participants",
     "replyTo",
+    "isOrigin",
     "alerts",
     "useDefaultAlerts",
     "keywords",
@@ -339,7 +340,7 @@ pub(super) fn utc_date_time(text: &str) -> Option<Timestamp> {
     Some(local_date_time(local)?.to_timestamp(0))
 }
 
-/// A `Duration` (RFC 8984 §1.4.6): days (weeks counted as seven) and seconds, both not negative.
+/// A `Duration` (RFC 8984 §1.4.6): days (weeks counted as seven) and whole seconds, both not negative.
 pub(super) fn duration(text: &str) -> Option<(i64, i64)> {
     let (days, seconds) = signed_duration(text)?;
     (days >= 0 && seconds >= 0).then_some((days, seconds))
@@ -385,10 +386,18 @@ pub(super) fn signed_duration(text: &str) -> Option<(i64, i64)> {
         if time.is_empty() {
             return None;
         }
+        // (Seconds may have a fraction, `PT1.5S`: it is left out.)
+        let mut fraction: Option<usize> = None;
         for c in time.chars() {
             match c {
+                '0'..='9' if fraction.is_some() => fraction = fraction.map(|n| n.saturating_add(1)),
                 '0'..='9' => number.push(c),
+                '.' if fraction.is_none() && !number.is_empty() => fraction = Some(0),
                 'H' | 'M' | 'S' => {
+                    if (c != 'S' && fraction.is_some()) || fraction == Some(0) {
+                        return None;
+                    }
+                    fraction = None;
                     let n: i64 = number.parse().ok()?;
                     number.clear();
                     let unit = match c {
@@ -402,7 +411,7 @@ pub(super) fn signed_duration(text: &str) -> Option<(i64, i64)> {
                 _ => return None,
             }
         }
-        if !number.is_empty() {
+        if !number.is_empty() || fraction.is_some() {
             return None;
         }
     }

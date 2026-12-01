@@ -128,6 +128,51 @@ fn the_calendars_come_read_only_with_the_shared_ones_and_repeating_events_as_occ
 }
 
 #[test]
+fn the_account_s_own_meetings_say_whether_it_organizes_them() {
+    let (stand_in, [work, ..]) = served();
+    stand_in.with(|d| {
+        let mut meeting = event("Planning", "2026-10-09T09:00:00", &[&work]);
+        meeting["isOrigin"] = json!(true);
+        meeting["participants"] = json!({
+            "a": {"@type": "Participant", "email": ME, "roles": {"owner": true, "attendee": true}, "participationStatus": "accepted"},
+            "b": {"@type": "Participant", "email": ZOE, "roles": {"attendee": true}, "participationStatus": "needs-action"},
+        });
+        d.calendars.event(ACCOUNT, meeting);
+    });
+    let pieces = run_stand_in(&stand_in, &ask(stretch()));
+    let main = of(&events(&pieces), "").clone();
+    let planning = main.events.iter().find(|e| e.title == "Planning").expect("the meeting");
+    assert_eq!(planning.is_organizer, Some(true), "isOrigin is asked for, and read");
+    assert_eq!(planning.response, mailcraft_model::Response::Accepted);
+}
+
+#[test]
+fn an_account_with_no_calendar_of_its_own_shows_the_shared_ones() {
+    let stand_in = StandIn::new();
+    let zoes = stand_in.with(|d| {
+        d.mailbox("Inbox", None, Some("inbox"));
+        d.calendars.on = true;
+        d.calendars.shared = Some(("A2".into(), ZOE.into()));
+        let zoes = d.calendars.calendar("A2", "Zoe's", true);
+        let other = d.calendars.calendar("A2", "Zoe's travel", false);
+        d.calendars.event("A2", event("Zoe's trip", "2026-12-01T08:00:00", &[&zoes]));
+        d.calendars.event("A2", event("Flight", "2026-12-02T08:00:00", &[&other]));
+        zoes
+    });
+    let pieces = run_stand_in(&stand_in, &ask(stretch()));
+    assert!(last(&pieces).errors.is_empty(), "{:?}", last(&pieces).errors);
+    let listed = list(&pieces);
+    let shown: Vec<(&str, bool)> = listed.calendars.iter().map(|c| (c.id.as_str(), c.main)).collect();
+    let zoe_id = format!("A2/{zoes}");
+    assert_eq!(shown.first(), Some(&(zoe_id.as_str(), true)), "the first shared one is the main one: {shown:?}");
+    assert_eq!(shown.iter().filter(|c| c.1).count(), 1);
+    assert_eq!(listed.calendars[0].owner, Some(CalendarOwner { address: ZOE.into(), name: ZOE.into() }));
+    let got = events(&pieces);
+    assert_eq!(titles(of(&got, "")), ["Zoe's trip".to_string()].into(), "its events are the main one's");
+    assert_eq!(got.len(), 2);
+}
+
+#[test]
 fn a_server_without_calendars_is_asked_nothing_and_no_request_leaves_them_alone() {
     let stand_in = StandIn::new();
     stand_in.with(|d| d.mailbox("Inbox", None, Some("inbox")));

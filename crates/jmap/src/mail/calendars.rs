@@ -13,7 +13,9 @@
 //!
 //! 1. `Calendar/get`: the calendars. One the user has not subscribed to (`isSubscribed` false) or may not
 //!    read the events of (`myRights.mayReadItems` false) is left out. The account's own default calendar
-//!    (`isDefault`, else the first in the server's order) is the account's main one. Every calendar is
+//!    (`isDefault`, else the first in the server's order) is the account's main one; when the account
+//!    has none of its own to show (its list read, and empty), the first one shared with it is, so that
+//!    the shared ones are shown all the same (the engine takes no list without a main one). Every calendar is
 //!    read only ([`Rights::Read`](mailcraft_model::Rights::Read)). A calendar of another account is known
 //!    by that account's id and its own, `<account>/<calendar>` (`/` is no letter of an id, RFC 8620
 //!    §1.2), so that two accounts' ids never meet; the same goes for their events.
@@ -166,6 +168,8 @@ impl<H: HttpExchange> Run<'_, H> {
         // The calendars of each account, in the order they are shown.
         let mut listed: Vec<(usize, Vec<Listed>)> = Vec::new();
         let mut complete = true;
+        // The user's own list could not be read: no other calendar stands in for its main one.
+        let mut own_unread = false;
         for (at, owner) in owners.iter().enumerate() {
             match self.calendar_list(owner).await {
                 Ok((list, whole)) => {
@@ -174,13 +178,15 @@ impl<H: HttpExchange> Run<'_, H> {
                 }
                 Err(stop) => {
                     complete = false;
+                    own_unread |= owner.own;
                     if self.calendars_trouble(&mut out, stop) {
                         return out;
                     }
                 }
             }
         }
-        // The list as the engine takes it, capped; the main one is the own account's default.
+        // The list as the engine takes it, capped; the main one is the own account's default, else
+        // (none of its own) the first shared one.
         let mut download = CalendarsDownload { account: self.request.account, email: self.request.email.clone(), ..Default::default() };
         let mut shown: Vec<(usize, Vec<Listed>)> = Vec::new();
         for (at, list) in listed {
@@ -188,15 +194,16 @@ impl<H: HttpExchange> Run<'_, H> {
             complete &= list.len() <= room;
             let Some(owner) = owners.get(at) else { continue };
             let kept: Vec<Listed> = list.into_iter().take(room).collect();
-            for (n, l) in kept.iter().enumerate() {
+            for l in &kept {
                 let mut calendar = l.calendar.clone();
-                calendar.main = owner.own && n == 0;
+                calendar.main = download.calendars.is_empty() && !own_unread;
                 calendar.id = format!("{}{}", owner.prefix, l.id);
                 download.calendars.push(calendar);
             }
             shown.push((at, kept));
         }
         download.complete = complete;
+        let main = download.calendars.first().filter(|c| c.main).map(|c| c.id.clone());
         out.list = Some(download);
         let floating = Zone::named(&asked.zone).unwrap_or(Zone::LOCAL);
         for (at, list) in &shown {
@@ -205,12 +212,12 @@ impl<H: HttpExchange> Run<'_, H> {
                 continue;
             }
             let read = self.read_events(owner, list, asked, floating).await;
-            for (n, (l, events)) in list.iter().zip(read.events).enumerate() {
-                let main = owner.own && n == 0;
+            for (l, events) in list.iter().zip(read.events) {
+                let id = format!("{}{}", owner.prefix, l.id);
                 out.events.push(EventsDownload {
                     account: self.request.account,
                     email: self.request.email.clone(),
-                    calendar: if main { String::new() } else { format!("{}{}", owner.prefix, l.id) },
+                    calendar: if main.as_ref() == Some(&id) { String::new() } else { id },
                     from: asked.from,
                     to: asked.to,
                     complete: read.complete,
