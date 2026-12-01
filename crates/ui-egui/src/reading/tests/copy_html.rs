@@ -106,6 +106,48 @@ fn a_run_of_spaces_a_tab_and_the_lines_between_paragraphs_are_kept() {
     assert!(html.contains("a &nbsp;b&emsp;c"), "{html}");
 }
 
+/// A small picture that really decodes, as PNG.
+fn small_png() -> Vec<u8> {
+    let mut out = Vec::new();
+    image::RgbaImage::from_pixel(8, 8, image::Rgba([200, 30, 30, 255]))
+        .write_to(&mut std::io::Cursor::new(&mut out), image::ImageFormat::Png)
+        .unwrap();
+    out
+}
+
+#[test]
+fn a_picture_that_is_shown_is_copied_with_its_bytes_its_width_and_its_description() {
+    let png = small_png();
+    let html = format!(
+        "<p><img src=\"data:image/png;base64,{}\" width=48 height=48 alt=\"Lumen logo\"></p><p><b>Avery Quinn</b></p><p>Lumen Studio</p>",
+        crate::files::base64_lite::encode(&png)
+    );
+    let (copy, text) = copy_all(&html);
+    let copy = copy.expect("a picture is more than the text says");
+    assert!(text.contains("Avery Quinn") && !text.contains("data:"), "{text:?}");
+    let src = format!("<img src=\"data:image/png;base64,{}\"", crate::files::base64_lite::encode(&png));
+    assert!(copy.starts_with(&src) && copy.contains("alt=\"Lumen logo\"") && copy.contains("width=\""), "{copy}");
+    // The picture, a line, then the name in bold.
+    assert!(copy.contains("><br><span style=\"font-weight:bold;\">Avery Quinn</span>"), "{copy}");
+    // What it is pasted into reads the same picture back.
+    let blocks = mailcraft_html::parse(&copy);
+    let read = blocks.iter().find_map(|b| match &b.kind {
+        BlockKind::Image { data: Some(data), .. } => Some(data.0.to_vec()),
+        _ => None,
+    });
+    assert_eq!(read.as_deref(), Some(png.as_slice()), "{blocks:?}");
+}
+
+#[test]
+fn a_picture_that_is_not_one_or_is_not_the_messages_own_is_not_copied() {
+    let junk = crate::files::base64_lite::encode(b"<html>not a picture</html>");
+    let (copy, _) = copy_all(&format!("<p><img src=\"data:image/png;base64,{junk}\" alt=\"x\"></p><p><b>Name</b></p>"));
+    assert!(copy.is_some_and(|c| !c.contains("<img")), "a placeholder is not a picture");
+    // A picture on the web is not shown unless the owner asked for it, and a copy never fetches it.
+    let (copy, _) = copy_all("<p><img src=\"https://pics.example/logo.png\" alt=\"Logo\"></p><p><b>Name</b></p>");
+    assert!(copy.is_some_and(|c| !c.contains("<img") && !c.contains("pics.example")));
+}
+
 #[test]
 fn hostile_markup_never_panics_a_copy() {
     for html in [

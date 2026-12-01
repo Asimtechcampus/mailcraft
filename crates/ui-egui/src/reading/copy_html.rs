@@ -11,15 +11,19 @@
 //! Only what a span says is written: its bold, italic, underline and strike-through, its colour,
 //! highlight, size and font, and its link when that is one a message may have (`http`, `https`,
 //! `mailto`, `tel`). What stands between two texts (line breaks, tabs) is written as the plain
-//! copy writes it. A picture is not copied: a copy has nothing for one that is shown. Nothing of a
-//! message is ever run or followed for it, and everything is escaped.
+//! copy writes it. A picture that is shown, whole in the selection, goes as an `<img>` that carries
+//! its own bytes (`data:`, its own bytes checked to be a picture, at most [`MAX_HTML`] all told): a
+//! signature or a message it is pasted into keeps it (`edit.paste`, `cmd::pasted_pictures`). Nothing
+//! of a message is ever run or followed for it, and everything is escaped.
 
 use std::fmt::Write as _;
 use std::ops::Range;
 
 use mailcraft_html::Span;
 
-use super::layout::{ItemKind, Join, Laid};
+use mailcraft_model::pictures::picture_mime;
+
+use super::layout::{ItemKind, Join, Laid, PictureItem};
 use super::select::{Point, Surface, char_slice, part};
 
 /// The longest HTML a copy writes: more is not put on the clipboard (the plain text still is).
@@ -33,8 +37,21 @@ pub fn copied_html(laid: &Laid, lo: Point, hi: Point) -> Option<String> {
     let mut first = true;
     let mut styled = false;
     for seg in lo.seg..=hi.seg.min(last) {
-        let Some(ItemKind::Text(text)) = laid.segment(seg).map(|item| &item.kind) else { continue };
+        let Some(item) = laid.segment(seg) else { continue };
         let Some(range) = part(lo, hi, seg, laid.len(seg)) else { continue };
+        // A picture that is shown, whole in the selection, goes as the picture it is.
+        if let ItemKind::Picture(picture) = &item.kind {
+            let mut tag = String::new();
+            if range.start == 0 && range.end >= 1 && picture_html(&mut tag, picture, item.rect.width(), out.len()) {
+                if !first {
+                    out.push_str("<br>");
+                }
+                out.push_str(&tag);
+                (first, styled) = (false, true);
+            }
+            continue;
+        }
+        let ItemKind::Text(text) = &item.kind else { continue };
         let mut piece = String::new();
         if range.start == 0 {
             push_text(&mut piece, &text.lead);
@@ -54,6 +71,41 @@ pub fn copied_html(laid: &Laid, lo: Point, hi: Point) -> Option<String> {
         }
     }
     (styled && !out.is_empty()).then_some(out)
+}
+
+/// A picture of the message as an `<img>` that carries its own bytes (`data:`), at the width it is
+/// shown, with its description, and inside its link when it has one a message may have. Whether it
+/// was written: one that is not a picture by its own bytes, or would take the HTML past its
+/// limit (`so_far` is what is written), is left out.
+fn picture_html(out: &mut String, picture: &PictureItem, width: f32, so_far: usize) -> bool {
+    let Some(mime) = picture_mime(&picture.data) else { return false };
+    if so_far.saturating_add(picture.data.len() / 3 * 4 + 512) > MAX_HTML {
+        return false;
+    }
+    let link = picture.link.as_deref().filter(|url| safe_link(url));
+    if let Some(url) = link {
+        out.push_str("<a href=\"");
+        push_attr(out, url);
+        out.push_str("\">");
+    }
+    out.push_str("<img src=\"data:");
+    out.push_str(mime);
+    out.push_str(";base64,");
+    out.push_str(&crate::files::base64_lite::encode(&picture.data));
+    out.push('"');
+    if width.is_finite() && width >= 1.0 {
+        let _ = write!(out, " width=\"{}\"", width.round().min(2000.0) as u32);
+    }
+    if !picture.alt.is_empty() {
+        out.push_str(" alt=\"");
+        push_attr(out, &picture.alt);
+        out.push('"');
+    }
+    out.push('>');
+    if link.is_some() {
+        out.push_str("</a>");
+    }
+    true
 }
 
 /// What stands between two texts, as the plain copy has it.
