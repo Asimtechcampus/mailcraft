@@ -216,9 +216,13 @@ fn deal(slabs: Vec<Slab>, pages: &mut Vec<Page>, top: f32, bottom: f32) {
         .map(|i| {
             let keep = slabs.get(i).is_some_and(|s| s.keep);
             // What follows a kept slab: the gaps before the next content, and that content.
+            // Only for a kept slab: counting the gaps after every slab would be quadratic.
+            if !keep {
+                return 0.0;
+            }
             let rest = slabs.get(i + 1..).unwrap_or_default();
             let gaps: f32 = rest.iter().take_while(|s| s.space).map(|s| s.height).sum();
-            if keep { rest.iter().find(|s| !s.space).map_or(0.0, |s| gaps + s.height) } else { 0.0 }
+            rest.iter().find(|s| !s.space).map_or(0.0, |s| gaps + s.height)
         })
         .collect();
     for (i, slab) in slabs.into_iter().enumerate() {
