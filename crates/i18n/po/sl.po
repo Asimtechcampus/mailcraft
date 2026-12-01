@@ -19234,6 +19234,12 @@ msgstr[2] "Mapa „{name}“ ni bila izbrisana: v njej so na strežniku {n} novi
 msgstr[3] "Mapa „{name}“ ni bila izbrisana: v njej je na strežniku {n} novih elementov, ki jih še niste videli. Mapa se vrne z njimi; znova jo izbrišite, če jo še vedno želite odstraniti."
 
 #. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "The folder is gone: choose another"
+msgstr "Mape ni več: izberite drugo"
+
+#. interface
 #: crates/ui-egui/src/data_removal.rs
 #, fuzzy
 msgid "The folder isn't there."
@@ -24010,6 +24016,12 @@ msgstr "pravilo enega računa ne more na strežnik drugega računa"
 #. what a command says
 #: crates/engine/src/cmd/rules.rs
 #, fuzzy
+msgid "a rule stays for the mail of its own account: make a new one for another account's"
+msgstr "pravilo ostane za pošto svojega računa: za drug račun ustvarite novo"
+
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
 msgid "a rule waiting to go to the server goes after those there; it can be moved once it is there"
 msgstr "pravilo, ki čaka na prenos na strežnik, se uvrsti za tista, ki so že tam; premakniti ga je mogoče, ko je tam"
 
@@ -26714,6 +26726,12 @@ msgstr "strežnik je končal sejo: {reason}"
 msgid "the server greeted with a refusal: {reason}"
 msgstr "strežnik se je oglasil z zavrnitvijo: {reason}"
 
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "the server hasn't said yet whether it made this rule: change it after the next Send/Receive"
+msgstr "strežnik še ni sporočil, ali je ustvaril to pravilo: spremenite ga po naslednjem Pošlji/prejmi"
+
 #. why a mail server couldn't be used
 #: crates/proto/src/imap/idle.rs
 #, fuzzy
@@ -27375,6 +27393,12 @@ msgstr "{people}"
 #, fuzzy
 msgid "to {recipient}"
 msgstr "za {recipient}"
+
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "too many deleted rules wait to be deleted from the server: try again after the next Send/Receive"
+msgstr "preveč izbrisanih pravil čaka na izbris s strežnika: poskusite znova po naslednjem Pošlji/prejmi"
 
 #. what a command says
 #: crates/engine/src/cmd/tasks.rs

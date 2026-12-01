@@ -19130,6 +19130,12 @@ msgstr[0] "La cartella «{name}» non è stata eliminata: il server contiene {n}
 msgstr[1] "La cartella «{name}» non è stata eliminata: il server contiene {n} nuovi elementi che non avevi ancora visto. Torna insieme a essi; eliminala di nuovo se vuoi ancora rimuoverla."
 
 #. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "The folder is gone: choose another"
+msgstr "La cartella non esiste più: scegline un'altra"
+
+#. interface
 #: crates/ui-egui/src/data_removal.rs
 #, fuzzy
 msgid "The folder isn't there."
@@ -23850,6 +23856,12 @@ msgstr "la regola di un account non può andare sul server di un altro account"
 #. what a command says
 #: crates/engine/src/cmd/rules.rs
 #, fuzzy
+msgid "a rule stays for the mail of its own account: make a new one for another account's"
+msgstr "una regola resta per la posta del proprio account: creane una nuova per un altro account"
+
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
 msgid "a rule waiting to go to the server goes after those there; it can be moved once it is there"
 msgstr "una regola in attesa di andare sul server viene dopo quelle già lì; potrà essere spostata quando sarà lì"
 
@@ -26547,6 +26559,12 @@ msgstr "il server ha terminato la sessione: {reason}"
 msgid "the server greeted with a refusal: {reason}"
 msgstr "il server ha salutato con un rifiuto: {reason}"
 
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "the server hasn't said yet whether it made this rule: change it after the next Send/Receive"
+msgstr "il server non ha ancora detto se ha creato questa regola: modificala dopo il prossimo Invia/ricevi"
+
 #. why a mail server couldn't be used
 #: crates/proto/src/imap/idle.rs
 #, fuzzy
@@ -27204,6 +27222,12 @@ msgstr "a {people}"
 #, fuzzy
 msgid "to {recipient}"
 msgstr "a {recipient}"
+
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "too many deleted rules wait to be deleted from the server: try again after the next Send/Receive"
+msgstr "troppe regole eliminate attendono di essere eliminate dal server: riprova dopo il prossimo Invia/ricevi"
 
 #. what a command says
 #: crates/engine/src/cmd/tasks.rs

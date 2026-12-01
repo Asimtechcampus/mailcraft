@@ -19175,6 +19175,12 @@ msgstr[0] "התיקייה \"{name}\" לא נמחקה: בשרת יש בה {n} פ�
 msgstr[1] "התיקייה \"{name}\" לא נמחקה: בשרת יש בה {n} פריטים חדשים שעדיין לא נראו. היא משוחזרת יחד איתם; יש למחוק אותה שוב אם ברצונך להסיר אותה בכל זאת."
 
 #. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "The folder is gone: choose another"
+msgstr "התיקייה כבר לא קיימת: בחרו תיקייה אחרת"
+
+#. interface
 #: crates/ui-egui/src/data_removal.rs
 #, fuzzy
 msgid "The folder isn't there."
@@ -23909,6 +23915,12 @@ msgstr "כלל של חשבון אחד אינו יכול לעבור לשרת של
 #. what a command says
 #: crates/engine/src/cmd/rules.rs
 #, fuzzy
+msgid "a rule stays for the mail of its own account: make a new one for another account's"
+msgstr "כלל נשאר לדואר של החשבון שלו: צרו כלל חדש לחשבון אחר"
+
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
 msgid "a rule waiting to go to the server goes after those there; it can be moved once it is there"
 msgstr "כלל הממתין לעבור לשרת ממוקם אחרי הכללים שכבר נמצאים שם; ניתן יהיה להזיז אותו לאחר שיגיע לשם"
 
@@ -26607,6 +26619,12 @@ msgstr "השרת סיים את ההפעלה: {reason}"
 msgid "the server greeted with a refusal: {reason}"
 msgstr "השרת פתח בסירוב: {reason}"
 
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "the server hasn't said yet whether it made this rule: change it after the next Send/Receive"
+msgstr "השרת עוד לא אמר אם יצר את הכלל הזה: שנו אותו אחרי השליחה/קבלה הבאה"
+
 #. why a mail server couldn't be used
 #: crates/proto/src/imap/idle.rs
 #, fuzzy
@@ -27264,6 +27282,12 @@ msgstr "ל־{people}"
 #, fuzzy
 msgid "to {recipient}"
 msgstr "אל {recipient}"
+
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "too many deleted rules wait to be deleted from the server: try again after the next Send/Receive"
+msgstr "יותר מדי כללים שנמחקו ממתינים למחיקה מהשרת: נסו שוב אחרי השליחה/קבלה הבאה"
 
 #. what a command says
 #: crates/engine/src/cmd/tasks.rs

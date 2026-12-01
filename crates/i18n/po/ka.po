@@ -19176,6 +19176,12 @@ msgstr[0] "საქაღალდე „{name}“ არ წაიშალა
 msgstr[1] "საქაღალდე „{name}“ არ წაიშალა: სერვერზე მასში არის ახალი ელემენტები ({n}), რომლებიც არ გინახავთ. საქაღალდე მათთან ერთად ბრუნდება; ისევ წაშალეთ, თუ კვლავ გსურთ მისი მოშორება."
 
 #. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "The folder is gone: choose another"
+msgstr "საქაღალდე აღარ არსებობს: აირჩიეთ სხვა"
+
+#. interface
 #: crates/ui-egui/src/data_removal.rs
 #, fuzzy
 msgid "The folder isn't there."
@@ -23909,6 +23915,12 @@ msgstr "ერთი ანგარიშის წესი სხვა ა�
 #. what a command says
 #: crates/engine/src/cmd/rules.rs
 #, fuzzy
+msgid "a rule stays for the mail of its own account: make a new one for another account's"
+msgstr "წესი რჩება თავისი ანგარიშის ფოსტისთვის: სხვა ანგარიშისთვის შექმენით ახალი"
+
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
 msgid "a rule waiting to go to the server goes after those there; it can be moved once it is there"
 msgstr "სერვერზე გასაგზავნად მომლოდინე წესი იქ არსებულების შემდეგ დგება; მისი გადაადგილება შესაძლებელია, როცა იქ აღმოჩნდება"
 
@@ -26607,6 +26619,12 @@ msgstr "სერვერმა სესია დაასრულა: {reas
 msgid "the server greeted with a refusal: {reason}"
 msgstr "სერვერი უარით მოგვესალმა: {reason}"
 
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "the server hasn't said yet whether it made this rule: change it after the next Send/Receive"
+msgstr "სერვერს ჯერ არ უთქვამს, შექმნა თუ არა ეს წესი: შეცვალეთ შემდეგი გაგზავნა/მიღების შემდეგ"
+
 #. why a mail server couldn't be used
 #: crates/proto/src/imap/idle.rs
 #, fuzzy
@@ -27264,6 +27282,12 @@ msgstr "ადრესატები: {people}"
 #, fuzzy
 msgid "to {recipient}"
 msgstr "ადრესატი: {recipient}"
+
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "too many deleted rules wait to be deleted from the server: try again after the next Send/Receive"
+msgstr "სერვერიდან წაშლას ძალიან ბევრი წაშლილი წესი ელოდება: სცადეთ ხელახლა შემდეგი გაგზავნა/მიღების შემდეგ"
 
 #. what a command says
 #: crates/engine/src/cmd/tasks.rs

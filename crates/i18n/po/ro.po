@@ -19201,6 +19201,12 @@ msgstr[1] "Dosarul „{name}” nu a fost șters: serverul are în el {n} elemen
 msgstr[2] "Dosarul „{name}” nu a fost șters: serverul are în el {n} de elemente noi pe care nu le-ați văzut. Revine împreună cu ele; ștergeți-l din nou dacă tot vreți să dispară."
 
 #. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "The folder is gone: choose another"
+msgstr "Dosarul nu mai există: alegeți altul"
+
+#. interface
 #: crates/ui-egui/src/data_removal.rs
 #, fuzzy
 msgid "The folder isn't there."
@@ -23954,6 +23960,12 @@ msgstr "o regulă a unui cont nu poate ajunge pe serverul altui cont"
 #. what a command says
 #: crates/engine/src/cmd/rules.rs
 #, fuzzy
+msgid "a rule stays for the mail of its own account: make a new one for another account's"
+msgstr "o regulă rămâne pentru e-mailul propriului cont: creați una nouă pentru alt cont"
+
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
 msgid "a rule waiting to go to the server goes after those there; it can be moved once it is there"
 msgstr "o regulă care așteaptă să ajungă pe server vine după cele de acolo; poate fi mutată după ce ajunge acolo"
 
@@ -26654,6 +26666,12 @@ msgstr "serverul a încheiat sesiunea: {reason}"
 msgid "the server greeted with a refusal: {reason}"
 msgstr "serverul a salutat cu un refuz: {reason}"
 
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "the server hasn't said yet whether it made this rule: change it after the next Send/Receive"
+msgstr "serverul nu a spus încă dacă a creat această regulă: modificați-o după următoarea Trimitere/primire"
+
 #. why a mail server couldn't be used
 #: crates/proto/src/imap/idle.rs
 #, fuzzy
@@ -27313,6 +27331,12 @@ msgstr "către {people}"
 #, fuzzy
 msgid "to {recipient}"
 msgstr "către {recipient}"
+
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "too many deleted rules wait to be deleted from the server: try again after the next Send/Receive"
+msgstr "prea multe reguli șterse așteaptă să fie șterse de pe server: încercați din nou după următoarea Trimitere/primire"
 
 #. what a command says
 #: crates/engine/src/cmd/tasks.rs

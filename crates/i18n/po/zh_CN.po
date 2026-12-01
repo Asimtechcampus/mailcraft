@@ -19136,6 +19136,12 @@ msgid_plural "The folder \"{name}\" wasn't deleted: the server has {n} new items
 msgstr[0] "未删除文件夹“{name}”：服务器上有 {n} 个您尚未看到的新项目。文件夹及这些项目会重新出现；如果仍想删除，请再次删除。"
 
 #. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "The folder is gone: choose another"
+msgstr "文件夹已不存在：请选择其他文件夹"
+
+#. interface
 #: crates/ui-egui/src/data_removal.rs
 #, fuzzy
 msgid "The folder isn't there."
@@ -23849,6 +23855,12 @@ msgstr "一个账户的规则不能放到另一个账户的服务器上"
 #. what a command says
 #: crates/engine/src/cmd/rules.rs
 #, fuzzy
+msgid "a rule stays for the mail of its own account: make a new one for another account's"
+msgstr "规则仍适用于其所属帐户的邮件：请为其他帐户新建规则"
+
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
 msgid "a rule waiting to go to the server goes after those there; it can be moved once it is there"
 msgstr "等待发送到服务器的规则将排在服务器现有规则之后；发送后可以移动"
 
@@ -26544,6 +26556,12 @@ msgstr "服务器结束会话：{reason}"
 msgid "the server greeted with a refusal: {reason}"
 msgstr "服务器在问候响应中拒绝连接：{reason}"
 
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "the server hasn't said yet whether it made this rule: change it after the next Send/Receive"
+msgstr "服务器尚未告知是否已创建此规则：请在下次发送/接收后再更改"
+
 #. why a mail server couldn't be used
 #: crates/proto/src/imap/idle.rs
 #, fuzzy
@@ -27199,6 +27217,12 @@ msgstr "发给 {people}"
 #, fuzzy
 msgid "to {recipient}"
 msgstr "发送给 {recipient}"
+
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "too many deleted rules wait to be deleted from the server: try again after the next Send/Receive"
+msgstr "等待从服务器删除的已删除规则过多：请在下次发送/接收后重试"
 
 #. what a command says
 #: crates/engine/src/cmd/tasks.rs

@@ -19147,6 +19147,12 @@ msgid_plural "The folder \"{name}\" wasn't deleted: the server has {n} new items
 msgstr[0] "フォルダー「{name}」は削除されませんでした。まだ確認していない新しいアイテムがサーバー上に {n} 件あります。アイテムと一緒にフォルダーも戻ります。それでも削除したい場合は、もう一度削除してください。"
 
 #. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "The folder is gone: choose another"
+msgstr "フォルダーがありません: 別のフォルダーを選んでください"
+
+#. interface
 #: crates/ui-egui/src/data_removal.rs
 #, fuzzy
 msgid "The folder isn't there."
@@ -23854,6 +23860,12 @@ msgstr "あるアカウントのルールを、別のアカウントのサーバ
 #. what a command says
 #: crates/engine/src/cmd/rules.rs
 #, fuzzy
+msgid "a rule stays for the mail of its own account: make a new one for another account's"
+msgstr "ルールは自分のアカウントのメール用のままです: 別のアカウント用には新しいルールを作成してください"
+
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
 msgid "a rule waiting to go to the server goes after those there; it can be moved once it is there"
 msgstr "サーバーへの送信待ちのルールは、サーバー上にあるルールの後に配置されます。サーバーに送信された後であれば移動できます"
 
@@ -26548,6 +26560,12 @@ msgstr "サーバーがセッションを終了しました: {reason}"
 msgid "the server greeted with a refusal: {reason}"
 msgstr "サーバーが拒否で応答しました: {reason}"
 
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "the server hasn't said yet whether it made this rule: change it after the next Send/Receive"
+msgstr "サーバーはこのルールを作成したかどうかをまだ伝えていません: 次の送受信の後で変更してください"
+
 #. why a mail server couldn't be used
 #: crates/proto/src/imap/idle.rs
 #, fuzzy
@@ -27203,6 +27221,12 @@ msgstr "宛先: {people}"
 #, fuzzy
 msgid "to {recipient}"
 msgstr "宛先: {recipient}"
+
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "too many deleted rules wait to be deleted from the server: try again after the next Send/Receive"
+msgstr "サーバーからの削除を待っている削除済みルールが多すぎます: 次の送受信の後でもう一度お試しください"
 
 #. what a command says
 #: crates/engine/src/cmd/tasks.rs

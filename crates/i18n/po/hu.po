@@ -19143,6 +19143,12 @@ msgstr[0] "A(z) „{name}” mappa nem törlődött, mert {n} új, eddig nem lá
 msgstr[1] "A(z) „{name}” mappa nem törlődött, mert {n} új, eddig nem látott elem van benne a kiszolgálón. A mappa ezekkel együtt visszakerült. Ha továbbra is törölni szeretné, törölje újra."
 
 #. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "The folder is gone: choose another"
+msgstr "A mappa már nem létezik: válasszon másikat"
+
+#. interface
 #: crates/ui-egui/src/data_removal.rs
 #, fuzzy
 msgid "The folder isn't there."
@@ -23869,6 +23875,12 @@ msgstr "a fiók szabálya nem helyezhető át másik fiók kiszolgálójára"
 #. what a command says
 #: crates/engine/src/cmd/rules.rs
 #, fuzzy
+msgid "a rule stays for the mail of its own account: make a new one for another account's"
+msgstr "a szabály a saját fiókja leveleire vonatkozik: másik fiókhoz hozzon létre újat"
+
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
 msgid "a rule waiting to go to the server goes after those there; it can be moved once it is there"
 msgstr "A szerverre váró szabály azok után megy, amit ott kell megtenni; a szerver elmozdítható, ha már ott van"
 
@@ -26567,6 +26579,12 @@ msgstr "a szerver befejezte a munkamenetet: {reason}"
 msgid "the server greeted with a refusal: {reason}"
 msgstr "a szerver nem fogadta el: {reason}"
 
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "the server hasn't said yet whether it made this rule: change it after the next Send/Receive"
+msgstr "a kiszolgáló még nem jelezte, hogy létrehozta-e ezt a szabályt: a következő Küldés/fogadás után módosítsa"
+
 #. why a mail server couldn't be used
 #: crates/proto/src/imap/idle.rs
 #, fuzzy
@@ -27224,6 +27242,12 @@ msgstr "címzettek: {people}"
 #, fuzzy
 msgid "to {recipient}"
 msgstr "címzett: {recipient}"
+
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "too many deleted rules wait to be deleted from the server: try again after the next Send/Receive"
+msgstr "túl sok törölt szabály vár a kiszolgálóról való törlésre: próbálja újra a következő Küldés/fogadás után"
 
 #. what a command says
 #: crates/engine/src/cmd/tasks.rs

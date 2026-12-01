@@ -253,3 +253,50 @@ fn a_word_with_a_semicolon_is_not_shown_in_the_builder() {
     let rule = Rule { conditions: vec![Condition::SubjectContains(vec!["a;b".into()])], ..Default::default() };
     assert!(!RulesForm::can_edit(&rule));
 }
+
+// #1177 review. Invariant: Save sends exactly what the builder shows, for the rule it shows.
+
+#[test]
+fn an_edited_rule_says_where_it_is_to_be_kept() {
+    let mut s = session();
+    let account = s.mailbox.folder(s.view.folder).unwrap().account;
+    let archive = folder_id(&s, "Archive");
+    let made = json!({"name": "Here", "account": account, "server": false,
+        "conditions": [{"type": "subjectContains", "value": "x"}], "actions": [{"type": "moveTo", "value": archive}]});
+    let id = s.run("rules.add", &made).unwrap()["id"].as_u64().unwrap();
+    let mut f = RulesForm::new(&s, &json!({"edit": id}));
+    assert_eq!(f.command().1["server"], json!(false));
+    // "Keep on the server" ticked: the edit says so.
+    f.server = true;
+    assert_eq!(f.command().1["server"], json!(true));
+}
+
+#[test]
+fn another_account_in_rules_for_ends_the_edit() {
+    let mut s = session();
+    let [a, b] = ["a@example.org", "b@example.org"].map(|email| s.run("account.add", &json!({"email": email})).unwrap()["id"].as_u64().unwrap());
+    let inbox = s.mailbox.folder_of_kind(a, FolderKind::Inbox).unwrap();
+    let made = json!({"name": "A's", "account": a, "conditions": [{"type": "subjectContains", "value": "x"}], "actions": [{"type": "moveTo", "value": inbox}]});
+    let id = s.run("rules.add", &made).unwrap()["id"].as_u64().unwrap();
+    let mut f = RulesForm::new(&s, &json!({"edit": id}));
+    assert!(f.is_editing());
+    f.choose(&s.mailbox, b);
+    assert!(!f.is_editing(), "a's rule is not saved from b's list");
+    assert_ne!(f.command().1.get("id"), Some(&json!(id)));
+}
+
+#[test]
+fn a_rule_whose_folder_is_gone_is_shown_so_and_not_saved_until_one_is_chosen() {
+    let mut s = session();
+    let account = s.mailbox.folder(s.view.folder).unwrap().account;
+    let gone = s.mailbox.add_folder(account, None, "Old projects").unwrap();
+    let made = json!({"name": "Old", "account": account, "server": false,
+        "conditions": [{"type": "subjectContains", "value": "x"}], "actions": [{"type": "moveTo", "value": gone}]});
+    let id = s.run("rules.add", &made).unwrap()["id"].as_u64().unwrap();
+    s.mailbox.folders.retain(|f| f.id != gone);
+    let mut f = RulesForm::new(&s, &json!({"edit": id}));
+    assert_eq!(f.acts[0].folder, gone, "not swapped for another folder");
+    assert!(f.lacks().is_some(), "not saved while the folder is gone");
+    f.acts[0].folder = folder_id(&s, "Archive");
+    assert!(f.lacks().is_none());
+}

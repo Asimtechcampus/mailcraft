@@ -19174,6 +19174,12 @@ msgstr[0] "A pasta \"{name}\" não foi eliminada: o servidor tem {n} item novo n
 msgstr[1] "A pasta \"{name}\" não foi eliminada: o servidor tem {n} itens novos nela que não tinha visto. Volta com eles; elimine de novo se ainda quiser que suma."
 
 #. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "The folder is gone: choose another"
+msgstr "A pasta já não existe: escolha outra"
+
+#. interface
 #: crates/ui-egui/src/data_removal.rs
 #, fuzzy
 msgid "The folder isn't there."
@@ -23906,6 +23912,12 @@ msgstr "uma regra de uma conta não pode ir ao servidor de outra conta"
 #. what a command says
 #: crates/engine/src/cmd/rules.rs
 #, fuzzy
+msgid "a rule stays for the mail of its own account: make a new one for another account's"
+msgstr "uma regra continua a ser para o correio da própria conta: crie uma nova para outra conta"
+
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
 msgid "a rule waiting to go to the server goes after those there; it can be moved once it is there"
 msgstr "uma regra esperando ir ao servidor vai depois das que estão lá; pode ser movida quando estiver lá"
 
@@ -26603,6 +26615,12 @@ msgstr "o servidor encerrou a sessão: {reason}"
 msgid "the server greeted with a refusal: {reason}"
 msgstr "o servidor cumprimentou com uma recusa: {reason}"
 
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "the server hasn't said yet whether it made this rule: change it after the next Send/Receive"
+msgstr "o servidor ainda não disse se criou esta regra: altere-a depois do próximo Enviar/receber"
+
 #. why a mail server couldn't be used
 #: crates/proto/src/imap/idle.rs
 #, fuzzy
@@ -27260,6 +27278,12 @@ msgstr "para {people}"
 #, fuzzy
 msgid "to {recipient}"
 msgstr "para {recipient}"
+
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "too many deleted rules wait to be deleted from the server: try again after the next Send/Receive"
+msgstr "demasiadas regras eliminadas aguardam eliminação no servidor: tente novamente depois do próximo Enviar/receber"
 
 #. what a command says
 #: crates/engine/src/cmd/tasks.rs

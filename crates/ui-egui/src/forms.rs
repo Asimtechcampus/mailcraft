@@ -4569,7 +4569,7 @@ mod task_place_tests;
 pub(crate) mod rules {
     use egui::{Sense, Ui, pos2, vec2};
     use mailcraft_engine::Session;
-    use mailcraft_engine::cmd::rules::{NotOnServer, by_address, server_cannot, server_cannot_draft};
+    use mailcraft_engine::cmd::rules::{NotOnServer, by_address, server_cannot, server_cannot_draft, server_cannot_edit_draft};
     use mailcraft_model::time::Date;
     use mailcraft_model::{Action, Condition, FlagDue, FolderKind, Id, Importance, Keep, MAX_WORD, MAX_WORDS_EACH, Mailbox, Rule, Sensitivity};
     use serde_json::{Value, json};
@@ -5522,13 +5522,15 @@ pub(crate) mod rules {
             if let Some(edit_id) = params.get("edit").and_then(Value::as_u64) {
                 if let Some(rule) = s.mailbox.rules.iter().find(|r| r.id == edit_id) {
                     if let Some((conds, unless, acts)) = Self::parts_of(rule) {
+                        // Its account's list first: the folders it files into are kept as they
+                        // are, a gone one shown so ([`RulesForm::lacks`]), never swapped.
+                        f.choose(&s.mailbox, rule.account);
                         f.editing = rule.id;
                         f.name = rule.name.clone();
                         (f.conds, f.unless, f.acts) = (conds, unless, acts);
                         f.stop = rule.stop;
                         f.alert = rule.alert;
                         f.server = rule.keep == Keep::Server;
-                        f.choose(&s.mailbox, rule.account);
                         f.open = true;
                         f.focus = true;
                     }
@@ -5593,6 +5595,11 @@ pub(crate) mod rules {
 
         /// Show the rules of `account`: a new rule is for its mail, and moves it to its folders.
         fn choose(&mut self, mb: &Mailbox, account: Id) {
+            // The rule being edited is the other account's: the edit ends (saved, it would change
+            // that rule while this list is shown).
+            if self.editing != 0 && account != self.account {
+                self.reset();
+            }
             let before = self.account;
             self.account = account;
             self.folders = move_choices(mb, account);
@@ -5650,8 +5657,10 @@ pub(crate) mod rules {
             }
             if self.account != 0 {
                 params["account"] = json!(self.account);
-                if !self.server {
-                    params["server"] = json!(false);
+                // An edit says where it is kept, either way: a rule kept here stays here unless
+                // the owner ticks the box.
+                if !self.server || self.editing != 0 {
+                    params["server"] = json!(self.server);
                 }
             }
             // If editing, include the rule id and use rules.edit
@@ -5701,7 +5710,8 @@ pub(crate) mod rules {
                 return Some(tl!("A rule needs something to do: an action, or a desktop alert."));
             }
             let acts = self.acts.iter().all(|a| match a.kind {
-                kind if kind.takes_folder() => a.folder != 0,
+                // (A gone folder too: the rule would file nowhere, or somewhere it didn't.)
+                kind if kind.takes_folder() => self.folders.iter().any(|f| f.0 == a.folder),
                 Do::Categorize => !a.category.trim().is_empty(),
                 _ => true,
             });
@@ -5745,10 +5755,12 @@ pub(crate) mod rules {
             let gone = if held { mb.rule_gone.iter().filter(|g| g.account == account && !g.id.is_empty()).count() } else { 0 };
             // Whether the rule being made could be kept on the server, and why not (an account on
             // this computer alone has none).
-            let place = mb
-                .account(account)
-                .filter(|a| self.open && a.kind != mailcraft_model::AccountKind::Local)
-                .map(|a| (a.email.clone(), server_cannot_draft(&app.session, &self.command().1)));
+            let place = mb.account(account).filter(|a| self.open && a.kind != mailcraft_model::AccountKind::Local).map(|a| {
+                let draft = self.command().1;
+                let cannot =
+                    if self.is_editing() { server_cannot_edit_draft(&app.session, &draft) } else { server_cannot_draft(&app.session, &draft) };
+                (a.email.clone(), cannot)
+            });
             let mut run: Option<(&'static str, Value)> = None;
             let mut chosen = None;
             let mut add = false;
@@ -5944,8 +5956,12 @@ pub(crate) mod rules {
                     let width = (ui.available_width() - if many { 30.0 } else { 0.0 }).max(60.0);
                     match a.kind {
                         Do::Move | Do::Copy => {
-                            let current =
-                                folders.iter().find(|f| f.0 == a.folder).map_or_else(|| tl!("Choose a folder").to_string(), |f| shown(&f.1, 200));
+                            let current = match folders.iter().find(|f| f.0 == a.folder) {
+                                Some(f) => shown(&f.1, 200),
+                                // An edited rule's folder that is gone since.
+                                None if a.folder != 0 => tl!("The folder is gone: choose another").to_string(),
+                                None => tl!("Choose a folder").to_string(),
+                            };
                             egui::ComboBox::from_id_salt(("do_folder", i)).width(width).selected_text(current).truncate().show_ui(ui, |ui| {
                                 for (id, path) in folders {
                                     if ui.selectable_label(*id == a.folder, shown(path, 200)).clicked() {

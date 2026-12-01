@@ -19150,6 +19150,12 @@ msgstr[0] "No se eliminó la carpeta \"{name}\": el servidor tiene {n} elemento 
 msgstr[1] "No se eliminó la carpeta \"{name}\": el servidor tiene {n} elementos nuevos en ella que usted no había visto. Vuelve con ellos; elimínela de nuevo si aún quiere que desaparezca."
 
 #. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "The folder is gone: choose another"
+msgstr "La carpeta ya no existe: elija otra"
+
+#. interface
 #: crates/ui-egui/src/data_removal.rs
 #, fuzzy
 msgid "The folder isn't there."
@@ -23875,6 +23881,12 @@ msgstr "la regla de una cuenta no puede ir al servidor de otra cuenta"
 #. what a command says
 #: crates/engine/src/cmd/rules.rs
 #, fuzzy
+msgid "a rule stays for the mail of its own account: make a new one for another account's"
+msgstr "una regla sigue siendo para el correo de su propia cuenta: cree una nueva para otra cuenta"
+
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
 msgid "a rule waiting to go to the server goes after those there; it can be moved once it is there"
 msgstr "una regla que espera ir al servidor va después de las que ya están allí; se puede mover cuando esté allí"
 
@@ -26572,6 +26584,12 @@ msgstr "el servidor terminó la sesión: {reason}"
 msgid "the server greeted with a refusal: {reason}"
 msgstr "el servidor saludó con un rechazo: {reason}"
 
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "the server hasn't said yet whether it made this rule: change it after the next Send/Receive"
+msgstr "el servidor aún no ha dicho si creó esta regla: cámbiela después del próximo Enviar y recibir"
+
 #. why a mail server couldn't be used
 #: crates/proto/src/imap/idle.rs
 #, fuzzy
@@ -27229,6 +27247,12 @@ msgstr "a {people}"
 #, fuzzy
 msgid "to {recipient}"
 msgstr "para {recipient}"
+
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "too many deleted rules wait to be deleted from the server: try again after the next Send/Receive"
+msgstr "demasiadas reglas eliminadas esperan a eliminarse del servidor: vuelva a intentarlo después del próximo Enviar y recibir"
 
 #. what a command says
 #: crates/engine/src/cmd/tasks.rs
