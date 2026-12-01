@@ -195,6 +195,21 @@ fn linked_configuration_requires_secure_password_based_mail() {
     }
 }
 
+#[test]
+fn a_user_name_with_surrounding_spaces_is_not_linked() {
+    // `account.add` trims the user name it saves, so a padded one would be saved as another and
+    // every later run would refuse it as changed; it is not offered rather than signed in as someone else.
+    for key in ["ImapUserName", "SmtpUserName"] {
+        for name in [" incoming@example.org", "incoming@example.org ", "\u{a0}incoming@example.org"] {
+            let mut objects = linked_fixture("imap_smtp", false);
+            for interfaces in objects.values_mut() {
+                interfaces.get_mut(MAIL).unwrap().insert(key.into(), string(name));
+            }
+            assert!(parse(objects).unwrap()[0].linked.is_none(), "{key} {name:?}");
+        }
+    }
+}
+
 struct LinkedFixture {
     oauth: bool,
     enabled: std::sync::Arc<AtomicBool>,

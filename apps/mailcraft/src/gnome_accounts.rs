@@ -203,8 +203,11 @@ fn configuration(
     {
         return None;
     }
-    let username = text(mail, "ImapUserName").filter(|s| !s.is_empty() && clean(s))?;
-    text(mail, "SmtpUserName").filter(|s| !s.is_empty() && clean(s))?;
+    // `account.add` trims a user name; one with spaces around it would be saved as another user's
+    // and refused as changed on every run, so it isn't offered (never trimmed into a different login).
+    let login = |s: &&str| !s.is_empty() && s.trim() == *s && clean(s);
+    let username = text(mail, "ImapUserName").filter(login)?;
+    text(mail, "SmtpUserName").filter(login)?;
     Some(MailAccount {
         email: email.to_owned(),
         display_name: name.to_owned(),
