@@ -58,6 +58,9 @@ mod device_limits_relist_tests;
 #[cfg(test)]
 mod device_limits_tests;
 pub mod edit;
+pub mod encrypting;
+#[cfg(test)]
+mod encrypting_tests;
 mod ews_down;
 pub mod ews_mail;
 mod ews_up;
@@ -196,6 +199,9 @@ pub mod shared;
 pub mod signature;
 #[cfg(test)]
 mod signature_tests;
+pub mod signing;
+#[cfg(test)]
+mod signing_tests;
 pub mod snooze;
 #[cfg(test)]
 mod snooze_review_tests;
@@ -279,6 +285,8 @@ pub fn registry() -> Registry {
     v.extend(send_later::specs());
     v.extend(react::specs());
     v.extend(signature::specs());
+    v.extend(signing::specs());
+    v.extend(encrypting::specs());
     v.extend(senders::specs());
     v.extend(graph_mail::specs());
     v.extend(jmap_mail::specs());
