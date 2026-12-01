@@ -7,9 +7,6 @@ use crate::plural::Rule;
 
 #[test]
 fn turkish_is_offered_by_its_own_name_and_chosen_for_its_locales() {
-    if cfg!(target_arch = "wasm32") {
-        return;
-    }
     assert!(Lang::available().contains(&Lang::Turkish));
     assert_eq!(Lang::Turkish.picker_name(), "Türkçe (önizleme)");
     assert_eq!(Lang::from_pref("auto", Some("tr_TR.UTF-8")), Lang::Turkish);
