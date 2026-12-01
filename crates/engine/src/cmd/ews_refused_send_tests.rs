@@ -25,7 +25,7 @@ fn queued(s: &mut Session, account: Id, original: Id) -> (Id, String) {
 
 /// The run that sent `message` is answered with `outcome`.
 fn answered(s: &mut Session, account: Id, message: Id, outcome: SendOutcome) {
-    let done = SendDone { message, outcome, draft: None, draft_left: String::new() };
+    let done = SendDone { message, outcome, ..Default::default() };
     took(s, account, EwsMailResult { sent: vec![done], partial: true, ..piece(account) });
 }
 

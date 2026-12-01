@@ -267,11 +267,12 @@ pub fn take_page(mb: &mut Mailbox, index: &mut ServerIndex, account: Id, page: &
                     let mine = *mine;
                     let known = mb.message(mine).is_some_and(|m| m.server.as_ref().is_some_and(|s| !s.gone));
                     if !known {
+                        let tag = mb.draft_tag();
                         if let Ok(m) = mb.message_mut(mine) {
                             m.server = message.server.clone();
                             let sd = m.server_draft.get_or_insert_with(Default::default);
                             if sd.marker.is_empty() {
-                                sd.marker = super::graph_drafts::marker(mine, u64::from(sd.saves));
+                                sd.marker = super::graph_drafts::marker(&tag, mine, u64::from(sd.saves));
                             }
                         }
                         index.note(mb, account, &there.server.id, mine);
