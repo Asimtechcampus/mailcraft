@@ -680,11 +680,16 @@ pub struct ListedFolder {
     /// Its path on the server.
     pub remote: String,
     pub kind: FolderKind,
-    /// The path of the folder it lies in; empty for one at the top.
+    /// The path of the folder it lies in, which may be absent from the list. Empty for one at the top.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub parent: String,
     /// The last part of its name, as people read it.
     pub name: String,
+    /// It only holds other people's folders (#1863): a level above another user's or a shared
+    /// folder that the server lists as no mailbox, or doesn't list (Dovecot's `shared`,
+    /// `shared/alice`). Its folder here takes no mail and no new folder ([`crate::Folder::holds_only`]).
+    #[serde(skip_serializing_if = "is_false")]
+    pub holds_only: bool,
 }
 
 /// A flag change the server took on ([`RemoteOp::Flags`]): the flags that were set or cleared.
@@ -799,6 +804,10 @@ pub struct SyncResult {
     /// for the owner, never sent again by itself (AU3-26).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub unsure: Vec<Id>,
+    /// Outbox messages that were to be Digitally signed and couldn't be (#30): not sent, and
+    /// held in the Outbox with why.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unsigned: Vec<crate::signing::Unsigned>,
     /// What became of [`SyncRequest::ops`]. An op that isn't here failed (see `errors`) or wasn't
     /// tried, and is still to be pushed.
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -834,6 +843,11 @@ pub struct SyncResult {
     /// piece of an answer: the problems since the piece before. In English: what the CLI, MCP
     /// and the log read.
     pub errors: Vec<String>,
+    /// An authoritative authentication verdict from the host. `Some(false)` keeps a
+    /// service/transport failure from being mistaken for refusal by its wording.
+    /// `None` retains legacy host/provider token-expiry classification.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub auth_refused: Option<bool>,
     /// The same problems as texts the window says in its language, for those a host said that
     /// way ([`SyncResult::problem`]); [`SyncResult::problems`] pairs them with `errors`. Never
     /// sent anywhere: an answer that crosses as JSON has the English only.
@@ -904,6 +918,7 @@ impl SyncResult {
             && self.filed.is_empty()
             && self.unfiled.is_empty()
             && self.unsure.is_empty()
+            && self.unsigned.is_empty()
             && self.gmail_refused.is_empty()
             && self.gmail_unsent == 0
             && self.pushed_count() == 0)
@@ -923,6 +938,7 @@ impl SyncResult {
             filed: _,
             unfiled: _,
             unsure: _,
+            unsigned: _,
             flagged: _,
             moved: _,
             deleted: _,
@@ -933,6 +949,7 @@ impl SyncResult {
             gmail_refused: _,
             gmail_unsent: _,
             errors: _,
+            auth_refused: _,
             said: _,
             partial: _,
             progress: _,
@@ -940,6 +957,14 @@ impl SyncResult {
             stopped: _,
             timings: _,
         } = &later;
+        let unknown = (self.auth_refused.is_none() && !self.errors.is_empty()) || (later.auth_refused.is_none() && !later.errors.is_empty());
+        self.auth_refused = if self.auth_refused == Some(true) || later.auth_refused == Some(true) {
+            Some(true)
+        } else if unknown {
+            None
+        } else {
+            self.auth_refused.or(later.auth_refused)
+        };
         (self.account, self.email) = (later.account, later.email);
         (self.partial, self.progress, self.step, self.stopped) = (later.partial, later.progress, later.step, later.stopped);
         self.timings.absorb(&later.timings);
@@ -952,6 +977,7 @@ impl SyncResult {
         self.filed.extend(later.filed);
         self.unfiled.extend(later.unfiled);
         self.unsure.extend(later.unsure);
+        self.unsigned.extend(later.unsigned);
         self.flagged.extend(later.flagged);
         self.moved.extend(later.moved);
         self.deleted.extend(later.deleted);
@@ -1411,6 +1437,15 @@ pub struct GraphMessage {
     /// here (#611).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub draft: Option<bool>,
+    /// Some of its recipients (To, Cc) were left out as it was listed, past what is kept of one or
+    /// as an address that can't be kept, or the end of its subject: a rule can't tell from it what
+    /// they said until it is fetched ([`crate::Message::headers_cut`], #566).
+    #[serde(skip_serializing_if = "is_false")]
+    pub cut: bool,
+    /// Some of its categories were left out as it was listed, past what is kept of one: a rule
+    /// can't tell from it what they said, fetched or not ([`crate::Message::categories_cut`]).
+    #[serde(skip_serializing_if = "is_false")]
+    pub categories_cut: bool,
 }
 
 /// One page of a folder's message delta, taken in whole with the link that goes on from it, so
@@ -1609,6 +1644,12 @@ pub struct GraphMailResult {
     /// end of the account's part of the run, and never says the mailbox was read whole.
     #[serde(skip_serializing_if = "is_false")]
     pub inbox_pass: bool,
+    /// The last piece of the Inbox pass: the pass is a download of its own for what the account
+    /// had before its new mail (#566), so that the next check of the Inbox, or the run after it,
+    /// starts from what the account has then. (A check that gave way to a run the owner asked for
+    /// never brings it: the window then ends the check by itself.)
+    #[serde(skip_serializing_if = "is_false")]
+    pub inbox_pass_end: bool,
     /// What the server said of the conversations of the messages the run asked about
     /// ([`GraphMailRequest::threads`], #795).
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -1674,6 +1715,7 @@ impl GraphMailResult {
         self.busy_for = piece.busy_for.or(self.busy_for);
         self.pages.extend(piece.pages);
         (self.partial, self.whole, self.stopped) = (piece.partial, piece.whole, piece.stopped);
+        self.inbox_pass_end = piece.inbox_pass_end;
         self.refused = piece.refused.or(self.refused);
         self.timings.absorb(&piece.timings);
         if piece.progress.is_some() {
