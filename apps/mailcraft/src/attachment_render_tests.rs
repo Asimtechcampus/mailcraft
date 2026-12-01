@@ -31,6 +31,30 @@ fn the_artcraft_launchers_folder_is_searched_after_the_one_installed_by_hand() {
     assert_eq!(installed_under(&roots, "PhotoCraft", "photocraft-cli.exe"), None);
 }
 
+/// On a Mac the helpers are looked for in PdfCraft's or PhotoCraft's app bundle, then in
+/// Homebrew's `bin` on Apple silicon, then on Intel Macs (#2019): the first folder that has one
+/// wins, and a folder without it is passed over.
+#[test]
+fn the_first_folder_that_has_the_helper_wins() {
+    let dirs: Vec<tempfile::TempDir> = (0..3).map(|_| tempfile::tempdir().unwrap()).collect();
+    let paths: Vec<PathBuf> = dirs.iter().map(|dir| dir.path().to_path_buf()).collect();
+    let name = format!("pdfcraft-cli{}", std::env::consts::EXE_SUFFIX);
+    let place = |dir: &Path| {
+        let file = dir.join(&name);
+        fs::write(&file, b"").unwrap();
+        file.canonicalize().unwrap()
+    };
+    assert_eq!(first_in(paths.clone(), &name), None);
+    let intel = place(&paths[2]);
+    assert_eq!(first_in(paths.clone(), &name), Some(intel));
+    let apple_silicon = place(&paths[1]);
+    assert_eq!(first_in(paths.clone(), &name), Some(apple_silicon));
+    let bundle = place(&paths[0]);
+    assert_eq!(first_in(paths.clone(), &name), Some(bundle));
+    assert_eq!(first_in(paths, &format!("photocraft-cli{}", std::env::consts::EXE_SUFFIX)), None);
+    assert_eq!(HOMEBREW_BINS, ["/opt/homebrew/bin", "/usr/local/bin"]);
+}
+
 #[test]
 fn pdf_page_counts_are_bounded() {
     assert_eq!(pdf_pages(br#"{"pages":2}"#), Ok(2));

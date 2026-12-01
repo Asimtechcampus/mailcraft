@@ -73,7 +73,8 @@ fn executable(variable: &str, product: &str, tool: &str) -> Option<PathBuf> {
         let roots: Vec<PathBuf> = ["ProgramFiles", "ProgramW6432"].iter().filter_map(std::env::var_os).map(PathBuf::from).collect();
         installed_under(&roots, product, &name)
     } else if cfg!(target_os = "macos") {
-        absolute_file(PathBuf::from("/Applications").join(format!("{product}.app")).join("Contents/MacOS").join(&name))
+        let bundle = PathBuf::from("/Applications").join(format!("{product}.app")).join("Contents/MacOS");
+        first_in(std::iter::once(bundle).chain(HOMEBREW_BINS.iter().map(PathBuf::from)), &name)
     } else {
         None
     };
@@ -81,6 +82,17 @@ fn executable(variable: &str, product: &str, tool: &str) -> Option<PathBuf> {
         std::env::var_os("PATH")
             .and_then(|paths| std::env::split_paths(&paths).filter(|path| path.is_absolute()).map(|path| path.join(&name)).find_map(absolute_file))
     })
+}
+
+/// Homebrew's `bin` folders, on Apple silicon and on Intel Macs: where `brew install
+/// pdfcraft-cli` (and `photocraft-cli`) puts the helpers, and which an app started from the
+/// Finder or the Dock doesn't have on its `PATH` (#2019). PdfCraft's own Mac app doesn't carry
+/// its CLI, which comes as a download of its own.
+const HOMEBREW_BINS: [&str; 2] = ["/opt/homebrew/bin", "/usr/local/bin"];
+
+/// The helper `name` in the first of `dirs` that has it.
+fn first_in(dirs: impl IntoIterator<Item = PathBuf>, name: &str) -> Option<PathBuf> {
+    dirs.into_iter().map(|dir| dir.join(name)).find_map(absolute_file)
 }
 
 /// The helper `name` of `product` under one of the Program Files folders `roots`: where it is
