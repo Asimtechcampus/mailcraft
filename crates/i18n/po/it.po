@@ -29855,3 +29855,4 @@ msgstr "−Righe"
 #, fuzzy
 #~ msgid "Double-click to open {name}; right-click to save it"
 #~ msgstr "Doppio clic per aprire {name}; clic destro per salvarlo"
+

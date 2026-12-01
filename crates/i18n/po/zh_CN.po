@@ -13884,7 +13884,7 @@ msgstr "此处无法打印：请改用“另存为 PDF”。"
 #, fuzzy
 msgid "Printing {n} page on {printer}"
 msgid_plural "Printing {n} pages on {printer}"
-msgstr "正在 {printer} 上打印 {n} 页"
+msgstr[0] "正在 {printer} 上打印 {n} 页"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
@@ -28676,7 +28676,7 @@ msgstr[0] "{n} 项未完成任务"
 #, fuzzy
 msgid "{n} page"
 msgid_plural "{n} pages"
-msgstr "{n} 页"
+msgstr[0] "{n} 页"
 
 #. interface
 #: crates/ui-egui/src/lib.rs
@@ -29557,3 +29557,4 @@ msgstr "−行"
 #, fuzzy
 #~ msgid "Double-click to open {name}; right-click to save it"
 #~ msgstr "双击打开 {name}；右键单击可保存"
+

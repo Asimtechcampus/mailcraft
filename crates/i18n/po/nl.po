@@ -29258,3 +29258,4 @@ msgstr "−Regels"
 #, fuzzy
 #~ msgid "Double-click to open {name}; right-click to save it"
 #~ msgstr "Dubbelklik om {name} te openen; klik met de rechtermuisknop om het op te slaan"
+

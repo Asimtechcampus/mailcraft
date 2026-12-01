@@ -28311,3 +28311,4 @@ msgstr "−Zeilen"
 #, fuzzy
 #~ msgid "Double-click to open {name}; right-click to save it"
 #~ msgstr "Doppelklicken, um {name} zu öffnen; rechtsklicken, um es zu speichern"
+

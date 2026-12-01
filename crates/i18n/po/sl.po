@@ -30077,3 +30077,4 @@ msgstr "−Vrstice"
 #, fuzzy
 #~ msgid "Your organisation's administrator has to approve reading shared mailboxes' calendars once: File › Info"
 #~ msgstr "Skrbnik vaše organizacije mora enkrat odobriti branje koledarjev nabiralnikov v skupni rabi: Datoteka › Informacije"
+

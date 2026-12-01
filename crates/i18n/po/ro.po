@@ -29945,3 +29945,4 @@ msgstr "−Linii"
 #, fuzzy
 #~ msgid "Double-click to open {name}; right-click to save it"
 #~ msgstr "Dublu clic pentru a deschide {name}; clic dreapta pentru a-l salva"
+

@@ -29870,3 +29870,4 @@ msgstr "−Líneas"
 #, fuzzy
 #~ msgid "Double-click to open {name}; right-click to save it"
 #~ msgstr "Haga doble clic para abrir {name}; clic con el botón derecho para guardarlo"
+
