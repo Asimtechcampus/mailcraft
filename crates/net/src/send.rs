@@ -14,8 +14,11 @@ use crate::transport::{self, Patience, Service, Stream};
 use crate::{NetError, not_signed_in};
 use mailcraft_i18n::{Arg, said};
 
-/// What the client calls itself in EHLO: an address literal that says nothing about this machine.
-const CLIENT_NAME: &str = "[127.0.0.1]";
+/// What the client calls itself in EHLO when the account's address gives no name to use: an
+/// address literal that says nothing about this machine.
+const CLIENT_LITERAL: &str = "[127.0.0.1]";
+/// Longest domain name given in EHLO (RFC 1035 §2.3.4).
+const MAX_CLIENT_NAME: usize = 253;
 /// Longest address sent in an envelope.
 const MAX_ADDRESS: usize = 254;
 
@@ -124,7 +127,8 @@ pub(crate) fn open_smtp_with<'a>(
     let (mut stream, host) = transport::open(server, Service::Smtp, patience)?;
     stream.watch(cancel);
     let mut smtp = Smtp::connect(stream)?;
-    let mut offered = smtp.hello(CLIENT_NAME)?;
+    let name = client_name(account);
+    let mut offered = smtp.hello(&name)?;
     if server.security == Security::StartTls {
         // Never carry on in the clear when encryption was asked for.
         if !offered.starttls {
@@ -132,7 +136,7 @@ pub(crate) fn open_smtp_with<'a>(
         }
         let plain = smtp.starttls()?;
         smtp = Smtp::resume(transport::upgrade(plain, &host)?);
-        offered = smtp.hello(CLIENT_NAME)?;
+        offered = smtp.hello(&name)?;
     }
     if account.oauth.is_some() {
         // A server that doesn't take tokens is an error, not a reason to go on unsigned.
@@ -141,6 +145,25 @@ pub(crate) fn open_smtp_with<'a>(
         smtp.auth(user, secret)?;
     }
     Ok(smtp)
+}
+
+/// What the client calls itself in EHLO: the domain of the account's address (`example.org`),
+/// which the server learns from the sign-in and `MAIL FROM` anyway, so it says nothing about
+/// this machine. Some hosts' filters throw away mail from a client that greets with
+/// `[127.0.0.1]` after taking it (the `fightspamHG` router on HostGator's servers, #1885). An
+/// address whose domain isn't a plain host name of two labels or more (`localhost`, a number,
+/// non-ASCII, too long) gives [`CLIENT_LITERAL`] instead.
+pub(crate) fn client_name(account: &Account) -> String {
+    let domain = account.email.trim().rsplit_once('@').map_or("", |(_, domain)| domain).trim_end_matches('.').to_ascii_lowercase();
+    let label = |l: &str| {
+        (1..=63).contains(&l.len()) && l.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') && !l.starts_with('-') && !l.ends_with('-')
+    };
+    let labels: Vec<&str> = domain.split('.').collect();
+    let named = domain.len() <= MAX_CLIENT_NAME
+        && labels.len() >= 2
+        && labels.iter().all(|l| label(l))
+        && labels.last().is_some_and(|top| !top.bytes().all(|b| b.is_ascii_digit()) && *top != "localhost");
+    if named { domain } else { CLIENT_LITERAL.to_string() }
 }
 
 /// The message as it goes out: one that was never dated is dated now.
