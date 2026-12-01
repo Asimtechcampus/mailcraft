@@ -16,6 +16,8 @@ use crate::session::{enum_code, parse_enum};
 use crate::{CalView, CmdResult, CommandSpec, Filter, Module, Pane, Scope, Session, SortBy, TaskFilter, ViewState, p};
 
 pub mod display;
+#[cfg(test)]
+mod week_range_tests;
 
 pub fn specs() -> Vec<CommandSpec> {
     let mut specs = vec![
