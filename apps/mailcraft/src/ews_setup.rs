@@ -335,3 +335,7 @@ pub(crate) fn run_setup(job: EwsSetupJob, wake: &egui::Context) -> Receiver<EwsS
     }
     rx
 }
+
+#[cfg(test)]
+#[path = "ews_setup_tests.rs"]
+mod tests;

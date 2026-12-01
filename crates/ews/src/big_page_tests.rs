@@ -53,8 +53,9 @@ fn a_folder_whose_pages_are_too_heavy_is_read_in_smaller_pages() {
     let subjects: Vec<String> = pieces.iter().flat_map(|p| &p.pages).flat_map(|page| &page.messages).map(|m| m.subject.clone()).collect();
     let mut sorted = subjects.clone();
     sorted.sort();
+    assert_eq!(subjects.len(), ITEMS, "every message was listed, and none of them twice");
     sorted.dedup();
-    assert_eq!(sorted.len(), ITEMS, "every heavy message came down, and none twice");
+    assert_eq!(sorted.len(), ITEMS, "and every one of them a different message");
     for piece in &pieces {
         assert!(piece.errors.is_empty(), "the heavy pages were asked smaller, not failed: {:?}", piece.errors);
     }
@@ -78,7 +79,8 @@ fn a_transport_that_refuses_heavy_answers_is_asked_smaller_too() {
     let mut sorted = subjects.clone();
     sorted.sort();
     sorted.dedup();
-    assert_eq!(sorted.len(), ITEMS, "every heavy message came down, and none twice");
+    assert_eq!(sorted.len(), ITEMS, "every heavy message came down");
+    assert_eq!(subjects.len(), ITEMS, "and none of them came down twice");
     for piece in &pieces {
         assert!(piece.errors.is_empty(), "refused pages are asked smaller, never a problem: {:?}", piece.errors);
     }
