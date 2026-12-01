@@ -270,3 +270,115 @@ fn rules_edit_server_rule_with_unknown_parts_refused() {
     let err = result.unwrap_err().to_string();
     assert!(err.contains("parts the server knows"), "Error should mention server parts: {}", err);
 }
+
+// #1177 review. Invariants: an edit the command refuses changes nothing; what is kept on a server
+// is only what the server can do; a rule taken off its server is deleted there, or not taken off.
+
+/// A server rule (id 1, "rule-1") that marks read the mail from test@example.com.
+fn server_rule(s: &mut Session, account: u64) -> u64 {
+    s.mailbox.rules.push(Rule {
+        id: 1,
+        name: "Server Rule".to_string(),
+        account,
+        conditions: vec![Condition::FromContains(vec!["test@example.com".to_string()])],
+        actions: vec![Action::MarkRead],
+        enabled: true,
+        keep: Keep::Server,
+        server: Some(ServerRule { id: "rule-1".to_string(), sequence: 1, ..Default::default() }),
+        ..Default::default()
+    });
+    1
+}
+
+#[test]
+fn taking_a_rule_off_its_server_is_refused_whole_when_its_deletion_cant_be_remembered() {
+    let (mut s, account) = session_with_microsoft_account();
+    let id = server_rule(&mut s, account);
+    for i in 0..mailcraft_model::MAX_RULE_GONE {
+        s.mailbox.rule_gone.push(mailcraft_model::RuleGone { account, id: format!("g{i}"), made: None });
+    }
+    let before = s.mailbox.clone();
+    assert!(s.run("rules.edit", &json!({"id": id, "name": "Here", "server": false})).is_err());
+    assert_eq!(s.mailbox.rules, before.rules, "the rule is as it was: still on the server");
+    assert_eq!(s.mailbox.rule_gone.len(), before.rule_gone.len());
+}
+
+#[test]
+fn server_false_on_a_rule_waiting_to_go_keeps_it_here() {
+    let (mut s, account) = session_with_microsoft_account();
+    let inbox = s.mailbox.folder_of_kind(account, FolderKind::Inbox).unwrap();
+    mark_folder_on_server(&mut s, inbox, "in");
+    let made = s
+        .run(
+            "rules.add",
+            &json!({"name": "W", "account": account, "conditions": [{"type": "subjectContains", "value": "x"}], "actions": [{"type": "markRead"}]}),
+        )
+        .unwrap();
+    let id = made["id"].as_u64().unwrap();
+    assert!(s.mailbox.rules.iter().any(|r| r.id == id && r.waiting()));
+    s.run("rules.edit", &json!({"id": id, "server": false})).unwrap();
+    let r = s.mailbox.rules.iter().find(|r| r.id == id).unwrap();
+    assert_eq!(r.keep, Keep::Here);
+    let upload = super::rules_remote::rule_upload(&s.mailbox, account).unwrap();
+    assert!(upload.ops.is_empty(), "nothing goes to the server: {:?}", upload.ops);
+}
+
+#[test]
+fn a_rule_whose_making_has_no_answer_yet_is_not_edited() {
+    let (mut s, account) = session_with_microsoft_account();
+    let made = s
+        .run(
+            "rules.add",
+            &json!({"name": "W", "account": account, "conditions": [{"type": "subjectContains", "value": "x"}], "actions": [{"type": "markRead"}]}),
+        )
+        .unwrap();
+    let id = made["id"].as_u64().unwrap();
+    if let Some(r) = s.mailbox.rules.iter_mut().find(|r| r.id == id) {
+        r.unanswered = true;
+    }
+    let before = s.mailbox.rules.clone();
+    assert!(s.run("rules.edit", &json!({"id": id, "name": "Other"})).is_err());
+    assert!(s.run("rules.edit", &json!({"id": id, "server": false})).is_err());
+    assert_eq!(s.mailbox.rules, before);
+}
+
+#[test]
+fn an_edit_that_adds_what_the_server_cant_do_to_a_rule_kept_there_is_refused() {
+    let (mut s, account) = session_with_microsoft_account();
+    let inbox = s.mailbox.folder_of_kind(account, FolderKind::Inbox).unwrap();
+    mark_folder_on_server(&mut s, inbox, "in");
+    let other = s.run("account.add", &json!({"email": "other@example.org", "kind": "microsoft"})).unwrap()["id"].as_u64().unwrap();
+    let theirs = s.mailbox.folder_of_kind(other, FolderKind::Inbox).unwrap();
+    mark_folder_on_server(&mut s, theirs, "their-in");
+    let id = server_rule(&mut s, account);
+    let before = s.mailbox.rules.clone();
+    // Another account's folder: the server would get the mark alone, and the move be counted sent.
+    let elsewhere = json!({"id": id, "actions": [{"type": "moveTo", "value": theirs}, {"type": "markRead"}]});
+    assert!(s.run("rules.edit", &elsewhere).is_err());
+    assert!(s.run("rules.edit", &json!({"id": id, "actions": [{"type": "flag"}], "server": true})).is_err());
+    assert!(s.run("rules.edit", &json!({"id": id, "alert": true})).is_err());
+    assert_eq!(s.mailbox.rules, before);
+}
+
+#[test]
+fn a_server_rule_with_a_part_mailcraft_would_keep_here_can_still_be_renamed() {
+    let (mut s, account) = session_with_microsoft_account();
+    let id = server_rule(&mut s, account);
+    // As the server gave it: a name looked for in the sender, which it looks for in addresses.
+    s.mailbox.rules[0].conditions = vec![Condition::FromContains(vec!["Ada Lovelace".to_string()])];
+    s.run("rules.edit", &json!({"id": id, "name": "Ada"})).unwrap();
+    let r = s.mailbox.rules.iter().find(|r| r.id == id).unwrap();
+    assert_eq!((r.name.as_str(), r.keep, r.on_server()), ("Ada", Keep::Server, true));
+}
+
+#[test]
+fn an_edit_naming_another_account_is_refused() {
+    let (mut s, account) = session_with_microsoft_account();
+    let other = s.run("account.add", &json!({"email": "other@example.org", "kind": "microsoft"})).unwrap()["id"].as_u64().unwrap();
+    let id = server_rule(&mut s, account);
+    let before = s.mailbox.rules.clone();
+    assert!(s.run("rules.edit", &json!({"id": id, "name": "Theirs", "account": other})).is_err());
+    assert!(s.run("rules.edit", &json!({"id": id, "nmae": "Typo"})).is_err());
+    assert_eq!(s.mailbox.rules, before);
+    s.run("rules.edit", &json!({"id": id, "name": "Mine", "account": account})).unwrap();
+}

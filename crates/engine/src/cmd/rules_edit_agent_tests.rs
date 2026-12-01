@@ -70,8 +70,8 @@ fn rules_edit_to_delete_on_server_triggers_agent_question() {
 }
 
 #[test]
-fn rules_edit_to_file_to_another_account_folder_triggers_agent_question() {
-    // When editing a server rule to file mail to another account's folder, the agent should ask.
+fn rules_edit_to_file_to_another_account_folder_is_refused_for_a_server_rule() {
+    // A server rule can't file mail into another account's folder.
     let (mut s, account) = session_with_microsoft_account();
 
     // Add another account
@@ -109,10 +109,11 @@ fn rules_edit_to_file_to_another_account_folder_triggers_agent_question() {
         }),
     );
 
-    // The edit succeeds (agent will ask separately via rules_onto_another_server)
-    assert!(result.is_ok(), "rules.edit failed: {:?}", result);
+    // Refused (#1177 review): the server can't move mail to another account's folder, and would
+    // be sent the rest of it alone. The rule is as it was.
+    assert!(result.is_err(), "rules.edit took it: {:?}", result);
     let r = s.mailbox.rules.iter().find(|x| x.id == 1).unwrap();
-    assert_eq!(r.keep, Keep::Server);
+    assert_eq!((r.keep, &r.actions), (Keep::Server, &vec![Action::MarkRead]));
 }
 
 #[test]
@@ -422,8 +423,8 @@ mod agent_gate_tests {
             actions: vec![Action::MarkRead],
             enabled: true,
             stop: false,
-            keep: Keep::Server,
-            server: Some(mailcraft_model::ServerRule { id: "rule-1".to_string(), sequence: 1, ..Default::default() }),
+            // (Kept here: one kept on its server can't move mail to another account's folder.)
+            keep: Keep::Here,
             ..Default::default()
         };
         s.mailbox.rules.push(rule);
@@ -443,5 +444,88 @@ mod agent_gate_tests {
         let verdict = agent::check(&s, "rules.edit", &params, &[]);
         // Should need owner's permission because it would file to another account's server
         assert!(matches!(verdict, agent::Verdict::Ask(agent::Class::Send, _)));
+    }
+}
+
+// #1177 review. Invariant: `rules.edit` is asked about as the rule it leaves, by every check the
+// other rule calls go through: one taken off its server is a delete there, as `rules.remove`; one
+// that files mail onto another account's server a send; both, both.
+mod edit_gate {
+    use mailcraft_model::{Action, Condition, FolderKind, Keep, Rule, ServerFolder, ServerRule};
+    use serde_json::json;
+
+    use crate::agent::{self, Class, Verdict};
+
+    fn on_server(s: &mut crate::Session, folder: u64, id: &str) {
+        s.mailbox.folder_mut(folder).unwrap().server = Some(ServerFolder { id: id.into(), name: id.into(), ..Default::default() });
+    }
+
+    fn server_rule(account: u64) -> Rule {
+        Rule {
+            id: 1,
+            name: "Read".to_string(),
+            account,
+            conditions: vec![Condition::SubjectContains(vec!["x".to_string()])],
+            actions: vec![Action::MarkRead],
+            enabled: true,
+            keep: Keep::Server,
+            server: Some(ServerRule { id: "rule-1".to_string(), sequence: 1, ..Default::default() }),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn taking_a_rule_off_its_server_asks_as_a_delete() {
+        let (mut s, account) = super::session_with_microsoft_account();
+        s.mailbox.rules.push(server_rule(account));
+        let params = json!({"id": 1, "server": false});
+        assert!(matches!(agent::check(&s, "rules.edit", &params, &[Class::Settings]), Verdict::Ask(Class::Delete, _)));
+        // And the question says so.
+        match agent::check(&s, "rules.edit", &params, &[]) {
+            Verdict::Ask(_, text) => assert!(text.contains("deleting it from the server"), "{text}"),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_local_rule_edited_to_file_onto_another_server_asks_as_a_send() {
+        let (mut s, account) = super::session_with_microsoft_account();
+        let other = s.run("account.add", &json!({"email": "other@example.org", "kind": "microsoft"})).unwrap()["id"].as_u64().unwrap();
+        let theirs = s.mailbox.folder_of_kind(other, FolderKind::Inbox).unwrap();
+        on_server(&mut s, theirs, "their-in");
+        let id = super::add_rule_here(&mut s, account, "Here", json!([{"type": "subjectContains", "value": "x"}]), json!([{"type": "markRead"}]));
+        let params = json!({"id": id, "actions": [{"type": "moveTo", "value": theirs}]});
+        assert!(matches!(agent::check(&s, "rules.edit", &params, &[Class::Settings]), Verdict::Ask(Class::Send, _)));
+    }
+
+    #[test]
+    fn an_edit_that_is_a_send_and_a_delete_asks_for_both() {
+        let (mut s, account) = super::session_with_microsoft_account();
+        let other = s.run("account.add", &json!({"email": "other@example.org", "kind": "microsoft"})).unwrap()["id"].as_u64().unwrap();
+        let theirs = s.mailbox.folder_of_kind(other, FolderKind::Inbox).unwrap();
+        on_server(&mut s, theirs, "their-in");
+        s.mailbox.rules.push(server_rule(account));
+        // Off its server (a delete there), filing onto another's (a send).
+        let params = json!({"id": 1, "server": false, "actions": [{"type": "moveTo", "value": theirs}]});
+        assert!(!matches!(agent::check(&s, "rules.edit", &params, &[Class::Settings, Class::Send]), Verdict::Run));
+        assert!(!matches!(agent::check(&s, "rules.edit", &params, &[Class::Settings, Class::Delete]), Verdict::Run));
+        assert!(matches!(agent::check(&s, "rules.edit", &params, &[Class::Settings, Class::Send, Class::Delete]), Verdict::Run));
+        assert!(s.run("rules.edit", &params).is_ok());
+    }
+
+    #[test]
+    fn the_question_describes_the_rule_as_the_edit_leaves_it() {
+        let (mut s, account) = super::session_with_microsoft_account();
+        let deleted = s.mailbox.folder_of_kind(account, FolderKind::Deleted).unwrap();
+        on_server(&mut s, deleted, "del");
+        s.mailbox.rules.push(server_rule(account));
+        let params = json!({"id": 1, "name": "Bin", "conditions": [{"type": "subjectContains", "value": "offer"}], "actions": [{"type": "delete"}]});
+        match agent::check(&s, "rules.edit", &params, &[Class::Settings]) {
+            Verdict::Ask(Class::Delete, text) => {
+                assert!(text.contains("Bin") && text.contains("offer") && !text.contains("mark"), "{text}");
+                assert!(text.contains("on the server of"), "{text}");
+            }
+            other => panic!("{other:?}"),
+        }
     }
 }
