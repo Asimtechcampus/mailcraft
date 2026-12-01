@@ -6587,6 +6587,12 @@ msgid "Find next spelling error"
 msgstr "חיפוש שגיאת האיות הבאה"
 
 #. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "Find signs in to one server at a time: leave one of the two addresses empty, or save and give each server its password in File › Info."
+msgstr "חיפוש מתחבר לשרת אחד בכל פעם: השאר אחת משתי הכתובות ריקה, או שמור ותן לכל שרת את הסיסמה שלו בקובץ › מידע."
+
+#. interface
 #: crates/ui-egui/src/find_replace.rs
 #, fuzzy
 msgid "Find what"
@@ -9843,6 +9849,12 @@ msgstr "MailCraft הוא קוד פתוח, תחת רישיונות MIT ו־Apache
 #, fuzzy
 msgid "MailCraft is still removing the old password for this server. Try OK again in a moment."
 msgstr "MailCraft עדיין מסיר את הסיסמה הישנה של שרת זה. נסה שוב אישור בעוד רגע."
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "MailCraft is still removing the old password for this server. Try Save again in a moment."
+msgstr "MailCraft עדיין מסיר את הסיסמה הישנה של שרת זה. נסה שוב שמירה בעוד רגע."
 
 #. interface
 #: crates/ui-egui/src/credits.rs

@@ -6361,6 +6361,12 @@ msgid "Find next spelling error"
 msgstr "Volgende spelfout zoeken"
 
 #. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "Find signs in to one server at a time: leave one of the two addresses empty, or save and give each server its password in File › Info."
+msgstr "Zoeken meldt zich bij één server tegelijk aan: laat een van de twee adressen leeg, of sla op en geef elke server zijn wachtwoord in Bestand › Info."
+
+#. interface
 #: crates/ui-egui/src/find_replace.rs
 #, fuzzy
 msgid "Find what"
@@ -9513,6 +9519,12 @@ msgstr "MailCraft is open source, onder de MIT- en Apache 2.0-licenties."
 #, fuzzy
 msgid "MailCraft is still removing the old password for this server. Try OK again in a moment."
 msgstr "MailCraft verwijdert nog het oude wachtwoord voor deze server. Probeer zo dadelijk opnieuw OK."
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "MailCraft is still removing the old password for this server. Try Save again in a moment."
+msgstr "MailCraft verwijdert nog het oude wachtwoord voor deze server. Probeer zo dadelijk opnieuw Opslaan."
 
 #. interface
 #: crates/ui-egui/src/credits.rs

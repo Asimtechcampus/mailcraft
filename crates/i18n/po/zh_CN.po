@@ -6574,6 +6574,12 @@ msgid "Find next spelling error"
 msgstr "查找下一个拼写错误"
 
 #. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "Find signs in to one server at a time: leave one of the two addresses empty, or save and give each server its password in File › Info."
+msgstr "查找一次只登录一台服务器：请将两个地址之一留空，或先保存，再在“文件 › 信息”中为每台服务器输入其密码。"
+
+#. interface
 #: crates/ui-egui/src/find_replace.rs
 #, fuzzy
 msgid "Find what"
@@ -9822,6 +9828,12 @@ msgstr "MailCraft 是开源软件，采用 MIT 和 Apache 2.0 许可证。"
 #, fuzzy
 msgid "MailCraft is still removing the old password for this server. Try OK again in a moment."
 msgstr "MailCraft 仍在删除此服务器的旧密码。请稍后再次点击“确定”。"
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "MailCraft is still removing the old password for this server. Try Save again in a moment."
+msgstr "MailCraft 仍在删除此服务器的旧密码。请稍后再次点击“保存”。"
 
 #. interface
 #: crates/ui-egui/src/credits.rs

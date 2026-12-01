@@ -471,3 +471,73 @@ fn a_find_event_shows_no_host_in_debug() {
     let shown = format!("{asked:?}");
     assert!(!shown.contains("example") && shown.contains("OwnDomain"), "{shown}");
 }
+
+/// A password of the servers' own is for one origin: Find doesn't carry it to a contacts server
+/// typed on another (CodeRabbit on #1971).
+#[test]
+fn find_never_carries_one_servers_password_to_another() {
+    let (a, id, shared) = finding();
+    let mut d = DavSettings::open(&a, id).unwrap();
+    d.separate = true;
+    d.password = "own".into();
+    d.calendars = format!("{CAL}/calendars/ada/");
+    d.contacts = format!("{CARD}/addressbooks/ada/");
+    assert_eq!(d.find_password(&a), None);
+    assert!(!d.find(&a));
+    assert!(shared.lock().unwrap().jobs.is_empty());
+    // One server for both: as before.
+    d.contacts = format!("{CAL}/addressbooks/ada/");
+    assert!(d.find(&a));
+}
+
+/// What a search found doesn't take the place of an address the owner changed while it ran.
+#[test]
+fn an_address_changed_during_the_search_stays_as_typed() {
+    let (a, id, shared) = finding();
+    let mut d = DavSettings::open(&a, id).unwrap();
+    d.separate = true;
+    d.password = "own".into();
+    d.calendars = format!("{CAL}/first/");
+    assert!(d.find(&a));
+    d.calendars = format!("{CAL}/second/");
+    let found = mailcraft_model::DavFound { calendar_homes: vec![format!("{CAL}/calendars/ada/")], calendars: 1, ..Default::default() };
+    shared.lock().unwrap().tell[0].send(crate::dav_find::DavFindEvent::Finished(Ok(found))).unwrap();
+    d.poll();
+    assert!(d.finding.is_none() && d.found.is_some());
+    assert_eq!(d.calendars, format!("{CAL}/second/"));
+    assert!(d.calendar_homes.is_empty());
+}
+
+/// A password that can't be held yet (the old one under its name is still being removed) keeps
+/// the window and what was typed, for another Save.
+#[test]
+fn a_password_that_must_wait_keeps_the_window() {
+    let (mut a, id) = app();
+    a.execute("account.davSet", json!({"id": id, "calendarHomes": [format!("{CAL}/calendars/ada/")], "separatePassword": true})).unwrap();
+    let key = MailApp::dav_secret_key(a.session.mailbox.account(id).unwrap(), CAL).unwrap();
+    a.dav_forget_queue.push(key);
+    let mut d = DavSettings::open(&a, id).unwrap();
+    d.password = "own".into();
+    assert!(!d.save(&mut a));
+    assert!(!d.error.is_empty());
+    assert_eq!(d.password, "own");
+    a.dav_forget_queue.clear();
+    assert!(d.save(&mut a));
+    assert_eq!(a.dav_password(id, CAL).as_deref(), Some("own"));
+}
+
+/// Servers that took the mail password given one of their own with Save keep it past the next
+/// tick, which drops only what was held under the old rule (CodeRabbit on #1971).
+#[test]
+fn a_password_saved_with_the_change_to_their_own_survives_the_next_tick() {
+    let (mut a, id) = app();
+    a.execute("account.davSet", json!({"id": id, "calendarHomes": [format!("{CAL}/calendars/ada/")]})).unwrap();
+    a.dav_tick();
+    let mut d = DavSettings::open(&a, id).unwrap();
+    assert!(!d.separate);
+    d.separate = true;
+    d.password = "own".into();
+    assert!(d.save(&mut a));
+    a.dav_tick();
+    assert_eq!(a.dav_password(id, CAL).as_deref(), Some("own"));
+}

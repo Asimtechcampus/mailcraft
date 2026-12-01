@@ -62,6 +62,9 @@ pub(crate) struct Finding {
     answers: Sender<bool>,
     cancel: Arc<AtomicBool>,
     pub(crate) question: Option<(String, DavFindQuestion)>,
+    /// The addresses the search was asked with: what it found fills them only while they are
+    /// what the owner left in the fields.
+    asked: (String, String),
 }
 
 /// A dialog that goes away stops its search.
@@ -132,6 +135,10 @@ impl DavSettings {
     /// window has it. `None` when there is none yet.
     pub(crate) fn find_password(&self, app: &MailApp) -> Option<String> {
         if self.own_password() {
+            // (A password is for one origin: never sent to a contacts server typed on another.)
+            if self.contacts_elsewhere() {
+                return None;
+            }
             if !self.password.is_empty() {
                 return Some(self.password.clone());
             }
@@ -176,7 +183,8 @@ impl DavSettings {
         };
         self.error.clear();
         self.found = None;
-        self.finding = Some(Finding { events: search(job), answers, cancel, question: None });
+        let asked = (self.calendars.clone(), self.contacts.clone());
+        self.finding = Some(Finding { events: search(job), answers, cancel, question: None, asked });
         true
     }
 
@@ -187,7 +195,11 @@ impl DavSettings {
             match finding.events.try_recv() {
                 Ok(DavFindEvent::Question { host, why }) => finding.question = Some((host, why)),
                 Ok(DavFindEvent::Finished(end)) => {
-                    if let Ok(found) = &end {
+                    // (An address the owner changed while it searched stays as typed.)
+                    let untouched = finding.asked == (self.calendars.clone(), self.contacts.clone());
+                    if let Ok(found) = &end
+                        && untouched
+                    {
                         if let Some(home) = found.calendar_homes.first() {
                             self.calendars = home.clone();
                             self.calendar_homes = found.calendar_homes.clone();
@@ -252,11 +264,19 @@ impl DavSettings {
             self.error = e;
             return false;
         }
+        // (A change of the rule drops what was held under the old one now, not at the next tick,
+        // which would take the password typed with it for an old one.)
+        app.note_dav_own_password(self.account);
         if self.own_password()
             && !self.password.is_empty()
             && let Some(origin) = self.password_origin()
-            && app.hold_dav_password(self.account, &origin, &self.password)
         {
+            if !app.hold_dav_password(self.account, &origin, &self.password) {
+                // (The old one under its name is still being removed: the window stays, with what
+                // was typed, for another Save.)
+                self.error = tl!("MailCraft is still removing the old password for this server. Try Save again in a moment.").to_string();
+                return false;
+            }
             app.dav.trouble.remove(&self.account);
         }
         // (The settings are new: the job may look at once, and what the last one said of the old
@@ -360,7 +380,13 @@ pub fn show(ctx: &egui::Context, d: &mut DavSettings, app: &mut MailApp, t: &Tok
         }
         if app.services.dav_find.is_some() {
             ui.horizontal(|ui| {
-                let tip = if d.find_password(app).is_none() { tl!("Give the password first.") } else { tl!("Look for the servers now.") };
+                let tip = if d.own_password() && d.contacts_elsewhere() {
+                    tl!("Find signs in to one server at a time: leave one of the two addresses empty, or save and give each server its password in File › Info.")
+                } else if d.find_password(app).is_none() {
+                    tl!("Give the password first.")
+                } else {
+                    tl!("Look for the servers now.")
+                };
                 // (A greyed button says why too: egui shows a disabled one's own text only.)
                 find = ui.add_enabled(can_find, egui::Button::new(tl!("Find"))).on_hover_text(tip).on_disabled_hover_text(tip).clicked();
                 if d.finding.is_some() {

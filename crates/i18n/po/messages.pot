@@ -5467,6 +5467,11 @@ msgid "Find next spelling error"
 msgstr ""
 
 #. interface
+#: crates/ui-egui/src/dav_settings.rs
+msgid "Find signs in to one server at a time: leave one of the two addresses empty, or save and give each server its password in File › Info."
+msgstr ""
+
+#. interface
 #: crates/ui-egui/src/find_replace.rs
 msgid "Find what"
 msgstr ""
@@ -8161,6 +8166,11 @@ msgstr ""
 #. interface
 #: crates/ui-egui/src/dav_password_ask.rs
 msgid "MailCraft is still removing the old password for this server. Try OK again in a moment."
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+msgid "MailCraft is still removing the old password for this server. Try Save again in a moment."
 msgstr ""
 
 #. interface

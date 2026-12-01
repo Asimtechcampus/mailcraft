@@ -167,6 +167,17 @@ impl MailApp {
         None
     }
 
+    /// Whether the account's servers have a password of their own, as it is now: when that
+    /// changed, what was held for the account under the other rule goes. The settings window
+    /// calls it as it saves, before it holds the password typed with the change, so that the
+    /// next tick doesn't take that one for an old one.
+    pub(crate) fn note_dav_own_password(&mut self, account: Id) {
+        let Some(own) = self.session.mailbox.account(account).filter(|a| a.dav.is_some()).map(|a| a.dav_own_password()) else { return };
+        if self.dav.separate.insert(account, own).is_some_and(|was| was != own) {
+            self.dav_passwords.retain(|(held, _), _| *held != account);
+        }
+    }
+
     /// Holds the password that was accepted for `origin` for this session, unless a forget is
     /// pending for the name it is kept under (then it waits: the next job resolves it again).
     /// Whether it was held.
@@ -192,11 +203,9 @@ impl MailApp {
         }
         // The owner gave these servers a password of their own, or took it back: what was held
         // for the account is not what it is to be given now.
-        let flags: Vec<(Id, bool)> = self.session.mailbox.accounts.iter().filter(|a| a.dav.is_some()).map(|a| (a.id, a.dav_own_password())).collect();
-        for (id, flag) in flags {
-            if self.dav.separate.insert(id, flag).is_some_and(|was| was != flag) {
-                self.dav_passwords.retain(|(held, _), _| *held != id);
-            }
+        let ids: Vec<Id> = self.session.mailbox.accounts.iter().filter(|a| a.dav.is_some()).map(|a| a.id).collect();
+        for id in ids {
+            self.note_dav_own_password(id);
         }
         if let Some((account, receive)) = &self.dav.job {
             let account = *account;
