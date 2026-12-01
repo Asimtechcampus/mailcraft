@@ -323,7 +323,7 @@ fn a_floating_event_is_filtered_in_the_zone_it_is_read_in() {
         let mut late = event("Late", "2026-10-02T01:00:00", &[&work]);
         late["timeZone"] = Value::Null;
         d.calendars.event(ACCOUNT, late);
-        let mut early = event("Early", "2026-10-01T01:00:00", &[&work]);
+        let mut early = event("Early", "2026-09-30T22:00:00", &[&work]);
         early["timeZone"] = Value::Null;
         d.calendars.event(ACCOUNT, early);
     });
@@ -335,16 +335,121 @@ fn a_floating_event_is_filtered_in_the_zone_it_is_read_in() {
     assert_eq!(got, vec![("Late", at(2026, 10, 1, 23))], "in the stretch as it is read, and only that one");
 
     let berlin = Zone::named("Europe/Berlin").unwrap();
-    let (zone, after, before) = window(at(2026, 10, 1, 0), at(2026, 10, 2, 0), berlin);
-    assert_eq!((zone.as_str(), after.as_str(), before.as_str()), ("Europe/Berlin", "2026-10-01T02:00:00", "2026-10-02T02:00:00"));
+    // The stretch on Berlin's clock, and on UTC's for the days of an event shown without a time.
+    assert_eq!(
+        one(at(2026, 10, 1, 0), at(2026, 10, 2, 0), berlin),
+        ("Europe/Berlin".into(), "2026-10-01T00:00:00".into(), "2026-10-02T02:00:00".into())
+    );
     // An end the clocks show twice (half past two in the night they go back): not cut short.
-    let (_, _, before) = window(at(2026, 10, 24, 0), at(2026, 10, 25, 1) + 1_800, berlin);
-    assert_eq!(before, "2026-10-25T03:00:00");
+    let (_, _, before) = one(at(2026, 10, 24, 0), at(2026, 10, 25, 1) + 1_800, berlin);
+    assert_eq!(before, "2026-10-25T03:30:00");
     // A bare offset has no name: asked in UTC, widened by it.
-    let (zone, after, before) = window(at(2026, 10, 1, 0), at(2026, 10, 2, 0), Zone::fixed(-300).unwrap());
-    assert_eq!((zone.as_str(), after.as_str(), before.as_str()), ("Etc/UTC", "2026-09-30T19:00:00", "2026-10-02T00:00:00"));
-    let (zone, after, before) = window(at(2026, 10, 1, 0), at(2026, 10, 2, 0), Zone::UTC);
-    assert_eq!((zone.as_str(), after.as_str(), before.as_str()), ("Etc/UTC", "2026-10-01T00:00:00", "2026-10-02T00:00:00"));
+    assert_eq!(
+        one(at(2026, 10, 1, 0), at(2026, 10, 2, 0), Zone::fixed(-300).unwrap()),
+        ("Etc/UTC".into(), "2026-09-30T19:00:00".into(), "2026-10-02T00:00:00".into())
+    );
+    assert_eq!(
+        one(at(2026, 10, 1, 0), at(2026, 10, 2, 0), Zone::UTC),
+        ("Etc/UTC".into(), "2026-10-01T00:00:00".into(), "2026-10-02T00:00:00".into())
+    );
+}
+
+/// The one query [`window`] makes for a stretch, with no limit: its zone, `after` and `before`.
+fn one(from: i64, to: i64, floating: Zone) -> (String, String, String) {
+    let (zone, parts, all) = window(from, to, floating, None);
+    assert!(all && parts.len() == 1, "{parts:?}");
+    let (after, before) = parts[0].clone();
+    (zone, after, before)
+}
+
+/// The wall-clock time a query's `after` or `before` names, in civil seconds.
+fn civil(text: &str) -> i64 {
+    super::event::local_date_time(text).unwrap().civil_seconds()
+}
+
+#[test]
+fn the_end_of_the_stretch_is_covered_after_a_long_fall_back() {
+    // Casey's clocks went back three hours on 9 March 2023: half past midnight came twice.
+    let casey = Zone::named("Antarctica/Casey").unwrap();
+    let to = at(2023, 3, 8, 16) + 1_800;
+    assert!(casey.instant(casey.wall(to + 2 * 3_600)) < to, "two hours on is still short");
+    let (_, after, before) = one(at(2023, 3, 8, 0), to, casey);
+    assert!(casey.instant(super::event::local_date_time(&before).unwrap()) >= to, "{before}");
+    assert!(casey.instant(super::event::local_date_time(&after).unwrap()) <= at(2023, 3, 8, 0), "{after}");
+    // A whole night in Berlin, across its change: both ends covered.
+    let berlin = Zone::named("Europe/Berlin").unwrap();
+    for minutes in (0..180).step_by(10) {
+        let to = at(2026, 10, 25, 0) + minutes * 60;
+        let (_, _, before) = one(at(2026, 10, 24, 0), to, berlin);
+        assert!(berlin.instant(super::event::local_date_time(&before).unwrap()) >= to, "{before}");
+    }
+}
+
+#[test]
+fn an_all_day_event_is_asked_for_by_its_days() {
+    // Los Angeles is seven hours behind in October: the stretch ends at 8 p.m. on the 1st there, and the
+    // 2nd, a day shown without a time, is read as midnight UTC on the 2nd, inside the stretch.
+    let la = Zone::named("America/Los_Angeles").unwrap();
+    let (from, to) = (at(2026, 10, 1, 3), at(2026, 10, 2, 3));
+    assert_eq!(one(from, to, la), ("America/Los_Angeles".into(), "2026-09-30T20:00:00".into(), "2026-10-02T03:00:00".into()));
+
+    let (stand_in, [work, ..]) = served();
+    stand_in.with(|d| {
+        let mut day = event("Holiday", "2026-10-02T00:00:00", &[&work]);
+        day["timeZone"] = Value::Null;
+        day["duration"] = json!("P1D");
+        day["showWithoutTime"] = json!(true);
+        d.calendars.event(ACCOUNT, day);
+    });
+    let pieces = run_stand_in(&stand_in, &ask(JmapCalendarsRequest { from, to, zone: "America/Los_Angeles".into() }));
+    assert!(last(&pieces).errors.is_empty(), "{:?}", last(&pieces).errors);
+    let main = of(&events(&pieces), "").clone();
+    let day = main.events.iter().find(|e| e.title == "Holiday").expect("the day is read");
+    assert!(day.all_day && day.start == at(2026, 10, 2, 0));
+}
+
+#[test]
+fn every_query_is_within_what_the_server_expands() {
+    // A bare offset five hours behind UTC, and a server that expands an hour at once: what is asked
+    // for, widened by the offset, comes in parts of an hour.
+    let (from, to) = (at(2026, 10, 1, 0), at(2026, 10, 2, 0));
+    let (zone, parts, all) = window(from, to, Zone::fixed(-300).unwrap(), Some(3_600));
+    assert!(all && zone == "Etc/UTC");
+    assert_eq!(parts.len(), 29);
+    assert_eq!((parts[0].0.as_str(), parts[28].1.as_str()), ("2026-09-30T19:00:00", "2026-10-02T00:00:00"));
+    assert!(parts.windows(2).all(|w| w[0].1 == w[1].0), "no gap between them");
+    assert!(parts.iter().all(|(a, b)| civil(b) - civil(a) <= 3_600));
+    // Across Berlin's change, counted on the clock and in time: an hour at the most either way.
+    let berlin = Zone::named("Europe/Berlin").unwrap();
+    let (_, parts, all) = window(at(2026, 10, 24, 12), at(2026, 10, 25, 12), berlin, Some(7_200));
+    assert!(all);
+    let instant = |text: &str| berlin.instant(super::event::local_date_time(text).unwrap());
+    assert!(parts.iter().all(|(a, b)| civil(b) - civil(a) <= 7_200 && instant(b) - instant(a) <= 7_200), "{parts:?}");
+
+    // A server that refuses anything longer than an hour on its clock: every query answered.
+    let fake = Fake::new(|req, _| {
+        if req.method() == Method::Get {
+            return session_with_calendars("PT1H");
+        }
+        api_reply(req, |name, args| match name {
+            "Calendar/get" => {
+                Answer::Is(json!({"accountId": "A1", "state": "1", "notFound": [], "list": [{"id": "K1", "name": "Mine", "isDefault": true}]}))
+            }
+            "CalendarEvent/query" => {
+                let (after, before) = (args["filter"]["after"].as_str().unwrap_or(""), args["filter"]["before"].as_str().unwrap_or(""));
+                if civil(before) - civil(after) > 3_600 {
+                    return Answer::Error("expandDurationTooLarge", "too long".into());
+                }
+                Answer::Is(json!({"accountId": "A1", "queryState": "q", "position": 0, "ids": [], "total": 0}))
+            }
+            _ => super::changes_tests::reading(name, args),
+        })
+    });
+    let day = JmapCalendarsRequest { from, to, zone: "UTC-05:00".into() };
+    let pieces = run_fake(&fake, &JmapMailRequest { calendars: Some(day), ..asks(super::changes_tests::FAKE_SESSION) });
+    assert!(last(&pieces).errors.is_empty(), "{:?}", last(&pieces).errors);
+    assert_eq!(fake.args_of("CalendarEvent/query").len(), 29);
+    assert!(events(&pieces).iter().all(|d| d.complete));
 }
 
 /// A scripted server with calendars whose `CalendarEvent/query` answers as `query` says (given the

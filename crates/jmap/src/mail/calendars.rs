@@ -141,37 +141,54 @@ fn iana(zone: Zone) -> Option<String> {
     (!id.is_empty() && !id.starts_with("UTC")).then_some(id)
 }
 
-/// The query's `timeZone`, `after` and `before` for the stretch `from`..`to`. The draft reads `after`,
-/// `before` and a floating event's start in that zone (§5.11, §5.11.1), so it is `floating`, the zone a
-/// floating event is read in here, with the stretch as its wall-clock times (an end the clocks show
-/// twice: the later one, so that nothing at the end is cut). A zone without an IANA name is asked in
-/// UTC, the stretch widened by its offset, so that no floating event in it is left out (an event outside
-/// the stretch does no harm: nothing is taken as gone for it).
-pub(super) fn window(from: Timestamp, to: Timestamp, floating: Zone) -> (String, String, String) {
+/// What the queries for the stretch `from`..`to` cover: their `timeZone` (and that zone), and the first
+/// and last wall-clock time there, in civil seconds. The draft reads `after`, `before` and a floating
+/// event's start in that zone (§5.11, §5.11.1), so it is `floating`, the zone a floating event is read
+/// in here, with the stretch as its wall-clock times, and as the wall-clock times of UTC too: an event
+/// shown without a time is read as its days in UTC ([`event::read`]), and the server reads those days in
+/// the query's zone. An end the clocks show twice is moved on by what they went back, till it is no
+/// earlier than the end of the stretch, so that nothing at the end is cut. A zone without an IANA name is
+/// asked in UTC, the stretch widened by its offset, so that no floating event in it is left out (an event
+/// outside the stretch does no harm: nothing is taken as gone for it).
+fn cover(from: Timestamp, to: Timestamp, floating: Zone) -> (String, Zone, i64, i64) {
     let Some(name) = iana(floating) else {
         let offsets = [0, floating.offset_seconds_at(from), floating.offset_seconds_at(to)];
         let (low, high) = (offsets.iter().copied().min().unwrap_or(0), offsets.iter().copied().max().unwrap_or(0));
-        let text = |at: Timestamp| event::local_text(DateTime::from_timestamp(at, 0));
-        return ("Etc/UTC".to_string(), text(from.saturating_add(low)), text(to.saturating_add(high)));
+        return ("Etc/UTC".to_string(), Zone::UTC, from.saturating_add(low), to.saturating_add(high));
     };
     let mut end = to;
-    for _ in 0..8 {
-        if floating.instant(floating.wall(end)) >= to {
+    // (Each turn moves the end on by as much as it is short: the change of the clocks it fell in.)
+    for _ in 0..4 {
+        let short = to.saturating_sub(floating.instant(floating.wall(end)));
+        if short <= 0 {
             break;
         }
-        end = end.saturating_add(SHORTEST_PART / 4);
+        end = end.saturating_add(short);
     }
-    (name, event::local_text(floating.wall(from)), event::local_text(floating.wall(end)))
+    let low = floating.wall(from).civil_seconds().min(from);
+    let high = floating.wall(end).civil_seconds().max(to);
+    (name, floating, low, high)
 }
 
-/// How much longer than the part itself [`window`] may ask for, in seconds: a change of the clocks, and
-/// for a zone without an IANA name, its offset at each end.
-fn spare(from: Timestamp, to: Timestamp, floating: Zone) -> i64 {
-    if iana(floating).is_some() {
-        return 2 * SHORTEST_PART;
+/// The query's `timeZone`, and the `after` and `before` of each query for the stretch `from`..`to`: what
+/// [`cover`] says, in parts of `longest` seconds at the most (none: one part), and whether they are all
+/// of it. A server may count a part's length in time rather than on the clock, so a part is shorter by the
+/// most the zone's clocks go back then.
+pub(super) fn window(from: Timestamp, to: Timestamp, floating: Zone, longest: Option<i64>) -> (String, Vec<(String, String)>, bool) {
+    if to <= from {
+        return (String::new(), Vec::new(), true);
     }
-    let most = floating.offset_seconds_at(from).abs().max(floating.offset_seconds_at(to).abs());
-    most.saturating_mul(2).saturating_add(if floating.is_local() { SHORTEST_PART } else { 0 })
+    let (name, zone, low, high) = cover(from, to, floating);
+    let back = zone
+        .transitions(low.saturating_sub(86_400), high.saturating_add(86_400))
+        .iter()
+        .map(|t| i64::from(t.before) - i64::from(t.after))
+        .max()
+        .unwrap_or(0)
+        .max(0);
+    let (pieces, all) = parts(low, high, longest.map(|l| l.saturating_sub(back)));
+    let text = |civil: i64| event::local_text(DateTime::from_civil_seconds(civil));
+    (name, pieces.into_iter().map(|(a, b)| (text(a), text(b))).collect(), all)
 }
 
 impl<H: HttpExchange> Run<'_, H> {
@@ -345,14 +362,13 @@ impl<H: HttpExchange> Run<'_, H> {
         // asked no more than that.
         let queries = MAX_PARTS.saturating_add(MAX_EVENTS.div_ceil(page)).saturating_mul(2);
         let mut read = Read { events: vec![Vec::new(); calendars.len()], complete: true, stop: None, state: None, queries };
-        // (A part is asked for a little longer than it is, in the zone of floating events: see [`window`].)
-        let longest = owner.longest.map(|l| l.saturating_sub(spare(asked.from, asked.to, floating)));
-        let (parts, all) = parts(asked.from, asked.to, longest);
+        // (What the queries cover, in the zone of floating events, in parts: see [`window`].)
+        let (zone, parts, all) = window(asked.from, asked.to, floating, owner.longest);
         read.complete &= all;
         let mut seen: BTreeSet<String> = BTreeSet::new();
         let mut count = 0usize;
-        for (from, to) in parts {
-            if let Err(stop) = self.read_part(owner, calendars, (from, to), page, floating, &mut seen, &mut count, &mut read).await {
+        for part in &parts {
+            if let Err(stop) = self.read_part(owner, calendars, (&zone, part), page, floating, &mut seen, &mut count, &mut read).await {
                 read.complete = false;
                 read.stop = Some(stop);
                 return read;
@@ -371,7 +387,7 @@ impl<H: HttpExchange> Run<'_, H> {
         &self,
         owner: &Owner,
         calendars: &[Listed],
-        (from, to): (Timestamp, Timestamp),
+        (zone, (after, before)): (&str, &(String, String)),
         page: usize,
         floating: Zone,
         seen: &mut BTreeSet<String>,
@@ -381,7 +397,6 @@ impl<H: HttpExchange> Run<'_, H> {
         let mut position = 0usize;
         let mut query_state: Option<String> = None;
         let mut listed: BTreeSet<String> = BTreeSet::new();
-        let (zone, after, before) = window(from, to, floating);
         loop {
             let Some(left) = read.queries.checked_sub(1) else {
                 read.complete = false;
