@@ -43,7 +43,8 @@ stops new operations and directs you to GNOME Online Accounts. Other MailCraft a
 usable. You can change the local account name, sender display name, colour and signature.
 The import tile checks for a running or activatable
 GOA service without listing accounts. MailCraft repeats that check every 30 seconds so
-a service that starts later becomes available for import and scheduled sync. An authorised MCP
+a service that starts later becomes available for import and scheduled sync. Linked accounts get new mail on scheduled Send/Receive only: there
+is no push for them. An authorised MCP
 or control-channel caller can also select a link explicitly through `account.add`. New GOA
 accounts are never added automatically.
 
