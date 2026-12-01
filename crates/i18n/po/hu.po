@@ -16218,6 +16218,12 @@ msgstr "Képek küldése"
 msgid "Sender's IP address"
 msgstr "A feladó IP-címe"
 
+#. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "Sender's IP address (as the sender wrote it)"
+msgstr "A feladó IP-címe (ahogy a feladó megírta)"
+
 #. name
 #: crates/ui-egui/src/forms.rs
 #, fuzzy
@@ -24125,8 +24131,9 @@ msgstr "törlés"
 
 #. what a command says
 #: crates/engine/src/cmd/mail_source.rs
+#, fuzzy
 msgid "details is true or false"
-msgstr ""
+msgstr "A details értéke true vagy false"
 
 #. interface
 #: crates/ui-egui/src/forms.rs
@@ -29335,6 +29342,7 @@ msgstr "−Sorok"
 #, fuzzy
 #~ msgid "Servers it passed"
 #~ msgstr "Érintett szerverek"
+
 #~ msgid "It is held in memory until MailCraft closes, and never saved. Send Again sends the message that waits for it."
 #~ msgstr "A MailCraft bezárásáig a memóriában marad, és soha nem kerül mentésre. Az Újraküldés elküldi az arra váró üzenetet."
 

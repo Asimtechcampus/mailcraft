@@ -4676,13 +4676,15 @@ msgstr "切り取りにはパラメーターはありません。選択されて
 
 #. interface
 #: crates/ui-egui/src/view_source.rs
+#, fuzzy
 msgid "DKIM"
-msgstr ""
+msgstr "DKIM"
 
 #. interface
 #: crates/ui-egui/src/view_source.rs
+#, fuzzy
 msgid "DMARC"
-msgstr ""
+msgstr "DMARC"
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -15216,8 +15218,9 @@ msgstr "SHA-256 指紋"
 
 #. interface
 #: crates/ui-egui/src/view_source.rs
+#, fuzzy
 msgid "SPF"
-msgstr ""
+msgstr "SPF"
 
 #. interface
 #: crates/ui-egui/src/reading/react.rs
@@ -16221,6 +16224,12 @@ msgstr "差出人の画像"
 #, fuzzy
 msgid "Sender's IP address"
 msgstr "送信者の IP アドレス"
+
+#. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "Sender's IP address (as the sender wrote it)"
+msgstr "送信者の IP アドレス (送信者が書いたとおり)"
 
 #. name
 #: crates/ui-egui/src/forms.rs
@@ -24105,8 +24114,9 @@ msgstr "削除する"
 
 #. what a command says
 #: crates/engine/src/cmd/mail_source.rs
+#, fuzzy
 msgid "details is true or false"
-msgstr ""
+msgstr "details は true または false です"
 
 #. interface
 #: crates/ui-egui/src/forms.rs

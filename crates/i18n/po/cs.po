@@ -16271,6 +16271,12 @@ msgstr "Obrázky odesílatelů"
 msgid "Sender's IP address"
 msgstr "IP adresa odesílatele"
 
+#. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "Sender's IP address (as the sender wrote it)"
+msgstr "IP adresa odesílatele (jak ho uvedl odesílatel)"
+
 #. name
 #: crates/ui-egui/src/forms.rs
 #, fuzzy
@@ -24216,8 +24222,9 @@ msgstr "smazat"
 
 #. what a command says
 #: crates/engine/src/cmd/mail_source.rs
+#, fuzzy
 msgid "details is true or false"
-msgstr ""
+msgstr "details je true nebo false"
 
 #. interface
 #: crates/ui-egui/src/forms.rs
@@ -29561,6 +29568,7 @@ msgstr "−Řádky"
 #, fuzzy
 #~ msgid "Servers it passed"
 #~ msgstr "Servery, jimiž prošla"
+
 #~ msgid "It is held in memory until MailCraft closes, and never saved. Send Again sends the message that waits for it."
 #~ msgstr "Je uložen v paměti, dokud se MailCraft nezavře, a nikdy se neukládá. Odeslat znovu odešle zprávu, která na něj čeká."
 

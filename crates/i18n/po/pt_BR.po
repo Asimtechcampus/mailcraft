@@ -4679,13 +4679,15 @@ msgstr "Recortar não recebe parâmetros: recorta o que está selecionado"
 
 #. interface
 #: crates/ui-egui/src/view_source.rs
+#, fuzzy
 msgid "DKIM"
-msgstr ""
+msgstr "DKIM"
 
 #. interface
 #: crates/ui-egui/src/view_source.rs
+#, fuzzy
 msgid "DMARC"
-msgstr ""
+msgstr "DMARC"
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -15235,8 +15237,9 @@ msgstr "Impressão digital SHA-256"
 
 #. interface
 #: crates/ui-egui/src/view_source.rs
+#, fuzzy
 msgid "SPF"
-msgstr ""
+msgstr "SPF"
 
 #. interface
 #: crates/ui-egui/src/reading/react.rs
@@ -16243,6 +16246,12 @@ msgstr "Imagens do remetente"
 #, fuzzy
 msgid "Sender's IP address"
 msgstr "Endereço IP do remetente"
+
+#. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "Sender's IP address (as the sender wrote it)"
+msgstr "Endereço IP do remetente (como o remetente escreveu)"
 
 #. name
 #: crates/ui-egui/src/forms.rs
@@ -24159,8 +24168,9 @@ msgstr "excluí-la"
 
 #. what a command says
 #: crates/engine/src/cmd/mail_source.rs
+#, fuzzy
 msgid "details is true or false"
-msgstr ""
+msgstr "details é true ou false"
 
 #. interface
 #: crates/ui-egui/src/forms.rs

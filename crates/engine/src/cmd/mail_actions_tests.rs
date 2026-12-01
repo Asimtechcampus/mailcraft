@@ -144,11 +144,12 @@ fn details_are_the_header_lines_and_what_they_say_of_the_way_it_came() {
         body: Body { text: "The plans.".into(), html: None },
         headers: vec![
             line("Received", "from relay.example.net (203.0.113.7) by mx.example.org with SMTP; Sat, 28 Nov 2026 19:01:18 +0100"),
+            // The server's own check sits above the first line it didn't write.
+            line("Received-SPF", "Neutral (mx.example.org: 203.0.113.7 is neither permitted nor denied)"),
             line("Received", "from sender.example.com (192.0.2.9) by relay.example.net"),
             line("Return-Path", "avery@example.org"),
             line("X-Originating-IP", "[192.0.2.9]"),
             line("X-MS-Exchange-Organization-AuthSource", "mx.example.org"),
-            line("Received-SPF", "Neutral (mx.example.org: 203.0.113.7 is neither permitted nor denied)"),
             line("X-MS-Exchange-Organization-SCL", "0"),
             line("X-Odd", "a\u{202e}b"),
         ],
@@ -167,7 +168,9 @@ fn details_are_the_header_lines_and_what_they_say_of_the_way_it_came() {
         r["summary"].as_array().unwrap().iter().map(|e| (e["key"].as_str().unwrap().to_string(), e["value"].as_str().unwrap().to_string())).collect();
     let want = |key: &str, value: &str| assert!(summary.contains(&(key.to_string(), value.to_string())), "{key}: {summary:?}");
     want("returnPath", "avery@example.org");
-    want("origin", "192.0.2.9");
+    // No server report of it: the address the sender's own software wrote, told apart from one the server saw.
+    want("originClaimed", "192.0.2.9");
+    assert!(!summary.iter().any(|(key, _)| key == "origin"), "{summary:?}");
     // The route: the sender first, then each server that took it in, the account's own last.
     assert_eq!(
         r["route"],
@@ -260,6 +263,44 @@ fn a_received_spf_line_the_sender_could_have_written_is_not_shown_as_the_servers
     assert_eq!(spf(std::slice::from_ref(&forged), Some(server_says)).as_deref(), Some("fail"));
     // And the marks themselves are the server's only when the stamps are Exchange's.
     assert_eq!(mail_source::trace(&own, None, false).into_iter().find(|(key, _)| *key == "spf"), None);
+}
+
+#[test]
+fn a_received_spf_line_that_names_the_servers_host_but_sits_below_a_line_another_server_wrote_is_the_senders() {
+    let line = |name: &str, value: &str| (name.to_string(), value.to_string());
+    let spf = |lines: &[(String, String)]| mail_source::trace(lines, None, true).into_iter().find(|(key, _)| *key == "spf").map(|(_, value)| value);
+    let ours = line("Received", "from relay.example.net (203.0.113.7) by mx.example.org with SMTP; Sat, 28 Nov 2026 19:01:18 +0100");
+    let theirs = line("Received", "from sender.example.com (192.0.2.9) by relay.example.net; Sat, 28 Nov 2026 19:01:17 +0100");
+    let source = line("X-MS-Exchange-Organization-AuthSource", "mx.example.org");
+    // What the sender wrote in its own header, naming the server's host the way the server would.
+    let forged = line("Received-SPF", "Pass (mx.example.org: domain of a@example.com designates 203.0.113.7 as permitted sender)");
+    // Below the line another server wrote: the sender's own, and no SPF is shown.
+    assert_eq!(spf(&[ours.clone(), theirs.clone(), forged.clone(), source.clone()]), None);
+    assert_eq!(spf(&[source.clone(), ours.clone(), theirs.clone(), forged.clone()]), None);
+    // Above it: the server's, as it writes it, whatever case its name is in.
+    assert!(spf(&[ours.clone(), forged.clone(), theirs.clone(), source.clone()]).is_some_and(|value| value.starts_with("Pass")));
+    let shouted = line("Received", "from relay.example.net (203.0.113.7) by MX.EXAMPLE.ORG with SMTP; Sat, 28 Nov 2026 19:01:18 +0100");
+    assert!(spf(&[shouted, forged.clone(), theirs.clone(), source.clone()]).is_some());
+    // Between lines the server wrote itself (a hop inside it) is still above the first it didn't.
+    let inner = line("Received", "from mx.example.org by mx.example.org with Microsoft SMTP Server; Sat, 28 Nov 2026 19:01:19 +0100");
+    assert!(spf(&[ours.clone(), inner, forged.clone(), theirs, source]).is_some());
+    // Nothing of another server's: every line it wrote, and the line among them.
+    let only = [ours, forged, line("X-MS-Exchange-Organization-AuthSource", "mx.example.org")];
+    assert!(spf(&only).is_some());
+}
+
+#[test]
+fn a_word_in_a_comment_of_a_received_line_is_not_part_of_the_route() {
+    let line = |value: &str| ("Received".to_string(), value.to_string());
+    // `by` and `with` in a comment are the sender's words in parentheses, not the server's.
+    let lines = [line("from a.example (helo by fake.example [192.0.2.1]) by real.example (with nothing) with SMTP; Sat, 28 Nov 2026 19:01:18 +0100")];
+    assert_eq!(
+        mail_source::route(&lines),
+        vec![json!({"name": "a.example", "ip": "192.0.2.1"}), json!({"name": "real.example", "ip": null, "date": "Sat, 28 Nov 2026 19:01:18 +0100"})]
+    );
+    // An unbalanced parenthesis never panics or hides the rest of the route for another line.
+    let odd = [line("from a.example ) by b.example; x"), line("from c.example (( by d.example")];
+    let _ = mail_source::route(&odd);
 }
 
 /// A message whose headers carry Exchange's stamps, of an account of this kind, as it was kept: the

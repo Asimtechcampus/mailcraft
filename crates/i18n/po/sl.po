@@ -16297,6 +16297,12 @@ msgstr "Slike pošiljateljev"
 msgid "Sender's IP address"
 msgstr "IP-naslov pošiljatelja"
 
+#. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "Sender's IP address (as the sender wrote it)"
+msgstr "IP-naslov pošiljatelja (kot ga je napisal pošiljatelj)"
+
 #. name
 #: crates/ui-egui/src/forms.rs
 #, fuzzy
@@ -24270,8 +24276,9 @@ msgstr "izbriši jo"
 
 #. what a command says
 #: crates/engine/src/cmd/mail_source.rs
+#, fuzzy
 msgid "details is true or false"
-msgstr ""
+msgstr "details je true ali false"
 
 #. interface
 #: crates/ui-egui/src/forms.rs
@@ -29750,6 +29757,7 @@ msgstr "−Vrstice"
 #, fuzzy
 #~ msgid "Servers it passed"
 #~ msgstr "Strežniki, prek katerih je šlo"
+
 #~ msgid "It is held in memory until MailCraft closes, and never saved. Send Again sends the message that waits for it."
 #~ msgstr "V pomnilniku je do zaprtja programa MailCraft in se nikoli ne shrani. Pošlji znova pošlje sporočilo, ki čaka nanj."
 

@@ -71,10 +71,10 @@ fn exchange_stamped(account: Option<&Account>, m: &Message) -> bool {
 
 /// What the header lines say of where the message came from, as (key, value) in the order they are
 /// shown, each only when the message says it: the sender's own lines (`Return-Path`,
-/// `X-Originating-IP`) as written, the servers it passed (the `Received` lines: how many, and who
-/// the oldest says it came from), and the checks its server wrote down. Nothing is worked out
-/// that the lines don't say, and anything below the server's own `Received` can be written by the
-/// sender: the window says so. `stamps` says whether the lines Exchange stamps are Exchange's
+/// `X-Originating-IP`, as `originClaimed`) as written, and the checks its server wrote down. The
+/// servers it passed (the `Received` lines) are the [`route`], not a line of this. Nothing is
+/// worked out that the lines don't say, and anything below the server's own `Received` can be
+/// written by the sender: the window says so. `stamps` says whether the lines Exchange stamps are Exchange's
 /// ([`exchange_stamped`]): the signed-in kind, the spam level and the `Received-SPF` line that
 /// speaks for the server are shown only then.
 pub fn trace(lines: &[(String, String)], auth: Option<Summary>, stamps: bool) -> Vec<(&'static str, String)> {
@@ -90,14 +90,28 @@ pub fn trace(lines: &[(String, String)], auth: Option<Summary>, stamps: bool) ->
     let reported = stamped("X-MS-Exchange-Organization-Antispam-Report")
         .and_then(|report| report.split(';').find_map(|part| part.trim().strip_prefix("OrigIP:").map(|ip| ip.trim().to_string())))
         .filter(|ip| ip.parse::<std::net::IpAddr>().is_ok());
-    put("origin", reported.or_else(|| named("X-Originating-IP").map(|v| v.trim_matches(['[', ']']).to_string())));
+    // (The sender's software wrote the other: `originClaimed`, which the window says so of.)
+    match reported {
+        Some(ip) => put("origin", Some(ip)),
+        None => put("originClaimed", named("X-Originating-IP").map(|v| v.trim_matches(['[', ']']).to_string())),
+    }
     put("authAs", stamped("X-MS-Exchange-Organization-AuthAs"));
     // The verdict the account's own server wrote (`Authentication-Results`) is the one shown. A
     // `Received-SPF` line stands in only when it speaks as the server that signed the sender in
-    // (Exchange names it in `X-MS-Exchange-Organization-AuthSource`, and in the line's parentheses):
-    // any other is the sender's to write, and shown as a check it would be a forged pass.
-    let spf_line = stamped("X-MS-Exchange-Organization-AuthSource")
-        .and_then(|source| named("Received-SPF").filter(|line| line.to_ascii_lowercase().contains(&format!("({}:", source.to_ascii_lowercase()))));
+    // (Exchange names it in `X-MS-Exchange-Organization-AuthSource`, and in the line's parentheses),
+    // and it sits above the first `Received` line that server didn't write: what is below that is
+    // the sender's own, and a sender can write the server's name in a line of its own, so any other
+    // is shown as a check it would be a forged pass.
+    let spf_line = stamped("X-MS-Exchange-Organization-AuthSource").and_then(|source| {
+        let above =
+            lines.iter().position(|(have, value)| have.eq_ignore_ascii_case("Received") && !written_by(value, &source)).unwrap_or(lines.len());
+        let marked = format!("({}:", source.to_ascii_lowercase());
+        lines[..above]
+            .iter()
+            .find(|(have, _)| have.eq_ignore_ascii_case("Received-SPF"))
+            .map(|(_, line)| line.trim().to_string())
+            .filter(|line| line.to_ascii_lowercase().contains(&marked))
+    });
     put("spf", auth.spf.or(spf_line));
     put("dkim", auth.dkim.map(|d| auth.dkim_domain.map_or_else(|| d.clone(), |domain| format!("{d} ({domain})"))));
     put("dmarc", auth.dmarc);
@@ -120,6 +134,17 @@ fn host_and_ip(part: &str) -> (String, Option<String>) {
         .find(|word| word.parse::<std::net::IpAddr>().is_ok())
         .map(str::to_string);
     (host, ip)
+}
+
+/// Whether the `Received` line `value` says it was received by `host` (its `by` part, the first
+/// word of it, in any case): a line the server of that name wrote, as far as the line says.
+fn written_by(value: &str, host: &str) -> bool {
+    let main = value.rsplit_once(';').map_or(value, |(main, _)| main).trim();
+    let by = match after_word(main, "from") {
+        Some(rest) => split_at_word(rest, "by").map(|(_, by)| by),
+        None => after_word(main, "by"),
+    };
+    by.is_some_and(|by| host_and_ip(split_at_word(by, "with").map_or(by, |(head, _)| head)).0.eq_ignore_ascii_case(host))
 }
 
 /// The servers the message passed, the sender's first and the account's own last, as the
@@ -190,15 +215,31 @@ fn after_word<'a>(text: &'a str, word: &str) -> Option<&'a str> {
 }
 
 /// `text` cut at the first `word` in it that has white space on both sides (a space or a tab: both
-/// fold a header line, RFC 5322 §2.2.3), in any case: what is before it and what is after.
+/// fold a header line, RFC 5322 §2.2.3), in any case: what is before it and what is after. A word
+/// inside a comment, in parentheses (`from a (by b) by c`), is not one: a comment is not a part of
+/// the line.
 fn split_at_word<'a>(text: &'a str, word: &str) -> Option<(&'a str, &'a str)> {
     // (ASCII lower case keeps every byte where it was, so a place in one is a place in the other.)
     let lower = text.to_ascii_lowercase();
-    lower.match_indices(&word.to_ascii_lowercase()).find_map(|(at, _)| {
+    // How deep in comments the text is where the word was found: counted once along the text, the
+    // places in order.
+    let (mut depth, mut counted) = (0u32, 0);
+    for (at, _) in lower.match_indices(&word.to_ascii_lowercase()) {
+        for c in text.get(counted..at)?.chars() {
+            match c {
+                '(' => depth = depth.saturating_add(1),
+                ')' => depth = depth.saturating_sub(1),
+                _ => {}
+            }
+        }
+        counted = at;
         let (before, after) = (text.get(..at)?, text.get(at + word.len()..)?);
         let spaced = before.chars().next_back().is_some_and(char::is_whitespace) && after.starts_with(char::is_whitespace);
-        spaced.then(|| (before.trim_end(), after.trim_start()))
-    })
+        if depth == 0 && spaced {
+            return Some((before.trim_end(), after.trim_start()));
+        }
+    }
+    None
 }
 
 /// The message's header lines, as it was read: those MailCraft models, then the rest it kept.

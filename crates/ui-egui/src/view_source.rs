@@ -152,10 +152,15 @@ fn details_summary(ui: &mut Ui, source: &Source, t: &Tokens) {
             chip(ui, t, tl!("Spam level (SCL)"), &crate::i18n::fmt(tl!("{n} of 9"), &[("n", level)]), tone);
         }
     });
-    let sender: Vec<(&str, &str)> = [("returnPath", tl!("Return path")), ("origin", tl!("Sender's IP address"))]
-        .into_iter()
-        .filter_map(|(key, name)| Some((name, source.said(key)?)))
-        .collect();
+    let sender: Vec<(&str, &str)> = [
+        ("returnPath", tl!("Return path")),
+        ("origin", tl!("Sender's IP address")),
+        // The sender's own software wrote this one, not the server that took the message in.
+        ("originClaimed", tl!("Sender's IP address (as the sender wrote it)")),
+    ]
+    .into_iter()
+    .filter_map(|(key, name)| Some((name, source.said(key)?)))
+    .collect();
     if !sender.is_empty() || !source.route.is_empty() {
         heading(ui, t, tl!("Where it came from"));
     }

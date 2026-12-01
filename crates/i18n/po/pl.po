@@ -16273,6 +16273,12 @@ msgstr "Obrazy nadawców"
 msgid "Sender's IP address"
 msgstr "Adres IP nadawcy"
 
+#. interface
+#: crates/ui-egui/src/view_source.rs
+#, fuzzy
+msgid "Sender's IP address (as the sender wrote it)"
+msgstr "Adres IP nadawcy (tak, jak napisał nadawca)"
+
 #. name
 #: crates/ui-egui/src/forms.rs
 #, fuzzy
@@ -24218,8 +24224,9 @@ msgstr "usuń"
 
 #. what a command says
 #: crates/engine/src/cmd/mail_source.rs
+#, fuzzy
 msgid "details is true or false"
-msgstr ""
+msgstr "details to true lub false"
 
 #. interface
 #: crates/ui-egui/src/forms.rs
@@ -29563,6 +29570,7 @@ msgstr "−Wiersze"
 #, fuzzy
 #~ msgid "Servers it passed"
 #~ msgstr "Serwery, przez które przeszła"
+
 #~ msgid "It is held in memory until MailCraft closes, and never saved. Send Again sends the message that waits for it."
 #~ msgstr "Jest przechowywany w pamięci do zamknięcia MailCraft i nigdy nie jest zapisywany. Wyślij ponownie wysyła wiadomość, która na niego czeka."
 
