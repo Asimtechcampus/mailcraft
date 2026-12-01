@@ -279,3 +279,45 @@ fn tasks_arranged_by_categories_print_under_their_categories() {
         assert!(text.contains(&c), "{c} missing: {text}");
     }
 }
+
+/// The rows of the tables in `doc`, and the text of its paragraphs.
+fn rows_and_text(doc: &mailcraft_print::Doc) -> (usize, String) {
+    let mut rows = 0;
+    let mut text = String::new();
+    for b in &doc.blocks {
+        match &b.kind {
+            mailcraft_html::BlockKind::Table(t) => rows += t.rows.len(),
+            _ => b.spans.iter().for_each(|s| text.push_str(&s.text)),
+        }
+    }
+    (rows, text)
+}
+
+#[test]
+fn a_crowded_day_by_day_print_stops_writing_appointments_at_its_cap() {
+    let mut s = sample();
+    let day = mailcraft_time::Date::parse_iso("2031-03-03").unwrap();
+    let template = s.mailbox.events.values().find(|e| !e.all_day && e.recurrence.is_none()).map(|e| (**e).clone()).unwrap();
+    let start = mailcraft_time::DateTime { date: day, ..template.start };
+    let end = mailcraft_time::DateTime { date: day, ..template.end };
+    for _ in 0..5_010 {
+        s.mailbox.add_event(mailcraft_model::Event { id: 0, start, end, ..template.clone() }).unwrap();
+    }
+    let doc = s.print_calendar(day, day, crate::print_views::CalendarStyle::Agenda, &Labels::default()).unwrap();
+    let (rows, text) = rows_and_text(&doc);
+    assert_eq!(rows, 5_000);
+    let more = crate::cmd::calendar::occurrences(&s, day, day).len() - 5_000;
+    assert!(more >= 10 && text.ends_with(&format!("+{more}")), "{text}");
+}
+
+#[test]
+fn a_contact_with_endless_addresses_prints_the_first_of_them() {
+    let mut s = sample();
+    let mut c = s.mailbox.contacts.values().next().map(|c| (**c).clone()).unwrap();
+    c.id = 0;
+    c.emails = (0..10_000).map(|n| mailcraft_model::Labeled::new("", format!("a{n}@example.org"))).collect();
+    let id = s.mailbox.add_contact(c);
+    let doc = s.print_contacts(&[id], &Labels::default()).unwrap();
+    let emails = doc.blocks.iter().filter(|b| b.spans.iter().any(|sp| sp.text.contains("@example.org"))).count();
+    assert_eq!(emails, 50);
+}

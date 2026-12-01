@@ -20,6 +20,10 @@ pub const MAX_DAYS: i64 = 400;
 pub const MAX_ITEMS: usize = 5000;
 /// The most appointments written in one day of a month.
 const MAX_IN_A_DAY: usize = 8;
+/// The most appointments written day by day in one print; the days after say only how many.
+const MAX_AGENDA: usize = 5000;
+/// The most e-mail addresses, phones, addresses or web sites of one contact that are printed.
+const MAX_LINES: usize = 50;
 /// The most characters of a title, a place or a contact's field that are printed, and of notes.
 const MAX_FIELD: usize = 500;
 const MAX_NOTES: usize = 2000;
@@ -116,6 +120,7 @@ impl Session {
             CalendarStyle::Agenda => {
                 let mut day = from;
                 let mut first = true;
+                let mut written = 0usize;
                 while day <= to {
                     let today: Vec<_> = occurrences.iter().filter(|o| o.day == day || (o.start.date <= day && o.end.date > day)).collect();
                     let heading = Block::new(BlockKind::Heading(3), vec![text(date::long(&lang, day_of(day)))]);
@@ -125,7 +130,11 @@ impl Session {
                         blocks.push(para(vec![muted(labels.nothing.clone())]));
                     }
                     let mut rows = Vec::new();
-                    for o in today {
+                    // Past the cap a day says how many more it has, as a full day of a month does.
+                    let room = MAX_AGENDA.saturating_sub(written);
+                    let more = today.len().saturating_sub(room);
+                    for o in today.into_iter().take(room) {
+                        written = written.saturating_add(1);
                         let Some(e) = self.mailbox.event(o.event) else { continue };
                         let when =
                             if e.all_day { labels.all_day.clone() } else { format!("{} – {}", self.time_said(o.start), self.time_said(o.end)) };
@@ -142,6 +151,9 @@ impl Session {
                     }
                     if !rows.is_empty() {
                         blocks.push(table(rows, 2, false));
+                    }
+                    if more > 0 {
+                        blocks.push(para(vec![muted(format!("+{more}"))]));
                     }
                     day = day.add_days(1);
                 }
@@ -314,20 +326,20 @@ fn contact_blocks(s: &Session, c: &Contact, labels: &Labels, first: bool) -> Vec
         let label = if label.trim().is_empty() { String::new() } else { format!("{}: ", capped(label, 80)) };
         para(vec![muted(label), text(capped(value, MAX_FIELD))])
     };
-    for e in c.emails.iter().filter(|e| !e.value.trim().is_empty()) {
+    for e in c.emails.iter().filter(|e| !e.value.trim().is_empty()).take(MAX_LINES) {
         out.push(line(if e.label.is_empty() { &labels.email } else { &e.label }, &e.value));
     }
-    for p in c.phones.iter().filter(|p| !p.value.trim().is_empty()) {
+    for p in c.phones.iter().filter(|p| !p.value.trim().is_empty()).take(MAX_LINES) {
         out.push(line(if p.label.is_empty() { &labels.phone } else { &p.label }, &p.value));
     }
-    for a in &c.addresses {
+    for a in c.addresses.iter().take(MAX_LINES) {
         let place = [a.postal_code.trim(), a.city.trim()].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" ");
         let parts: Vec<&str> = [a.street.trim(), place.as_str(), a.region.trim(), a.country.trim()].into_iter().filter(|t| !t.is_empty()).collect();
         if !parts.is_empty() {
             out.push(line(if a.label.is_empty() { &labels.address } else { &a.label }, &parts.join(", ")));
         }
     }
-    for w in c.websites.iter().filter(|w| !w.trim().is_empty()) {
+    for w in c.websites.iter().filter(|w| !w.trim().is_empty()).take(MAX_LINES) {
         out.push(para(vec![text(capped(w, MAX_FIELD))]));
     }
     if let Some(b) = c.birthday {
