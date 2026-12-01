@@ -214,3 +214,42 @@ fn an_always_move_name_follows_the_folder_when_rules_for_is_switched() {
         assert_eq!(f.name, if own { "Alice's mail" } else { "Alice to Archive" });
     }
 }
+
+#[test]
+fn a_rule_opened_to_edit_is_saved_as_it_was_with_its_exceptions_and_alert() {
+    let mut s = session();
+    let archive = folder_id(&s, "Archive");
+    let made = json!({
+        "name": "Kept", "stop": true, "alert": true,
+        "conditions": [
+            {"type": "from", "value": ["a@example.org", "b@example.org"]},
+            {"type": "sizeBetween", "value": {"min": 1, "max": 50}},
+            {"type": "sensitivity", "value": "private"},
+        ],
+        "exceptions": [{"type": "subjectContains", "value": "re"}, {"type": "flagged"}],
+        "actions": [{"type": "copyTo", "value": archive}, {"type": "flagFor", "value": "today"}],
+    });
+    let id = s.run("rules.add", &made).unwrap()["id"].as_u64().unwrap();
+    let before = s.mailbox.rules.iter().find(|r| r.id == id).cloned().unwrap();
+    assert!(RulesForm::can_edit(&before));
+    let f = RulesForm::new(&s, &json!({"edit": id}));
+    assert!(f.is_editing() && f.open);
+    let (command, params) = f.command();
+    assert_eq!(command, "rules.edit");
+    s.run(command, &params).unwrap();
+    assert_eq!(s.mailbox.rules.iter().find(|r| r.id == id), Some(&before));
+    // Taking the exceptions and the alert away is a change an edit carries too.
+    let mut f = f;
+    f.unless.clear();
+    f.alert = false;
+    let (command, params) = f.command();
+    s.run(command, &params).unwrap();
+    let after = s.mailbox.rules.iter().find(|r| r.id == id).unwrap();
+    assert!(after.exceptions.is_empty() && !after.alert);
+}
+
+#[test]
+fn a_word_with_a_semicolon_is_not_shown_in_the_builder() {
+    let rule = Rule { conditions: vec![Condition::SubjectContains(vec!["a;b".into()])], ..Default::default() };
+    assert!(!RulesForm::can_edit(&rule));
+}
