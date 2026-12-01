@@ -1108,7 +1108,12 @@ fn pane_top(app: &mut MailApp, ui: &mut Ui, t: &Tokens) {
         ui.painter().rect_filled(button, 4.0, if resp.is_pointer_button_down_on() { t.pressed } else { t.hover });
     }
     let c = button.center();
-    ui.painter().add(Shape::line(vec![pos2(c.x + 1.75, c.y - 3.4), pos2(c.x - 1.65, c.y), pos2(c.x + 1.75, c.y + 3.4)], Stroke::new(1.5, t.text)));
+    // The arrows point the other way when the pane is at the right.
+    let dir = if crate::rtl::rtl() { -1.0 } else { 1.0 };
+    ui.painter().add(Shape::line(
+        vec![pos2(c.x + 1.75 * dir, c.y - 3.4), pos2(c.x - 1.65 * dir, c.y), pos2(c.x + 1.75 * dir, c.y + 3.4)],
+        Stroke::new(1.5, t.text),
+    ));
     app.hit.add("folderPaneHide", 0, button);
     if resp.on_hover_text(tl!("Hide the folder pane")).clicked() {
         let _ = app.run("view.folderPane", json!({"value": false}));
@@ -1130,8 +1135,11 @@ pub fn folder_pane_strip(app: &mut MailApp, ui: &mut Ui) {
             ui.painter().rect_filled(button, 4.0, if resp.is_pointer_button_down_on() { t.pressed } else { t.hover });
         }
         let c = button.center();
-        ui.painter()
-            .add(Shape::line(vec![pos2(c.x - 1.75, c.y - 3.4), pos2(c.x + 1.65, c.y), pos2(c.x - 1.75, c.y + 3.4)], Stroke::new(1.5, t.text)));
+        let dir = if crate::rtl::rtl() { -1.0 } else { 1.0 };
+        ui.painter().add(Shape::line(
+            vec![pos2(c.x - 1.75 * dir, c.y - 3.4), pos2(c.x + 1.65 * dir, c.y), pos2(c.x - 1.75 * dir, c.y + 3.4)],
+            Stroke::new(1.5, t.text),
+        ));
         app.hit.add("folderPaneShow", 0, button);
         if resp.on_hover_text(tl!("Show the folder pane")).clicked() {
             let _ = app.run("view.folderPane", json!({"value": true}));

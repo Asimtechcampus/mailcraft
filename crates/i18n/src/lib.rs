@@ -574,9 +574,11 @@ mod tests {
         assert_eq!(Lang::from_pref("sl", None), Lang::Slovenian);
         assert_eq!(Lang::from_pref("auto", Some("ka_GE.UTF-8")), Lang::Georgian);
         assert_eq!(Lang::from_pref("ka", None), Lang::Georgian);
-        assert_eq!(Lang::from_pref("auto", Some("ar_SA.UTF-8")), Lang::Arabic);
-        assert_eq!(Lang::from_pref("auto", Some("ar-EG")), Lang::Arabic);
-        assert_eq!(Lang::from_pref("ar", None), Lang::Arabic);
+        // (Arabic is desktop only: the browser, with no Arabic face yet, falls back to English.)
+        let expected_ar = if cfg!(target_arch = "wasm32") { Lang::English } else { Lang::Arabic };
+        assert_eq!(Lang::from_pref("auto", Some("ar_SA.UTF-8")), expected_ar);
+        assert_eq!(Lang::from_pref("auto", Some("ar-EG")), expected_ar);
+        assert_eq!(Lang::from_pref("ar", None), expected_ar);
         assert!(Lang::Arabic.is_rtl() && !Lang::English.is_rtl() && !Lang::Georgian.is_rtl());
         // The browser has no Arabic face yet, as it has no Chinese one: desktop only.
         assert!(Lang::Arabic.supported_on(false) && !Lang::Arabic.supported_on(true));

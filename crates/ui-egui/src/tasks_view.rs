@@ -410,8 +410,7 @@ fn quick_add(app: &mut MailApp, ui: &mut Ui) {
         .font(regular(12.5))
         .char_limit(500)
         .desired_width(edit_rect.width())
-        .min_size(vec2(0.0, edit_rect.height()))
-        .align(egui::Align2::LEFT_CENTER);
+        .min_size(vec2(0.0, edit_rect.height()));
     // In a child of its own, so the field doesn't move what is laid out after this row.
     let resp = crate::text_menu::field(ui.new_child(egui::UiBuilder::new().max_rect(edit_rect)).add(edit));
     // Enter and Escape both take the keyboard away from the field: Enter adds, Escape gives up.
