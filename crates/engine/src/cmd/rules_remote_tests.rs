@@ -2859,3 +2859,18 @@ fn a_junk_change_asked_as_a_send_needs_settings_too() {
     assert!(matches!(check(&s, "junk.remove", &params, &[Class::Send]), Verdict::Ask(Class::Settings, _)));
     assert_eq!(check(&s, "junk.remove", &params, &[Class::Send, Class::Settings]), Verdict::Run);
 }
+
+#[test]
+fn a_rules_edit_made_here_survives_a_download_and_goes_up_and_the_rest_is_the_servers() {
+    let (mut s, account, _, _) = session();
+    merge_rules(&mut s.mailbox, &download(account, vec![remote("r1", "Invoices", 1)])).unwrap();
+    let id = s.mailbox.rules.iter().find(|r| r.name == "Invoices").unwrap().id;
+    run(&mut s, "rules.edit", json!({"id": id, "name": "Bills", "stop": true}));
+    // The server still has the old rule, and has changed the conditions meanwhile.
+    let mut there = remote("r1", "Invoices", 1);
+    there.conditions = vec![Condition::HasAttachment];
+    merge_rules(&mut s.mailbox, &download(account, vec![there])).unwrap();
+    let r = rule(&s, id);
+    assert_eq!((r.name.as_str(), r.stop, r.conditions.as_slice()), ("Bills", true, [Condition::HasAttachment].as_slice()));
+    assert!(r.changed_here(), "the name and the stop wait to go up");
+}

@@ -326,24 +326,39 @@ pub fn merge_rules(mailbox: &mut Mailbox, download: &RulesDownload) -> Result<Me
             let sequence = if had.sequence != had.synced_sequence { had.sequence } else { remote.sequence };
             rule.enabled = enabled;
             rule.server = Some(fresh(sequence));
-            // Keep local values when they differ from synced_* (changed here but not sent yet)
-            rule.name = if rule.name.eq_ignore_ascii_case(&had.synced_name) { remote.name.clone() } else { rule.name };
-            if !same_words(&rule.conditions, &had.synced_conditions) {
+            // What was changed here and not sent yet (against what the server last had, `had.synced_*`)
+            // stays; the rest is the server's, the owner's capitals kept (the server keeps words in
+            // capitals). A rule saved before the server's values were kept has no baseline: all of
+            // it is the server's.
+            let kept = !had.synced_conditions.is_empty();
+            let changed_name = kept && !rule.name.eq_ignore_ascii_case(&had.synced_name);
+            if !changed_name && !rule.name.eq_ignore_ascii_case(&remote.name) {
+                rule.name = remote.name.clone();
+            }
+            if !(kept && !same_words(&rule.conditions, &had.synced_conditions)) && !same_words(&rule.conditions, &remote.conditions) {
                 rule.conditions = remote.conditions.clone();
             }
             if !same_words(&rule.exceptions, &remote.exceptions) {
                 rule.exceptions = remote.exceptions.clone();
             }
-            if !same_actions(&rule.actions, &had.synced_actions) {
-                rule.actions = actions;
+            if !(kept && !same_actions(&rule.actions, &had.synced_actions)) && !same_actions(&rule.actions, &actions) {
+                rule.actions = actions.clone();
             }
-            rule.stop = if rule.stop == had.synced_stop { remote.stop } else { rule.stop };
-            // After updating the rule's fields, set the synced fields to the rule's final values
+            if !(kept && rule.stop != had.synced_stop) {
+                rule.stop = remote.stop;
+            }
+            // What the server has is what it said; but where the owner's spelling or order is the
+            // same as that, it is the baseline too, so that a download changes nothing here.
             if let Some(server) = rule.server.as_mut() {
-                server.synced_name = rule.name.clone();
-                server.synced_conditions = rule.conditions.clone();
-                server.synced_actions = rule.actions.clone();
-                server.synced_stop = rule.stop;
+                if same_words(&rule.conditions, &remote.conditions) {
+                    server.synced_conditions = rule.conditions.clone();
+                }
+                if same_actions(&rule.actions, &actions) {
+                    server.synced_actions = rule.actions.clone();
+                }
+                if rule.name.eq_ignore_ascii_case(&remote.name) {
+                    server.synced_name = rule.name.clone();
+                }
             }
             rule.keep = Keep::Server;
             rule.refused.clear();
