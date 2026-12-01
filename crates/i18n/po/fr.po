@@ -15613,6 +15613,14 @@ msgstr "{name} enregistré"
 #. interface
 #: crates/ui-egui/src/files.rs
 #, fuzzy
+msgid "Saved {name}: only its first {n} page was written, the rest is left out"
+msgid_plural "Saved {name}: only its first {n} pages were written, the rest is left out"
+msgstr[0] "{name} enregistré : seule sa première {n} page a été écrite, le reste est omis"
+msgstr[1] "{name} enregistré : seules ses {n} premières pages ont été écrites, le reste est omis"
+
+#. interface
+#: crates/ui-egui/src/files.rs
+#, fuzzy
 msgid "Saved {n} attachment"
 msgid_plural "Saved {n} attachments"
 msgstr[0] "{n} pièce jointe enregistrée"

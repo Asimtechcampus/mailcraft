@@ -15700,6 +15700,14 @@ msgstr "Salvo: {name}"
 #. interface
 #: crates/ui-egui/src/files.rs
 #, fuzzy
+msgid "Saved {name}: only its first {n} page was written, the rest is left out"
+msgid_plural "Saved {name}: only its first {n} pages were written, the rest is left out"
+msgstr[0] "{name} guardado: só a primeira {n} página foi escrita, o resto ficou de fora"
+msgstr[1] "{name} guardado: só as primeiras {n} páginas foram escritas, o resto ficou de fora"
+
+#. interface
+#: crates/ui-egui/src/files.rs
+#, fuzzy
 msgid "Saved {n} attachment"
 msgid_plural "Saved {n} attachments"
 msgstr[0] "Salvou {n} anexo"

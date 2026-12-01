@@ -15671,6 +15671,13 @@ msgstr "已保存 {name}"
 #. interface
 #: crates/ui-egui/src/files.rs
 #, fuzzy
+msgid "Saved {name}: only its first {n} page was written, the rest is left out"
+msgid_plural "Saved {name}: only its first {n} pages were written, the rest is left out"
+msgstr[0] "已保存 {name}：只写入了前 {n} 页，其余部分被省略"
+
+#. interface
+#: crates/ui-egui/src/files.rs
+#, fuzzy
 msgid "Saved {n} attachment"
 msgid_plural "Saved {n} attachments"
 msgstr[0] "已保存 {n} 个附件"

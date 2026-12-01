@@ -15724,6 +15724,15 @@ msgstr "Uloženo: {name}"
 #. interface
 #: crates/ui-egui/src/files.rs
 #, fuzzy
+msgid "Saved {name}: only its first {n} page was written, the rest is left out"
+msgid_plural "Saved {name}: only its first {n} pages were written, the rest is left out"
+msgstr[0] "Uloženo {name}: zapsána byla jen první {n} stránka, zbytek je vynechán"
+msgstr[1] "Uloženo {name}: zapsány byly jen první {n} stránky, zbytek je vynechán"
+msgstr[2] "Uloženo {name}: zapsáno bylo jen prvních {n} stránek, zbytek je vynechán"
+
+#. interface
+#: crates/ui-egui/src/files.rs
+#, fuzzy
 msgid "Saved {n} attachment"
 msgid_plural "Saved {n} attachments"
 msgstr[0] "Uložena {n} příloha"

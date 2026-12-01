@@ -15750,6 +15750,16 @@ msgstr "Shranjeno {name}"
 #. interface
 #: crates/ui-egui/src/files.rs
 #, fuzzy
+msgid "Saved {name}: only its first {n} page was written, the rest is left out"
+msgid_plural "Saved {name}: only its first {n} pages were written, the rest is left out"
+msgstr[0] "{name} shranjeno: zapisana je bila le prva {n} stran, ostalo je izpuščeno"
+msgstr[1] "{name} shranjeno: zapisani sta bili le prvi {n} strani, ostalo je izpuščeno"
+msgstr[2] "{name} shranjeno: zapisane so bile le prve {n} strani, ostalo je izpuščeno"
+msgstr[3] "{name} shranjeno: zapisanih je bilo le prvih {n} strani, ostalo je izpuščeno"
+
+#. interface
+#: crates/ui-egui/src/files.rs
+#, fuzzy
 msgid "Saved {n} attachment"
 msgid_plural "Saved {n} attachments"
 msgstr[0] "Shranjena {n} priloga"

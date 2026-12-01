@@ -15673,6 +15673,14 @@ msgstr "Megmentett {name}"
 #. interface
 #: crates/ui-egui/src/files.rs
 #, fuzzy
+msgid "Saved {name}: only its first {n} page was written, the rest is left out"
+msgid_plural "Saved {name}: only its first {n} pages were written, the rest is left out"
+msgstr[0] "{name} mentve: csak az első {n} oldal készült el, a többi kimaradt"
+msgstr[1] "{name} mentve: csak az első {n} oldal készült el, a többi kimaradt"
+
+#. interface
+#: crates/ui-egui/src/files.rs
+#, fuzzy
 msgid "Saved {n} attachment"
 msgid_plural "Saved {n} attachments"
 msgstr[0] "{n} melléklet mentve"

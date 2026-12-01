@@ -343,6 +343,18 @@ pub(crate) fn saved_said(command: &str, v: &Value, name: &str) -> String {
             &[("name", name)],
         ),
         "file.exportMessage" => crate::i18n::fmt(tl!("Saved the message to {name}"), &[("name", name)]),
+        // A print cut at its last page is said, never silently kept short (#32).
+        "file.saveAsPdf" if v.get("truncated").and_then(Value::as_bool) == Some(true) => {
+            let n = v.get("maxPages").and_then(Value::as_u64).unwrap_or(0);
+            crate::i18n::fmt(
+                &tln!(
+                    n,
+                    "Saved {name}: only its first {n} page was written, the rest is left out",
+                    "Saved {name}: only its first {n} pages were written, the rest is left out"
+                ),
+                &[("name", name)],
+            )
+        }
         _ => crate::i18n::fmt(tl!("Saved {name}"), &[("name", name)]),
     }
 }

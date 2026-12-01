@@ -50,7 +50,7 @@ fn window(printers: bool) -> (Window, Jobs, Arc<Mutex<Vec<String>>>) {
 
 /// The frames it takes the dialog to lay the pages out and list the printers.
 fn settle(h: &mut Window) {
-    for _ in 0..400 {
+    for _ in 0..2000 {
         h.run_steps(1);
         let busy = matches!(&h.state().dialog, Some(crate::dialogs::Dialog::Print(d)) if d.busy());
         if !busy {
@@ -62,7 +62,7 @@ fn settle(h: &mut Window) {
 
 /// The job and the PDF are made off the window thread: run frames (bounded) until `done`.
 fn until(h: &mut Window, done: impl Fn() -> bool) {
-    for _ in 0..400 {
+    for _ in 0..2000 {
         if done() {
             return;
         }

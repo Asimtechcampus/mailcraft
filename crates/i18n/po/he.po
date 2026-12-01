@@ -15701,6 +15701,14 @@ msgstr "{name} נשמר"
 #. interface
 #: crates/ui-egui/src/files.rs
 #, fuzzy
+msgid "Saved {name}: only its first {n} page was written, the rest is left out"
+msgid_plural "Saved {name}: only its first {n} pages were written, the rest is left out"
+msgstr[0] "{name} נשמר: נכתב רק העמוד הראשון ({n}), השאר הושמט"
+msgstr[1] "{name} נשמר: נכתבו רק {n} העמודים הראשונים, השאר הושמט"
+
+#. interface
+#: crates/ui-egui/src/files.rs
+#, fuzzy
 msgid "Saved {n} attachment"
 msgid_plural "Saved {n} attachments"
 msgstr[0] "נשמר {n} קובץ מצורף"
