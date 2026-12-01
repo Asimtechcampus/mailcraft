@@ -40,6 +40,27 @@ class PhoneShellScreenshotTest {
     @Test
     fun mailDark200() = shoot("phone_mail_dark_200", night = true, fontScale = 2f)
 
+    private fun shootReading(name: String, night: Boolean, fontScale: Float) {
+        paparazzi.unsafeUpdateConfig(
+            DeviceConfig.PIXEL_5.copy(nightMode = if (night) NightMode.NIGHT else NightMode.NOTNIGHT, fontScale = fontScale),
+        )
+        val entry = Corpus.plain
+        val data = ShellShots.data.copy().let { d ->
+            ShellData(
+                accounts = d.accounts, folderName = d.folderName, folderId = d.folderId, mail = d.mail, categories = d.categories,
+                nowMillis = d.nowMillis, swipe = d.swipe, version = d.version, chosenLanguage = d.chosenLanguage,
+                reading = ReadingShots.ui(entry),
+            )
+        }
+        paparazzi.snapshot(name) { ShellShots.Shell(NavState().openMessage(entry.view.id), with = data) }
+    }
+
+    @Test
+    fun readingLight100() = shootReading("phone_reading_light_100", night = false, fontScale = 1f)
+
+    @Test
+    fun readingDark200() = shootReading("phone_reading_dark_200", night = true, fontScale = 2f)
+
     @Test
     fun drawerLight100() = shoot("phone_drawer_light_100", night = false, fontScale = 1f, drawer = DrawerValue.Open)
 
@@ -56,8 +77,18 @@ class PhoneShellScreenshotTest {
     fun languageLight100() =
         shoot("phone_language_light_100", night = false, fontScale = 1f, nav = NavState().openPage(SettingsPage.Language))
 
+    private fun shootOpening(name: String, night: Boolean, fontScale: Float) {
+        paparazzi.unsafeUpdateConfig(
+            DeviceConfig.PIXEL_5.copy(nightMode = if (night) NightMode.NIGHT else NightMode.NOTNIGHT, fontScale = fontScale),
+        )
+        paparazzi.snapshot(name) { ShellShots.Starting() }
+    }
+
     @Test
-    fun todayDark100() = shoot("phone_today_dark_100", night = true, fontScale = 1f, nav = NavState(tab = Tab.Today))
+    fun openingLight100() = shootOpening("phone_opening_light_100", night = false, fontScale = 1f)
+
+    @Test
+    fun openingDark200() = shootOpening("phone_opening_dark_200", night = true, fontScale = 2f)
 }
 
 /** The shell on a tablet (an expanded window): the rail of five items instead of the bottom bar. */
@@ -90,4 +121,4 @@ class TabletShellScreenshotTest {
 }
 
 // The goldens are drawn on one machine and checked on another; anti-aliasing may differ by a hair.
-private const val TOLERANCE = 0.1
+internal const val TOLERANCE = 0.1
