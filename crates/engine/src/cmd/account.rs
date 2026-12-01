@@ -401,7 +401,10 @@ fn apply_fields(a: &mut Account, v: &Value) -> Result<(), CmdError> {
         if !valid(&linked.id)
             || !valid(&linked.provider)
             || a.kind != AccountKind::Imap
-            || linked.provider == "ms_graph"
+            // GNOME's own generic provider is the one that signs in to IMAP and SMTP with a
+            // password; the others keep tokens or reach other servers, and could never sync.
+            || linked.provider != "imap_smtp"
+            || [&a.incoming, &a.outgoing].into_iter().flatten().any(|server| server.security == Security::None)
             || a.oauth.is_some()
             || a.outgoing_without_sign_in
         {

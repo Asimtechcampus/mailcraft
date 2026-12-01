@@ -2892,3 +2892,27 @@ fn a_junk_change_asked_as_a_send_needs_settings_too() {
     assert!(matches!(check(&s, "junk.remove", &params, &[Class::Send]), Verdict::Ask(Class::Settings, _)));
     assert_eq!(check(&s, "junk.remove", &params, &[Class::Send, Class::Settings]), Verdict::Run);
 }
+
+#[test]
+fn account_add_links_only_password_based_imap_smtp_accounts_over_tls() {
+    let (mut s, _, _, _) = session();
+    let add = |provider: &str, incoming: &str, outgoing: &str| {
+        json!({
+            "email": "linked@example.org", "kind": "imap",
+            "incoming": {"host": "imap.example.org", "security": incoming},
+            "outgoing": {"host": "smtp.example.org", "security": outgoing},
+            "goa": {"id": "linked", "provider": provider}
+        })
+    };
+    // Sign-ins GNOME keeps as tokens, or servers that aren't IMAP and SMTP, could never be kept in step.
+    for provider in ["google", "windows_live", "ms_graph", "exchange", "owncloud", "unknown"] {
+        assert!(s.run("account.add", &add(provider, "tls", "tls")).is_err(), "{provider}");
+    }
+    // Nor is a password sent without encryption.
+    for (incoming, outgoing) in [("none", "tls"), ("tls", "none"), ("none", "none")] {
+        assert!(s.run("account.add", &add("imap_smtp", incoming, outgoing)).is_err(), "{incoming} {outgoing}");
+    }
+    let before = s.mailbox.accounts.len();
+    run(&mut s, "account.add", add("imap_smtp", "starttls", "tls"));
+    assert_eq!(s.mailbox.accounts.len(), before + 1);
+}
