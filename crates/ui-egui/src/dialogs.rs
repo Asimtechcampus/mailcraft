@@ -2344,16 +2344,17 @@ pub(crate) fn window(ctx: &egui::Context, title: &str, width: f32, add: impl FnO
         .max_width(width)
         .show(ctx, |ui| {
             ui.spacing_mut().item_spacing = vec2(8.0, 8.0);
-            add(ui);
+            // Text and fields stand at the right in a window that reads from the right.
+            ui.with_layout(crate::rtl::column(), add);
         });
     open
 }
 
-/// A row of buttons along the right edge, one button high and no more. (A right-to-left layout
+/// A row of buttons that begins at the right edge, in either direction of the window, one button high and no more. (A right-to-left layout
 /// that centres its buttons otherwise takes all the height that is left, which leaves a gap
 /// above and below them in a dialog that has room to spare.)
 pub(crate) fn button_row(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
-    ui.allocate_ui_with_layout(vec2(ui.available_width(), 26.0), crate::rtl::end_to_start(egui::Align::Center), add);
+    ui.allocate_ui_with_layout(vec2(ui.available_width(), 26.0), egui::Layout::right_to_left(egui::Align::Center), add);
 }
 
 /// OK and Cancel, right-aligned. Returns `(ok, cancel)`.

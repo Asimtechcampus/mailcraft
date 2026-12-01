@@ -46,3 +46,23 @@ fn a_row_in_an_arabic_window_puts_its_first_item_at_the_right() {
         assert!(first.min.x > second.min.x, "{first:?} {second:?}");
     });
 }
+
+#[test]
+fn a_flip_reflects_a_row_about_its_middle_in_an_arabic_window_only() {
+    let region = egui::Rect::from_min_max(egui::pos2(10.0, 0.0), egui::pos2(110.0, 20.0));
+    let item = egui::Rect::from_min_max(egui::pos2(20.0, 2.0), egui::pos2(50.0, 18.0));
+    in_language(Lang::English, || {
+        let flip = Flip::new(region);
+        assert!(!flip.on());
+        assert_eq!(flip.rect(item), item);
+        assert_eq!(flip.x(20.0), 20.0);
+    });
+    in_language(Lang::Arabic, || {
+        let flip = Flip::new(region);
+        assert!(flip.on());
+        // 20 and 50 are 10 and 40 from the left edge; they stand as far from the right edge.
+        assert_eq!(flip.rect(item), egui::Rect::from_min_max(egui::pos2(70.0, 2.0), egui::pos2(100.0, 18.0)));
+        assert_eq!(flip.rect(flip.rect(item)), item);
+        assert_eq!(flip.pos(egui::pos2(20.0, 5.0)), egui::pos2(100.0, 5.0));
+    });
+}
