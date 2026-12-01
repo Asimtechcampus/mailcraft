@@ -88,6 +88,11 @@ fn set(s: &mut Session, v: &Value) -> CmdResult {
         Some(Value::Bool(separate)) => server.separate_password = *separate,
         Some(_) => return Err(bad("`separatePassword` is true or false")),
     }
+    // (An Exchange server account's mail password never goes to these servers: they always have
+    // their own, whatever was asked, #1971.)
+    if account.kind == AccountKind::Exchange {
+        server.separate_password = true;
+    }
     if let Some((setting, why)) = server.problem() {
         let name = match setting {
             "homes" => "`calendarHomes` and `contactHomes`",

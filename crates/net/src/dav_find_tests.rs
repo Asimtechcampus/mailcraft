@@ -149,7 +149,10 @@ fn the_look_up_is_asked_by_the_fixed_service_and_the_domain_only() {
         (service == DavService::CalDav)
             .then(|| DavRecords { targets: vec![SrvTarget { host: "dav.example.net".into(), port: 443 }], path: Some("/dav/".into()) })
     };
-    let found = find_with(&ask("", "", PASSWORD), &world, &mut srv, &mut |_, _| Some(true), &|| false).unwrap();
+    // (A host the domain's own SRV record names is the domain's word: the owner isn't asked.)
+    let found =
+        find_with(&ask("", "", PASSWORD), &world, &mut srv, &mut |host, _| panic!("asked about {host}, which the SRV record named"), &|| false)
+            .unwrap();
     assert!(looked.contains(&(DavService::CalDav, "example.org".to_string())));
     assert!(looked.contains(&(DavService::CardDav, "example.org".to_string())));
     assert_eq!(found.calendars, 2);

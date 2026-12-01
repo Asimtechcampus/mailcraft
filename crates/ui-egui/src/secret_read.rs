@@ -181,7 +181,7 @@ impl MailApp {
     /// Whether the store could still say something about what the account needs to sign in that
     /// this session doesn't have: remembered sign-ins are on, and neither memory nor the answers
     /// so far hold its secret.
-    fn store_may_know(&self, account: Id) -> bool {
+    pub(crate) fn store_may_know(&self, account: Id) -> bool {
         if !self.ui.remember_sign_in || self.services.secrets.is_none() {
             return false;
         }

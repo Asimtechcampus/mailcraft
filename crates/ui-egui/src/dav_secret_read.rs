@@ -58,7 +58,7 @@ impl MailApp {
     fn dav_names_to_read(&self) -> Vec<String> {
         let mut names = Vec::new();
         for a in &self.session.mailbox.accounts {
-            let Some(server) = a.dav.as_ref().filter(|d| d.separate_password) else { continue };
+            let Some(server) = a.dav.as_ref().filter(|_| a.dav_own_password()) else { continue };
             for origin in server.home_origins() {
                 if self.dav_passwords.contains_key(&(a.id, origin.clone())) {
                     continue;

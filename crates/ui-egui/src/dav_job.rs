@@ -93,7 +93,7 @@ pub(crate) struct DavSync {
     /// The accounts the owner was told are full ([`DavProblem::Full`]), with the generation of
     /// their settings then: said once while runs keep finding it so, again after a run that
     /// didn't or once the settings were put away or changed.
-    full_said: HashMap<Id, u64>,
+    pub(crate) full_said: HashMap<Id, u64>,
     /// The reads of the store for the passwords the jobs need (`dav_secret_read.rs`).
     pub(crate) secrets: crate::dav_secret_read::DavSecretRead,
 }
@@ -102,7 +102,29 @@ impl MailApp {
     /// The trouble the account's last job came to, as it was told to the owner; `None` when its
     /// last job went well or none has come to trouble.
     pub(crate) fn dav_trouble(&self, account: Id) -> Option<DavProblem> {
+        // (That it is full is noted apart, for the settings it was said under.)
+        let generation = self.session.dav_generation.get(&account).copied().unwrap_or(0);
+        if self.dav.full_said.get(&account) == Some(&generation) {
+            return Some(DavProblem::Full);
+        }
         self.dav.shown.get(&account).copied()
+    }
+
+    /// The account's mail password as the window has it: typed this session, or what the
+    /// background read of the store brought. Never an Exchange server account's: it goes to no
+    /// calendar or contacts server ([`mailcraft_model::Account::dav_own_password`]).
+    pub(crate) fn mail_password_at_hand(&self, account: Id) -> Option<String> {
+        let a = self.session.mailbox.account(account)?;
+        if a.kind == mailcraft_model::AccountKind::Exchange {
+            return None;
+        }
+        self.passwords.get(&account).cloned().or_else(|| self.remembered("password", account)).filter(|p| !p.is_empty())
+    }
+
+    /// The password of the servers' own the account has for `origin`, held this session or
+    /// remembered, when its settings name that origin; never the mail password.
+    pub(crate) fn dav_own_password_at_hand(&self, account: Id, origin: &str) -> Option<String> {
+        self.dav_password_from(account, origin).filter(|(_, mail)| !mail).map(|(password, _)| password)
     }
 }
 
@@ -138,8 +160,9 @@ impl MailApp {
         if let Some(stored) = Self::dav_secret_key(a, origin).and_then(|key| self.secret_cache.get(&key).cloned()) {
             return Some((stored, false));
         }
-        if server.may_use_mail_password(origin) {
-            return self.passwords.get(&account).cloned().or_else(|| self.remembered("password", account)).map(|p| (p, true));
+        // (Never an Exchange server account's: its servers always want their own, #1971.)
+        if a.dav_may_use_mail_password(origin) {
+            return self.mail_password_at_hand(account).map(|p| (p, true));
         }
         None
     }
@@ -169,8 +192,7 @@ impl MailApp {
         }
         // The owner gave these servers a password of their own, or took it back: what was held
         // for the account is not what it is to be given now.
-        let flags: Vec<(Id, bool)> =
-            self.session.mailbox.accounts.iter().filter_map(|a| a.dav.as_ref().map(|d| (a.id, d.separate_password))).collect();
+        let flags: Vec<(Id, bool)> = self.session.mailbox.accounts.iter().filter(|a| a.dav.is_some()).map(|a| (a.id, a.dav_own_password())).collect();
         for (id, flag) in flags {
             if self.dav.separate.insert(id, flag).is_some_and(|was| was != flag) {
                 self.dav_passwords.retain(|(held, _), _| *held != id);

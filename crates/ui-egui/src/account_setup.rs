@@ -39,6 +39,8 @@ use crate::theme::{Tokens, medium, paint_clipped, regular, semibold};
 use crate::{MailApp, icons};
 
 pub(crate) use exchange::grouped;
+// (Every question that names a host before a password may go there keeps its end: #209's too.)
+pub(crate) use exchange::host_shown;
 pub(crate) use help::Help;
 
 /// The dialog's width in points.

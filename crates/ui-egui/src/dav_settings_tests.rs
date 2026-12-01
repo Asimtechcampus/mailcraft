@@ -301,3 +301,167 @@ fn a_missing_password_is_asked_for_once_not_twice() {
     assert!(a.hold_dav_password(id, CAL, "own"));
     assert!(status(&a, a.session.mailbox.account(id).unwrap()).is_some());
 }
+
+/// A credential store that holds what it is given, and may be locked (it gives nothing).
+#[derive(Default)]
+struct Kept {
+    held: std::sync::Mutex<std::collections::HashMap<String, String>>,
+    locked: std::sync::atomic::AtomicBool,
+}
+
+impl crate::SecretStore for Kept {
+    fn get(&self, key: &str) -> Option<String> {
+        if self.locked.load(std::sync::atomic::Ordering::SeqCst) {
+            return None;
+        }
+        self.held.lock().unwrap().get(key).cloned()
+    }
+    fn set(&self, key: &str, secret: &str) -> Result<(), mailcraft_host::SecretError> {
+        self.held.lock().unwrap().insert(key.into(), secret.into());
+        Ok(())
+    }
+    fn delete(&self, key: &str) {
+        self.held.lock().unwrap().remove(key);
+    }
+}
+
+/// A window with remembered sign-ins on, and the account's mail password in the store.
+fn remembering() -> (MailApp, Id, std::sync::Arc<Kept>) {
+    let (mut a, id, _) = finding();
+    a.ui.remember_sign_in = true;
+    a.ui.sign_ins_bound = true;
+    let store = std::sync::Arc::new(Kept::default());
+    let key = MailApp::secret_key("password", a.session.mailbox.account(id).unwrap());
+    store.held.lock().unwrap().insert(key, "mail".into());
+    a.services.secrets = Some(store.clone());
+    (a, id, store)
+}
+
+/// #1971 (f3nr1l): the mail password the store held back when the mailbox opened (locked, or
+/// slow at login) never came to the window, which asks only its copy, so Find stayed greyed with
+/// the box off. Opening the window asks the store again, as Send/Receive does.
+#[test]
+fn find_has_the_remembered_mail_password_though_the_first_read_missed_it() {
+    let (mut a, id, store) = remembering();
+    store.locked.store(true, std::sync::atomic::Ordering::SeqCst);
+    crate::secret_read_tests::settle(&mut a);
+    let mut d = DavSettings::open(&a, id).unwrap();
+    assert_eq!(d.find_password(&a), None, "the first read brought nothing");
+    store.locked.store(false, std::sync::atomic::Ordering::SeqCst);
+    assert!(d.ask_store(&mut a), "the store is asked again");
+    crate::secret_read_tests::settle(&mut a);
+    assert_eq!(d.find_password(&a).as_deref(), Some("mail"));
+    assert!(d.find(&a));
+    // Asked once: a store that still says nothing isn't asked at every frame.
+    let (mut a, id, store) = remembering();
+    store.locked.store(true, std::sync::atomic::Ordering::SeqCst);
+    crate::secret_read_tests::settle(&mut a);
+    let mut d = DavSettings::open(&a, id).unwrap();
+    d.ask_store(&mut a);
+    crate::secret_read_tests::settle(&mut a);
+    assert!(!d.ask_store(&mut a));
+    // The servers' own password: the store isn't asked for the mail one.
+    let (mut a, id, _) = remembering();
+    let mut d = DavSettings::open(&a, id).unwrap();
+    d.separate = true;
+    assert!(!d.ask_store(&mut a));
+}
+
+/// A host that pads a familiar name in front of its own domain is shown by its end, where its
+/// real domain is, in the question and in every label that names a server (#1971 review).
+#[test]
+fn a_long_host_is_shown_by_the_end_that_holds_its_domain() {
+    let host = format!("dav.example.org.{}.attacker.example", "x".repeat(120));
+    assert!(host.chars().count() > 120);
+    for named in [host.clone(), format!("https://{host}")] {
+        let shown = crate::dav_settings::host_shown(&named);
+        assert!(shown.ends_with(".attacker.example"), "{shown}");
+        assert!(shown.starts_with('…') && shown.chars().count() <= 80, "{shown}");
+    }
+    assert_eq!(crate::dav_settings::host_shown("https://dav.example.org:8443"), "dav.example.org:8443");
+}
+
+/// An Exchange server account's mail password never goes to a calendar server: not in Find, not
+/// in the job, whatever the settings say (#1971, fail-closed).
+#[test]
+fn an_exchange_server_accounts_mail_password_never_goes_to_its_calendar_servers() {
+    let (mut a, id, shared) = finding();
+    a.session.mailbox.account_mut(id).unwrap().kind = mailcraft_model::AccountKind::Exchange;
+    a.passwords.insert(id, "mail".into());
+    // Find: the box is ticked and can't be cleared; without a password of their own, no search.
+    let mut d = DavSettings::open(&a, id).unwrap();
+    assert!(d.separate && d.forced && d.own_password());
+    d.separate = false;
+    assert!(d.own_password());
+    assert_eq!(d.find_password(&a), None);
+    assert!(!d.find(&a));
+    assert!(shared.lock().unwrap().jobs.is_empty());
+    d.password = "own".into();
+    assert!(d.find(&a));
+    assert_eq!(shared.lock().unwrap().jobs[0].password, "own");
+    // The job: settings that say the mail password may go (a file's, say) are not obeyed.
+    a.session.mailbox.account_mut(id).unwrap().dav =
+        Some(mailcraft_model::DavServer { calendar_homes: vec![format!("{CAL}/calendars/ada/")], ..Default::default() });
+    assert!(!a.session.mailbox.account(id).unwrap().dav.as_ref().unwrap().separate_password);
+    assert_eq!(a.dav_password(id, CAL), None);
+    assert_eq!(a.dav_origins_wanting_password(id), vec![CAL.to_string()], "File › Info asks for their own");
+    // Saved from the window, they have their own.
+    d.calendars = format!("{CAL}/calendars/ada/");
+    assert!(d.save(&mut a));
+    assert!(a.session.mailbox.account(id).unwrap().dav.as_ref().unwrap().separate_password);
+    assert_eq!(a.dav_password(id, CAL).as_deref(), Some("own"));
+}
+
+/// Opened again for servers with a password of their own, Find signs in with the one held or
+/// remembered for the field's origin; never with it for another origin.
+#[test]
+fn reopened_find_takes_the_servers_own_password_held_or_remembered() {
+    let (mut a, id, _) = finding();
+    let mut d = DavSettings::open(&a, id).unwrap();
+    d.calendars = format!("{CAL}/calendars/ada/");
+    d.separate = true;
+    d.password = "own".into();
+    assert!(d.save(&mut a));
+    let mut d = DavSettings::open(&a, id).unwrap();
+    assert!(d.separate && d.password.is_empty());
+    assert_eq!(d.find_password(&a).as_deref(), Some("own"));
+    assert!(d.find(&a));
+    // Another address typed: that origin has none.
+    d.calendars = format!("{CARD}/calendars/ada/");
+    assert_eq!(d.find_password(&a), None);
+    // Remembered, not held: the store's copy.
+    a.dav_passwords.clear();
+    let key = MailApp::dav_secret_key(a.session.mailbox.account(id).unwrap(), CAL).unwrap();
+    a.secret_cache.insert(key, "kept".into());
+    let d = DavSettings::open(&a, id).unwrap();
+    assert_eq!(d.find_password(&a).as_deref(), Some("kept"));
+    // Never the mail password for servers with their own.
+    a.secret_cache.clear();
+    a.passwords.insert(id, "mail".into());
+    assert_eq!(DavSettings::open(&a, id).unwrap().find_password(&a), None);
+}
+
+/// That the account is full is said in File › Info (it is kept apart from the other troubles),
+/// and a save drops what the last read said of the settings before.
+#[test]
+fn the_status_says_full_and_a_save_forgets_the_old_trouble() {
+    let (mut a, id) = app();
+    a.execute("account.davSet", json!({"id": id, "calendarHomes": [format!("{CAL}/calendars/ada/")]})).unwrap();
+    let generation = a.session.dav_generation.get(&id).copied().unwrap_or(0);
+    a.dav.full_said.insert(id, generation);
+    assert_eq!(status(&a, a.session.mailbox.account(id).unwrap()).as_deref(), Some("The mailbox holds as much from this server as it may."));
+    a.dav.full_said.clear();
+    a.dav.shown.insert(id, DavProblem::WrongPassword);
+    let mut d = DavSettings::open(&a, id).unwrap();
+    d.calendars = format!("{CAL}/calendars/other/");
+    assert!(d.save(&mut a));
+    assert_eq!(status(&a, a.session.mailbox.account(id).unwrap()), None, "nothing read under the new settings yet");
+}
+
+/// What the host tells the window never shows the host in `Debug`.
+#[test]
+fn a_find_event_shows_no_host_in_debug() {
+    let asked = crate::dav_find::DavFindEvent::Question { host: "dav.example.org".into(), why: mailcraft_model::DavFindQuestion::OwnDomain };
+    let shown = format!("{asked:?}");
+    assert!(!shown.contains("example") && shown.contains("OwnDomain"), "{shown}");
+}

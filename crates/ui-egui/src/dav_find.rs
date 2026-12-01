@@ -11,6 +11,7 @@
 //!
 //! The password travels in the job, in memory, and is in no log line: the job has no `Debug`.
 
+use std::fmt;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::sync::mpsc::Receiver;
@@ -41,12 +42,22 @@ pub struct DavFindJob {
 }
 
 /// What the host tells the window.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub enum DavFindEvent {
     /// May the password go to `host`? The window asks the owner and sends the answer.
     Question { host: String, why: DavFindQuestion },
     /// The search is over.
     Finished(Result<DavFound, DavFindFailure>),
+}
+
+/// Never the host: it names the owner's servers, as discovery's own types keep it out.
+impl fmt::Debug for DavFindEvent {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            DavFindEvent::Question { why, .. } => f.debug_struct("Question").field("why", why).finish_non_exhaustive(),
+            DavFindEvent::Finished(end) => f.debug_tuple("Finished").field(end).finish(),
+        }
+    }
 }
 
 /// What the window says of a failed search, in its own words.

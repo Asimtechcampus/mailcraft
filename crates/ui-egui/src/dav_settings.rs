@@ -4,8 +4,8 @@
 //! name they sign in with, and whether they have a password of their own, in File › Info.
 //!
 //! The dialog collects what `account.davSet` takes and runs it; Stop using these servers runs
-//! `account.davOff`. Saving sends nothing: the DAV job reads the servers by itself, at its next
-//! run. Find is the only thing here that sends: the host searches from the typed addresses, or
+//! `account.davOff`. Saving sends nothing itself: the DAV job reads the servers right after, on
+//! its own (`dav_job.rs`). Find is the only thing here that sends: the host searches from the typed addresses, or
 //! from the account's domain (`dav_find.rs`), asks before the password may go to a host that
 //! isn't the owner's, and fills in the homes it found; the owner then saves them. A password typed here is never a command's parameter. It is held in memory for the origin
 //! the field names ([`MailApp::hold_dav_password`]), and for no other: calendars and contacts on
@@ -19,7 +19,7 @@ use std::sync::mpsc::{Receiver, Sender, TryRecvError};
 
 use egui::Ui;
 use mailcraft_engine::cmd::dav_account::may_have;
-use mailcraft_model::{Account, DavFindFailure, DavFindQuestion, DavFound, DavProblem, Id, origin_of};
+use mailcraft_model::{Account, AccountKind, DavFindFailure, DavFindQuestion, DavFound, DavProblem, Id, origin_of};
 use serde_json::json;
 
 use crate::dav_find::{DavFindEvent, DavFindJob};
@@ -40,6 +40,9 @@ pub struct DavSettings {
     pub(crate) username: String,
     /// The servers want a password of their own (not the account's mail password).
     pub(crate) separate: bool,
+    /// They always do, whatever the box says: an Exchange server account's mail password never
+    /// goes to them ([`mailcraft_model::Account::dav_own_password`]).
+    pub(crate) forced: bool,
     /// The password for [`DavSettings::password_origin`], when the servers have their own.
     pub(crate) password: String,
     /// The owner clicked the eye: the password is shown until the next click or the dialog's end.
@@ -49,6 +52,8 @@ pub struct DavSettings {
     pub(crate) finding: Option<Finding>,
     /// How the last search ended.
     pub(crate) found: Option<Result<DavFound, DavFindFailure>>,
+    /// The credential store was asked again for the mail password ([`DavSettings::ask_store`]).
+    store_asked: bool,
 }
 
 /// A search under way: what the host tells, where the owner's answers go, and the question open.
@@ -74,9 +79,14 @@ pub enum Outcome {
     Close,
 }
 
-/// The host of an origin, as it is shown (`dav.example.org`, with its port when it has one).
-fn host(origin: &str) -> &str {
-    origin.strip_prefix("https://").unwrap_or(origin)
+/// The most characters of a host's name shown in a question or a label.
+const HOST_SHOWN: usize = 80;
+
+/// The host of an origin (or a bare host), as it is shown before a password may go there
+/// (`dav.example.org`, with its port when it has one): whole when it fits, else its end, which
+/// holds the domain it is in (`…example.org.attacker.example`).
+pub(crate) fn host_shown(origin: &str) -> String {
+    crate::account_setup::host_shown(origin.strip_prefix("https://").unwrap_or(origin), HOST_SHOWN)
 }
 
 impl DavSettings {
@@ -100,22 +110,50 @@ impl DavSettings {
             calendar_homes: server.map(|s| s.calendar_homes.clone()).unwrap_or_default(),
             contact_homes: server.map(|s| s.contact_homes.clone()).unwrap_or_default(),
             username: server.map(|s| s.username.clone()).unwrap_or_default(),
-            separate: server.is_some_and(|s| s.separate_password),
+            separate: a.dav_own_password(),
+            forced: a.kind == AccountKind::Exchange,
             password: String::new(),
             shown: false,
             error: String::new(),
             finding: None,
             found: None,
+            store_asked: false,
         })
     }
 
-    /// The password Find signs in with: the one typed when the servers have their own, else the
-    /// account's mail password as the window has it. `None` when there is none yet.
+    /// Whether the servers sign in with a password of their own (the box, or an Exchange server
+    /// account, whose servers always do).
+    pub(crate) fn own_password(&self) -> bool {
+        self.separate || self.forced
+    }
+
+    /// The password Find signs in with: when the servers have their own, the one typed, else the
+    /// one held or remembered for the field's origin; otherwise the account's mail password as the
+    /// window has it. `None` when there is none yet.
     pub(crate) fn find_password(&self, app: &MailApp) -> Option<String> {
-        if self.separate {
-            return (!self.password.is_empty()).then(|| self.password.clone());
+        if self.own_password() {
+            if !self.password.is_empty() {
+                return Some(self.password.clone());
+            }
+            return self.password_origin().and_then(|origin| app.dav_own_password_at_hand(self.account, &origin));
         }
-        app.passwords.get(&self.account).cloned().or_else(|| app.remembered("password", self.account)).filter(|p| !p.is_empty())
+        app.mail_password_at_hand(self.account)
+    }
+
+    /// The servers take the mail password and the window has none at hand: its copy comes only
+    /// from the store's read when the mailbox opened, a Send/Receive the owner started, or one
+    /// typed, so one the store held back then (locked, slow) would never come. Opening this window
+    /// is the owner's act, as Send/Receive is: the store is asked again, once (a locked one may
+    /// ask to be unlocked). Whether a read is out.
+    pub(crate) fn ask_store(&mut self, app: &mut MailApp) -> bool {
+        if self.own_password() || app.mail_password_at_hand(self.account).is_some() {
+            return false;
+        }
+        if !self.store_asked && app.store_may_know(self.account) {
+            self.store_asked = true;
+            app.start_secret_read(false);
+        }
+        app.secret_read.is_some()
     }
 
     /// Start the search: from the typed addresses, else from the account's domain. Nothing is
@@ -208,20 +246,22 @@ impl DavSettings {
             "calendarHomes": homes(&self.calendars, &self.calendar_homes),
             "contactHomes": homes(&self.contacts, &self.contact_homes),
             "username": self.username.trim(),
-            "separatePassword": self.separate,
+            "separatePassword": self.own_password(),
         });
         if let Err(e) = app.execute("account.davSet", params) {
             self.error = e;
             return false;
         }
-        if self.separate
+        if self.own_password()
             && !self.password.is_empty()
             && let Some(origin) = self.password_origin()
             && app.hold_dav_password(self.account, &origin, &self.password)
         {
             app.dav.trouble.remove(&self.account);
         }
-        // (The settings are new: the job may look at once.)
+        // (The settings are new: the job may look at once, and what the last one said of the old
+        // ones is not theirs.)
+        app.dav.shown.remove(&self.account);
         app.dav.next = 0.0;
         true
     }
@@ -264,6 +304,10 @@ pub fn show(ctx: &egui::Context, d: &mut DavSettings, app: &mut MailApp, t: &Tok
     let set_up = account.dav.is_some();
     let remember = app.ui.remember_sign_in;
     d.poll();
+    // (The store's answer comes without waking the window: it looks again soon.)
+    if d.ask_store(app) {
+        ctx.request_repaint_after(std::time::Duration::from_millis(200));
+    }
     let can_find = app.services.dav_find.is_some() && d.finding.is_none() && d.find_password(app).is_some();
     let (mut submit, mut close, mut stop, mut find, mut answer) = (false, false, false, false, None);
     let open = window(ctx, tl!("Calendars and Contacts"), 480.0, |ui| {
@@ -280,12 +324,18 @@ pub fn show(ctx: &egui::Context, d: &mut DavSettings, app: &mut MailApp, t: &Tok
         ui.label(tl!("User name"));
         crate::text_menu::field(ui.add(egui::TextEdit::singleline(&mut d.username).hint_text(who.as_str()).desired_width(f32::INFINITY)));
         hint(ui, t, tl!("Leave it empty to sign in with the account's address."));
-        ui.checkbox(&mut d.separate, tl!("These servers have a password of their own"));
-        if d.separate {
+        if d.forced {
+            d.separate = true;
+        }
+        ui.add_enabled(!d.forced, egui::Checkbox::new(&mut d.separate, tl!("These servers have a password of their own")));
+        if d.forced {
+            hint(ui, t, tl!("An Exchange server account's password never goes to these servers: they need their own."));
+        }
+        if d.own_password() {
             // (Before an address is typed or found, the field is for the server Find will find.)
             let room = egui::Margin::from(ui.spacing().button_padding);
             match d.password_origin() {
-                Some(origin) => ui.label(crate::i18n::fmt(tl!("Password for {server}"), &[("server", &crate::forms::kit::shown(host(&origin), 80))])),
+                Some(origin) => ui.label(crate::i18n::fmt(tl!("Password for {server}"), &[("server", &host_shown(&origin))])),
                 None => ui.label(tl!("Password")),
             };
             crate::secret_field::field(ui, &mut d.password, &mut d.shown, watch, room, |edit| edit);
@@ -300,11 +350,19 @@ pub fn show(ctx: &egui::Context, d: &mut DavSettings, app: &mut MailApp, t: &Tok
             hint(ui, t, said);
         } else {
             hint(ui, t, tl!("The account's mail password is used, and only for these addresses."));
+            if app.mail_password_at_hand(d.account).is_none() && app.secret_read.is_none() {
+                hint(
+                    ui,
+                    t,
+                    tl!("MailCraft doesn't have the account's mail password yet: Send/Receive asks for it. Or tick the box above and type it here."),
+                );
+            }
         }
         if app.services.dav_find.is_some() {
             ui.horizontal(|ui| {
                 let tip = if d.find_password(app).is_none() { tl!("Give the password first.") } else { tl!("Look for the servers now.") };
-                find = ui.add_enabled(can_find, egui::Button::new(tl!("Find"))).on_hover_text(tip).clicked();
+                // (A greyed button says why too: egui shows a disabled one's own text only.)
+                find = ui.add_enabled(can_find, egui::Button::new(tl!("Find"))).on_hover_text(tip).on_disabled_hover_text(tip).clicked();
                 if d.finding.is_some() {
                     ui.spinner();
                     ui.label(tl!("Searching…"));
@@ -319,7 +377,7 @@ pub fn show(ctx: &egui::Context, d: &mut DavSettings, app: &mut MailApp, t: &Tok
             );
         }
         if let Some((host, why)) = d.finding.as_ref().and_then(|f| f.question.clone()) {
-            ui.label(crate::i18n::fmt(crate::dav_find::question(why), &[("host", &crate::forms::kit::shown(&host, 80))]));
+            ui.label(crate::i18n::fmt(crate::dav_find::question(why), &[("host", &host_shown(&host))]));
             ui.horizontal(|ui| {
                 if ui.button(tl!("Send It There")).clicked() {
                     answer = Some(true);
@@ -368,7 +426,7 @@ pub fn show(ctx: &egui::Context, d: &mut DavSettings, app: &mut MailApp, t: &Tok
                 .on_hover_text(tl!("Forget these addresses and what was read from them. The calendars and contacts on the servers stay as they are."))
                 .clicked();
         }
-        hint(ui, t, tl!("Saving sends nothing. MailCraft reads the servers at its next run."));
+        hint(ui, t, tl!("Saving sends nothing itself. MailCraft then reads the servers on its own."));
         let ready = !(d.calendars.trim().is_empty() && d.contacts.trim().is_empty());
         let (ok, cancel) = buttons(ui, tl!("Save"), ready);
         submit = ok || (enter && ready);
@@ -410,8 +468,8 @@ pub(crate) fn info_row(app: &mut MailApp, ui: &mut Ui, t: &Tokens, a: &Account) 
         let (line, link) = match a.dav.as_ref() {
             None => (tl!("Calendars and contacts: not set up").to_string(), tl!("Set Up…")),
             Some(server) => {
-                let host = server.home_origins().first().map(|o| host(o).to_string()).unwrap_or_default();
-                (crate::i18n::fmt(tl!("Calendars and contacts: {server}"), &[("server", &crate::forms::kit::shown(&host, 80))]), tl!("Change…"))
+                let host = server.home_origins().first().map(|o| host_shown(o)).unwrap_or_default();
+                (crate::i18n::fmt(tl!("Calendars and contacts: {server}"), &[("server", &host)]), tl!("Change…"))
             }
         };
         ui.label(egui::RichText::new(line).font(regular(11.5)).color(t.text_dim));
