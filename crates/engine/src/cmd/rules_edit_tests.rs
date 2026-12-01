@@ -405,4 +405,6 @@ fn a_server_rule_with_no_baseline_yet_is_edited_after_the_next_look() {
     let before = s.mailbox.rules.clone();
     assert!(s.run("rules.edit", &json!({"id": id, "name": "Lost"})).is_err());
     assert_eq!(s.mailbox.rules, before);
+    // Taken off the server, it needs none of it.
+    s.run("rules.edit", &json!({"id": id, "server": false})).unwrap();
 }

@@ -3019,6 +3019,22 @@ fn a_rename_in_capitals_alone_goes_to_the_server() {
     run(&mut s, "rules.edit", json!({"id": id, "name": "a"}));
     assert!(rule(&s, id).changed_here());
     assert_eq!(serde_json::to_value(op_for(&s, account, id)).unwrap()["parts"], json!(["name"]));
+    // A download before it goes keeps it waiting (the server still says "A").
+    let there = RemoteRule {
+        id: rule(&s, id).server.as_ref().unwrap().id.clone(),
+        sequence: rule(&s, id).server.as_ref().unwrap().sequence,
+        conditions: vec![Condition::SubjectContains(vec!["x".into()])],
+        ..remote("", "A", 0)
+    };
+    merge_rules(&mut s.mailbox, &download(account, vec![there.clone()])).unwrap();
+    assert_eq!(rule(&s, id).name, "a");
+    assert_eq!(serde_json::to_value(op_for(&s, account, id)).unwrap()["parts"], json!(["name"]));
+    // Renamed in capitals there, with nothing waiting here, it is the server's.
+    let went = op_for(&s, account, id);
+    apply_rule_changes(&mut s, &answered(account, vec![told(&went, went.id.clone(), "done")])).unwrap();
+    merge_rules(&mut s.mailbox, &download(account, vec![RemoteRule { name: "AA".into(), ..there }])).unwrap();
+    assert_eq!(rule(&s, id).name, "AA");
+    assert!(!rule(&s, id).changed_here());
 }
 
 /// #1177 third review: a rule that gained a part MailCraft doesn't know (in Outlook on the web)
@@ -3043,7 +3059,7 @@ fn a_change_here_to_a_rule_that_gained_an_unknown_part_there_is_let_go_of_and_sa
     };
     let merged = merge_rules(&mut s.mailbox, &download(account, vec![there])).unwrap();
     assert_eq!(rule(&s, id).name, "A");
-    assert!(merged.messages.iter().any(|m| m.contains("Mine") || m.contains("\"A\"")), "{:?}", merged.messages);
+    assert!(merged.messages.iter().any(|m| m.contains("\"Mine\"") && m.contains("let go of")), "{:?}", merged.messages);
     assert!(!rule(&s, id).changed_here());
     assert!(rule_upload(&s.mailbox, account).unwrap().ops.is_empty());
 }

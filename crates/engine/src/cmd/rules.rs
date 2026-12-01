@@ -623,7 +623,9 @@ pub(crate) fn rule_for_edit(s: &Session, existing: &Rule, v: &Value) -> Result<R
     }
     // Its parts as the server has them aren't known yet (a mailbox from before they were kept): a
     // change couldn't be told from them, wouldn't go, and the next look would take it back.
-    if existing.on_server() && existing.server.as_ref().is_some_and(|s| s.synced_conditions.is_empty()) {
+    // (Taking it off the server alone changes none of it.)
+    let content = ["name", "conditions", "exceptions", "actions", "stop", "alert"].iter().any(|k| v.get(*k).is_some());
+    if content && existing.on_server() && existing.server.as_ref().is_some_and(|s| s.synced_conditions.is_empty()) {
         return Err(fail("MailCraft hasn't read this rule from the server yet: change it after the next Send/Receive"));
     }
     // The server may have made it as it went: changed now, it would be taken for another rule.

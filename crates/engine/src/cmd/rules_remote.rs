@@ -344,9 +344,10 @@ pub fn merge_rules(mailbox: &mut Mailbox, download: &RulesDownload) -> Result<Me
             if !unknown.is_empty() && !old.changed_parts().is_empty() {
                 merged.say(changed_elsewhere(&old.name));
             }
+            // (A name compares exactly: a rename in capitals alone is one, here or there.)
             let changed_name = kept && rule.name != had.synced_name;
-            if !changed_name && !rule.name.eq_ignore_ascii_case(&remote.name) {
-                rule.name = remote.name.clone();
+            if !changed_name {
+                rule.name.clone_from(&remote.name);
             }
             if !(kept && !same_words(&rule.conditions, &had.synced_conditions)) && !same_words(&rule.conditions, &remote.conditions) {
                 rule.conditions = remote.conditions.clone();
@@ -371,9 +372,6 @@ pub fn merge_rules(mailbox: &mut Mailbox, download: &RulesDownload) -> Result<Me
                 }
                 if same_actions(&rule.actions, &actions) {
                     server.synced_actions = rule.actions.clone();
-                }
-                if rule.name.eq_ignore_ascii_case(&remote.name) {
-                    server.synced_name = rule.name.clone();
                 }
             }
             rule.keep = Keep::Server;
