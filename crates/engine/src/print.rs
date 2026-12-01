@@ -396,12 +396,9 @@ fn body_blocks(m: &Message) -> Vec<mailcraft_html::Block> {
     let env = Env::for_pane(PAGE_PX, false);
     if let Some(html) = m.body.html.as_deref() {
         let read = mailcraft_html::parse_in(html, &env);
-        let shows_picture = mailcraft_html::images(&read.blocks).iter().any(|b| match &b.kind {
-            BlockKind::Image { data: Some(_), .. } => true,
-            BlockKind::Image { src, .. } => mailcraft_model::shown::part_for(&m.attachments, src).map(|(i, _)| i).is_some(),
-            _ => false,
-        });
-        if mailcraft_html::has_text(&read.blocks) || shows_picture || m.body.text.trim().is_empty() {
+        // The body the reading pane shows, by the one rule everyone who reads a message goes by.
+        let names_a_part = |src: &str| mailcraft_model::shown::part_for(&m.attachments, src).is_some();
+        if mailcraft_html::shows_html(&read.blocks, &m.body.text, mailcraft_model::shown::CAN_DOWNLOAD, names_a_part) {
             return read.blocks;
         }
     }
