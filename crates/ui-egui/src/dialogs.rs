@@ -47,6 +47,8 @@ pub enum Dialog {
     /// Delay Delivery, Send Later and Change Send Time (#950): a date and a time; runs
     /// `compose.delay`, `compose.sendLater` or `mail.setSendTime`.
     SendLater(crate::send_later::Ask),
+    /// The password of an account's calendar servers (#209).
+    DavPassword(Box<crate::dav_password_ask::DavPasswordAsk>),
     /// Direct Replies To: where replies to the message being written go; runs `compose.replyTo`.
     ReplyTo {
         text: String,
@@ -165,6 +167,10 @@ pub enum Dialog {
     /// People › Merge Duplicates (#506, [`crate::merge_contacts`]): it only collects what to
     /// merge, then runs `people.merge`.
     MergeContacts(Box<crate::merge_contacts::MergeContacts>),
+    /// An account's Digital signatures: the key it signs with, and whether always (#30).
+    DigitalSignatures(Box<crate::digital_signatures::DigitalSignatures>),
+    /// A smartcard's PIN, asked when a signature wanted it (#30).
+    SigningPin(Box<crate::digital_signatures::SigningPin>),
     /// Move to Contacts Folder… (#1144, [`crate::move_contacts`]): it only chooses the folder
     /// (and asks about somebody there already), then runs `people.moveToFolder`.
     MoveContacts(Box<crate::move_contacts::MoveContacts>),
@@ -180,6 +186,9 @@ pub enum Dialog {
     Security(Box<crate::security::SecurityDialog>),
     /// Find and Replace in the message being written ([`crate::find_replace`]).
     FindReplace(crate::find_replace::FindReplace),
+    /// Review › Spelling & Grammar (F7): walks the Subject, then the body. It only collects the
+    /// replacement. Change and Change All run commands ([`crate::spelling_dialog`]).
+    Spelling(Box<crate::spelling_dialog::SpellingDialog>),
     /// Insert › Symbol ([`crate::symbol`]).
     Symbol(crate::symbol::Symbol),
 }
@@ -314,6 +323,7 @@ impl Dialog {
             Dialog::AddReminder(d) => d.name(),
             Dialog::ReplyTo { .. } => "replyTo",
             Dialog::SendLater(d) => d.name(),
+            Dialog::DavPassword(d) => d.name(),
             Dialog::SharedMailbox { .. } => "sharedMailbox",
             Dialog::OpenCalendar { .. } => "openCalendar",
             Dialog::Subscribe { .. } => "subscribe",
@@ -337,6 +347,8 @@ impl Dialog {
             Dialog::ImportTree(_) => "importTree",
             Dialog::ImportPst(_) => "importPst",
             Dialog::MergeContacts(_) => "mergeContacts",
+            Dialog::DigitalSignatures(_) => "digitalSignatures",
+            Dialog::SigningPin(_) => "signingPin",
             Dialog::MoveContacts(_) => "moveContacts",
             Dialog::Pick(p) => match p.kind {
                 crate::pick_item::PickKind::Message => "attachItem",
@@ -353,6 +365,7 @@ impl Dialog {
                     "find"
                 }
             }
+            Dialog::Spelling(_) => "spelling",
         }
     }
 
@@ -398,6 +411,7 @@ impl Dialog {
                     .filter(|id| app.session.mailbox.message(*id).is_some_and(|m| crate::send_later::waits(app, m)))?;
                 Dialog::SendLater(crate::send_later::Ask::open(app, crate::send_later::Mode::Change(queued))?)
             }
+            "davPassword" => Dialog::DavPassword(Box::new(crate::dav_password_ask::DavPasswordAsk::open(app, id("id")?)?)),
             "replyTo" => Dialog::ReplyTo { text: app.session.compose.as_ref()?.reply_to.clone(), error: String::new() },
             "sharedMailbox" => {
                 // Under the account named, else the first that can open one.
@@ -496,10 +510,18 @@ pub(crate) fn open_dialog(app: &mut MailApp, name: &str, params: &Value) -> Opti
     if matches!(name, "find" | "replace") {
         return crate::find_replace::FindReplace::open(app, name == "replace").map(Dialog::FindReplace);
     }
+    if name == "spelling" {
+        return crate::spelling_dialog::SpellingDialog::open(app).map(|d| Dialog::Spelling(Box::new(d)));
+    }
     if matches!(name, "attachItem" | "businessCard") {
         app.session.compose.as_ref()?;
         let kind = if name == "attachItem" { crate::pick_item::PickKind::Message } else { crate::pick_item::PickKind::Contact };
         return Some(Dialog::Pick(Box::new(crate::pick_item::Pick::new(kind))));
+    }
+    if name == "digitalSignatures" {
+        let account =
+            params.get("account").and_then(Value::as_u64).filter(|i| *i != 0).or_else(|| app.session.compose.as_ref().map(|c| c.account))?;
+        return crate::digital_signatures::DigitalSignatures::open(app, account).map(|d| Dialog::DigitalSignatures(Box::new(d)));
     }
     if name == "mergeContacts" {
         return crate::merge_contacts::MergeContacts::open(app, params).map(|d| Dialog::MergeContacts(Box::new(d)));
@@ -538,6 +560,10 @@ pub fn confirmation(app: &MailApp, id: &str, params: &Value) -> Option<Question>
     match id {
         // Everything MailCraft keeps on this computer (#177).
         "ui.removeAllData" if app.services.data_wipe.is_some() && !app.data_removed => Some(crate::data_removal::question()),
+        // The mailbox kept in the browser, written over for good: a copy offered first.
+        "ui.replaceStoredMailbox" => crate::opening::replace_question(app),
+        // In the browser, another mailbox where the one kept there is: a copy offered first.
+        "file.new" | "file.open" if crate::opening::replaces_kept(app, id, params) => Some(crate::opening::replace_kept_question(app)),
         // A mailbox from a file: where its accounts connect to.
         "ui.confirmServers" if app.unconfirmed => Some(app.confirm_servers_question()),
         // Pictures in all mail, switched on from the bar above a message or File › Options (#910):
@@ -551,6 +577,20 @@ pub fn confirmation(app: &MailApp, id: &str, params: &Value) -> Option<Question>
                 tl!("Mail in Junk E-mail still asks first. File › Options turns this off again.")
             );
             question(tl!("Download Pictures in All Mail"), text, tl!("Download in all mail"))
+        }
+        // Pictures in mail from the contacts, switched on from File › Options (#891): what it
+        // tells each of them. Turning it off asks nothing.
+        "ui.downloadPicturesFromContacts"
+            if !app.ui.download_pictures_from_contacts && params.get("value").and_then(Value::as_bool) != Some(false) =>
+        {
+            let text = format!(
+                "{} {}",
+                tl!(
+                    "Pictures on the web will be downloaded in mail from the people in your contacts. Their servers then learn when you opened the message and from which internet address."
+                ),
+                tl!("Mail in Junk E-mail still asks first. File › Options turns this off again.")
+            );
+            question(tl!("Download Pictures from Contacts"), text, tl!("Download from contacts"))
         }
         // Unsubscribing from a list (#1207): what is sent, to whom, or what opens.
         "ui.unsubscribe" => crate::reading::unsubscribe::question(app, params),
@@ -984,7 +1024,7 @@ fn pinned(mb: &mailcraft_model::Mailbox, ids: &[Id], said: &str) -> Value {
 }
 
 /// The message list's rows as the window shows them, or, when they are of another list, as they
-/// would be built now.
+/// would be built now (a search within its budget, `list::rows`).
 fn list_rows(s: &mailcraft_engine::Session) -> std::sync::Arc<Vec<mailcraft_engine::list::Row>> {
     s.rows_in_view().unwrap_or_else(|| std::sync::Arc::new(mailcraft_engine::list::rows(s)))
 }
@@ -2138,6 +2178,9 @@ pub fn input_dialog(id: &str, params: &Value) -> Option<&'static str> {
         "edit.replace" if !has("text") => Some("replace"),
         // (What it answers is counts to look at.)
         "review.wordCount" => Some("wordCount"),
+        // The key and the menu open the walkthrough. `MailApp::execute` never comes here, so a
+        // script's `review.spelling` runs the engine command and does not open a dialog.
+        "review.spelling" => Some("spelling"),
         "account.add" if !has("email") => Some("account"),
         "calendar.openShared" if !has("address") => Some("openCalendar"),
         "calendar.subscribe" if !has("address") => Some("subscribe"),
@@ -2242,12 +2285,19 @@ pub(crate) fn all_commands(app: &MailApp) -> Vec<(String, String, String, String
             ((*id).to_string(), tl!(label).to_string(), crate::i18n::location(location), String::new(), on)
         },
     ));
-    out.extend(UI_COMMANDS.iter().filter(|c| matches!(c.0, "ui.sync" | "ui.open" | "ui.import" | "ui.attach" | "ui.collapseRibbon")).map(
-        |(id, label, location, _)| {
-            let on = app.enabled(id) && crate::windows::compose_window::acts_here(app, id);
-            ((*id).to_string(), tl!(label).to_string(), crate::i18n::location(location), String::new(), on)
-        },
-    ));
+    out.extend(
+        UI_COMMANDS
+            .iter()
+            .filter(|c| {
+                matches!(c.0, "ui.sync" | "ui.open" | "ui.import" | "ui.attach" | "ui.collapseRibbon")
+                    // (The browser's stored mailbox: only where there is one.)
+                    || (matches!(c.0, "ui.replaceStoredMailbox" | "ui.downloadStoredMailbox") && app.services.stored_state.is_some())
+            })
+            .map(|(id, label, location, _)| {
+                let on = app.enabled(id) && crate::windows::compose_window::acts_here(app, id);
+                ((*id).to_string(), tl!(label).to_string(), crate::i18n::location(location), String::new(), on)
+            }),
+    );
     out
 }
 
@@ -2508,6 +2558,11 @@ pub fn show(app: &mut MailApp, ctx: &egui::Context) {
         }
         Dialog::SendLater(d) => {
             if matches!(crate::send_later::show(ctx, d, app, &t, enter), crate::send_later::Outcome::Close) {
+                close = true;
+            }
+        }
+        Dialog::DavPassword(d) => {
+            if matches!(crate::dav_password_ask::show(ctx, d, app, &t, enter), crate::dav_password_ask::Outcome::Close) {
                 close = true;
             }
         }
@@ -2963,6 +3018,10 @@ pub fn show(app: &mut MailApp, ctx: &egui::Context) {
                 }
             });
             close |= !open;
+            // A copy question cancelled: its copy goes with it (the next one downloads afresh).
+            if close && picked.is_none() && matches!(command.as_str(), "ui.replaceStoredMailbox" | "file.new" | "file.open") {
+                app.stored_copy = None;
+            }
             if let Some(with) = picked {
                 close = true;
                 let command = command.clone();
@@ -3131,6 +3190,21 @@ pub fn show(app: &mut MailApp, ctx: &egui::Context) {
             let open = window(ctx, dialog.title(), crate::pick_item::WIDTH, |ui| done = dialog.show(app, ui, enter));
             close |= !open || done;
         }
+        Dialog::DigitalSignatures(dialog) => {
+            let mut done = false;
+            let open = window(ctx, tl!("Digital Signatures"), crate::digital_signatures::WIDTH, |ui| done = dialog.show(app, ui, enter));
+            close |= !open || done;
+        }
+        Dialog::SigningPin(dialog) => {
+            let mut done = false;
+            let open = window(ctx, tl!("Smartcard PIN"), crate::digital_signatures::WIDTH, |ui| done = dialog.show(app, ui, enter));
+            // Escape or the window's X: closed without a PIN, which the host is told (Cancel
+            // told it already).
+            if (close || !open) && !done {
+                dialog.close(app);
+            }
+            close |= !open || done;
+        }
         Dialog::NameChoice(dialog) => {
             let mut done = false;
             let open = window(ctx, tl!("Check Names"), crate::check_names::WIDTH, |ui| done = dialog.show(app, ui, enter));
@@ -3160,6 +3234,33 @@ pub fn show(app: &mut MailApp, ctx: &egui::Context) {
             let open = window(ctx, title, crate::find_replace::WIDTH, |ui| done = dialog.show(app, ui, enter));
             close |= !open || done;
             // The keyboard goes back to the text.
+            if close {
+                app.want_body_focus();
+            }
+        }
+        Dialog::Spelling(dialog) => {
+            // Gone with the message it was walking, or with nothing to check. Said here, before
+            // the window, so an unavailable check never flashes an empty dialog.
+            let gone = dialog.tied_to_compose() && app.session.compose.is_none();
+            let unavailable = app.services.spelling.is_none();
+            let off = !unavailable && crate::spelling::locale(app, ctx).is_none();
+            if gone || app.session.doc().is_none() {
+                close = true;
+            } else if unavailable {
+                app.status(tl!("Spelling is unavailable on this platform"));
+                close = true;
+            } else if off {
+                app.status(tl!("Spelling is off for this message"));
+                close = true;
+            } else {
+                let mut done = false;
+                let word = dialog.anchored_word(app, ctx);
+                let pane = dialog.pane_rect(app);
+                let open = crate::spelling_dialog::positioned_window(ctx, tl!("Spelling"), crate::spelling_dialog::WIDTH, word, pane, |ui| {
+                    done = dialog.show(app, ui);
+                });
+                close |= !open || done;
+            }
             if close {
                 app.want_body_focus();
             }
@@ -3238,6 +3339,9 @@ pub fn show(app: &mut MailApp, ctx: &egui::Context) {
         if crate::calendar_view::waits_for_the_calendar(&id) {
             app.after_search = Some((id, crate::calendar_view::AFTER_SEARCH_PASSES));
             ctx.request_repaint();
+        } else if let Some(why) = crate::opening::refused_why(app, &id) {
+            // The stored mailbox's commands, greyed in the list and picked all the same: why.
+            app.status(why);
         } else {
             let _ = app.run(&id, json!({}));
         }
