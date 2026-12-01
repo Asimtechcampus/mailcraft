@@ -84,6 +84,19 @@ sync` refuses it.
   the card when it was in no other. An address book gone from the server takes its folder with it;
   a contact in it with a change not yet sent stays, On this computer, and you are told. Contact
   groups aren't read; photos aren't read or sent.
+- **Calendars are read** (#1072), when the server offers JMAP for Calendars (written from
+  draft-ietf-jmap-calendars-35, events as JSCalendar, RFC 8984): with a Send/Receive, after the
+  contacts, at most every quarter of an hour, a month back and a year ahead. Every calendar of the
+  account you subscribe to is in Calendar under the account, its default one ticked and the others
+  listed to be ticked, and so is each calendar a person shared with you, under their name. A
+  repeating event comes as its occurrences, each an event of its own (the server works them out).
+  An event shows its title, place, text, times and time zone, whole days, the organizer and the
+  people invited with their answers, free or busy, private, cancelled, its reminder and its
+  keywords as categories. They can only be read here: an event in them is not changed, deleted or
+  made from here, and a new event made without saying where stays in a calendar on this computer.
+  A calendar the server no longer lists goes, with its events, and so does an event it no longer
+  has in the stretch. A series isn't kept as a series, invitations aren't answered, and calendars
+  you haven't subscribed to on the server aren't read.
 
 Not yet: what you change in an account's folders doesn't go up.
 Renaming, moving or deleting one of the server's mailboxes, deleting a folder that holds the
@@ -195,7 +208,8 @@ then serve it (`trunk serve` in `apps/mailcraft-web`) and open it: Send/Receive 
   each request and judges each answer, and holds every answer to sizes. The in-process server
   (`standin`) is behind the `stand-in` feature, for tests.
 - The engine works out what a run reads (`sync.jmapRequest`) and takes in what it brought
-  (`sync.applyJmap`), contacts among it (`mailcraft_jmap::mail::contacts`), and the same for messages fetched whole, only for the account and from the
+  (`sync.applyJmap`), contacts and calendars among it (`mailcraft_jmap::mail::contacts`,
+  `mailcraft_jmap::mail::calendars`), and the same for messages fetched whole, only for the account and from the
   server it was asked for; it never reaches a server ([control-protocol.md](control-protocol.md)).
 - The window hands a run to its host (`Services::jmap`, `Services::jmap_fetch`) with the
   credential, and takes the pieces in as they come.

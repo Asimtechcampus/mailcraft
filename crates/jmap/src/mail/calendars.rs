@@ -1,0 +1,416 @@
+// SPDX-FileCopyrightText: MailCraft contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! An account's calendars read after its mail and its contacts (JMAP for Calendars,
+//! draft-ietf-jmap-calendars-35; #1072), when the server offers them and the request asks
+//! ([`JmapMailRequest::calendars`]). Read only: nothing is sent to a calendar.
+//!
+//! **Whose.** The account's own calendars (the session's primary account for calendars), and those of
+//! every other account the session lists with calendars that isn't the user's own (`isPersonal` false):
+//! a person who shared calendars, whose calendars come with the account's name as their owner.
+//! [`MAX_ACCOUNTS`] at the most.
+//!
+//! **In this order**, for each of them:
+//!
+//! 1. `Calendar/get`: the calendars. One the user has not subscribed to (`isSubscribed` false) or may not
+//!    read the events of (`myRights.mayReadItems` false) is left out. The account's own default calendar
+//!    (`isDefault`, else the first in the server's order) is the account's main one. Every calendar is
+//!    read only ([`Rights::Read`](mailcraft_model::Rights::Read)). A calendar of another account is known
+//!    by that account's id and its own, `<account>/<calendar>` (`/` is no letter of an id, RFC 8620
+//!    §1.2), so that two accounts' ids never meet; the same goes for their events.
+//! 2. The events of the stretch the request names: `CalendarEvent/query` with `expandRecurrences` (draft
+//!    §5.11), so that a repeating event comes as its occurrences, each an event of its own, filtered by
+//!    `after` and `before` in UTC, a page at a time, then `CalendarEvent/get` of the ids found. A server
+//!    that expands only so long a stretch at once (`maxExpandedQueryDuration`) is asked for it in parts
+//!    of that length, [`MAX_PARTS`] at the most. An event in several calendars is put in the first of
+//!    them in the order of the list. [`MAX_EVENTS`] for one account at the most.
+//!
+//! What comes back is one [`CalendarsDownload`], complete when every account's list was read whole, and
+//! one [`EventsDownload`] for each calendar listed, complete when its account's events were read in full:
+//! the queries and the state of the events stayed the same while they were read, every event listed was
+//! read, nothing was cut.
+//!
+//! `/changes` is not asked: the ids of occurrences a server expands do not appear in
+//! `CalendarEvent/changes` (draft §5.8), so a stretch of occurrences is read whole each time.
+//!
+//! **Trouble.** A refused sign-in, a busy server and a stop end the calendars there, as for mail; any
+//! other failure is one line, and the next account goes on. Everything the server says is hostile: ids
+//! are held to the JMAP alphabet, answers to sizes, lists to counts; the lines name no event, no calendar
+//! and no address.
+
+use std::collections::BTreeSet;
+
+use mailcraft_model::CalendarOwner;
+use mailcraft_model::remote::{CalendarsDownload, EventsDownload, MAX_EVENTS, MAX_REMOTE_CALENDARS, RemoteEvent};
+use mailcraft_model::sync::JmapCalendarsRequest;
+use mailcraft_time::{Timestamp, Zone};
+use serde_json::{Map, Value, json};
+
+use super::event::{self, CALENDAR_PROPERTIES, EVENT_PROPERTIES, Listed, Reading};
+use super::{Run, Stop, arguments, get};
+use crate::{ApiRequest, BuildError, HttpExchange, Id};
+
+/// The capability of calendars (draft-ietf-jmap-calendars §1.5.1).
+pub const CAPABILITY_CALENDARS: &str = "urn:ietf:params:jmap:calendars";
+
+/// Most accounts whose calendars are read: the account's own and others'.
+pub(super) const MAX_ACCOUNTS: usize = 32;
+/// Most parts a stretch is asked for in, for a server that expands only a short stretch at once.
+pub(super) const MAX_PARTS: usize = 64;
+/// The shortest part asked for (an hour): a server that says less is asked for that much all the same.
+const SHORTEST_PART: i64 = 3_600;
+/// Most ids asked for in one `CalendarEvent/query`, and most events in one `CalendarEvent/get`.
+const PAGE: usize = 256;
+/// The most the answer to a request may be, in bytes: a list of calendars, a page of ids, a page of events.
+const LIST_BYTES: usize = 1 << 20;
+const QUERY_BYTES: usize = 1 << 20;
+const EVENTS_BYTES: usize = 8 << 20;
+
+/// What the calendars part of a run came to.
+#[derive(Default)]
+pub(super) struct Calendars {
+    pub(super) list: Option<CalendarsDownload>,
+    pub(super) events: Vec<EventsDownload>,
+    /// Why some of it couldn't be done, for a line.
+    pub(super) trouble: Option<String>,
+    /// Why it ended early: a refused sign-in, a busy server, a stop.
+    pub(super) stop: Option<Stop>,
+}
+
+/// One account whose calendars are read.
+struct Owner {
+    account: String,
+    /// It is the user's own account.
+    own: bool,
+    /// Whose it is, for another person's.
+    owner: Option<CalendarOwner>,
+    /// What the run puts before the ids of its calendars and events (`<account>/`, or nothing).
+    prefix: String,
+    /// The longest stretch it expands at once, in seconds, when it said.
+    longest: Option<i64>,
+}
+
+/// The events of one account's calendars, as read.
+struct Read {
+    /// Each calendar's events, in the order of the calendars.
+    events: Vec<Vec<RemoteEvent>>,
+    complete: bool,
+    stop: Option<Stop>,
+    /// The state of the account's events the first `CalendarEvent/get` said: one that says another
+    /// later means they changed while they were read.
+    state: Option<String>,
+}
+
+/// A request of calendars' method calls, answered in `most` bytes at the most.
+fn calendars_request(most: usize) -> Result<ApiRequest, BuildError> {
+    let mut request = ApiRequest::new();
+    request.using(CAPABILITY_CALENDARS)?;
+    request.set_response_limit(most);
+    Ok(request)
+}
+
+/// The parts of the stretch `from`..`to` to ask for, each `longest` seconds at the most (none: one part),
+/// and whether they are all of it.
+pub(super) fn parts(from: Timestamp, to: Timestamp, longest: Option<i64>) -> (Vec<(Timestamp, Timestamp)>, bool) {
+    if to <= from {
+        return (Vec::new(), true);
+    }
+    let step = longest.map_or(to.saturating_sub(from), |l| l.max(SHORTEST_PART));
+    let mut out = Vec::new();
+    let mut at = from;
+    while at < to {
+        if out.len() >= MAX_PARTS {
+            return (out, false);
+        }
+        let end = at.saturating_add(step).min(to);
+        out.push((at, end));
+        at = end;
+    }
+    (out, true)
+}
+
+impl<H: HttpExchange> Run<'_, H> {
+    /// The calendars part of the run (see the module).
+    pub(super) async fn calendars(&self, asked: &JmapCalendarsRequest) -> Calendars {
+        let mut out = Calendars::default();
+        let session = self.connection.client().session();
+        if !session.has_capability(CAPABILITY_CALENDARS) {
+            // A server without calendars is asked nothing.
+            return out;
+        }
+        let longest = |a: &crate::Account| {
+            a.capability(CAPABILITY_CALENDARS)
+                .and_then(|c| c.get("maxExpandedQueryDuration"))
+                .and_then(Value::as_str)
+                .and_then(event::duration)
+                .map(|(days, seconds)| days.saturating_mul(86_400).saturating_add(seconds))
+                .filter(|seconds| *seconds > 0)
+        };
+        let mut owners: Vec<Owner> = Vec::new();
+        if let Some(own) = session.primary_account(CAPABILITY_CALENDARS).or_else(|| Some(self.connection.client().account_id()))
+            && let Some(a) = session.account(own).filter(|a| a.has_capability(CAPABILITY_CALENDARS))
+        {
+            owners.push(Owner { account: own.as_str().to_string(), own: true, owner: None, prefix: String::new(), longest: longest(a) });
+        }
+        for (id, a) in session.accounts() {
+            if owners.len() >= MAX_ACCOUNTS {
+                break;
+            }
+            if a.is_personal() || !a.has_capability(CAPABILITY_CALENDARS) || owners.iter().any(|o| o.account == id.as_str()) {
+                continue;
+            }
+            let name = a.name().trim();
+            let address = if mailcraft_model::is_valid_email(name) { name.to_string() } else { String::new() };
+            let owner = CalendarOwner { address, name: name.to_string() }.cleaned();
+            owners.push(Owner { account: id.as_str().to_string(), own: false, owner, prefix: format!("{}/", id.as_str()), longest: longest(a) });
+        }
+        // The calendars of each account, in the order they are shown.
+        let mut listed: Vec<(usize, Vec<Listed>)> = Vec::new();
+        let mut complete = true;
+        for (at, owner) in owners.iter().enumerate() {
+            match self.calendar_list(owner).await {
+                Ok((list, whole)) => {
+                    complete &= whole;
+                    listed.push((at, list));
+                }
+                Err(stop) => {
+                    complete = false;
+                    if self.calendars_trouble(&mut out, stop) {
+                        return out;
+                    }
+                }
+            }
+        }
+        // The list as the engine takes it, capped; the main one is the own account's default.
+        let mut download = CalendarsDownload { account: self.request.account, email: self.request.email.clone(), ..Default::default() };
+        let mut shown: Vec<(usize, Vec<Listed>)> = Vec::new();
+        for (at, list) in listed {
+            let room = MAX_REMOTE_CALENDARS.saturating_sub(download.calendars.len());
+            complete &= list.len() <= room;
+            let Some(owner) = owners.get(at) else { continue };
+            let kept: Vec<Listed> = list.into_iter().take(room).collect();
+            for (n, l) in kept.iter().enumerate() {
+                let mut calendar = l.calendar.clone();
+                calendar.main = owner.own && n == 0;
+                calendar.id = format!("{}{}", owner.prefix, l.id);
+                download.calendars.push(calendar);
+            }
+            shown.push((at, kept));
+        }
+        download.complete = complete;
+        out.list = Some(download);
+        let floating = Zone::named(&asked.zone).unwrap_or(Zone::LOCAL);
+        for (at, list) in &shown {
+            let Some(owner) = owners.get(*at) else { continue };
+            if list.is_empty() {
+                continue;
+            }
+            let read = self.read_events(owner, list, asked, floating).await;
+            for (n, (l, events)) in list.iter().zip(read.events).enumerate() {
+                let main = owner.own && n == 0;
+                out.events.push(EventsDownload {
+                    account: self.request.account,
+                    email: self.request.email.clone(),
+                    calendar: if main { String::new() } else { format!("{}{}", owner.prefix, l.id) },
+                    from: asked.from,
+                    to: asked.to,
+                    complete: read.complete,
+                    events,
+                    has_categories: true,
+                    ..Default::default()
+                });
+            }
+            if let Some(stop) = read.stop
+                && self.calendars_trouble(&mut out, stop)
+            {
+                return out;
+            }
+        }
+        out
+    }
+
+    /// Note `stop`: a line for a step's trouble (false: go on), or the end of the calendars (true).
+    fn calendars_trouble(&self, out: &mut Calendars, stop: Stop) -> bool {
+        match stop {
+            Stop::Failed(error) | Stop::Down(error) => {
+                out.trouble.get_or_insert_with(|| self.said(&error));
+                false
+            }
+            stop => {
+                out.stop = Some(stop);
+                true
+            }
+        }
+    }
+
+    /// A request of one call of calendars, and its answer.
+    async fn calendars_call(&self, method: &str, args: Map<String, Value>, most: usize) -> Result<Value, Stop> {
+        self.check()?;
+        let mut request = calendars_request(most)?;
+        let call = request.add_call(method, args)?;
+        let mut answers = self.post(&request).await?;
+        Self::take(&mut answers, &call, method)
+    }
+
+    /// `Calendar/get` of `owner`'s account: the calendars to show, in the server's order (`sortOrder`,
+    /// then the name, then the id), the default one first in the user's own account; and whether the list
+    /// is all of them (every entry read).
+    async fn calendar_list(&self, owner: &Owner) -> Result<(Vec<Listed>, bool), Stop> {
+        let args = arguments(&get(&owner.account, None, &CALENDAR_PROPERTIES))?;
+        let answer = self.calendars_call("Calendar/get", args, LIST_BYTES).await?;
+        let Some(list) = answer.get("list").and_then(Value::as_array) else {
+            return Err(Stop::Failed(crate::connection::unusable("the answer has no list of calendars").into()));
+        };
+        let mut seen: BTreeSet<String> = BTreeSet::new();
+        let mut whole = list.len() <= MAX_REMOTE_CALENDARS;
+        let mut calendars: Vec<Listed> = Vec::new();
+        for value in list.iter().take(MAX_REMOTE_CALENDARS) {
+            match event::calendar(value, owner.owner.as_ref()) {
+                Some(l) if seen.insert(l.id.clone()) => {
+                    // (Not subscribed to: the user has not asked to see it. Not readable: nothing to show.)
+                    if l.subscribed != Some(false) && l.may_read {
+                        calendars.push(l);
+                    }
+                }
+                _ => whole = false,
+            }
+        }
+        calendars.sort_by(|a, b| a.sort.cmp(&b.sort).then_with(|| a.calendar.name.cmp(&b.calendar.name)).then_with(|| a.id.cmp(&b.id)));
+        if owner.own
+            && let Some(at) = calendars.iter().position(|c| c.default)
+        {
+            let default = calendars.remove(at);
+            calendars.insert(0, default);
+        }
+        Ok((calendars, whole))
+    }
+
+    /// The events of `calendars` (of `owner`'s account) in the stretch `asked` names: see the module.
+    async fn read_events(&self, owner: &Owner, calendars: &[Listed], asked: &JmapCalendarsRequest, floating: Zone) -> Read {
+        let mut read = Read { events: vec![Vec::new(); calendars.len()], complete: true, stop: None, state: None };
+        let (parts, all) = parts(asked.from, asked.to, owner.longest);
+        read.complete &= all;
+        let page = usize::try_from(self.connection.client().limits().max_objects_in_get()).unwrap_or(usize::MAX).clamp(1, PAGE);
+        let mut seen: BTreeSet<String> = BTreeSet::new();
+        let mut count = 0usize;
+        for (from, to) in parts {
+            if let Err(stop) = self.read_part(owner, calendars, (from, to), page, floating, &mut seen, &mut count, &mut read).await {
+                read.complete = false;
+                read.stop = Some(stop);
+                return read;
+            }
+            if count >= MAX_EVENTS {
+                read.complete = false;
+                break;
+            }
+        }
+        read
+    }
+
+    /// One part of the stretch: its ids a page at a time, then their events.
+    #[allow(clippy::too_many_arguments)]
+    async fn read_part(
+        &self,
+        owner: &Owner,
+        calendars: &[Listed],
+        (from, to): (Timestamp, Timestamp),
+        page: usize,
+        floating: Zone,
+        seen: &mut BTreeSet<String>,
+        count: &mut usize,
+        read: &mut Read,
+    ) -> Result<(), Stop> {
+        let mut position = 0usize;
+        let mut query_state: Option<String> = None;
+        let mut listed: BTreeSet<String> = BTreeSet::new();
+        loop {
+            let args = Map::from_iter([
+                ("accountId".to_string(), json!(owner.account)),
+                ("filter".to_string(), json!({"after": event::local_text(from), "before": event::local_text(to)})),
+                ("sort".to_string(), json!([{"property": "start", "isAscending": true}])),
+                ("position".to_string(), json!(position)),
+                ("limit".to_string(), json!(page)),
+                ("calculateTotal".to_string(), json!(true)),
+                ("expandRecurrences".to_string(), json!(true)),
+                ("timeZone".to_string(), json!("Etc/UTC")),
+            ]);
+            let answer = self.calendars_call("CalendarEvent/query", args, QUERY_BYTES).await?;
+            let now = answer.get("queryState").and_then(Value::as_str).unwrap_or("").to_string();
+            if now.is_empty() || query_state.get_or_insert_with(|| now.clone()) != &now {
+                // It changed while it was read: what was read stands, nothing is taken as gone.
+                read.complete = false;
+                return Ok(());
+            }
+            let raw = answer.get("ids").and_then(Value::as_array).map(Vec::as_slice).unwrap_or_default();
+            let ids: Vec<&str> = raw.iter().take(page).filter_map(Value::as_str).filter(|id| Id::new(id).is_ok()).collect();
+            read.complete &= ids.len() == raw.len().min(page);
+            let total = answer.get("total").and_then(Value::as_u64).and_then(|t| usize::try_from(t).ok());
+            if ids.is_empty() {
+                read.complete &= total.is_some_and(|t| t <= position);
+                return Ok(());
+            }
+            // Each id once in the part (one listed twice: the list moved under it).
+            read.complete &= ids.iter().all(|id| listed.insert((*id).to_string()));
+            let fresh: Vec<&str> = ids.iter().copied().filter(|id| !seen.contains(*id)).collect();
+            self.read_some(owner, calendars, &fresh, floating, seen, count, read).await?;
+            position = position.saturating_add(ids.len());
+            if *count >= MAX_EVENTS {
+                read.complete = false;
+                return Ok(());
+            }
+            match total {
+                Some(t) if position >= t => return Ok(()),
+                Some(_) => {}
+                // (No total: on until a page comes back empty.)
+                None => read.complete = false,
+            }
+        }
+    }
+
+    /// `CalendarEvent/get` of `ids`, each put in the first of `calendars` it is in.
+    #[allow(clippy::too_many_arguments)]
+    async fn read_some(
+        &self,
+        owner: &Owner,
+        calendars: &[Listed],
+        ids: &[&str],
+        floating: Zone,
+        seen: &mut BTreeSet<String>,
+        count: &mut usize,
+        read: &mut Read,
+    ) -> Result<(), Stop> {
+        if ids.is_empty() {
+            return Ok(());
+        }
+        let args = arguments(&get(&owner.account, Some(ids), &EVENT_PROPERTIES))?;
+        let answer = self.calendars_call("CalendarEvent/get", args, EVENTS_BYTES).await?;
+        // The events changed while they were read (RFC 8620 §5.1: the state of all of them).
+        let state = answer.get("state").and_then(Value::as_str).unwrap_or("").to_string();
+        if state.is_empty() || read.state.get_or_insert_with(|| state.clone()) != &state {
+            read.complete = false;
+        }
+        let asked: BTreeSet<&str> = ids.iter().copied().collect();
+        let mut answered: BTreeSet<String> = BTreeSet::new();
+        for value in answer.get("list").and_then(Value::as_array).map(Vec::as_slice).unwrap_or_default().iter().take(ids.len()) {
+            let Some(id) = event::id_of(value).filter(|id| asked.contains(id.as_str()) && !answered.contains(id)) else { continue };
+            answered.insert(id.clone());
+            seen.insert(id.clone());
+            let ins = event::calendars_of(value);
+            // (In none of the calendars read: one not subscribed to, or not readable.)
+            let Some(at) = calendars.iter().position(|c| ins.contains(&c.id)) else { continue };
+            let Some(l) = calendars.get(at) else { continue };
+            let reading = Reading { floating, email: &self.request.email, own: owner.own, defaults: l.defaults };
+            match event::read(value, &format!("{}{id}", owner.prefix), &reading) {
+                Some(e) if *count < MAX_EVENTS => {
+                    if let Some(list) = read.events.get_mut(at) {
+                        list.push(e);
+                        *count = count.saturating_add(1);
+                    }
+                }
+                _ => read.complete = false,
+            }
+        }
+        // One listed and not read (gone meanwhile, or left out): this read is not all of it.
+        read.complete &= ids.iter().all(|id| answered.contains(*id));
+        Ok(())
+    }
+}
