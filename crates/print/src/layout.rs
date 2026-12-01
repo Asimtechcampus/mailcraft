@@ -12,7 +12,7 @@ use mailcraft_html::{Align, Block, BlockKind, Cell, Length, Line, LineStyle, Mar
 
 use crate::font::{FaceSet, Style};
 use crate::picture::Pictures;
-use crate::{Doc, MAX_PAGES, Options};
+use crate::{Doc, MAX_PAGES, Options, Paper};
 
 /// Points to a CSS pixel.
 const PX: f32 = 0.75;
@@ -20,6 +20,11 @@ const PX: f32 = 0.75;
 const BASE: f32 = 10.5;
 /// The room round the page's content, in points.
 const MARGIN: f32 = 54.0;
+/// Whether `paper` holds its margins and at least an inch of text each way: A4 and Letter do.
+pub(crate) fn fits(paper: Paper) -> bool {
+    let least = 2.0 * MARGIN + 72.0;
+    paper.width.is_finite() && paper.height.is_finite() && paper.width >= least && paper.height >= least
+}
 /// The deepest tables and quotes are nested before what is deeper is laid out flat.
 const MAX_DEPTH: usize = 12;
 /// The most columns a table is laid out with.
@@ -258,10 +263,19 @@ fn header(ctx: &mut Ctx, doc: &Doc, width: f32) -> Vec<Slab> {
     for (label, value) in &doc.fields {
         let label_line = text_line(ctx.faces, &[Span::plain(label.as_str())], Style::Bold, 9.5, MUTED);
         let indent = label_width + 10.0;
+        // A label wider than the room kept for labels goes on lines of its own, above its value.
+        let own_lines = label_line.width > label_width;
+        if own_lines {
+            out.extend(paragraph(
+                ctx,
+                &[Span::plain(label.as_str())],
+                &Para { style: Style::Bold, size: 9.5, width, color: MUTED, ..Para::default() },
+            ));
+        }
         let lines = paragraph(ctx, &[Span::plain(value.as_str())], &Para { size: 9.5, width: width - indent, ..Para::default() });
         for (n, mut line) in lines.into_iter().enumerate() {
             line.ops = line.ops.into_iter().map(|op| op.moved(indent, 0.0)).collect();
-            if n == 0 {
+            if n == 0 && !own_lines {
                 let baseline = line.ops.iter().find_map(|op| if let Op::Text { y, .. } = op { Some(*y) } else { None }).unwrap_or(line.height * 0.8);
                 line.ops.extend(label_line.ops(0.0, baseline));
             }
@@ -509,13 +523,14 @@ fn each_atom(faces: &mut FaceSet, spans: &[Span], para: &Para, each: impl FnMut(
             }
             let newline = c == '\n' || c == '\u{2028}' || c == '\u{2029}';
             let repeat = if para.pre && c == '\t' { 8 - column % 8 } else { 1 };
-            column = if newline { 0 } else { column.saturating_add(repeat) };
             if is_invisible(c) {
                 if c == '\u{200b}' {
                     sink.give(&mut word);
                 }
                 continue;
             }
+            // Only what takes a column moves the next tab stop: not a character never drawn.
+            column = if newline { 0 } else { column.saturating_add(repeat) };
             if newline {
                 sink.give(&mut word);
                 sink.give(&mut gap);
@@ -1121,6 +1136,18 @@ fn spacing(table: &Table) -> f32 {
     table.spacing.map_or(if table.border { 1.5 } else { 0.0 }, |s| f32::from(s) * PX)
 }
 
+/// The spacing of `table` with `n` columns laid out `width` wide: as asked, or less when the gaps
+/// would leave its columns less than 6 points each.
+fn fitted_spacing(table: &Table, n: usize, width: f32) -> f32 {
+    let n = n.max(1) as f32;
+    spacing(table).min(((width - n * 6.0) / (n + 1.0)).max(0.0))
+}
+
+/// The width column `c` wants: its widest, or the width its cells ask for, never under its narrowest.
+fn wanted(c: &(f32, f32, Option<f32>)) -> f32 {
+    c.2.map_or(c.1, |w| w.max(c.0))
+}
+
 /// The narrowest and widest each column wants to be.
 fn columns(ctx: &mut Ctx, table: &Table, depth: usize) -> Vec<(f32, f32, Option<f32>)> {
     let count = usize::from(table.columns).clamp(1, MAX_COLUMNS);
@@ -1172,28 +1199,29 @@ fn measure_table(ctx: &mut Ctx, table: &Table, depth: usize) -> (f32, f32) {
     let cols = columns(ctx, table, depth);
     let gaps = spacing(table) * (cols.len() as f32 + 1.0);
     let lo: f32 = cols.iter().map(|c| c.0).sum::<f32>() + gaps;
-    let hi: f32 = cols.iter().map(|c| c.2.unwrap_or(c.1)).sum::<f32>() + gaps;
+    let hi: f32 = cols.iter().map(wanted).sum::<f32>() + gaps;
     (lo, hi.max(lo))
 }
 
 /// The width of each column for a table `width` wide (or less, when it wants less).
 fn column_widths(ctx: &mut Ctx, table: &Table, width: f32, depth: usize) -> (Vec<f32>, f32) {
     let cols = columns(ctx, table, depth);
-    let gaps = spacing(table) * (cols.len() as f32 + 1.0);
-    let room = (width - gaps).max(cols.len() as f32 * 6.0);
+    let gaps = fitted_spacing(table, cols.len(), width) * (cols.len() as f32 + 1.0);
+    // The narrowest a column is laid out: 6 points, or its share of a table narrower than that.
+    let room = (width - gaps).max(cols.len() as f32 * 6.0f32.min(width / cols.len().max(1) as f32));
     let asked = match table.width {
         Some(Length::Px(px)) => Some((f32::from(px) * PX - gaps).min(room)),
         Some(Length::Percent(p)) => Some(room * f32::from(p.min(100)) / 100.0),
         None => None,
     };
     let lo: f32 = cols.iter().map(|c| c.0).sum();
-    let hi: f32 = cols.iter().map(|c| c.2.unwrap_or(c.1)).sum();
+    let hi: f32 = cols.iter().map(wanted).sum();
     let target = asked.unwrap_or(hi.min(room)).max(lo.min(room));
     let widths: Vec<f32> = if target >= hi && hi > 0.0 {
-        cols.iter().map(|c| c.2.unwrap_or(c.1) * target / hi).collect()
+        cols.iter().map(|c| wanted(c) * target / hi).collect()
     } else if target >= lo && hi > lo {
         let k = (target - lo) / (hi - lo);
-        cols.iter().map(|c| c.0 + (c.2.unwrap_or(c.1) - c.0).max(0.0) * k).collect()
+        cols.iter().map(|c| c.0 + (wanted(c) - c.0) * k).collect()
     } else if lo > 0.0 {
         cols.iter().map(|c| c.0 * target / lo).collect()
     } else {
@@ -1235,7 +1263,7 @@ fn cell_lines(table: &Table, cell: &Cell) -> [Option<(f32, Rgb, LineStyle)>; 4] 
 /// A table as slabs, a row each; a row taller than a page is laid out cell after cell instead.
 fn lay_table(ctx: &mut Ctx, table: &Table, align: Align, width: f32, depth: usize, out: &mut Vec<Slab>) {
     let (widths, total) = column_widths(ctx, table, width, depth);
-    let gap = spacing(table);
+    let gap = fitted_spacing(table, widths.len(), width);
     let x0 = match align {
         Align::Left => 0.0,
         Align::Center => ((width - total) / 2.0).max(0.0),
@@ -1274,7 +1302,11 @@ fn lay_table(ctx: &mut Ctx, table: &Table, align: Align, width: f32, depth: usiz
             } else {
                 &cell.blocks
             };
+            // A picture in a cell is no taller than a page holds under the row's spacing and padding.
+            let page_height = ctx.page_height;
+            ctx.page_height = (page_height - 2.0 * gap - pad[0] - pad[2]).max(12.0);
             lay_blocks(ctx, blocks, (w - pad[1] - pad[3]).max(6.0), depth + 1, &mut slabs);
+            ctx.page_height = page_height;
             let mut slabs: Vec<Slab> = slabs.into_iter().skip_while(|s| s.space).collect();
             while slabs.last().is_some_and(|s| s.space) {
                 slabs.pop();
@@ -1287,7 +1319,13 @@ fn lay_table(ctx: &mut Ctx, table: &Table, align: Align, width: f32, depth: usiz
         let bottom = gap;
         // A row taller than a page is cut into pieces, each cell between its own lines, and each
         // piece is drawn as the row is: its cells where they are, with their frames and colours.
-        let pieces = if height + top + bottom > ctx.page_height { cut_row(cells, ctx.page_height - top - bottom) } else { vec![(height, cells)] };
+        let pieces = if height + top + bottom > ctx.page_height {
+            let (pieces, left_out) = cut_row(cells, ctx.page_height - top - bottom);
+            ctx.cut |= left_out;
+            pieces
+        } else {
+            vec![(height, cells)]
+        };
         let count = pieces.len();
         for (n, (height, cells)) in pieces.into_iter().enumerate() {
             let (first, last) = (n == 0, n + 1 == count);
@@ -1337,8 +1375,9 @@ type Laid<'a> = (f32, f32, [f32; 4], Vec<Slab>, &'a Cell);
 
 /// A row's cells cut into pieces no taller than `room`, each cell at its own lines: every piece
 /// takes what of each cell fits under the last one's, and at least one piece of each cell that
-/// has some left. Each piece's height comes with it.
-fn cut_row(cells: Vec<Laid<'_>>, room: f32) -> Vec<(f32, Vec<Laid<'_>>)> {
+/// has some left. Each piece's height comes with it, and whether some of a cell was left out
+/// at [`MAX_PAGES`] pieces.
+fn cut_row(cells: Vec<Laid<'_>>, room: f32) -> (Vec<(f32, Vec<Laid<'_>>)>, bool) {
     let mut rest: Vec<(f32, f32, [f32; 4], std::collections::VecDeque<Slab>, &Cell)> =
         cells.into_iter().map(|(x, w, pad, slabs, cell)| (x, w, pad, slabs.into(), cell)).collect();
     let mut pieces = Vec::new();
@@ -1360,11 +1399,11 @@ fn cut_row(cells: Vec<Laid<'_>>, room: f32) -> Vec<(f32, Vec<Laid<'_>>)> {
             piece.push((*x, *w, *pad, taken, *cell));
         }
         pieces.push((height, piece));
-        if rest.iter().all(|c| c.3.is_empty()) || pieces.len() >= MAX_PAGES {
-            break;
+        let done = rest.iter().all(|c| c.3.is_empty());
+        if done || pieces.len() >= MAX_PAGES {
+            return (pieces, !done);
         }
     }
-    pieces
 }
 
 /// The lines a table with an outline draws round a row's slab `x1`..`x2`, `h` tall: its sides,

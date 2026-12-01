@@ -44,8 +44,8 @@
 //! has the running version be one newly installed that didn't start twice running, with 0.4.2
 //! kept to go back to.
 //! `{"host": {"ownKeys": true}}` lists two made-up keys of the owner's in File › Options › Security (#30).
-//! `{"host": {"printers": true}}` has two made-up printers for File › Print (#32), the second the
-//! default; a job sent to one is taken and goes nowhere.
+//! `{"host": {"printers": true}}` has two made-up printers for File › Print (#32), the first the
+//! default, as a host lists them; a job sent to one is taken and goes nowhere.
 //! `{"host": {"pictures": true}}` lets pictures on the web be downloaded, each a drawn stand-in
 //! (nothing is fetched), so that the pictures bar offers what it does in the app.
 //! `{"host": {"tasksWork": true}}` has every Microsoft account's To Do work, so that the window
@@ -766,8 +766,8 @@ fn main() {
         services.print = Some(Host {
             printers: std::sync::Arc::new(|| {
                 vec![
-                    Printer { name: "Office_Laser".into(), label: "Laser on the second floor".into(), default: false },
                     Printer { name: "Home_Inkjet".into(), label: "Home Inkjet".into(), default: true },
+                    Printer { name: "Office_Laser".into(), label: "Laser on the second floor".into(), default: false },
                 ]
             }),
             submit: std::sync::Arc::new(|_job| Ok(())),

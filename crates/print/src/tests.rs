@@ -179,7 +179,8 @@ fn inflated(bytes: &[u8]) -> String {
         if flate2::read::ZlibDecoder::new(&rest[..end]).read_to_end(&mut text).is_ok() {
             out.push_str(&String::from_utf8_lossy(&text));
         }
-        rest = &rest[end..];
+        // Past `endstream`, whose own "stream\n" would otherwise start the next search.
+        rest = rest.get(end + 9..).unwrap_or_default();
     }
     out
 }
@@ -449,4 +450,75 @@ fn a_message_longer_than_the_pages_left_says_the_print_is_cut() {
     let body = format!("<pre>{}</pre>", "a line\n".repeat(MAX_PAGES * 70));
     let (_, cut) = layout::pages_cut(&[doc(&body)], &mut f, &mut p, &Options::default());
     assert!(cut, "one message longer than the pages left");
+}
+
+fn letter() -> Options {
+    Options { paper: Paper::LETTER, ..Options::default() }
+}
+
+fn laid(d: Doc, options: &Options) -> Vec<layout::Page> {
+    let mut faces = font::FaceSet::new(&fonts()).unwrap();
+    let mut pictures = picture::Pictures::default();
+    layout::pages(&[d], &mut faces, &mut pictures, options)
+}
+
+#[test]
+fn a_character_never_drawn_takes_no_tab_column() {
+    let pages = laid(doc("<pre>abcdefgh|\na\u{200b}b\tc</pre>"), &Options::default());
+    assert!(pages[0].text().contains("ab      c"), "{}", pages[0].text());
+}
+
+#[test]
+fn a_label_wider_than_its_room_goes_above_its_value() {
+    let mut d = doc("<p>Body</p>");
+    d.fields = vec![("A label someone made far too long for the room kept for labels:".into(), "the value".into())];
+    let ops = laid(d, &letter()).swap_remove(0).ops;
+    let y_of = |want: &str| {
+        ops.iter().find_map(|op| match op {
+            layout::Op::Text { y, text, .. } if text.contains(want) => Some(*y),
+            _ => None,
+        })
+    };
+    assert!(y_of("the value").unwrap() > y_of("A label").unwrap() + 5.0, "the value is on a line under the label");
+}
+
+#[test]
+fn a_table_s_spacing_and_columns_fit_the_page() {
+    let row = "<td>x</td>".repeat(48);
+    let pages = laid(doc(&format!(r#"<table cellspacing="16"><tr>{row}</tr></table>"#)), &letter());
+    let right = Paper::LETTER.width - 54.0;
+    for op in &pages[0].ops {
+        if let layout::Op::Text { x, text, .. } = op {
+            assert!(*x < right, "{text} at {x}");
+        }
+    }
+}
+
+#[test]
+fn a_column_asked_narrower_than_its_word_keeps_the_word() {
+    let texts = texts(r#"<table cellspacing="0"><tr><td width="4">Supercalifragilistic</td><td>Next</td></tr></table>"#);
+    let x = |want: &str| texts.iter().find(|t| t.2.contains(want)).map(|t| t.0).unwrap();
+    assert!(x("Next") > x("Supercalifragilistic") + 60.0, "{texts:?}");
+}
+
+#[test]
+fn a_picture_in_a_cell_stays_on_its_page() {
+    let mut d = doc(r#"<table cellspacing="16" cellpadding="64"><tr><td><img src="cid:tall@example.org"></td><td>beside</td></tr></table>"#);
+    d.pictures = [("cid:tall@example.org".to_string(), png(10, 2000, false).into())].into();
+    let pages = laid(d, &letter());
+    assert!(pages.iter().flat_map(|p| &p.ops).any(|op| matches!(op, layout::Op::Image { .. })));
+    for page in pages {
+        for op in &page.ops {
+            if let layout::Op::Image { y, h, .. } = op {
+                assert!(y + h <= Paper::LETTER.height - 54.0 + 0.5, "{y} + {h}");
+            }
+        }
+    }
+}
+
+#[test]
+fn paper_too_small_to_print_on_is_refused() {
+    let tiny = Options { paper: Paper { width: 100.0, height: 100.0 }, ..Options::default() };
+    assert!(matches!(pdf(&[doc(SAMPLE)], &fonts(), &tiny), Err(Error::Paper)));
+    assert!(matches!(page_text(&[doc(SAMPLE)], &fonts(), &tiny), Err(Error::Paper)));
 }
