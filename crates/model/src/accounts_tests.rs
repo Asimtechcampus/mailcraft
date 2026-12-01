@@ -303,3 +303,16 @@ fn the_suitable_account_is_the_preferred_one_or_the_first_down_the_pane() {
     assert_eq!(mb.suitable_account(None, AccountRow::is_default).map(|row| row.id), Some(archive));
     assert_eq!(Mailbox::default().suitable_account(Some(archive), |_| true).map(|row| row.id), None);
 }
+
+/// An online archive is shown under its account, not down the folder pane as an account of its
+/// own: the rows leave it out, its id still gives its row, and it is suitable only when preferred.
+#[test]
+fn an_online_archive_has_a_row_but_isnt_down_the_pane() {
+    let mut mb = Mailbox::default();
+    let owner = mb.add_account(account("ada@example.org", AccountKind::Exchange));
+    let archive = mb.add_archive(owner).unwrap();
+    assert_eq!(mb.account_rows().iter().map(|row| row.id).collect::<Vec<_>>(), vec![owner]);
+    assert!(mb.account_row(archive).is_some_and(|row| row.is_archive()));
+    assert_eq!(pick(&mb, None, |row| row.id != owner), None);
+    assert_eq!(pick(&mb, Some(archive), |_| true), Some(archive));
+}
