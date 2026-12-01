@@ -21,7 +21,7 @@ mod sweep;
 use crate::sync::{RemoteFlags, same_category};
 use crate::{
     Action, Answers, Calendar, Contact, DavServer, Event, EwsServer, Id, JmapServer, KeepOffline, Message, ModelError, Rgb, Rule, Signature, Task,
-    ThreadIndex, clean_name,
+    ThreadIndex, ZimbraServer, clean_name,
 };
 #[cfg(test)]
 pub(crate) use bulk::{MOVE_EACH_CALLS, WAITING_SCANS};
@@ -431,6 +431,13 @@ pub enum AccountKind {
     /// Its server is [`Account::ews`]; the password is given by whoever holds the connection and
     /// is never written anywhere.
     Exchange,
+    /// A mailbox on a Zimbra Collaboration server, kept in step through Zimbra's own web service
+    /// (its SOAP API in JSON, and its REST addresses for whole messages) over HTTPS alone, never by
+    /// IMAP or SMTP. Its server is [`Account::zimbra`]; the password is given by whoever holds the
+    /// connection and is never written anywhere. Works only while its switch is on
+    /// ([`AccountKind::needs_switch`]): switched off, an account of this kind in a mailbox opens
+    /// and shows its mail, but is not kept in step.
+    Zimbra,
     /// A kind this version doesn't know: an account that a newer MailCraft added, in a file that
     /// one wrote (or one whose kind can't be read at all). Only what says which account it is
     /// is read of it; the whole of it is kept as the file had it and written back so
@@ -445,26 +452,37 @@ impl AccountKind {
     /// Not an account of a kind this version doesn't know: whatever server it has, this version
     /// can't use it.
     pub fn has_server(self) -> bool {
-        matches!(self, AccountKind::Imap | AccountKind::Microsoft | AccountKind::Jmap | AccountKind::Exchange)
+        matches!(self, AccountKind::Imap | AccountKind::Microsoft | AccountKind::Jmap | AccountKind::Exchange | AccountKind::Zimbra)
     }
 
     /// Whether the account keeps its mail in full only within its mail to keep offline (#143),
-    /// and older mail as headers and a preview: a Microsoft account and an Exchange server account
-    /// (#966), which both bring every message's headers and fetch the whole messages afterwards.
+    /// and older mail as headers and a preview: a Microsoft account, an Exchange server account
+    /// (#966) and a Zimbra account, which all bring every message's headers and fetch the whole
+    /// messages afterwards.
     pub fn has_offline_window(self) -> bool {
-        matches!(self, AccountKind::Microsoft | AccountKind::Exchange)
+        matches!(self, AccountKind::Microsoft | AccountKind::Exchange | AccountKind::Zimbra)
     }
 
     /// Whether a Send/Receive sends the mail that waits in the account's Outbox (through SMTP,
-    /// through Microsoft Graph, through Exchange Web Services, or over JMAP).
+    /// through Microsoft Graph, through Exchange Web Services, or over JMAP). Not yet for a Zimbra
+    /// account: its sending comes after its reading, and until then no mail is put in its Outbox,
+    /// where it would wait for ever.
     pub fn sends_mail(self) -> bool {
         matches!(self, AccountKind::Imap | AccountKind::Microsoft | AccountKind::Jmap | AccountKind::Exchange)
     }
 
+    /// Whether the kind is kept in step only while its feature switch is on (`MAILCRAFT_ZIMBRA=1`:
+    /// `Session::zimbra` in the engine). Switched off, an account of the kind opens and shows its
+    /// mail, and nothing is synchronised or sent for it.
+    pub fn needs_switch(self) -> bool {
+        matches!(self, AccountKind::Zimbra)
+    }
+
     /// Whether the account's folders and messages are known to its server by the ids the server
-    /// hands out (Microsoft Graph, JMAP), rather than by IMAP's paths and UIDs.
+    /// hands out (Microsoft Graph, JMAP, Exchange Web Services, Zimbra), rather than by IMAP's
+    /// paths and UIDs.
     pub fn server_ids(self) -> bool {
-        matches!(self, AccountKind::Microsoft | AccountKind::Jmap | AccountKind::Exchange)
+        matches!(self, AccountKind::Microsoft | AccountKind::Jmap | AccountKind::Exchange | AccountKind::Zimbra)
     }
 }
 
@@ -572,6 +590,12 @@ pub struct Account {
     /// account has none, and in a file from before there were any.
     #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::dav_server::lenient_repaired")]
     pub dav: Option<DavServer>,
+    /// For an [`AccountKind::Zimbra`] account: where its server's web client is, the user name it
+    /// signs in with, the certificate it trusts and where its changes go on from
+    /// ([`ZimbraServer`]). Plain settings: the password is never kept here. `None` for every other
+    /// account, and in a file from before there were any.
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "crate::sync::lenient")]
+    pub zimbra: Option<ZimbraServer>,
     /// Delete on a whole conversation of more than one message goes ahead without asking first
     /// (#503): the owner ticked Don't ask again, or cleared the switch in Account Settings. Off
     /// for a new account and in a file from before there was one: the question is asked. A
@@ -599,6 +623,10 @@ pub struct Account {
     /// Nothing set for a new account and in a file from before there was any.
     #[serde(skip_serializing_if = "crate::signing::AccountSigning::is_default", deserialize_with = "crate::sync::lenient_or_default")]
     pub signing: crate::signing::AccountSigning,
+    /// How it Encrypts its mail (#30 R16): whether every message is when every recipient has a
+    /// key. Nothing set for a new account and in a file from before there was any.
+    #[serde(skip_serializing_if = "crate::encrypting::AccountEncryption::is_default", deserialize_with = "crate::sync::lenient_or_default")]
+    pub encryption: crate::encrypting::AccountEncryption,
     /// Suppress desktop new-mail alerts for this account, including alerts requested by rules.
     #[serde(skip_serializing_if = "is_false", deserialize_with = "crate::sync::lenient_or_default")]
     pub mute_desktop_mail: bool,
@@ -1279,6 +1307,17 @@ fn default_categories() -> Vec<Category> {
 pub struct Mailbox {
     /// File format version.
     pub version: u32,
+    /// A tag of this mailbox's own, made once and kept in its file, that the markers its drafts
+    /// carry on a server begin with ([`Mailbox::draft_tag`]): two installs whose drafts have the
+    /// same id here make the same marker only by a chance not worth counting (review of #1116).
+    /// Empty in a file from before. (Markers made with an earlier tag are still found: a marker
+    /// is kept whole with its draft.)
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub draft_tag: String,
+    /// The markers whose clear copies are still looked for in the server's Drafts after their
+    /// message was looked for once or is gone from here ([`crate::sync::ClearMarker`], #30 part 7).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub clear_markers: Vec<crate::sync::ClearMarker>,
     /// An account of a kind this version doesn't know goes back into the file as it came
     /// ([`Account::as_written`]).
     #[serde(serialize_with = "write_accounts", deserialize_with = "read_accounts")]
@@ -1491,6 +1530,8 @@ impl Default for Mailbox {
     fn default() -> Self {
         Mailbox {
             version: 1,
+            draft_tag: String::new(),
+            clear_markers: Vec::new(),
             accounts: Vec::new(),
             account_order: Vec::new(),
             folders: Vec::new(),
@@ -1650,6 +1691,21 @@ fn not_downloaded_yet(subject: &str) -> String {
 }
 
 impl Mailbox {
+    /// This mailbox's tag for its drafts' markers ([`Mailbox::draft_tag`]): made the first time it
+    /// is asked for, from the process's random hash keys and the time, and kept.
+    pub fn draft_tag(&mut self) -> String {
+        // (One of any other shape, a file edited by hand, is made again: a marker is only ever
+        // letters, digits and dashes.)
+        // 64 random bits: two installs' tags are the same only by a chance not worth counting,
+        // never by design (collision-resistant, not collision-free).
+        if self.draft_tag.len() != 16 || !self.draft_tag.bytes().all(|b| b.is_ascii_hexdigit()) {
+            use std::hash::BuildHasher;
+            let seed = std::collections::hash_map::RandomState::new().hash_one((self.accounts.len(), self.messages.len(), mailcraft_time::now()));
+            self.draft_tag = format!("{seed:016x}");
+        }
+        self.draft_tag.clone()
+    }
+
     /// An empty mailbox with one local account, its standard folders and a calendar.
     pub fn with_local_account(display_name: &str, email: &str) -> Mailbox {
         let mut mb = Mailbox::default();
@@ -1705,6 +1761,12 @@ impl Mailbox {
 
     pub fn account(&self, id: Id) -> Option<&Account> {
         self.accounts.iter().find(|a| a.id == id)
+    }
+
+    /// Whether `address` is one of the owner's own: the address of any of the accounts.
+    pub fn is_own_address(&self, address: &str) -> bool {
+        let address = address.trim();
+        !address.is_empty() && self.accounts.iter().any(|a| a.email.trim().eq_ignore_ascii_case(address))
     }
 
     pub fn account_mut(&mut self, id: Id) -> Result<&mut Account, ModelError> {
@@ -2517,8 +2579,13 @@ impl Mailbox {
         if (!m.read_header.is_empty() || m.read_header_cut) && !self.keeps_header_as_it_came(m.account) {
             (m.read_header, m.read_header_cut) = (String::new(), false);
         }
-        // Within what the mailbox keeps of originals in all (#30).
+        // Within what the mailbox keeps of originals in all (#30). Not of a message kept
+        // Encrypted, whose bytes are all it holds: refused, never kept as only its note (CodeRabbit
+        // on #1116).
         if m.original.as_ref().is_some_and(|o| !self.room_for_original(o.size())) {
+            if m.sealed_draft {
+                return Err(ModelError::Invalid("this mailbox has no room left for another Encrypted message".into()));
+            }
             m.original = None;
         }
         if m.id == 0 || self.messages.contains_key(&m.id) {
@@ -3282,7 +3349,11 @@ impl Mailbox {
         if from_account != to_account && self.puts_on_server(to_account) {
             return Err(invalid(BETWEEN_MAILBOXES));
         }
-        if from_account != to_account && self.keeps_changes_for_server(from_account) && m.unfetched {
+        if m.unfetched
+            && self
+                .account(from_account)
+                .is_some_and(|a| a.kind.has_offline_window() && (from_account != to_account || a.kind == AccountKind::Zimbra))
+        {
             return Err(invalid(not_downloaded_yet(&subject_said(m))));
         }
         let server = m.server.clone().filter(|s| from_account == to_account && !s.gone && self.keeps_changes_for_server(from_account));
