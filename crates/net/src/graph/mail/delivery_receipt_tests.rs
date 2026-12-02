@@ -141,6 +141,84 @@ fn a_flag_answered_with_5xx_leaves_the_message_to_be_sent() {
 }
 
 #[test]
+fn a_saved_draft_is_taken_away_after_the_receipt_send() {
+    let server = StandIn::start().unwrap();
+    let drafts = server.state().well_known("drafts");
+    let draft = server.state().mailbox.add(&drafts, "Saved", 1_790_000_000);
+    server.state().mailbox.update(&draft, |d| d.draft = true);
+    let all = run(&server, vec![SendUp { message: 9, draft: None, mime: Some(Box::new(going(true))), discard: draft.clone() }]);
+    let done = all.sent.first().cloned().unwrap_or_default();
+    assert_eq!(done.outcome, SendOutcome::Sent, "{:?} {:?}", all.sent, all.errors);
+    assert!(done.draft_left.is_empty(), "taken away in the run");
+    let state = server.state();
+    assert!(!state.mailbox.messages.contains_key(&draft), "the saved draft is gone");
+    assert_eq!(state.sent.iter().map(|s| s.how.as_str()).collect::<Vec<_>>(), ["send"]);
+    let sent_items = state.well_known("sentitems");
+    let copy = state.mailbox.messages.values().find(|m| m.folder == sent_items).expect("filed");
+    assert!(copy.delivery_receipt);
+}
+
+#[test]
+fn a_draft_left_unmarked_is_found_by_its_message_id() {
+    let server = StandIn::start().unwrap();
+    let drafts = server.state().well_known("drafts");
+    let left = server.state().mailbox.add(&drafts, "Earlier copy", 1_790_000_000);
+    server.state().mailbox.update(&left, |d| {
+        d.draft = true;
+        d.internet_id = "<mine@example.org>".into();
+    });
+    let all = run(&server, vec![SendUp { message: 9, draft: None, mime: Some(Box::new(going(true))), discard: String::new() }]);
+    assert!(matches!(all.sent.as_slice(), [done] if done.outcome == SendOutcome::Sent), "{:?} {:?}", all.sent, all.errors);
+    let state = server.state();
+    assert!(!state.mailbox.messages.contains_key(&left), "the unmarked draft is not sent and does not stay");
+    assert_eq!(state.sent.len(), 1);
+    assert!(state.mailbox.messages.values().all(|m| m.subject != "Earlier copy"));
+}
+
+#[test]
+fn a_create_whose_answer_was_lost_is_not_said_to_have_been_sent() {
+    let server = StandIn::start().unwrap();
+    server.state().lose_next.push("POST /v1.0/me/messages".into());
+    let all = run(&server, vec![SendUp { message: 9, draft: None, mime: Some(Box::new(going(true))), discard: String::new() }]);
+    assert!(
+        matches!(all.sent.as_slice(), [done] if matches!(done.outcome, SendOutcome::Held { lost: false, ref why } if why.contains("didn't answer"))),
+        "{:?} {:?}",
+        all.sent,
+        all.errors
+    );
+    assert!(server.state().sent.is_empty(), "no send was asked");
+    assert_eq!(drafts_left(&server), 1, "made, and the answer never came back");
+    let all = run(&server, vec![SendUp { message: 9, draft: None, mime: Some(Box::new(going(true))), discard: String::new() }]);
+    assert!(matches!(all.sent.as_slice(), [done] if done.outcome == SendOutcome::Sent), "{:?} {:?}", all.sent, all.errors);
+    assert_eq!(drafts_left(&server), 0);
+    assert_eq!(server.state().sent.len(), 1, "the leftover draft is removed, not sent as well");
+}
+
+#[test]
+fn a_create_the_server_does_not_answer_as_a_draft_is_not_said_to_have_been_sent() {
+    let server = StandIn::start().unwrap();
+    server.state().fail_next.push(("POST /v1.0/me/messages".into(), 500, "ServiceUnavailable".into()));
+    let all = run(&server, vec![SendUp { message: 9, draft: None, mime: Some(Box::new(going(true))), discard: String::new() }]);
+    assert!(
+        matches!(all.sent.as_slice(), [done] if matches!(done.outcome, SendOutcome::Held { lost: false, .. })),
+        "{:?} {:?}",
+        all.sent,
+        all.errors
+    );
+    assert!(server.state().sent.is_empty());
+    assert_eq!(drafts_left(&server), 0);
+    server.state().fail_next.push(("POST /v1.0/me/messages".into(), 201, "Made".into()));
+    let all = run(&server, vec![SendUp { message: 9, draft: None, mime: Some(Box::new(going(true))), discard: String::new() }]);
+    assert!(
+        matches!(all.sent.as_slice(), [done] if matches!(done.outcome, SendOutcome::Held { lost: false, ref why } if why.contains("didn't say"))),
+        "{:?} {:?}",
+        all.sent,
+        all.errors
+    );
+    assert!(server.state().sent.is_empty());
+}
+
+#[test]
 fn a_message_that_asks_for_none_still_goes_with_send_mail() {
     let server = StandIn::start().unwrap();
     let all = run(&server, vec![SendUp { message: 4, draft: None, mime: Some(Box::new(going(false))), discard: String::new() }]);

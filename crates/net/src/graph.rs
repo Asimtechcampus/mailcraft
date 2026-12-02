@@ -906,7 +906,7 @@ fn send_recording_at(base: &str, token: &str, message: &Message, options: &SendO
                 draft_left: String::new(),
                 blind_sent: Vec::new(),
             };
-            mail::send_unfiled(&graph, body, message_id, &mut done)?;
+            mail::send_unfiled(&graph, body, message_id, false, &mut done)?;
             match done.outcome {
                 mailcraft_model::sync::SendOutcome::Sent => {}
                 mailcraft_model::sync::SendOutcome::Held { lost: true, .. } => {

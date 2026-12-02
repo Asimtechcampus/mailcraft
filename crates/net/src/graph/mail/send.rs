@@ -92,7 +92,6 @@ fn one(graph: &Graph<'_>, send: &SendUp, done: &mut SendDone) -> Result<(), NetE
             let Some(id) = id_of(&id).map(|id| http::encode(&id)) else { return Ok(()) };
             graph.url(&graph.mail_path(&format!("/messages/{id}/send")))
         }
-        (None, Some(message)) if message.delivery_receipt => return send_with_receipt(graph, send.message, message, done),
         (None, Some(message)) => {
             // Each of an Encrypted message's Bcc recipients is sent a message of their own first, to
             // them alone (#30 part 7: one message for everybody would name their keys); then the
@@ -139,9 +138,14 @@ fn one(graph: &Graph<'_>, send: &SendUp, done: &mut SendDone) -> Result<(), NetE
                 let body = body.as_str();
                 // The message itself files the one copy in Sent Items (a message to Bcc recipients
                 // alone, the last of theirs does); the copies of the others are not filed.
+                // A delivery receipt is not a header. The copy that is filed is made a draft so the
+                // flag can be set; an Encrypted message's Bcc copies stay their own messages, each
+                // with the flag, and never one body that names them.
                 let filed = at == last;
                 done.outcome = SendOutcome::Waits;
-                if filed {
+                if filed && message.delivery_receipt {
+                    send_with_receipt(graph, send.message, part, &send.discard, done)?;
+                } else if filed {
                     let asked = graph.call(
                         Kind::Once,
                         &graph.url(&graph.mail_path("/sendMail")),
@@ -153,7 +157,7 @@ fn one(graph: &Graph<'_>, send: &SendUp, done: &mut SendDone) -> Result<(), NetE
                     );
                     settle(graph, asked, done)?;
                 } else {
-                    send_unfiled(graph, body, &part.message_id, done)?;
+                    send_unfiled(graph, body, &part.message_id, message.delivery_receipt, done)?;
                 }
                 if done.outcome != SendOutcome::Sent {
                     // (Held, or told to wait: what went already is remembered, and a send again
@@ -189,7 +193,7 @@ fn one(graph: &Graph<'_>, send: &SendUp, done: &mut SendDone) -> Result<(), NetE
     settle(graph, asked, done)
 }
 
-fn send_with_receipt(graph: &Graph<'_>, local: Id, message: &Message, done: &mut SendDone) -> Result<(), NetError> {
+fn send_with_receipt(graph: &Graph<'_>, local: Id, message: &Message, keep: &str, done: &mut SendDone) -> Result<(), NetError> {
     let body = match mime_body(message) {
         Ok(body) => body,
         Err(e) => {
@@ -197,6 +201,15 @@ fn send_with_receipt(graph: &Graph<'_>, local: Id, message: &Message, done: &mut
             return Ok(());
         }
     };
+    // A draft an earlier try made and never marked (the answer to making it was lost, or the flag
+    // was refused and the draft could not be removed) carries this Message-ID and no marker. Taken
+    // away before another is made. `keep` is a draft the owner saved, which goes only once the
+    // send has: it is the same message, and is not this try's leftover.
+    if let Some(filter) = super::drafts::by_internet_id(&message.message_id)
+        && let Err(e) = super::drafts::purge_matching(graph, &filter, keep)
+    {
+        log::info!("graph sending: a draft left by an earlier try couldn't be looked for ({e})");
+    }
     let marker = format!("mailcraft-send-{local:x}");
     if let Some((id, _)) = super::drafts::look(graph, &marker)?
         && !forget_draft(graph, &id, done)?
@@ -260,8 +273,10 @@ fn make_mime_draft(graph: &Graph<'_>, body: &str, done: &mut SendDone) -> Result
     );
     let reply = match asked {
         Ok(reply) => reply,
+        // The draft may have been made. Nothing asked for it to be sent. The next try finds it
+        // by its Message-ID. Not reported as one that may have gone.
         Err(e) if e.is_unreachable() => {
-            done.outcome = SendOutcome::Held { lost: true, why: String::new() };
+            done.outcome = SendOutcome::Held { lost: false, why: "Microsoft didn't answer".to_string() };
             return Ok(None);
         }
         Err(e) => return Err(e),
@@ -273,7 +288,7 @@ fn make_mime_draft(graph: &Graph<'_>, body: &str, done: &mut SendDone) -> Result
             match id_of(text(&json, "id")) {
                 Some(id) => Ok(Some(id)),
                 None => {
-                    done.outcome = SendOutcome::Held { lost: true, why: String::new() };
+                    done.outcome = SendOutcome::Held { lost: false, why: "Microsoft didn't say what it made".to_string() };
                     Ok(None)
                 }
             }
@@ -283,8 +298,10 @@ fn make_mime_draft(graph: &Graph<'_>, body: &str, done: &mut SendDone) -> Result
             hold_refused_reply(graph, &reply, done, "a draft for a delivery receipt was refused");
             Ok(None)
         }
+        // Not a send. An answer that doesn't say a draft was made leaves the message to be tried
+        // again, rather than telling the owner it may have gone.
         _ => {
-            done.outcome = SendOutcome::Held { lost: true, why: String::new() };
+            done.outcome = SendOutcome::Held { lost: false, why: "Microsoft didn't make the draft".to_string() };
             Ok(None)
         }
     }
@@ -346,7 +363,7 @@ const DELETE_AFTER_SUBMIT: &str = "Boolean 0x0E01";
 /// message has a message of their own, and the owner's Sent Items has the one). A server that won't
 /// mark it sends it all the same, and its copy stays: logged. Whatever became of it is `done.outcome`,
 /// as for any send.
-pub(in crate::graph) fn send_unfiled(graph: &Graph<'_>, body: &str, message_id: &str, done: &mut SendDone) -> Result<(), NetError> {
+pub(in crate::graph) fn send_unfiled(graph: &Graph<'_>, body: &str, message_id: &str, receipt: bool, done: &mut SendDone) -> Result<(), NetError> {
     // An earlier try that was cut short may have left its draft behind (the answer to making it
     // lost, or a send that was told to wait): found by the Message-ID the message carries, checked
     // as every purge is, and taken away first.
@@ -393,7 +410,7 @@ pub(in crate::graph) fn send_unfiled(graph: &Graph<'_>, body: &str, message_id: 
         // Refused or not understood: what a send says of it.
         return settle(graph, Ok(reply), done);
     };
-    let result = send_made(graph, &id, done);
+    let result = send_made(graph, &id, receipt, done);
     // Whatever became of it but being sent, the draft made for it doesn't stay (it holds a message
     // only its recipient can read, and the owner would find it in Drafts): taken away, best effort.
     // (Not when the answer to the send was lost: the draft may be on its way, and the next try's
@@ -408,13 +425,18 @@ pub(in crate::graph) fn send_unfiled(graph: &Graph<'_>, body: &str, message_id: 
 }
 
 /// Mark the draft `id` to go without a copy, and send it.
-fn send_made(graph: &Graph<'_>, id: &str, done: &mut SendDone) -> Result<(), NetError> {
+fn send_made(graph: &Graph<'_>, id: &str, receipt: bool, done: &mut SendDone) -> Result<(), NetError> {
     // (And our marker, so that a draft this leaves behind is found by a later run: `drafts::purge_orphan_copies`.)
-    let mark = serde_json::json!({"singleValueExtendedProperties": [
+    // A delivery receipt is not a header: the flag is set on the draft, with the mark that keeps
+    // it out of Sent Items.
+    let mut mark = serde_json::json!({"singleValueExtendedProperties": [
         {"id": DELETE_AFTER_SUBMIT, "value": "true"},
         {"id": super::up::MARKER, "value": super::drafts::BCC_COPY_MARKER},
-    ]})
-    .to_string();
+    ]});
+    if receipt {
+        mark["isDeliveryReceiptRequested"] = serde_json::Value::Bool(true);
+    }
+    let mark = mark.to_string();
     let url = graph.url(&graph.mail_path(&format!("/messages/{id}")));
     match graph.call(Kind::Same, &url, "PATCH", &[("Content-Type", "application/json")], Some(&mark), SEND_TIMEOUT, MAX_PAGE) {
         Ok(reply) if matches!(reply.status, 200..=299) => {}

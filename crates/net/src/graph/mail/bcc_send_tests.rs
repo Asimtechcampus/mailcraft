@@ -84,6 +84,25 @@ fn in_sent_items(server: &StandIn) -> usize {
 }
 
 #[test]
+fn an_encrypted_message_that_asks_for_a_delivery_receipt_still_sends_each_bcc_recipient_their_own() {
+    let server = StandIn::start().unwrap();
+    let mut message = encrypted(&["zoe@example.org"], &["erin@example.org", "finn@example.org"], &[]);
+    message.delivery_receipt = true;
+    let all = run(&server, send(message));
+    assert!(matches!(all.sent.as_slice(), [d] if d.outcome == SendOutcome::Sent), "{:?} {:?}", all.sent, all.errors);
+    assert_eq!(all.sent[0].blind_sent, ["erin@example.org", "finn@example.org"]);
+    assert_eq!(server.state().sent.len(), 3, "a message for each of the two and the one for the rest");
+    assert_eq!(in_sent_items(&server), 1, "one copy in Sent Items, not one a recipient");
+    let state = server.state();
+    let sent_items = state.well_known("sentitems");
+    let copy = state.mailbox.messages.values().find(|m| m.folder == sent_items).expect("filed");
+    assert!(copy.delivery_receipt, "the filed copy asks for the receipt");
+    assert!(copy.bcc.is_empty(), "the filed copy names no Bcc recipient: {:?}", copy.bcc);
+    let went = |who: &str| state.sent.iter().any(|s| s.to.len() == 1 && s.to[0] == who);
+    assert!(went("erin@example.org") && went("finn@example.org") && went("zoe@example.org"), "{:?}", state.sent);
+}
+
+#[test]
 fn two_bcc_recipients_leave_one_copy_in_sent_items() {
     let server = StandIn::start().unwrap();
     let all = run(&server, send(encrypted(&["zoe@example.org"], &["erin@example.org", "finn@example.org"], &[])));
