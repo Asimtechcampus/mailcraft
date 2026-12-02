@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 use egui::PointerButton;
 use serde_json::json;
 
-use crate::people_view::testing::{self, Window, click, text};
+use crate::people_view::testing::{self, Window, text};
 use crate::printing::{Host, Job, Printer, valid_range, with_labels};
 
 /// A message of the sample mailbox.
@@ -73,9 +73,18 @@ fn until(h: &mut Window, done: impl Fn() -> bool) {
     panic!("what the test waited for didn't happen in time");
 }
 
+/// Click the control `kind` where the window last drew it. The pause comes first (so the click
+/// isn't one more of an earlier one's), and the place is read after it: a dialog that grows a
+/// line meanwhile is centred again, and its controls move with it.
 fn press(h: &mut Window, kind: &str) {
-    let r = h.state().hit.rect_in(0, kind, 0).unwrap_or_else(|| panic!("no {kind}"));
-    click(h, r.center(), PointerButton::Primary, 1);
+    h.run_steps(45);
+    let pos = h.state().hit.rect_in(0, kind, 0).unwrap_or_else(|| panic!("no {kind}")).center();
+    h.input_mut().events.push(egui::Event::PointerMoved(pos));
+    h.step();
+    for pressed in [true, false] {
+        h.input_mut().events.push(egui::Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE });
+        h.step();
+    }
     h.run_steps(2);
 }
 
@@ -150,6 +159,9 @@ fn the_dialog_prints_what_it_counted_though_the_selection_moves_on() {
     h.state_mut().session.sel.messages = vec![other];
     let Some(crate::dialogs::Dialog::Print(d)) = &h.state().dialog else { panic!("no dialog") };
     assert_eq!(d.ids(), [INVOICE]);
+    // The window draws the new selection first, so the button is clicked where it now is.
+    settle(&mut h);
+    h.run_steps(2);
     press(&mut h, "printGo");
     until(&mut h, || !jobs.lock().unwrap().is_empty());
     assert_eq!(jobs.lock().unwrap()[0].title, "Your October invoice is ready");
@@ -212,6 +224,8 @@ fn the_dialog_stays_while_a_job_is_on_its_way() {
     press(&mut h, "printCancel");
     h.run_steps(3);
     assert!(sending(&h), "Cancel leaves it too");
+    assert!(h.state_mut().run("ui.closeDialog", json!({})).is_err(), "and so does ui.closeDialog");
+    assert!(sending(&h));
     release.send(()).unwrap();
     for _ in 0..400 {
         if h.state().dialog.is_none() {

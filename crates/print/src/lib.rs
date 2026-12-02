@@ -117,7 +117,9 @@ impl std::error::Error for Error {}
 
 /// `docs` laid out on pages, each starting on a page of its own, as a PDF, with how many pages
 /// it has, and whether it stops at [`MAX_PAGES`] with something left out. They are laid out
-/// once; what is past [`MAX_PAGES`] is never laid out.
+/// once; what is past [`MAX_PAGES`] is never laid out, but a table that starts within them is
+/// measured whole to size its columns (its cells, columns and nesting are capped, as are the
+/// pictures, which are decoded once each).
 pub fn pdf(docs: &[Doc], fonts: &Fonts, options: &Options) -> Result<(Vec<u8>, usize, bool), Error> {
     if docs.is_empty() {
         return Err(Error::Empty);

@@ -529,11 +529,15 @@ fn a_table_s_spacing_and_columns_fit_the_page() {
     let row = "<td>x</td>".repeat(48);
     let pages = laid(doc(&format!(r#"<table cellspacing="16"><tr>{row}</tr></table>"#)), &letter());
     let right = Paper::LETTER.width - 54.0;
+    let mut cells = 0;
     for op in &pages[0].ops {
         if let layout::Op::Text { x, text, .. } = op {
-            assert!(*x < right, "{text} at {x}");
+            // An "x" of 10.5-point Inter is over 5 points wide: its end is on the page too.
+            assert!(*x + 5.0 * text.matches('x').count() as f32 <= right, "{text:?} at {x}");
+            cells += usize::from(text == "x");
         }
     }
+    assert_eq!(cells, 48, "every cell prints");
 }
 
 #[test]
@@ -563,4 +567,37 @@ fn paper_too_small_to_print_on_is_refused() {
     let tiny = Options { paper: Paper { width: 100.0, height: 100.0 }, ..Options::default() };
     assert!(matches!(pdf(&[doc(SAMPLE)], &fonts(), &tiny), Err(Error::Paper)));
     assert!(matches!(page_text(&[doc(SAMPLE)], &fonts(), &tiny), Err(Error::Paper)));
+}
+
+#[test]
+fn padding_wider_than_its_column_keeps_the_text_on_the_page() {
+    let row = r#"<td style="padding-left:64px">x</td>"#.repeat(16);
+    let pages = laid(doc(&format!(r#"<table cellspacing="0"><tr>{row}</tr></table>"#)), &letter());
+    let right = Paper::LETTER.width - 54.0;
+    let cells: Vec<f32> = pages[0]
+        .ops
+        .iter()
+        .filter_map(|op| match op {
+            layout::Op::Text { x, text, .. } if text == "x" => Some(*x),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(cells.len(), 16);
+    assert!(cells.iter().all(|x| x + 5.0 <= right), "{cells:?}");
+}
+
+#[test]
+fn a_missing_picture_s_long_text_breaks_across_pages() {
+    let alt = "words ".repeat(3000);
+    let pages = laid(doc(&format!(r#"<img src="https://pictures.example/x.png" alt="{alt}">"#)), &letter());
+    assert!(pages.len() > 1, "the text goes on onto the next page");
+    for page in &pages {
+        for op in &page.ops {
+            if let layout::Op::Text { y, text, .. } = op
+                && text.starts_with("words")
+            {
+                assert!(*y <= Paper::LETTER.height - 54.0, "no line below the page's foot: {y}");
+            }
+        }
+    }
 }
