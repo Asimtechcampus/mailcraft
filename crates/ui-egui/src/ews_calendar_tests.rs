@@ -151,13 +151,9 @@ fn nothing_is_read_when_the_calendar_is_not_in_front_or_nothing_is_at_hand() {
     a.ews_certificate.remove(&account);
     // A stretch a Send/Receive read whole counts as read.
     let window = a.session.calendar_window();
-    a.ews_calendar_send_receive_read(&found(&EwsDirectoryRequest {
-        account,
-        email: ME.into(),
-        from: window.0 - 1,
-        to: window.1 + 1,
-        ..Default::default()
-    }));
+    let (read, from, to) =
+        read_stretch(&found(&EwsDirectoryRequest { account, email: ME.into(), from: window.0 - 1, to: window.1 + 1, ..Default::default() })).unwrap();
+    a.ews_calendar_was_read(read, from, to, crate::now_ms());
     assert!(!a.ews_calendar_tick_at(0.0));
     assert!(asked.borrow().is_empty());
 }
@@ -204,4 +200,32 @@ fn an_answer_for_a_mailbox_no_longer_open_is_dropped() {
     job.opening = job.opening.wrapping_add(1);
     a.poll_ews_calendar(1.0);
     assert!(titles(&a).is_empty());
+}
+
+/// A read whose calendar the merge refused is no read of those days: they are read again (#962).
+#[test]
+fn a_read_the_merge_refused_is_not_taken_for_read() {
+    let (mut a, account, _) = app(|request| {
+        let mut result = found(request);
+        result.events[0].calendar = "no such id".into();
+        result
+    });
+    assert!(a.ews_calendar_tick_at(0.0));
+    a.poll_ews_calendar(1.0);
+    assert!(a.ews_calendar.failures.contains_key(&account));
+}
+
+/// What a read of the server the account was set to before brings is nobody's: not even a
+/// password it turned down (#962).
+#[test]
+fn an_answer_from_the_server_the_account_had_before_is_dropped() {
+    let (mut a, account, _) = app(|request| EwsDirectoryResult {
+        account: request.account,
+        url: "https://old.example.org/EWS/Exchange.asmx".into(),
+        auth_refused: true,
+        ..Default::default()
+    });
+    assert!(a.ews_calendar_tick_at(0.0));
+    a.poll_ews_calendar(1.0);
+    assert!(a.passwords.contains_key(&account));
 }

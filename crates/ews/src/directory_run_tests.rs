@@ -259,3 +259,12 @@ fn the_stand_in_refuses_a_find_without_its_folder() {
     assert!(answer.contains("ErrorInvalidRequest") || answer.contains("ErrorSchemaValidation"), "{answer}");
     assert!(!answer.contains("NoError"), "{answer}");
 }
+
+/// A deep listing under a folder gives what lies under it, not its siblings (CodeRabbit on #962).
+#[test]
+fn the_stand_in_lists_only_what_lies_under_the_folder() {
+    let deep = ask_standin(&FindFolder::new(DistinguishedFolder::Calendar, true, 0, 1000).element());
+    assert!(deep.contains("NoError") && !deep.contains("<t:DisplayName>Inbox</t:DisplayName>"), "{deep}");
+    let all = ask_standin(&FindFolder::new(DistinguishedFolder::MessageRoot, true, 0, 1000).element());
+    assert!(all.contains("<t:DisplayName>Inbox</t:DisplayName>"), "{all}");
+}

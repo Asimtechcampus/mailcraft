@@ -171,18 +171,6 @@ impl MailApp {
         }
     }
 
-    /// The stretch a Send/Receive's calendar part brought, when it came whole: it counts as read.
-    pub(crate) fn ews_calendar_send_receive_read(&mut self, result: &EwsDirectoryResult) {
-        if !result.errors.is_empty() || result.auth_refused || !result.untrusted.is_empty() || result.busy_for.is_some() {
-            return;
-        }
-        let from = result.events.iter().map(|download| download.from).min();
-        let to = result.events.iter().map(|download| download.to).max();
-        if let (Some(from), Some(to)) = (from, to) {
-            self.ews_calendar_was_read(result.account, from, to, crate::now_ms());
-        }
-    }
-
     /// A Send/Receive of an Exchange server account starts: a read in flight is called off, and
     /// nothing of it is taken in (it may have been asked for before a change went up).
     pub(crate) fn ews_calendar_stop(&mut self) {
@@ -210,6 +198,11 @@ impl MailApp {
         if job.opening != self.session.openings() || result.account != job.account {
             return;
         }
+        // Nor what the server the account had before it was changed brings: not even a sign-in
+        // it turned down (#962 review).
+        if !result.url.is_empty() && mailcraft_engine::cmd::ews_directory::server_url(&self.session.mailbox, job.account) != Some(result.url.trim()) {
+            return;
+        }
         let account = job.account;
         if result.auth_refused {
             // As a Send/Receive does: the next one asks for the password again.
@@ -225,9 +218,11 @@ impl MailApp {
         if !result.signed_in_with.is_empty() {
             self.ews_signed_in.insert(account, result.signed_in_with.clone());
         }
-        let came_whole = result.errors.is_empty() && result.busy_for.is_none();
+        let mut came_whole = result.errors.is_empty() && result.busy_for.is_none();
         match apply_ews_directory(&mut self.session, &result) {
             Ok(said) => {
+                // (A calendar the merge refused is not read.)
+                came_whole &= said["refused"].as_u64() == Some(0);
                 let first = said["errors"].as_array().and_then(|all| all.iter().find_map(serde_json::Value::as_str)).map(str::to_string);
                 if let Some(first) = first {
                     log::warn!("ews calendar: the read of the days on screen said {} problem(s)", result.errors.len().max(1));
@@ -252,6 +247,17 @@ impl MailApp {
         let failures = self.ews_calendar.failures.get(&account).map_or(0, |(n, _)| *n);
         self.ews_calendar.failures.insert(account, (failures.saturating_add(1), now));
     }
+}
+
+/// The account and the stretch a calendar read that went well read; `None` for one that didn't. A
+/// Send/Receive's calendar part that came whole and was taken in counts as read so.
+pub(crate) fn read_stretch(result: &EwsDirectoryResult) -> Option<(Id, i64, i64)> {
+    if !result.errors.is_empty() || result.auth_refused || !result.untrusted.is_empty() || result.busy_for.is_some() {
+        return None;
+    }
+    let from = result.events.iter().map(|download| download.from).min()?;
+    let to = result.events.iter().map(|download| download.to).max()?;
+    Some((result.account, from, to))
 }
 
 #[cfg(test)]

@@ -628,7 +628,10 @@ impl State {
             .folders
             .iter()
             .filter(|folder| folder.distinguished != "root" && folder.distinguished != "msgfolderroot")
-            .filter(|folder| traversal == "Deep" || parent.as_deref() == Some(folder.parent.as_str()))
+            .filter(|folder| match parent.as_deref() {
+                Some(parent) if traversal == "Deep" => self.lies_under(folder, parent),
+                parent => parent == Some(folder.parent.as_str()),
+            })
             .collect();
         // (A page, as a server gives it: how many there are in all, where the next page starts,
         // and whether this one reaches the end.)

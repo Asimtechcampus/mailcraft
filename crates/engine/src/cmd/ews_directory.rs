@@ -65,6 +65,11 @@ fn ews_account(mb: &Mailbox, account: Id) -> Result<(&Account, &Account, &EwsSer
     Ok((a, signer, server))
 }
 
+/// The Exchange Web Services address `account`'s calendars are read through now, when it has one.
+pub fn server_url(mb: &Mailbox, account: Id) -> Option<&str> {
+    ews_account(mb, account).ok().map(|(_, _, server)| server.url.trim())
+}
+
 /// The days on screen and [`MARGIN_DAYS`] either side, as instants.
 fn on_screen(s: &Session) -> (i64, i64) {
     let (first, last) = super::view::calendar_range(s);
@@ -170,9 +175,19 @@ fn apply(s: &mut Session, v: &Value) -> CmdResult {
 /// and the events. Answers counts and the lines worth showing.
 pub fn apply_ews_directory(s: &mut Session, result: &EwsDirectoryResult) -> CmdResult {
     result.check().map_err(|why| failed!("the result {why}", why = mailcraft_i18n::Arg::words(why)))?;
-    let (a, _, _) = ews_account(&s.mailbox, result.account)?;
-    if !result.email.is_empty() && !a.email.trim().eq_ignore_ascii_case(result.email.trim()) {
+    let (a, _, server) = ews_account(&s.mailbox, result.account)?;
+    let other = |account: Id, email: &str| account != result.account || (!email.is_empty() && !a.email.trim().eq_ignore_ascii_case(email.trim()));
+    // Every part is for this account, and the whole for the server it has now: a read of the
+    // server it had before it was changed is nobody's (#962 review).
+    let parts = result.calendars.iter().map(|list| (list.account, list.email.as_str()));
+    let parts = parts
+        .chain(result.events.iter().map(|download| (download.account, download.email.as_str())))
+        .chain(result.uploaded.iter().map(|uploaded| (uploaded.account, uploaded.email.as_str())));
+    if other(result.account, &result.email) || parts.clone().any(|(account, email)| other(account, email)) {
         return Err(failed!("this directory was for another account, not for {name}", name = a.name));
+    }
+    if !result.url.is_empty() && result.url.trim() != server.url.trim() {
+        return Err(failed!("this directory was read from another server than {name}'s", name = a.name));
     }
     let account = result.account;
     let mut said: Vec<String> = result.errors.clone();
@@ -193,13 +208,18 @@ pub fn apply_ews_directory(s: &mut Session, result: &EwsDirectoryResult) -> CmdR
         counts["calendars"] = applied.get("added").cloned().unwrap_or_else(|| json!(0));
     }
     let mut events = 0usize;
+    // (Calendars the merge refused: what is said of them is beside what is only told.)
+    let mut refused = 0usize;
     for download in &result.events {
         events = events.saturating_add(download.events.len());
         match super::remote::take_in_events(s, download) {
             Ok(merged) => {
                 said.extend(merged.messages.iter().cloned());
             }
-            Err(e) => said.push(e.to_string()),
+            Err(e) => {
+                refused = refused.saturating_add(1);
+                said.push(e.to_string());
+            }
         }
     }
     counts["events"] = json!(events);
@@ -212,6 +232,7 @@ pub fn apply_ews_directory(s: &mut Session, result: &EwsDirectoryResult) -> CmdR
         "calendars": counts["calendars"],
         "events": counts["events"],
         "updated": counts["updated"],
+        "refused": refused,
         "errors": said,
         "busyFor": result.busy_for,
         "authRefused": result.auth_refused,

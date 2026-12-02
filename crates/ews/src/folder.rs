@@ -310,6 +310,9 @@ pub struct FoldersPage {
     pub folders: Vec<FolderInfo>,
     /// There are no more folders after this page.
     pub last: bool,
+    /// How many folders the server put in the page, read or not: what the next page starts
+    /// after, and more than `folders` when one couldn't be read.
+    pub listed: usize,
 }
 
 impl std::fmt::Debug for FoldersPage {
@@ -366,8 +369,9 @@ impl FindFolder {
                 if *folder.namespace != *TYPES {
                     continue;
                 }
-                // (A folder that can't be read as one is left out: it is no folder of this account's
-                // calendars either way.)
+                page.listed = page.listed.saturating_add(1);
+                // (A folder that can't be read as one is left out, and counted: a list without
+                // it is not the whole list.)
                 if let Ok(folder) = read_folder_node(folder) {
                     page.folders.push(folder);
                 }

@@ -555,3 +555,58 @@ fn test_run<'a>(client: &'a crate::Client, server: &'a Script) -> crate::run::Ru
         store: crate::folder::Store::Primary,
     }
 }
+
+/// An occurrence that couldn't be looked for in full (its item unreadable, or the view cut
+/// short) is not taken for gone: the change waits and is tried again (CodeRabbit on #962).
+#[test]
+fn an_occurrence_not_looked_for_in_full_is_not_gone() {
+    let listed = occurrence("o-14", "k-14", "uid-1", "2026-10-14T09:00:00Z");
+    let unread = whole(&[None]);
+    let cut = response(
+        "FindItem",
+        r#"<m:FindItemResponseMessage ResponseClass="Success"><m:ResponseCode>NoError</m:ResponseCode><m:RootFolder IncludesLastItemInRange="false"><t:Items/></m:RootFolder></m:FindItemResponseMessage>"#,
+    );
+    for answers in [vec![master("sk-1"), view(&listed), unread], vec![master("sk-1"), cut]] {
+        let server = Script::new(&answers);
+        let op =
+            EventOp { kind: EventChangeKind::Delete, series: "s-1".into(), change_key: "sk-1".into(), occurrence: at_14(), ..Default::default() };
+        assert_eq!(push(&server, op).result, EventResult::Failed);
+    }
+}
+
+/// A listed item that can't be read leaves the read not whole, so nothing is taken for gone for
+/// not being in it (CodeRabbit on #962).
+#[test]
+fn a_listed_item_that_cant_be_read_leaves_the_read_not_whole() {
+    let odd = r#"<t:CalendarItem><t:ItemId Id="a-1" ChangeKey="k"/><t:Start>not a time</t:Start></t:CalendarItem>"#;
+    let server = Script::new(&[view(""), view(odd)]);
+    let client = crate::Client::new("http://127.0.0.1/EWS/Exchange.asmx", crate::Secret::new("test")).unwrap();
+    let mut run = test_run(&client, &server);
+    let Some(Ok(read)) = crate::standin::block_on(run.read_events(&calendar_folder(), "", 0, 2_000_000_000, false, &[])) else { panic!("not read") };
+    assert!(!read.complete);
+}
+
+/// A timed series' first day is the day its rule starts on, in its own zone, not the day of its
+/// start in UTC (CodeRabbit on #962): a Monday evening series in New York is on Mondays.
+#[test]
+fn a_timed_series_starts_on_its_own_day_not_utc_s() {
+    let item = r#"<t:CalendarItem><t:ItemId Id="s-1" ChangeKey="k"/><t:Start>2027-01-12T01:00:00Z</t:Start><t:End>2027-01-12T02:00:00Z</t:End><t:CalendarItemType>RecurringMaster</t:CalendarItemType><t:Recurrence><t:WeeklyRecurrence><t:Interval>1</t:Interval><t:DaysOfWeek>Monday</t:DaysOfWeek></t:WeeklyRecurrence><t:NoEndRecurrence><t:StartDate>2027-01-11-05:00</t:StartDate></t:NoEndRecurrence></t:Recurrence><t:StartTimeZone Id="Eastern Standard Time"/></t:CalendarItem>"#;
+    let reply = crate::reply::Reply::parse(whole(&[Some(item.to_owned())]).as_bytes()).unwrap();
+    let got = crate::directory::GetCalendarItems::new(&["s-1".to_owned()]).answer(&reply).unwrap();
+    let event = got.into_iter().next().and_then(crate::directory::Got::event).unwrap();
+    assert_eq!(event.series_day, Date::new(2027, 1, 11));
+}
+
+/// A folder a listing gives that can't be read is counted, so that a list missing it is not
+/// taken for the whole list of calendars (CodeRabbit on #962).
+#[test]
+fn a_folder_that_cant_be_read_is_counted() {
+    let reply = response(
+        "FindFolder",
+        r#"<m:FindFolderResponseMessage ResponseClass="Success"><m:ResponseCode>NoError</m:ResponseCode><m:RootFolder IncludesLastItemInRange="true"><t:Folders><t:CalendarFolder><t:DisplayName>No id</t:DisplayName><t:FolderClass>IPF.Appointment</t:FolderClass></t:CalendarFolder></t:Folders></m:RootFolder></m:FindFolderResponseMessage>"#,
+    );
+    let reply = crate::reply::Reply::parse(reply.as_bytes()).unwrap();
+    let find = crate::folder::FindFolder::new(crate::folder::DistinguishedFolder::MessageRoot, true, 0, 10);
+    let page = find.answer(&reply).unwrap();
+    assert_eq!((page.folders.len(), page.listed), (0, 1));
+}

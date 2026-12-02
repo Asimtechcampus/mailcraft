@@ -255,3 +255,46 @@ fn a_change_to_one_occurrence_goes_up_with_the_series_version_it_was_made_to() {
     // there goes here too.
     assert!(request.series.iter().any(|ask| ask.series.contains(&"series-1".to_owned())), "{:?}", request.series);
 }
+
+fn a_result(account: Id) -> EwsDirectoryResult {
+    let calendars = CalendarsDownload {
+        account,
+        email: ME.into(),
+        complete: true,
+        calendars: vec![RemoteCalendar { id: "cal-main".into(), main: true, rights: Rights::Edit, ..Default::default() }],
+        ..Default::default()
+    };
+    EwsDirectoryResult { account, email: ME.into(), url: URL.into(), calendars: Some(calendars), ..Default::default() }
+}
+
+/// A result is taken in only whole for the account and the server it was asked of: a part for
+/// another account, or a result from the server the account had before, changes nothing (#962
+/// review).
+#[test]
+fn a_result_for_another_account_or_server_changes_nothing() {
+    let (mut s, account) = session();
+    let other = s.run("account.add", &json!({"email": "bo@example.org", "kind": "exchange", "ews": {"url": URL}})).unwrap();
+    let other = other["id"].as_u64().unwrap();
+    let mut result = a_result(account);
+    if let Some(list) = result.calendars.as_mut() {
+        list.account = other;
+    }
+    assert!(apply_ews_directory(&mut s, &result).is_err());
+    let mut result = a_result(account);
+    result.events.push(EventsDownload { account: other, ..Default::default() });
+    assert!(apply_ews_directory(&mut s, &result).is_err());
+    let result = EwsDirectoryResult { url: "https://old.example.org/EWS/Exchange.asmx".into(), ..a_result(account) };
+    assert!(apply_ews_directory(&mut s, &result).is_err());
+    assert!(!s.mailbox.calendars.iter().any(|c| c.origin.account == account), "nothing taken in");
+    assert!(apply_ews_directory(&mut s, &a_result(account)).is_ok());
+}
+
+/// A calendar the merge refuses is counted apart from what is only said (#962 review).
+#[test]
+fn a_calendar_the_merge_refuses_is_counted() {
+    let (mut s, account) = session();
+    let mut result = a_result(account);
+    result.events.push(EventsDownload { account, email: ME.into(), calendar: "no such id".into(), from: 0, to: 10, ..Default::default() });
+    let said = apply_ews_directory(&mut s, &result).unwrap();
+    assert_eq!(said["refused"], 1);
+}

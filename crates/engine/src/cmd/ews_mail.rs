@@ -644,6 +644,8 @@ fn take_in(s: &mut Session, result: EwsMailResult) -> CmdResult {
     // The calendars the run brought after its mail. A part that goes wrong is
     // said and leaves the mail it brought as it is.
     let mut directory_auth = false;
+    // (Whether the calendars it brought were taken in whole: only then are those days read.)
+    let mut calendar_taken = false;
     if let Some(directory) = &result.directory {
         match super::ews_directory::apply_ews_directory(s, directory) {
             Ok(applied) => {
@@ -651,6 +653,7 @@ fn take_in(s: &mut Session, result: EwsMailResult) -> CmdResult {
                     errors.extend(lines.iter().filter_map(Value::as_str).map(str::to_owned));
                 }
                 directory_auth = applied.get("authRefused").and_then(Value::as_bool).unwrap_or(false);
+                calendar_taken = applied.get("refused").and_then(Value::as_u64) == Some(0);
             }
             Err(e) => errors.push(e.to_string()),
         }
@@ -780,6 +783,7 @@ fn take_in(s: &mut Session, result: EwsMailResult) -> CmdResult {
         "untrusted": result.untrusted,
         "unreadableFolders": blocked,
         "readFailed": read_failed,
+        "calendarTaken": calendar_taken,
         "stopped": result.stopped,
         "new": down.new,
         "changed": down.changed,

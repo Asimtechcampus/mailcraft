@@ -559,7 +559,9 @@ fn read_calendar(node: &Node) -> Option<RemoteEvent> {
         modified: child_time(node, "LastModifiedTime").unwrap_or(0),
         is_organizer: Some(child_text(node, "MyResponseType") == "Organizer"),
         recurrence,
-        series_day: if all_day { all_day_day(start_text, &start_zone) } else { child_day(node, "Start") },
+        // (A timed series' first day is the day its rule starts on, in its own zone, as the
+        // server says it: its start's day in UTC can be the day before or after.)
+        series_day: if all_day { all_day_day(start_text, &start_zone) } else { rule_start(node).or_else(|| child_day(node, "Start")) },
         original: child_time(node, "OriginalStart"),
         categories: categories(node),
         importance: importance(node),
@@ -578,6 +580,12 @@ fn read_calendar(node: &Node) -> Option<RemoteEvent> {
         event.series_day = None;
     }
     Some(event)
+}
+
+/// The day a `Recurrence`'s range says the rule starts on (`StartDate`, a day in the series' own
+/// zone).
+fn rule_start(node: &Node) -> Option<Date> {
+    child_in_types(node, "Recurrence")?.children.get(1).and_then(|range| child_day(range, "StartDate"))
 }
 
 /// A child element in the types' namespace.

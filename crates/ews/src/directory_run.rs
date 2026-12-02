@@ -159,6 +159,7 @@ impl<E: HttpExchange> Run<'_, E> {
         };
         let mut all: Vec<FolderInfo> = Vec::new();
         let mut complete = false;
+        let mut whole_so_far = true;
         let mut offset = 0u32;
         for _ in 0..MAX_PAGES {
             let mut find = FindFolder::new(DistinguishedFolder::MessageRoot, true, offset, 512);
@@ -177,7 +178,9 @@ impl<E: HttpExchange> Run<'_, E> {
                 }
                 Err(other) => return Err(other),
             };
-            let before = page.folders.len();
+            let before = page.listed;
+            // (One the server listed that couldn't be read: the list isn't whole.)
+            let unread = page.folders.len() < page.listed;
             all.extend(page.folders.into_iter().filter(|folder| folder.class.eq_ignore_ascii_case(directory::CALENDAR_CLASS)));
             if all.len() > MAX_FOLDERS_LISTED {
                 // (A mailbox with more calendars than are kept: what was listed is not the whole.)
@@ -185,9 +188,10 @@ impl<E: HttpExchange> Run<'_, E> {
                 break;
             }
             if page.last || before == 0 {
-                complete = page.last;
+                complete = page.last && !unread && whole_so_far;
                 break;
             }
+            whole_so_far &= !unread;
             offset = offset.saturating_add(u32::try_from(before).unwrap_or(u32::MAX));
         }
         // The default calendar first, wherever the listing put it: it is never the one left out
@@ -274,6 +278,8 @@ impl<E: HttpExchange> Run<'_, E> {
             let find = directory::FindItems::new(folder.id.as_str(), offset, directory::MAX_PAGE);
             let find = if plain { find.plain() } else { find };
             let page = self.ask(&find.element(), &|reply| find.answer(reply)).await?;
+            // (An item the server listed that couldn't be read: the read isn't whole.)
+            capped |= page.items.len() < page.listed;
             for item in page.items {
                 // (A list that said nothing of the kind: read whole to know.)
                 let maybe = item.kind == RemoteEventKind::SeriesMaster || (plain && item.start == 0);
@@ -333,6 +339,9 @@ impl<E: HttpExchange> Run<'_, E> {
             let find = directory::FindItems::new(folder.id.as_str(), 0, directory::MAX_PAGE).view(start, end);
             let find = if plain { find.plain() } else { find };
             let page = self.ask(&find.element(), &|reply| find.answer(reply)).await?;
+            if page.items.len() < page.listed {
+                download.complete = false;
+            }
             if !page.last {
                 let middle = start.midpoint(end);
                 if middle > start && middle < end {
@@ -604,11 +613,17 @@ impl<E: HttpExchange> Run<'_, E> {
         let (from, to) = (op.occurrence.saturating_sub(mailcraft_time::DAY), op.occurrence.saturating_add(mailcraft_time::DAY));
         let find = directory::FindItems::new(&op.calendar, 0, directory::MAX_PAGE).in_mailbox(pushing.mailbox).view(from, to);
         let page = self.ask(&find.element(), &|reply| find.answer(reply)).await?;
+        let listed_whole = page.last && page.items.len() >= page.listed;
         // The occurrences of the series there, read whole: one that was moved is known by its
         // original time, which only `GetItem` gives.
         let ids: Vec<String> = page.items.into_iter().filter(|item| item.uid == uid || item.uid.is_empty()).map(|item| item.id).collect();
-        let (items, _, _) = self.read_whole(&ids).await?;
-        Ok(nearest_occurrence(&items, &uid, op.occurrence))
+        let (items, read_whole, _) = self.read_whole(&ids).await?;
+        match nearest_occurrence(&items, &uid, op.occurrence) {
+            Some(found) => Ok(Some(found)),
+            None if listed_whole && read_whole => Ok(None),
+            // (Not looked for in full: not taken for gone, and tried again later.)
+            None => Err(Asked::Bad),
+        }
     }
 }
 

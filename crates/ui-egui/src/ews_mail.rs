@@ -326,12 +326,15 @@ impl MailApp {
                 // and the archive signs in with the owner's trust, #1834 review.)
                 self.ews_certificate.insert(self.ews_credential_account(account), piece.untrusted.clone());
             }
-            // The stretch of the calendar it read counts as read (#1274).
-            if let Some(directory) = piece.directory.as_deref() {
-                self.ews_calendar_send_receive_read(directory);
-            }
+            // The stretch of the calendar it read counts as read (#1274), once it was taken in.
+            let stretch = piece.directory.as_deref().and_then(crate::ews_calendar::read_stretch);
             match apply_ews_mail(&mut self.session, piece) {
                 Ok(said) => {
+                    if let Some((account, from, to)) = stretch
+                        && said["calendarTaken"].as_bool() == Some(true)
+                    {
+                        self.ews_calendar_was_read(account, from, to, crate::now_ms());
+                    }
                     crate::alerts::downloaded(self, &said);
                     self.note_ews_answer(account, &said, last);
                     // (A read is judged as the engine judges it: a change the server refused is
