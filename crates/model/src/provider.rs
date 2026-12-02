@@ -335,13 +335,18 @@ pub struct DavPreset {
 }
 
 impl DavPreset {
+    /// Whether `host` (lower case, no port) is exactly the host of one of the preset's two
+    /// addresses: not a numbered one, and nothing that only looks like it.
+    pub fn names(&self, host: &str) -> bool {
+        let named = |address: &str| address.strip_prefix("https://").and_then(|rest| rest.split('/').next()) == Some(host);
+        named(self.caldav) || named(self.carddav)
+    }
+
     /// Whether `host` (lower case, no port) is one of the provider's own DAV hosts: the two
     /// addresses' hosts, or a numbered one (`p07-caldav.icloud.com`).
     pub fn trusts(&self, host: &str) -> bool {
         let host = host.trim_end_matches('.').to_ascii_lowercase();
-        let named = |address: &str| address.strip_prefix("https://").and_then(|rest| rest.split('/').next()).is_some_and(|own| own == host);
-        named(self.caldav)
-            || named(self.carddav)
+        self.names(&host)
             || self.shards.iter().any(|tail| {
                 host.strip_suffix(tail)
                     .and_then(|front| front.strip_prefix('p'))

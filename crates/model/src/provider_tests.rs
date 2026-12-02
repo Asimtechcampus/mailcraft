@@ -98,6 +98,20 @@ fn infomaniak_s_dav_server_is_found_from_its_mail_server_only() {
     }
 }
 
+/// The hosts a preset names are exactly its two addresses' hosts: not a numbered one, not a
+/// look-alike (#1832: only these have a bare 401 answered).
+#[test]
+fn a_preset_names_its_own_hosts_exactly() {
+    let infomaniak = dav_by_imap_host("mail.infomaniak.com").unwrap();
+    assert!(infomaniak.names("sync.infomaniak.com"));
+    for host in ["SYNC.infomaniak.com", "sync.infomaniak.com.", "sync.infomaniak.com.example.net", "evil-sync.infomaniak.com", "infomaniak.com", ""] {
+        assert!(!infomaniak.names(host), "{host}");
+    }
+    let icloud = dav_by_imap_host("imap.mail.me.com").unwrap();
+    assert!(icloud.names("caldav.icloud.com") && icloud.names("contacts.icloud.com"));
+    assert!(icloud.trusts("p07-caldav.icloud.com") && !icloud.names("p07-caldav.icloud.com"));
+}
+
 #[test]
 fn an_infomaniak_password_goes_to_sync_infomaniak_com_only() {
     let infomaniak = dav_by_imap_host("mail.infomaniak.com").unwrap();
