@@ -347,9 +347,12 @@ impl crate::Account {
     /// Whether the account's calendar and contacts servers sign in with a password of their own:
     /// the owner said so, or it is an Exchange server (EWS) account, whose mail password (often the
     /// owner's password for a whole organisation) never goes to them, whatever a setting or a file
-    /// says. Fail-closed: such servers always want their own.
+    /// says, or a JMAP account that signs in with a bearer token, which is no password for other
+    /// servers. Fail-closed: such servers always want their own.
     pub fn dav_own_password(&self) -> bool {
-        self.kind == crate::AccountKind::Exchange || self.dav.as_ref().is_some_and(|d| d.separate_password)
+        self.kind == crate::AccountKind::Exchange
+            || (self.kind == crate::AccountKind::Jmap && self.jmap.as_ref().is_some_and(|j| j.bearer))
+            || self.dav.as_ref().is_some_and(|d| d.separate_password)
     }
 
     /// Whether the account's mail password may be sent to `origin` ([`origin_of`] form): never for
