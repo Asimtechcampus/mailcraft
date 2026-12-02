@@ -17822,8 +17822,8 @@ msgstr "Assinaturas"
 #. interface
 #: crates/ui-egui/src/signatures.rs
 #, fuzzy
-msgid "Signatures are kept on this computer. They can't be kept in step with Outlook: on another device set them up there, or paste one from Outlook on the web (Settings › Signatures)."
-msgstr "Assinaturas ficam neste computador. Não podem ser sincronizadas com o Outlook: noutro dispositivo configure lá, ou cole uma do Outlook na web (Definições › Assinaturas)."
+msgid "Signatures are kept on this computer. They can't be kept in step with Outlook: on another device set them up there, or paste one from Outlook on the web (Settings › Signatures). An Exchange server account takes in the one saved there, under a name for the account, and only reads it."
+msgstr "Assinaturas ficam neste computador. Não podem ser sincronizadas com o Outlook: noutro dispositivo configure lá, ou cole uma do Outlook na web (Definições › Assinaturas). Uma conta de servidor Exchange importa a que está guardada lá, com um nome para a conta, e apenas a lê."
 
 #. interface
 #: crates/ui-egui/src/ribbon.rs
@@ -30665,6 +30665,9 @@ msgid "−Lines"
 msgstr "−Linhas"
 
 #, fuzzy
+#~ msgid "Signatures are kept on this computer. They can't be kept in step with Outlook: on another device set them up there, or paste one from Outlook on the web (Settings › Signatures)."
+#~ msgstr "Assinaturas ficam neste computador. Não podem ser sincronizadas com o Outlook: noutro dispositivo configure lá, ou cole uma do Outlook na web (Definições › Assinaturas)."
+
 #~ msgid "New rule"
 #~ msgstr "Nova regra"
 
