@@ -1312,7 +1312,7 @@ proptest! {
             send: flags.0,
             comment: title.clone(),
             meeting: flags.0,
-            retry: flags.1,
+            tries: u32::from(flags.1),
         }).collect::<Vec<_>>();
         let upload = EventsUpload { account: 3, email: "ada@example.org".into(), ops, ..Default::default() };
         let uploaded = push_events_at(&server.url(""), TOKEN, &upload, &EventOptions { zone, ..Default::default() });

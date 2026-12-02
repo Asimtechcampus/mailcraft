@@ -198,9 +198,9 @@ impl MailApp {
         if job.opening != self.session.openings() || result.account != job.account {
             return;
         }
-        // Nor what the server the account had before it was changed brings: not even a sign-in
-        // it turned down (#962 review).
-        if !result.url.is_empty() && mailcraft_engine::cmd::ews_directory::server_url(&self.session.mailbox, job.account) != Some(result.url.trim()) {
+        // Nor what the server or user name the account had before it was changed brings: not
+        // even a sign-in it turned down (#962 review).
+        if !mailcraft_engine::cmd::ews_directory::read_as_now(&self.session.mailbox, job.account, &result) {
             return;
         }
         let account = job.account;

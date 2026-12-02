@@ -175,6 +175,9 @@ pub struct EwsDirectoryResult {
     pub email: String,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub url: String,
+    /// The user name the run signed in as (empty: not said).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub username: String,
     /// The account's calendars, when they were listed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub calendars: Option<CalendarsDownload>,

@@ -888,10 +888,10 @@ pub struct EventOp {
     /// organizes it. A server may write to them for any change of it.
     #[serde(skip_serializing_if = "is_false")]
     pub meeting: bool,
-    /// It was tried before and didn't come back done: a new event may be on the server already
-    /// (the answer to its making lost), and is looked for before it is made again.
-    #[serde(skip_serializing_if = "is_false")]
-    pub retry: bool,
+    /// How many times it was tried before and didn't come back done: a new event may be on the
+    /// server already (the answer to its making lost), and is looked for before it is made again.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub tries: u32,
 }
 
 impl EventOp {
@@ -1017,6 +1017,11 @@ pub struct EventOutcome {
     /// changed, and took the rest of the change without it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub new_times: Option<bool>,
+    /// For a change this account made to a series (or to one day of it) that was done: the
+    /// series' version on the server once this change was made, when the server said it. What
+    /// else waits to be done to that series, made to the version before, is then made to it.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub series_key: String,
 }
 
 impl EventOutcome {
@@ -1025,6 +1030,7 @@ impl EventOutcome {
         self.op.tidy();
         self.remote = key(&self.remote);
         self.change_key = key(&self.change_key);
+        self.series_key = key(&self.series_key);
         self.uid = line(&self.uid, MAX_KEY);
         self.error = line(&self.error, MAX_WHY);
         self.join_url = OnlineMeeting::clean_link(&self.join_url).unwrap_or_default();

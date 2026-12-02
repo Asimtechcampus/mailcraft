@@ -28100,6 +28100,12 @@ msgid "this directory was for another account, not for {name}"
 msgstr "ez a könyvtár egy másik fiókhoz tartozott, nem ehhez: {name}"
 
 #. what a command says
+#: crates/engine/src/cmd/ews_directory.rs
+#, fuzzy
+msgid "this directory was read from another server or user than {name}'s"
+msgstr "ezt a könyvtárat más kiszolgálóról vagy más felhasználóként olvasták, mint {name} fiókját"
+
+#. what a command says
 #: crates/engine/src/cmd/remote.rs
 #, fuzzy
 msgid "this download was for another account, not for {name}"

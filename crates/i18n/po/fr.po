@@ -28007,6 +28007,12 @@ msgid "this directory was for another account, not for {name}"
 msgstr "ce répertoire était destiné à un autre compte, pas à {name}"
 
 #. what a command says
+#: crates/engine/src/cmd/ews_directory.rs
+#, fuzzy
+msgid "this directory was read from another server or user than {name}'s"
+msgstr "cet annuaire a été lu depuis un autre serveur ou utilisateur que celui de {name}"
+
+#. what a command says
 #: crates/engine/src/cmd/remote.rs
 #, fuzzy
 msgid "this download was for another account, not for {name}"

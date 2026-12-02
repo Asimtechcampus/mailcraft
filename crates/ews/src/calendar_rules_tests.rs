@@ -159,7 +159,8 @@ fn an_answer_is_sent_by_the_server_only_with_the_owner_s_yes() {
     let server = Script::new(&[ok("CreateItem", "")]);
     assert_eq!(push(&server, answer(true)).result, EventResult::Done);
     let asked = server.asked();
-    let [sent] = asked.as_slice() else { panic!("{asked:?}") };
+    // (Then the version the answer left the item, for what else waits for it.)
+    let [sent, _version] = asked.as_slice() else { panic!("{asked:?}") };
     assert!(sent.contains(r#"MessageDisposition="SendAndSaveCopy""#) && sent.contains("Away that week"), "{sent}");
     assert!(sent.contains(r#"<t:ReferenceItemId Id="e-1" ChangeKey="ck-1""#), "{sent}");
 
@@ -168,7 +169,7 @@ fn an_answer_is_sent_by_the_server_only_with_the_owner_s_yes() {
     let server = Script::new(&[ok("CreateItem", draft), deleted()]);
     assert_eq!(push(&server, answer(false)).result, EventResult::Done);
     let asked = server.asked();
-    let [made, gone] = asked.as_slice() else { panic!("{asked:?}") };
+    let [made, gone, _version] = asked.as_slice() else { panic!("{asked:?}") };
     assert!(made.contains(r#"MessageDisposition="SaveOnly""#) && !made.contains("SendAndSaveCopy"), "{made}");
     assert!(!made.contains("Away that week"), "{made}");
     assert!(gone.contains("<m:DeleteItem") && gone.contains(r#"Id="d-1""#) && gone.contains("SoftDelete"), "{gone}");
@@ -248,7 +249,7 @@ fn one_occurrence_of_a_series_is_found_by_its_time_and_deleted_alone() {
     let op = EventOp { kind: EventChangeKind::Delete, series: "s-1".into(), change_key: "sk-1".into(), occurrence: at, ..Default::default() };
     assert_eq!(push(&server, op).result, EventResult::Done);
     let asked = server.asked();
-    let [uid, listed, read, gone] = asked.as_slice() else { panic!("{asked:?}") };
+    let [uid, listed, read, gone, _version] = asked.as_slice() else { panic!("{asked:?}") };
     // The list asks for nothing a list can't give; the occurrences of that series are read whole.
     assert!(!listed.contains("item:Body") && !listed.contains("calendar:Recurrence"), "{listed}");
     assert!(read.contains(r#"Id="o-14""#) && !read.contains(r#"Id="x-14""#), "{read}");
@@ -397,15 +398,32 @@ fn two_occurrences_of_one_series_go_up_in_one_run() {
         view(&occurrence("o-14", "k-14", "uid-1", "2026-10-14T09:00:00Z")),
         whole(&[Some(occurrence("o-14", "k-14", "uid-1", "2026-10-14T09:00:00Z"))]),
         deleted(),
+        // (The series' version once this run's own change was made, then as the next change finds it.)
+        master("sk-2"),
         master("sk-2"),
         view(&occurrence("o-15", "k-15", "uid-1", "2026-10-15T09:00:00Z")),
         whole(&[Some(occurrence("o-15", "k-15", "uid-1", "2026-10-15T09:00:00Z"))]),
         deleted(),
+        master("sk-3"),
     ]);
     let one =
         |at: i64| EventOp { kind: EventChangeKind::Delete, series: "s-1".into(), change_key: "sk-1".into(), occurrence: at, ..Default::default() };
     let outcomes = push_all(&server, vec![one(at_14()), one(at_14().saturating_add(86_400))]);
     assert_eq!(outcomes.iter().map(|o| o.result).collect::<Vec<_>>(), [EventResult::Done, EventResult::Done], "{outcomes:?}");
+    // And each says the series' version it left, for what else waits for that series.
+    assert_eq!(outcomes.iter().map(|o| o.series_key.as_str()).collect::<Vec<_>>(), ["sk-2", "sk-3"]);
+
+    // Somebody else changed the series after this run's own change: the second is refused.
+    let server = Script::new(&[
+        master("sk-1"),
+        view(&occurrence("o-14", "k-14", "uid-1", "2026-10-14T09:00:00Z")),
+        whole(&[Some(occurrence("o-14", "k-14", "uid-1", "2026-10-14T09:00:00Z"))]),
+        deleted(),
+        master("sk-2"),
+        master("sk-3"),
+    ]);
+    let outcomes = push_all(&server, vec![one(at_14()), one(at_14().saturating_add(86_400))]);
+    assert_eq!(outcomes.iter().map(|o| o.result).collect::<Vec<_>>(), [EventResult::Done, EventResult::Refused], "{outcomes:?}");
 }
 
 /// A change or a deletion that writes to the people invited is sent once: should its answer be
@@ -450,10 +468,15 @@ fn a_new_event_already_on_the_server_is_not_made_twice() {
     assert_eq!(push(&server, lunch("mc-token-1")).result, EventResult::Done);
     assert!(server.asked().get(1).is_some_and(|sent| sent.contains("<m:CreateItem")));
 
-    // Tried before, and the server can't be asked for it by its mark: not made again blind.
+    // Tried before, and the server can't be asked for it by its mark: not made again blind, and
+    // tried again later; after a few tries the owner is told.
     let server = Script::new(&[refused("FindItem", "ErrorInvalidRestriction")]);
-    let outcome = push(&server, EventOp { retry: true, ..lunch("mc-token-1") });
-    assert_ne!(outcome.result, EventResult::Done);
+    let outcome = push(&server, EventOp { tries: 1, ..lunch("mc-token-1") });
+    assert_eq!(outcome.result, EventResult::Failed);
+    assert!(server.asked().iter().all(|sent| !sent.contains("<m:CreateItem")));
+    let server = Script::new(&[refused("FindItem", "ErrorInvalidRestriction")]);
+    let outcome = push(&server, EventOp { tries: 5, ..lunch("mc-token-1") });
+    assert_eq!((outcome.result, outcome.error.as_str()), (EventResult::Refused, "the server can't say whether it has this event already"));
     assert!(server.asked().iter().all(|sent| !sent.contains("<m:CreateItem")));
 }
 
@@ -609,4 +632,31 @@ fn a_folder_that_cant_be_read_is_counted() {
     let find = crate::folder::FindFolder::new(crate::folder::DistinguishedFolder::MessageRoot, true, 0, 10);
     let page = find.answer(&reply).unwrap();
     assert_eq!((page.folders.len(), page.listed), (0, 1));
+}
+
+/// A batch the server's answer to can't be used (too big, too many parts) is read again an item
+/// at a time: only the item that can't be read fails (#962 review).
+#[test]
+fn a_batch_that_cant_be_read_is_read_an_item_at_a_time() {
+    let listed = format!("{}{}", single_with("a-1", ""), single_with("a-2", ""));
+    let server = Script::new(&[view(""), view(&listed), "<not xml".to_owned(), whole(&[Some(single_with("a-1", ""))]), "<not xml".to_owned()]);
+    let client = crate::Client::new("http://127.0.0.1/EWS/Exchange.asmx", crate::Secret::new("test")).unwrap();
+    let mut run = test_run(&client, &server);
+    let Some(Ok(read)) = crate::standin::block_on(run.read_events(&calendar_folder(), "", 0, 2_000_000_000, false, &[])) else { panic!("not read") };
+    assert_eq!(read.events.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), ["a-1"]);
+    assert!(!read.complete);
+}
+
+/// A read that lists without properties (another mailbox's calendar) reads each item whole once,
+/// not again for the stretch when its version is the same (#962 review).
+#[test]
+fn an_item_read_whole_for_the_series_is_not_read_again_for_the_stretch() {
+    let bare = r#"<t:CalendarItem><t:ItemId Id="a-1" ChangeKey="ck-1"/></t:CalendarItem>"#;
+    let server = Script::new(&[view(bare), whole(&[Some(single_with("a-1", ""))]), view(bare)]);
+    let client = crate::Client::new("http://127.0.0.1/EWS/Exchange.asmx", crate::Secret::new("test")).unwrap();
+    let mut run = test_run(&client, &server);
+    let Some(Ok(read)) = crate::standin::block_on(run.read_events(&calendar_folder(), "", 0, 2_000_000_000, true, &[])) else { panic!("not read") };
+    assert_eq!(read.events.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), ["a-1"]);
+    assert!(read.complete);
+    assert_eq!(server.asked().iter().filter(|sent| sent.contains("<m:GetItem")).count(), 1);
 }

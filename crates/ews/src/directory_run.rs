@@ -66,6 +66,7 @@ pub async fn sync_directory<E: HttpExchange>(
         account: request.account,
         email: request.email.clone(),
         url: request.url.clone(),
+        username: request.username.clone(),
         ..Default::default()
     };
     if let Err(stop) = run.directory(request, &mut out).await {
@@ -108,7 +109,8 @@ impl<E: HttpExchange> Run<'_, E> {
         if let Some(upload) = &request.changes {
             let mut uploaded = EventsUploaded { account: request.account, email: request.email.clone(), ..Default::default() };
             let owner = mailcraft_model::Address::new(&request.name, &request.email);
-            let mut pushing = Pushing { zone: &upload.zone, owner: &owner, mailbox: mailbox.unwrap_or(""), before: Default::default() };
+            let mut pushing =
+                Pushing { zone: &upload.zone, owner: &owner, mailbox: mailbox.unwrap_or(""), before: Default::default(), after: Default::default() };
             let mut stopped: Option<Stop> = None;
             for op in upload.ops.iter().take(MAX_CHANGES) {
                 if let Some(stop) = &stopped {
@@ -305,8 +307,10 @@ impl<E: HttpExchange> Run<'_, E> {
         let unlisted: Vec<String> = known.iter().filter(|id| !series_ids.contains(id)).take(MAX_SERIES).cloned().collect();
         let asked_by_name = unlisted.len();
         series_ids.extend(unlisted);
-        let (masters, all_read, gone) = self.read_whole(&series_ids).await?;
-        let masters: Vec<RemoteEvent> = masters.into_iter().filter(|event| event.kind == RemoteEventKind::SeriesMaster).collect();
+        let (read, all_read, gone) = self.read_whole(&series_ids).await?;
+        // (What else was read whole to know what it is: not read again below, at that version.)
+        let (masters, mut read_already): (Vec<RemoteEvent>, Vec<RemoteEvent>) =
+            read.into_iter().partition(|event| event.kind == RemoteEventKind::SeriesMaster);
         let by_uid: std::collections::HashMap<String, String> =
             masters.iter().filter(|event| !event.uid.is_empty()).map(|event| (event.uid.clone(), event.id.clone())).collect();
         let mut download = EventsDownload {
@@ -334,6 +338,7 @@ impl<E: HttpExchange> Run<'_, E> {
         let mut windows = vec![(from, to)];
         let mut seen = std::collections::HashSet::new();
         let mut listed: Vec<String> = Vec::new();
+        let mut reused: Vec<RemoteEvent> = Vec::new();
         'pages: for _ in 0..MAX_PAGES {
             let Some((start, end)) = windows.pop() else { break };
             let find = directory::FindItems::new(folder.id.as_str(), 0, directory::MAX_PAGE).view(start, end);
@@ -360,11 +365,16 @@ impl<E: HttpExchange> Run<'_, E> {
                     download.complete = false;
                     break 'pages;
                 }
-                listed.push(item.id);
+                match read_already.iter().position(|event| event.id == item.id && event.change_key == item.change_key && !item.change_key.is_empty())
+                {
+                    Some(at) => reused.push(read_already.swap_remove(at)),
+                    None => listed.push(item.id),
+                }
             }
         }
         download.complete &= windows.is_empty();
-        let (events, all_read, _) = self.read_whole(&listed).await?;
+        let (mut events, all_read, _) = self.read_whole(&listed).await?;
+        events.append(&mut reused);
         // (An item that couldn't be read whole is not here: the list isn't whole, so nothing
         // missing from it is taken for gone.)
         download.complete &= all_read;
@@ -404,21 +414,23 @@ impl<E: HttpExchange> Run<'_, E> {
                 continue;
             }
             match self.ask(&get.element(), &|reply| get.answer(reply)).await {
-                Ok(items) => {
-                    for (id, item) in get.ids().iter().zip(items) {
-                        match item {
-                            directory::Got::Item(event) => out.push(*event),
-                            directory::Got::Gone => {
-                                whole = false;
-                                gone.push(id.clone());
-                            }
-                            directory::Got::Failed => whole = false,
+                Ok(items) => whole &= took(get.ids(), items, &mut out, &mut gone),
+                Err(Asked::Stop(stop)) => return Err(Asked::Stop(stop)),
+                // An answer that can't be used (too big, too many parts, one item the reader
+                // won't take): read again an item at a time, so only what can't be read fails.
+                Err(_) if get.ids().len() > 1 => {
+                    log::info!("ews calendar: a batch of items couldn't be read whole; read one at a time");
+                    for id in get.ids() {
+                        let one = directory::GetCalendarItems::new(std::slice::from_ref(id));
+                        match self.ask(&one.element(), &|reply| one.answer(reply)).await {
+                            Ok(items) => whole &= took(one.ids(), items, &mut out, &mut gone),
+                            Err(Asked::Stop(stop)) => return Err(Asked::Stop(stop)),
+                            Err(_) => whole = false,
                         }
                     }
                 }
-                Err(Asked::Stop(stop)) => return Err(Asked::Stop(stop)),
                 Err(_) => {
-                    log::info!("ews calendar: a batch of items couldn't be read whole");
+                    log::info!("ews calendar: an item couldn't be read whole");
                     whole = false;
                 }
             }
@@ -432,8 +444,8 @@ impl<E: HttpExchange> Run<'_, E> {
     async fn push_event(&mut self, op: &EventOp, pushing: &mut Pushing<'_>) -> (EventOutcome, Option<Stop>) {
         let outcome = EventOutcome { op: op.clone(), ..Default::default() };
         match self.push_one(op, pushing).await {
-            Ok((id, key)) => {
-                let mut outcome = EventOutcome { result: EventResult::Done, ..outcome };
+            Ok((id, key, series_key)) => {
+                let mut outcome = EventOutcome { result: EventResult::Done, series_key, ..outcome };
                 if !id.is_empty() {
                     outcome.remote = id;
                 } else if op.kind == EventChangeKind::Create {
@@ -449,8 +461,9 @@ impl<E: HttpExchange> Run<'_, E> {
         }
     }
 
-    /// [`Run::push_event`]'s work: the server's id and version of the item, when there is one.
-    async fn push_one(&mut self, op: &EventOp, pushing: &mut Pushing<'_>) -> Result<(String, String), Asked> {
+    /// [`Run::push_event`]'s work: the server's id and version of the item, when there is one, and
+    /// the version of the series it changed, when it changed one.
+    async fn push_one(&mut self, op: &EventOp, pushing: &mut Pushing<'_>) -> Result<(String, String, String), Asked> {
         let zone = op.fields.zones.as_ref().map(|zones| zones.start.as_str()).filter(|zone| !zone.trim().is_empty()).unwrap_or(pushing.zone);
         // Which item it is about, and the version of it the change was made to: one occurrence
         // of a series is found by its time first, once the series is the version it was made to.
@@ -511,12 +524,23 @@ impl<E: HttpExchange> Run<'_, E> {
             EventChangeKind::Create => self.create(op, zone, pushing).await?,
         };
         // (The series is another version on the server now, by this run's own doing: a later
-        // change made here to the version before is not refused for it.)
+        // change made here to the version before is not refused for it, nor one waiting for a
+        // later run. A change to one day gives that day's version, so the series' is read.)
         let series = if op.of_occurrence() { op.series.as_str() } else { op.remote.as_str() };
-        if !series.is_empty() && !op.change_key.is_empty() {
+        let mut series_key = String::new();
+        if !series.is_empty() && !op.change_key.is_empty() && changes_series(op) {
             pushing.before.entry(series.to_owned()).or_insert_with(|| op.change_key.clone());
+            series_key = if op.of_occurrence() || done.1.is_empty() {
+                // lean: read just after the change; a change somebody else makes in between is
+                // taken for this one's (a window of one request).
+                self.ask(&directory::get_uid(series), &|reply| directory::read_uid(reply)).await.map(|(_, key)| key).unwrap_or_default()
+            } else {
+                done.1.clone()
+            };
+            // (Not said: a later change to it in this run is tried again, never made blind.)
+            pushing.after.insert(series.to_owned(), series_key.clone());
         }
-        Ok(done)
+        Ok((done.0, done.1, series_key))
     }
 
     /// Make a new event, unless it is on the server already: one that was tried before (its
@@ -533,8 +557,11 @@ impl<E: HttpExchange> Run<'_, E> {
                     }
                 }
                 Err(Asked::Stop(stop)) => return Err(Asked::Stop(stop)),
-                // (A server that can't be asked so: made, unless it may be there already.)
-                Err(asked) if op.retry => return Err(asked),
+                // (A server that can't be asked so: made, unless it may be there already. Then it
+                // is tried again later, never made blind; the owner is told after a few tries.)
+                Err(Asked::Code(_)) if op.tries >= LOOK_TRIES => return Err(Asked::Code(ResponseCode::Other(CANT_LOOK.to_owned()))),
+                Err(Asked::Code(_)) if op.tries > 0 => return Err(Asked::Bad),
+                Err(asked) if op.tries > 0 => return Err(asked),
                 Err(_) => log::info!("ews calendar: the server couldn't be asked for a new event by its mark"),
             }
         }
@@ -603,9 +630,18 @@ impl<E: HttpExchange> Run<'_, E> {
             Err(Asked::Code(ResponseCode::ItemNotFound)) => return Ok(None),
             Err(other) => return Err(other),
         };
+        // Made to the version before this run's own change: only the very version that change
+        // left will do; one this run couldn't read is tried again later.
         let ours = pushing.before.get(&op.series).is_some_and(|before| *before == op.change_key);
         if op.change_key.is_empty() || (series_key != op.change_key && !ours) {
             return Err(Asked::Code(ResponseCode::ChangeKeyRequired));
+        }
+        if series_key != op.change_key {
+            match pushing.after.get(&op.series).map(String::as_str) {
+                Some("") | None => return Err(Asked::Bad),
+                Some(left) if left != series_key => return Err(Asked::Code(ResponseCode::ChangeKeyRequired)),
+                Some(_) => {}
+            }
         }
         if uid.is_empty() {
             return Ok(None);
@@ -635,6 +671,34 @@ struct Pushing<'a> {
     mailbox: &'a str,
     /// The version a series had before this run's own change to it, by the series' id.
     before: std::collections::HashMap<String, String>,
+    /// The version this run's latest change to a series left it (empty: not read).
+    after: std::collections::HashMap<String, String>,
+}
+
+/// Take in what one `GetItem` answer brought for `ids`: whether every one of them was read.
+fn took(ids: &[String], items: Vec<directory::Got>, out: &mut Vec<RemoteEvent>, gone: &mut Vec<String>) -> bool {
+    let mut whole = true;
+    for (id, item) in ids.iter().zip(items) {
+        match item {
+            directory::Got::Item(event) => out.push(*event),
+            directory::Got::Gone => {
+                whole = false;
+                gone.push(id.clone());
+            }
+            directory::Got::Failed => whole = false,
+        }
+    }
+    whole
+}
+
+/// Whether a change done leaves a series that is still there another version: a change or an
+/// answer to it or one of its days, or one of its days deleted.
+fn changes_series(op: &EventOp) -> bool {
+    match op.kind {
+        EventChangeKind::Update | EventChangeKind::Respond => true,
+        EventChangeKind::Delete => op.of_occurrence(),
+        EventChangeKind::Create | EventChangeKind::Forward => false,
+    }
 }
 
 /// What a change to an item the server's id of isn't known here says.
@@ -646,12 +710,20 @@ const NEAR: i64 = 90;
 const NEAR_DAY: i64 = 12 * 3_600 - 1;
 
 /// The reasons this program gives itself for not making a change ([`refusal`]).
-const OWN_REASONS: [&str; 4] = [
+const OWN_REASONS: [&str; 5] = [
     NOT_KNOWN,
+    CANT_LOOK,
     "its notes on the server are longer than are kept here",
     "it has more people invited than are kept here",
     "somebody invited has no address that can be written back from here",
 ];
+
+/// What a new event tried before says when the server never could be asked whether it has it.
+const CANT_LOOK: &str = "the server can't say whether it has this event already";
+
+/// How many times a new event is tried again while the server won't be asked for it by its mark,
+/// before the owner is told it stays here only.
+const LOOK_TRIES: u32 = 5;
 
 /// What a change to an item that was changed on the server since it was read says.
 const CHANGED_THERE: &str = "it was changed on the server meanwhile";

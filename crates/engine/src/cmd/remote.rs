@@ -1453,7 +1453,7 @@ pub fn event_upload(s: &Session, account: Id) -> Result<EventsUpload, CmdError> 
             proposed: change.proposed.filter(|_| proposes),
             to: if forwards && change.send { change.to.clone() } else { Vec::new() },
             meeting,
-            retry: change.failures > 0,
+            tries: change.failures,
         });
     }
     // (The zone the calendar is shown in: whole days are days there, and a series without a
@@ -1659,6 +1659,9 @@ pub fn apply_event_outcomes(s: &mut Session, uploaded: &EventsUploaded) -> Resul
             EventChangeKind::Delete => deleted(mailbox, account, &outcome, now, &mut applied, &mut told),
             EventChangeKind::Respond => responded(mailbox, account, &outcome, now, &mut applied, &mut told),
         }
+        if outcome.result == EventResult::Done {
+            follow_series(&mut s.mailbox, account, &outcome);
+        }
     }
     for dropped in tidy_changes(&mut s.mailbox) {
         applied.say(dropped.message.clone());
@@ -1693,6 +1696,28 @@ pub fn apply_event_outcomes(s: &mut Session, uploaded: &EventsUploaded) -> Resul
         s.mailbox_changed();
     }
     Ok(applied)
+}
+
+/// A change this account made to a series went up, and the server said the series' version it
+/// left: what else waits for that series, made to the version before, is made to that one (and
+/// so is the series here), so it isn't refused for this account's own change (#962 review). A
+/// version the server says for any other reason is never taken so: it comes down with the series.
+fn follow_series(mailbox: &mut Mailbox, account: Id, outcome: &EventOutcome) {
+    let op = &outcome.op;
+    let series = if op.of_occurrence() { op.series.as_str() } else { op.remote.as_str() };
+    if series.is_empty() || op.change_key.is_empty() || outcome.series_key.is_empty() {
+        return;
+    }
+    for change in &mut mailbox.event_changes {
+        if change.account == account && change.of_occurrence() && change.series == series && change.change_key == op.change_key {
+            change.change_key.clone_from(&outcome.series_key);
+        }
+    }
+    for event in mailbox.events.values_mut() {
+        if event.origin.account == account && event.origin.id == series && event.origin.change_key == op.change_key {
+            std::sync::Arc::make_mut(event).origin.change_key.clone_from(&outcome.series_key);
+        }
+    }
 }
 
 /// Note that a change couldn't be sent, or may not be: it waits, longer after each failure.

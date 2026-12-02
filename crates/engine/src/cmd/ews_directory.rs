@@ -65,9 +65,12 @@ fn ews_account(mb: &Mailbox, account: Id) -> Result<(&Account, &Account, &EwsSer
     Ok((a, signer, server))
 }
 
-/// The Exchange Web Services address `account`'s calendars are read through now, when it has one.
-pub fn server_url(mb: &Mailbox, account: Id) -> Option<&str> {
-    ews_account(mb, account).ok().map(|(_, _, server)| server.url.trim())
+/// Whether `result` was read from the server `account` has now, signed in as the user name it
+/// has now (one that doesn't say either is taken for it): a read of the server or the user the
+/// account had before it was changed is nobody's (#962 review).
+pub fn read_as_now(mb: &Mailbox, account: Id, result: &EwsDirectoryResult) -> bool {
+    let Ok((_, _, server)) = ews_account(mb, account) else { return false };
+    (result.url.is_empty() || result.url.trim() == server.url.trim()) && (result.username.is_empty() || result.username == server.username)
 }
 
 /// The days on screen and [`MARGIN_DAYS`] either side, as instants.
@@ -142,7 +145,7 @@ pub fn ews_directory_request(
     Ok(EwsDirectoryRequest {
         account,
         email: a.email.clone(),
-        name: a.name.clone(),
+        name: if a.display_name.trim().is_empty() { a.email.clone() } else { a.display_name.clone() },
         series,
         url: server.url.clone(),
         username: server.username.clone(),
@@ -175,7 +178,7 @@ fn apply(s: &mut Session, v: &Value) -> CmdResult {
 /// and the events. Answers counts and the lines worth showing.
 pub fn apply_ews_directory(s: &mut Session, result: &EwsDirectoryResult) -> CmdResult {
     result.check().map_err(|why| failed!("the result {why}", why = mailcraft_i18n::Arg::words(why)))?;
-    let (a, _, server) = ews_account(&s.mailbox, result.account)?;
+    let (a, _, _) = ews_account(&s.mailbox, result.account)?;
     let other = |account: Id, email: &str| account != result.account || (!email.is_empty() && !a.email.trim().eq_ignore_ascii_case(email.trim()));
     // Every part is for this account, and the whole for the server it has now: a read of the
     // server it had before it was changed is nobody's (#962 review).
@@ -186,8 +189,8 @@ pub fn apply_ews_directory(s: &mut Session, result: &EwsDirectoryResult) -> CmdR
     if other(result.account, &result.email) || parts.clone().any(|(account, email)| other(account, email)) {
         return Err(failed!("this directory was for another account, not for {name}", name = a.name));
     }
-    if !result.url.is_empty() && result.url.trim() != server.url.trim() {
-        return Err(failed!("this directory was read from another server than {name}'s", name = a.name));
+    if !read_as_now(&s.mailbox, result.account, result) {
+        return Err(failed!("this directory was read from another server or user than {name}'s", name = a.name));
     }
     let account = result.account;
     let mut said: Vec<String> = result.errors.clone();
