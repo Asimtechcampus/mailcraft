@@ -5493,6 +5493,27 @@ impl Mailbox {
         changed || over
     }
 
+    /// What the calendar server of `account` gave in `collections` (their addresses), once its
+    /// settings are gone without the owner asking that it go (its account became a kind that has
+    /// none, #2280 review): the calendars and their events are kept whole as the mailbox's own,
+    /// the owner's changes in them included, and nothing of them waits to go to any server.
+    pub fn keep_dav_as_own(&mut self, account: Id, collections: &[String]) {
+        let mut kept: HashSet<Id> = HashSet::new();
+        for c in self.calendars.iter_mut().filter(|c| c.origin.account == account && collections.contains(&c.origin.id)) {
+            kept.insert(c.id);
+            c.origin = crate::Origin::default();
+            c.rights = crate::Rights::default();
+        }
+        let mut events: HashSet<Id> = HashSet::new();
+        for e in self.events.values_mut().filter(|e| kept.contains(&e.calendar)) {
+            events.insert(e.id);
+            Arc::make_mut(e).origin = crate::Origin::default();
+        }
+        // (A deletion names the event by its address alone: the event is gone.)
+        let at = |remote: &str| collections.iter().any(|href| !href.is_empty() && remote.starts_with(href.as_str()));
+        self.event_changes.retain(|c| !(c.account == account && (events.contains(&c.event) || at(&c.remote))));
+    }
+
     /// Make a mailbox read from a file consistent, whatever the file held: ids are unique and
     /// below `next_id`, every account has its standard folders, folder parents exist and don't
     /// loop, every message is in a folder, every event in a calendar. Returns what was fixed.
@@ -5726,16 +5747,22 @@ impl Mailbox {
         }
         // A calendar and contacts server a file names is held to the limits and to the addresses a
         // password may go to (#209).
+        let mut dropped: Vec<(Id, Vec<String>)> = Vec::new();
         for a in &mut self.accounts {
             // (One an account may not have is dropped: kept, it would start to be used, unshown,
-            // were the account's kind changed after its file was confirmed, #2280.)
+            // were the account's kind changed after its file was confirmed, #2280. What its server
+            // gave is kept as the mailbox's own, below.)
             if a.dav.is_some() && !a.may_have_dav() {
-                a.dav = None;
+                let collections: Vec<String> = a.dav.take().into_iter().flat_map(|d| d.collections).map(|c| c.href).collect();
+                dropped.push((a.id, collections));
                 fixed.push("calendar and contacts servers of an account that can't have any dropped".into());
             }
             if a.dav.as_mut().is_some_and(DavServer::repair) {
                 fixed.push("an account's calendar and contacts server tidied".into());
             }
+        }
+        for (account, collections) in dropped {
+            self.keep_dav_as_own(account, &collections);
         }
         // A list of categories is an account's own: a shared mailbox has its owner's.
         let own: HashSet<Id> = self.accounts.iter().filter(|a| a.shared_of.is_none()).map(|a| a.id).collect();

@@ -909,7 +909,18 @@ fn edit(s: &mut Session, v: &Value) -> CmdResult {
     // A longer one on a device that lists only its window's mail (a phone, MB3.16): its folders
     // are listed afresh, to bring the older mail it now covers.
     let lengthened = a.keep_offline > before.keep_offline && s.mailbox.device_limits.is_some();
+    // Calendar and contacts settings an account of its new kind may not have went (`apply_fields`):
+    // what their server gave is kept as the mailbox's own (#2280 review).
+    let dav_dropped: Option<Vec<String>> =
+        before.dav.as_ref().filter(|_| a.dav.is_none()).map(|was| was.collections.iter().map(|c| c.href.clone()).collect());
     *s.mailbox.account_mut(id)? = a;
+    if let Some(collections) = dav_dropped {
+        // (A read asked for before this is not taken in.)
+        let generation = s.dav_generation.entry(id).or_default();
+        *generation = generation.wrapping_add(1);
+        s.dav_listed.remove(&id);
+        s.mailbox.keep_dav_as_own(id, &collections);
+    }
     // Its online archive goes by its address, name and colour (#1834 review).
     s.mailbox.refresh_archive_of(id);
     if let Some(archive) = archive_goes {

@@ -303,3 +303,36 @@ fn an_exchange_server_accounts_mail_password_never_goes_to_its_calendar_servers(
     assert!(!exchange.dav_may_use_mail_password(origin));
     assert!(exchange.dav_own_password(), "its servers always want a password of their own");
 }
+
+/// Settings dropped from an account that may have none (a file written when an account edited to
+/// such a kind kept them) leave nothing pointing at them: the calendars their server gave, and the
+/// events in them, stay as the mailbox's own, not as copies of a server nothing reads (#2280 review).
+#[test]
+fn repair_keeps_what_dropped_settings_gave_as_the_mailboxs_own() {
+    const WORK: &str = "https://dav.example.org/cal/ada/work/";
+    let mut mb = crate::Mailbox::with_local_account("Ada", "ada@example.org");
+    let id = mb.accounts[0].id;
+    mb.accounts[0].kind = AccountKind::Microsoft;
+    mb.accounts[0].dav = Some(DavServer { collections: vec![DavCollectionState { href: WORK.into(), ..Default::default() }], ..server() });
+    let origin = |id_text: &str| crate::Origin { account: id, id: id_text.into(), ..Default::default() };
+    let calendar = mb.alloc_id();
+    mb.calendars.push(crate::Calendar { id: calendar, name: "Work".into(), origin: origin(WORK), rights: crate::Rights::Read, ..Default::default() });
+    let event = mb.add_event(crate::Event { title: "A".into(), calendar, origin: origin(&format!("{WORK}a.ics")), ..Default::default() }).unwrap();
+    // (Microsoft's own calendar of the account is left alone.)
+    let graph = mb.alloc_id();
+    mb.calendars.push(crate::Calendar { id: graph, name: "Calendar".into(), origin: origin("AAMkGraph"), ..Default::default() });
+    mb.event_changes.push(crate::remote::EventChange { account: id, event, remote: format!("{WORK}a.ics"), ..Default::default() });
+    mb.event_changes.push(crate::remote::EventChange {
+        account: id,
+        kind: crate::remote::EventChangeKind::Delete,
+        remote: format!("{WORK}gone.ics"),
+        ..Default::default()
+    });
+    mb.repair();
+    assert!(mb.accounts[0].dav.is_none());
+    assert!(mb.event_changes.is_empty(), "nothing of it goes to a server");
+    let work = mb.calendars.iter().find(|c| c.id == calendar).unwrap();
+    assert!(work.origin.is_local() && work.rights == crate::Rights::default());
+    assert!(mb.event(event).unwrap().origin.is_local());
+    assert_eq!(mb.calendars.iter().find(|c| c.id == graph).unwrap().origin.id, "AAMkGraph");
+}
