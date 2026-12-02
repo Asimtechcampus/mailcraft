@@ -231,7 +231,7 @@ msgid "(no title)"
 msgstr "(ללא כותרת)"
 
 #. interface
-#: crates/ui-egui/src/signatures.rs
+#: crates/ui-egui/src/account_setup.rs crates/ui-egui/src/signatures.rs
 #, fuzzy
 msgid "(none)"
 msgstr "(ללא)"
@@ -925,6 +925,12 @@ msgstr "כתובת אתר, כתובת דוא\"ל, מספר טלפון (tel:) א�
 #, fuzzy
 msgid "A word to look for is at most 200 characters."
 msgstr "מילה לחיפוש יכולה להכיל עד 200 תווים."
+
+#. interface
+#: crates/ui-egui/src/gnome_accounts.rs
+#, fuzzy
+msgid "ACCOUNTS ON THIS COMPUTER"
+msgstr "חשבונות במחשב זה"
 
 #. date and time, interface
 #: crates/i18n/src/date.rs crates/ui-egui/src/calendar_view.rs
@@ -1653,6 +1659,12 @@ msgstr "התרת שליחה מתיבות דואר משותפות"
 #, fuzzy
 msgid "Allowed"
 msgstr "מורשה"
+
+#. interface
+#: crates/ui-egui/src/gnome_accounts.rs
+#, fuzzy
+msgid "Already added"
+msgstr "כבר נוסף"
 
 #. interface
 #: crates/ui-egui/src/address_book.rs crates/ui-egui/src/lib.rs
@@ -2911,6 +2923,12 @@ msgid "Bring in"
 msgstr "ייבוא"
 
 #. interface
+#: crates/ui-egui/src/gnome_accounts.rs
+#, fuzzy
+msgid "Bring mail from your GNOME accounts into MailCraft."
+msgstr "הכנס דואר מחשבונות ה-GNOME שלך אל MailCraft."
+
+#. interface
 #: crates/ui-egui/src/recent_attachments.rs
 #, fuzzy
 msgid "Browse…"
@@ -3145,7 +3163,7 @@ msgid "Can't sign"
 msgstr "לא ניתן לחתום"
 
 #. android, interface
-#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AccountDialogs.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AccountScreens.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AttachmentsView.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarEditor.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ComposerScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/MovePerson.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PersonEditor.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ReadingScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/TaskEditorScreen.kt crates/ui-egui/src/account_setup.rs crates/ui-egui/src/account_setup/help.rs crates/ui-egui/src/chrome.rs crates/ui-egui/src/close_to_tray.rs crates/ui-egui/src/dialogs.rs crates/ui-egui/src/encryption.rs crates/ui-egui/src/forms.rs crates/ui-egui/src/import_pst.rs crates/ui-egui/src/import_tree.rs crates/ui-egui/src/meeting_dialogs.rs crates/ui-egui/src/printing.rs crates/ui-egui/src/report_problem.rs crates/ui-egui/src/security.rs
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AccountDialogs.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AccountScreens.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AttachmentsView.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarEditor.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ComposerScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/MovePerson.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PersonEditor.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ReadingScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/TaskEditorScreen.kt crates/ui-egui/src/account_setup.rs crates/ui-egui/src/account_setup/help.rs crates/ui-egui/src/chrome.rs crates/ui-egui/src/close_to_tray.rs crates/ui-egui/src/dialogs.rs crates/ui-egui/src/encryption.rs crates/ui-egui/src/forms.rs crates/ui-egui/src/gnome_accounts.rs crates/ui-egui/src/import_pst.rs crates/ui-egui/src/import_tree.rs crates/ui-egui/src/meeting_dialogs.rs crates/ui-egui/src/printing.rs crates/ui-egui/src/report_problem.rs crates/ui-egui/src/security.rs
 #, fuzzy
 msgid "Cancel"
 msgstr "ביטול"
@@ -3787,6 +3805,12 @@ msgid "Choose an absolute local path for the signature file."
 msgstr "יש לבחור נתיב מקומי מוחלט עבור קובץ החתימה."
 
 #. interface
+#: crates/ui-egui/src/gnome_accounts.rs
+#, fuzzy
+msgid "Choose an account first."
+msgstr "תחילה בחר חשבון."
+
+#. interface
 #: crates/ui-egui/src/signatures.rs
 #, fuzzy
 msgid "Choose default signatures"
@@ -3815,6 +3839,12 @@ msgstr "יש לבחור אם משימות אלה יישלחו אל Microsoft To 
 #, fuzzy
 msgid "Choose who this is sent from"
 msgstr "יש לבחור את השולח"
+
+#. interface
+#: crates/ui-egui/src/gnome_accounts.rs
+#, fuzzy
+msgid "Choose your account"
+msgstr "בחר את החשבון שלך"
 
 #. interface
 #: crates/ui-egui/src/signatures.rs
@@ -4413,10 +4443,28 @@ msgid "Copy to folder"
 msgstr "העתקה לתיקייה"
 
 #. interface
+#: crates/ui-egui/src/gnome_accounts.rs
+#, fuzzy
+msgid "Could not link this account."
+msgstr "לא ניתן לקשר חשבון זה."
+
+#. interface
 #: crates/ui-egui/src/account_setup/help.rs
 #, fuzzy
 msgid "Could not open Google sign-in"
 msgstr "לא ניתן לפתוח את תהליך ההתחברות ל-Google"
+
+#. why a mail server couldn't be used
+#: apps/mailcraft/src/gnome_accounts.rs
+#, fuzzy
+msgid "Could not read GNOME accounts."
+msgstr "לא ניתן היה לקרוא חשבונות GNOME."
+
+#. interface
+#: crates/ui-egui/src/gnome_accounts.rs
+#, fuzzy
+msgid "Could not read GNOME accounts. Check access to GNOME Online Accounts and try again."
+msgstr "לא ניתן היה לקרוא חשבונות GNOME. בדוק את הגישה לחשבונות GNOME מקוונים ונסה שוב."
 
 #. why a mail server couldn't be used
 #: crates/net/src/sync.rs
@@ -7110,6 +7158,60 @@ msgstr "פרטים מלאים, כולל מיקום והערות"
 msgid "Full messages: {done} of {total}"
 msgstr "הודעות מלאות: {done} מתוך {total}"
 
+#. why a mail server couldn't be used
+#: apps/mailcraft/src/gnome_accounts.rs
+#, fuzzy
+msgid "GNOME Online Accounts is unavailable. Open GNOME Online Accounts and try Send/Receive again."
+msgstr "חשבונות GNOME מקוונים אינם זמינים. פתח את חשבונות GNOME מקוונים ונסה שוב לשלוח/קבל."
+
+#. why a mail server couldn't be used
+#: apps/mailcraft/src/gnome_accounts.rs
+#, fuzzy
+msgid "GNOME Online Accounts is unavailable. Open GNOME Online Accounts and try again."
+msgstr "חשבונות GNOME מקוונים אינם זמינים. פתח את חשבונות GNOME מקוונים ונסה שוב."
+
+#. interface
+#: crates/ui-egui/src/gnome_accounts.rs
+#, fuzzy
+msgid "GNOME Online Accounts is unavailable. You can still use Add Account."
+msgstr "חשבונות GNOME מקוונים אינם זמינים. אתה עדיין יכול להשתמש בהוספת חשבון."
+
+#. why a mail server couldn't be used
+#: apps/mailcraft/src/gnome_accounts.rs
+#, fuzzy
+msgid "GNOME account request cancelled."
+msgstr "בקשת חשבון GNOME בוטלה."
+
+#. why a mail server couldn't be used
+#: crates/net/src/send.rs
+#, fuzzy
+msgid "GNOME requires SMTP authentication, but this server does not offer a supported sign-in."
+msgstr "GNOME דורש אימות SMTP, אך שרת זה אינו מציע כניסה נתמכת."
+
+#. why a mail server couldn't be used
+#: apps/mailcraft/src/gnome_accounts.rs
+#, fuzzy
+msgid "GNOME returned an invalid mail credential."
+msgstr "GNOME החזיר אישור דואר לא חוקי."
+
+#. why a mail server couldn't be used
+#: apps/mailcraft/src/gnome_accounts.rs
+#, fuzzy
+msgid "GNOME returned an invalid outgoing credential."
+msgstr "GNOME החזיר אישור יוצא לא חוקי."
+
+#. interface, why a mail server couldn't be used
+#: apps/mailcraft/src/gnome_accounts.rs crates/ui-egui/src/gnome_accounts.rs
+#, fuzzy
+msgid "GNOME returned too many accounts. Use Add Account instead."
+msgstr "GNOME החזיר יותר מדי חשבונות. השתמש במקום זאת בהוספת חשבון."
+
+#. why a mail server couldn't be used
+#: apps/mailcraft/src/gnome_accounts.rs
+#, fuzzy
+msgid "GNOME sign-in is unavailable."
+msgstr "הכניסה ל-GNOME אינה זמינה."
+
 #. interface, name, ribbon location
 #: crates/ui-egui/src/backstage.rs crates/ui-egui/src/folder_properties.rs crates/ui-egui/src/lib.rs
 #, fuzzy
@@ -7831,6 +7933,12 @@ msgid "How this account signs was saved, but whether it encrypts couldn't be cha
 msgstr "אופן החתימה של חשבון זה נשמר, אך לא ניתן היה לשנות אם הוא מצפין."
 
 #. interface
+#: crates/ui-egui/src/gnome_accounts.rs
+#, fuzzy
+msgid "How would you like to add it?"
+msgstr "איך תרצה להוסיף אותו?"
+
+#. interface
 #: crates/ui-egui/src/opening.rs
 #, fuzzy
 msgid "I Have the Copy: Open It"
@@ -8057,6 +8165,12 @@ msgstr "ייבוא מפתח ציבורי…"
 #, fuzzy
 msgid "Import a certificate (.p12)…"
 msgstr "ייבוא אישור דיגיטלי (.p12)…"
+
+#. interface
+#: crates/ui-egui/src/backstage.rs crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "Import accounts from GNOME…"
+msgstr "ייבוא חשבונות מ-GNOME..."
 
 #. interface
 #: crates/ui-egui/src/security.rs
@@ -8999,6 +9113,12 @@ msgid "Keep your To Do tasks in step?"
 msgstr "לסנכרן את משימות ה־To Do שלך?"
 
 #. interface
+#: crates/ui-egui/src/gnome_accounts.rs
+#, fuzzy
+msgid "Keep your existing sign-in. GNOME manages the account connection."
+msgstr "שמור על הכניסה הקיימת שלך. GNOME מנהל את חיבור החשבון."
+
+#. interface
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "Keep {address}"
@@ -9303,6 +9423,18 @@ msgstr "שורות שנמחקו"
 #, fuzzy
 msgid "Link"
 msgstr "קישור"
+
+#. interface
+#: crates/ui-egui/src/backstage.rs
+#, fuzzy
+msgid "Link an existing GNOME mail account or set it up separately"
+msgstr "קשר חשבון דואר קיים של GNOME או הגדר אותו בנפרד"
+
+#. interface
+#: crates/ui-egui/src/gnome_accounts.rs
+#, fuzzy
+msgid "Link with GNOME"
+msgstr "קישור עם GNOME"
 
 #. ribbon
 #: crates/ui-egui/src/ribbon.rs
@@ -9609,6 +9741,12 @@ msgstr "דואר בארכיון מקוון מועתק בתוך הארכיון: �
 #, fuzzy
 msgid "Mail in this shared mailbox's Outbox waits: sending from shared mailboxes needs your permission. Use Send/Receive."
 msgstr "הודעות בדואר היוצא של תיבה משותפת זו ממתינות: שליחה מתיבות דואר משותפות מחייבת הרשאה. יש להשתמש בשלח/קבל."
+
+#. why a mail server couldn't be used
+#: apps/mailcraft/src/gnome_accounts.rs
+#, fuzzy
+msgid "Mail is disabled in GNOME Online Accounts."
+msgstr "דואר מושבת בחשבונות מקוונים של GNOME."
 
 #. what a command says
 #: crates/model/src/mailbox.rs
@@ -10073,6 +10211,24 @@ msgstr "ניהול כללים…"
 #, fuzzy
 msgid "Manage Task"
 msgstr "ניהול משימה"
+
+#. interface
+#: crates/ui-egui/src/gnome_accounts.rs
+#, fuzzy
+msgid "Managed by GNOME"
+msgstr "מנוהל על ידי GNOME"
+
+#. interface
+#: crates/ui-egui/src/backstage.rs
+#, fuzzy
+msgid "Managed by GNOME Online Accounts · IMAP and SMTP"
+msgstr "מנוהל על ידי חשבונות GNOME מקוונים · IMAP ו-SMTP"
+
+#. interface
+#: crates/ui-egui/src/gnome_accounts.rs
+#, fuzzy
+msgid "Managed by MailCraft"
+msgstr "מנוהל על ידי MailCraft"
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AccountScreens.kt
@@ -11331,7 +11487,7 @@ msgid "New message"
 msgstr "הודעה חדשה"
 
 #. interface
-#: crates/ui-egui/src/signatures.rs
+#: crates/ui-egui/src/account_setup.rs crates/ui-egui/src/signatures.rs
 #, fuzzy
 msgid "New messages"
 msgstr "הודעות חדשות"
@@ -11729,6 +11885,12 @@ msgstr "אין מידע"
 #, fuzzy
 msgid "No key imported here has that fingerprint"
 msgstr "אין כאן מפתח מיובא עם טביעת אצבע זו"
+
+#. interface
+#: crates/ui-egui/src/gnome_accounts.rs
+#, fuzzy
+msgid "No mail accounts enabled in GNOME were found."
+msgstr "לא נמצאו חשבונות דואר מופעלים ב-GNOME."
 
 #. interface
 #: crates/ui-egui/src/lib.rs
@@ -12247,6 +12409,12 @@ msgid "Not sent yet"
 msgstr "טרם נשלח"
 
 #. interface
+#: crates/ui-egui/src/gnome_accounts.rs
+#, fuzzy
+msgid "Not supported yet"
+msgstr "עדיין לא נתמך"
+
+#. interface
 #: crates/ui-egui/src/reading/unsubscribe.rs
 #, fuzzy
 msgid "Not unsubscribed."
@@ -12761,6 +12929,12 @@ msgstr "לעת עתה ניתן להיכנס בטלפון באמצעות חשבו
 #, fuzzy
 msgid "Only a meeting you organize has Find a Time"
 msgstr "\"חיפוש מועד\" זמין רק בפגישות שאתה מארגן"
+
+#. interface
+#: crates/ui-egui/src/gnome_accounts.rs
+#, fuzzy
+msgid "Only accounts you choose are added."
+msgstr "רק חשבונות שתבחר מתווספים."
 
 #. what a command says
 #: crates/engine/src/cmd/unsubscribe.rs
@@ -14355,6 +14529,12 @@ msgid "Reading Pane"
 msgstr "חלונית קריאה"
 
 #. interface
+#: crates/ui-egui/src/gnome_accounts.rs
+#, fuzzy
+msgid "Reading accounts from GNOME…"
+msgstr "קורא חשבונות מ-GNOME..."
+
+#. interface
 #: crates/ui-egui/src/chrome.rs
 #, fuzzy
 msgid "Reading pane at the bottom"
@@ -14401,6 +14581,12 @@ msgstr "קורא את מה ששותף"
 #, fuzzy
 msgid "Reading your automatic replies from the server…"
 msgstr "קורא את התשובות האוטומטיות מהשרת…"
+
+#. interface
+#: crates/ui-egui/src/gnome_accounts.rs
+#, fuzzy
+msgid "Ready to link"
+msgstr "מוכן לקישור"
 
 #. name
 #: crates/ui-egui/src/credits.rs
@@ -14960,6 +15146,18 @@ msgstr "שינוי שם של קטגוריה בשרת: {done} מתוך {total} ה
 msgid "Renewing the sign-in…"
 msgstr "מחדש את ההתחברות…"
 
+#. why a mail server couldn't be used
+#: apps/mailcraft/src/gnome_accounts.rs
+#, fuzzy
+msgid "Repair this account's outgoing sign-in in GNOME Online Accounts."
+msgstr "תקן את הכניסה היוצאת של חשבון זה בחשבונות GNOME מקוונים."
+
+#. why a mail server couldn't be used
+#: apps/mailcraft/src/gnome_accounts.rs
+#, fuzzy
+msgid "Repair this account's sign-in in GNOME Online Accounts."
+msgstr "תקן את הכניסה של חשבון זה בחשבונות GNOME מקוונים."
+
 #. android, interface
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarEditor.kt crates/ui-egui/src/forms.rs crates/ui-egui/src/meeting_dialogs/share.rs
 #, fuzzy
@@ -15015,7 +15213,7 @@ msgid "Replace with"
 msgstr "החלפה ב־"
 
 #. interface
-#: crates/ui-egui/src/signatures.rs
+#: crates/ui-egui/src/account_setup.rs crates/ui-egui/src/signatures.rs
 #, fuzzy
 msgid "Replies and forwards"
 msgstr "תשובות והעברות"
@@ -15151,6 +15349,12 @@ msgstr "איפוס גודל"
 #, fuzzy
 msgid "Reset View"
 msgstr "איפוס התצוגה"
+
+#. why a mail server couldn't be used
+#: crates/net/src/sync.rs
+#, fuzzy
+msgid "Resolve this account through GNOME Online Accounts before connecting."
+msgstr "פתור חשבון זה דרך חשבונות GNOME מקוונים לפני החיבור."
 
 #. command label, ribbon, ribbon location
 #: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar/invitation.rs crates/engine/src/cmd/calendar/meeting.rs crates/engine/src/cmd/calendar/share.rs crates/engine/src/cmd/compose.rs crates/engine/src/cmd/react.rs crates/ui-egui/src/lib.rs crates/ui-egui/src/ribbon.rs
@@ -16630,6 +16834,12 @@ msgstr "נשלח:"
 msgid "Sep"
 msgstr "ספט׳"
 
+#. interface
+#: crates/ui-egui/src/gnome_accounts.rs
+#, fuzzy
+msgid "Separate setup"
+msgstr "הגדרה נפרדת"
+
 #. date and time
 #: crates/i18n/src/date.rs
 #, fuzzy
@@ -16683,6 +16893,12 @@ msgstr "קביעת חשיבות"
 #, fuzzy
 msgid "Set up manually"
 msgstr "הגדרה ידנית"
+
+#. interface
+#: crates/ui-egui/src/gnome_accounts.rs
+#, fuzzy
+msgid "Set up separately"
+msgstr "הגדר בנפרד"
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -17273,6 +17489,12 @@ msgid "Sign in again first"
 msgstr "יש להתחבר תחילה מחדש"
 
 #. interface
+#: crates/ui-egui/src/gnome_accounts.rs
+#, fuzzy
+msgid "Sign in again to create a separate account in MailCraft."
+msgstr "היכנס שוב כדי ליצור חשבון נפרד ב-MailCraft."
+
+#. interface
 #: crates/ui-egui/src/account_setup/help.rs
 #, fuzzy
 msgid "Sign in again, asking for mail alone"
@@ -17423,7 +17645,7 @@ msgid "Signature from File"
 msgstr "חתימה מקובץ"
 
 #. android, command label, interface, ribbon location
-#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/Navigation.kt crates/engine/src/cmd/signature.rs crates/ui-egui/src/lib.rs crates/ui-egui/src/signatures.rs
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/Navigation.kt crates/engine/src/cmd/signature.rs crates/ui-egui/src/account_setup.rs crates/ui-egui/src/lib.rs crates/ui-egui/src/signatures.rs
 #, fuzzy
 msgid "Signatures"
 msgstr "חתימות"
@@ -18700,6 +18922,24 @@ msgstr "פג תוקפה של החתימה הדיגיטלית."
 msgid "The Entire Series"
 msgstr "הסדרה כולה"
 
+#. why a mail server couldn't be used
+#: apps/mailcraft/src/gnome_accounts.rs
+#, fuzzy
+msgid "The GNOME account changed. Try again."
+msgstr "חשבון GNOME השתנה. נסה שוב."
+
+#. why a mail server couldn't be used
+#: apps/mailcraft/src/gnome_accounts.rs
+#, fuzzy
+msgid "The GNOME account connection changed. Remove it from MailCraft and link it again to keep mail from different servers separate."
+msgstr "החיבור לחשבון GNOME השתנה. הסר אותו מ-MailCraft וקשר אותו שוב כדי לשמור דואר משרתים שונים נפרדים."
+
+#. why a mail server couldn't be used
+#: apps/mailcraft/src/gnome_accounts.rs
+#, fuzzy
+msgid "The GNOME account is unavailable."
+msgstr "חשבון GNOME אינו זמין."
+
 #. interface
 #: crates/ui-egui/src/dialogs.rs
 #, fuzzy
@@ -18753,6 +18993,12 @@ msgstr "החשבון אינו קיים עוד"
 #, fuzzy
 msgid "The account is removed, but its sign-in could not be revoked at Google. In your Google Account, remove MailCraft under Third-party connections."
 msgstr "החשבון הוסר, אך לא ניתן היה לבטל את הכניסה שלו ב-Google. בחשבון Google שלכם, הסירו את MailCraft תחת חיבורים של צד שלישי."
+
+#. why a mail server couldn't be used
+#: apps/mailcraft/src/gnome_accounts.rs
+#, fuzzy
+msgid "The account needs attention. Repair its sign-in in GNOME Online Accounts and try again."
+msgstr "החשבון זקוק לתשומת לב. תקן את הכניסה שלו בחשבונות GNOME מקוונים ונסה שוב."
 
 #. interface
 #: crates/ui-egui/src/approval.rs
@@ -19485,6 +19731,12 @@ msgstr "המפתח הוסר ממחשב זה."
 #, fuzzy
 msgid "The link is on the clipboard: send it to your organisation's administrator"
 msgstr "הקישור נמצא בלוח: יש לשלוח אותו למנהל המערכת של הארגון"
+
+#. why a mail server couldn't be used
+#: apps/mailcraft/src/gnome_accounts.rs
+#, fuzzy
+msgid "The linked GNOME account is no longer available."
+msgstr "חשבון GNOME המקושר אינו זמין עוד."
 
 #. what a command says
 #: crates/engine/src/sync_driver/calendar_plan.rs
@@ -20880,11 +21132,23 @@ msgstr "הם נשמרים לקובץ שתבחר, שאותו תצרף לדיוו�
 msgid "They share {what}."
 msgstr "הפרטים המשותפים להם: {what}."
 
+#. why a mail server couldn't be used
+#: apps/mailcraft/src/gnome_accounts.rs
+#, fuzzy
+msgid "This GNOME account is missing, disabled, or no longer exposes supported mail access. Check GNOME Online Accounts."
+msgstr "חשבון GNOME זה חסר, מושבת או אינו חושף יותר גישת דואר נתמכת. בדוק חשבונות מקוונים של GNOME."
+
 #. interface, name, ribbon
 #: crates/ui-egui/src/forms.rs crates/ui-egui/src/ribbon.rs crates/ui-egui/src/tasks_view.rs
 #, fuzzy
 msgid "This Week"
 msgstr "השבוע"
+
+#. interface
+#: crates/ui-egui/src/gnome_accounts.rs
+#, fuzzy
+msgid "This account cannot be linked through GNOME."
+msgstr "לא ניתן לקשר חשבון זה דרך GNOME."
 
 #. interface
 #: crates/ui-egui/src/account_setup.rs
@@ -20919,8 +21183,26 @@ msgstr "לחשבון זה אין כניסה באמצעות Microsoft"
 #. interface
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
+msgid "This account is managed by GNOME Online Accounts. Change its connection or repair its sign-in there. Removing it from MailCraft leaves it in GNOME."
+msgstr "חשבון זה מנוהל על ידי חשבונות GNOME מקוונים. שנה את החיבור שלו או תקן את הכניסה שלו שם. הסרתו מ-MailCraft משאירה אותו ב-GNOME."
+
+#. why a mail server couldn't be used
+#: crates/net/src/sync.rs
+#, fuzzy
+msgid "This account is managed by GNOME Online Accounts. Use a GOA-capable MailCraft desktop on Linux."
+msgstr "חשבון זה מנוהל על ידי חשבונות GNOME מקוונים. השתמש בשולחן העבודה MailCraft המתאים ל-GOA ב-Linux."
+
+#. interface
+#: crates/ui-egui/src/account_setup.rs
+#, fuzzy
 msgid "This account is no longer in the mailbox."
 msgstr "חשבון זה אינו נמצא עוד בתיבת הדואר."
+
+#. why a mail server couldn't be used
+#: apps/mailcraft/src/gnome_accounts.rs
+#, fuzzy
+msgid "This account is not linked to GNOME."
+msgstr "חשבון זה אינו מקושר ל-GNOME."
 
 #. interface
 #: crates/ui-egui/src/category_sync.rs
@@ -20945,6 +21227,12 @@ msgstr "חשבון זה אינו מורשה להשתמש במשימות שלו �
 #, fuzzy
 msgid "This account may only read the shared mailbox's calendar \"{name}\": the mailbox's owner hasn't given it edit rights (or they haven't been read yet)."
 msgstr "חשבון זה רשאי רק לקרוא את לוח השנה \"{name}\" של תיבת הדואר המשותפת: בעל תיבת הדואר לא נתן לו הרשאות עריכה (או שהן עדיין לא נקראו)."
+
+#. interface
+#: crates/ui-egui/src/gnome_accounts.rs
+#, fuzzy
+msgid "This account needs separate setup in this version of MailCraft."
+msgstr "חשבון זה זקוק להגדרה נפרדת בגרסה זו של MailCraft."
 
 #. interface
 #: crates/ui-egui/src/account_setup.rs
@@ -25055,6 +25343,12 @@ msgstr "המפתחות של {names} הגיעו עם הדואר שלהם ולא �
 msgid "larger than {mb} MB: bring it in with File › Import"
 msgstr "גדול מ־{mb} מ״ב: יש לייבא אותו דרך קובץ › ייבוא"
 
+#. what a command says
+#: crates/engine/src/cmd/account.rs
+#, fuzzy
+msgid "link a GNOME account through Import accounts from GNOME"
+msgstr "קשר חשבון GNOME דרך ייבוא חשבונות מ-GNOME"
+
 #. interface
 #: crates/ui-egui/src/forms.rs
 #, fuzzy
@@ -25904,6 +26198,12 @@ msgstr "תיבות דואר משותפות נפתחות תחת חשבון המס
 #, fuzzy
 msgid "shared mailboxes open under an account that is kept in step through Microsoft Graph"
 msgstr "תיבות דואר משותפות נפתחות תחת חשבון שמסונכרן באמצעות Microsoft Graph"
+
+#. what a command says
+#: crates/model/src/mailbox.rs
+#, fuzzy
+msgid "shared mailboxes require a separate Microsoft sign-in in MailCraft"
+msgstr "תיבות דואר משותפות דורשות כניסה נפרדת של Microsoft ב-MailCraft"
 
 #. interface
 #: crates/ui-egui/src/forms.rs
@@ -27442,6 +27742,12 @@ msgid "this account has too many contacts folders"
 msgstr "לחשבון זה יש תיקיות אנשי קשר רבות מדי"
 
 #. what a command says
+#: crates/engine/src/cmd/account.rs
+#, fuzzy
+msgid "this account is managed by GNOME Online Accounts; remove it and link it again to change its connection"
+msgstr "חשבון זה מנוהל על ידי חשבונות GNOME מקוונים; הסר אותו וקשר אותו שוב כדי לשנות את החיבור שלו"
+
+#. what a command says
 #: crates/engine/src/cmd/graph_drafts.rs
 #, fuzzy
 msgid "this account may not save it"
@@ -27464,6 +27770,12 @@ msgstr "הקטגוריות של חשבון זה אינן מסונכרנות עם
 #, fuzzy
 msgid "this account's categories aren't kept in step with its server"
 msgstr "הקטגוריות של חשבון זה אינן מסונכרנות עם השרת שלו"
+
+#. what a command says
+#: crates/engine/src/cmd/account.rs
+#, fuzzy
+msgid "this account's sign-in is managed by GNOME Online Accounts"
+msgstr "הכניסה של חשבון זה מנוהלת על ידי חשבונות GNOME מקוונים"
 
 #. interface
 #: crates/ui-egui/src/reading/unsubscribe.rs
