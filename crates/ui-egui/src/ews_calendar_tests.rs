@@ -96,8 +96,8 @@ fn the_days_on_screen_are_read_with_the_calendar_alone_and_nothing_sent() {
     let request = asked.borrow()[0].clone();
     assert_eq!(request.account, account);
     assert_eq!((request.from, request.to), a.session.calendar_window());
-    assert!(request.calendars && !request.contacts && !request.tasks && request.background);
-    assert!(request.changes.is_none() && request.contact_changes.is_none() && request.task_changes.is_none());
+    assert!(request.calendars && request.background);
+    assert!(request.changes.is_none());
     // One at a time.
     assert!(!a.ews_calendar_tick_at(1.0));
     a.poll_ews_calendar(2.0);

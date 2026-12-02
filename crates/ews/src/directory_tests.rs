@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: MailCraft contributors
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! What the directory operations read: the shapes of `FindItem`, `FindFolder` and the three kinds
-//! of item, held to what the model keeps.
+//! What the calendar operations read and write: the shapes of `FindItem`, `FindFolder` and a
+//! calendar item, held to what the model keeps.
 
 use mailcraft_model::remote::{EventFields, RemoteEventKind};
 
@@ -23,7 +23,7 @@ fn find_items(items: &str) -> ItemsPage {
         "FindItem",
         &format!("<m:RootFolder IncludesLastItemInRange=\"true\" TotalItemsInView=\"1\"><t:Items>{items}</t:Items></m:RootFolder>"),
     );
-    FindItems::new(Kind::Calendar, "folder", 0, 100).answer(&reply).unwrap()
+    FindItems::new("folder", 0, 100).answer(&reply).unwrap()
 }
 
 #[test]
@@ -38,7 +38,7 @@ fn a_calendar_item_is_read_as_an_event() {
          </t:CalendarItem>",
     );
     assert!(page.last);
-    let Item::Event(event) = &page.items[0] else { panic!("not an event") };
+    let event = &page.items[0];
     assert_eq!(event.id, "event-1");
     assert_eq!(event.title, "Budget review");
     assert_eq!(event.start, mailcraft_time::iso_to_timestamp("2026-10-12T13:00:00Z", 0).unwrap());
@@ -48,38 +48,6 @@ fn a_calendar_item_is_read_as_an_event() {
     assert_eq!(event.attendees[0].address.email, "cy@example.org");
     assert_eq!(event.categories, ["Work"]);
     assert_eq!(event.kind, RemoteEventKind::Single);
-}
-
-#[test]
-fn a_contact_and_a_to_do_are_read() {
-    let reply = answer(
-        "FindItem",
-        "<m:RootFolder><t:Items><t:Contact><t:ItemId Id=\"c-1\" ChangeKey=\"k\"/><t:DisplayName>Grace Hopper</t:DisplayName>\
-         <t:GivenName>Grace</t:GivenName><t:Surname>Hopper</t:Surname><t:CompanyName>Navy</t:CompanyName>\
-         <t:EmailAddresses><t:Entry Key=\"EmailAddress1\">grace@example.org</t:Entry></t:EmailAddresses>\
-         <t:PhoneNumbers><t:Entry Key=\"MobilePhone\">+1 555 0100</t:Entry></t:PhoneNumbers>\
-         <t:PhysicalAddresses><t:Entry Key=\"Business\"><t:Street>1 Navy Way</t:Street><t:City>Arlington</t:City></t:Entry></t:PhysicalAddresses>\
-         </t:Contact></t:Items></m:RootFolder>",
-    );
-    let page = FindItems::new(Kind::Contacts, "folder", 0, 100).answer(&reply).unwrap();
-    let Item::Contact(contact) = &page.items[0] else { panic!("not a contact") };
-    assert_eq!(contact.display_name, "Grace Hopper");
-    assert_eq!(contact.emails[0].value, "grace@example.org");
-    assert_eq!(contact.phones[0].label, "mobile");
-    assert_eq!(contact.addresses[0].city, "Arlington");
-
-    let reply = answer(
-        "FindItem",
-        "<m:RootFolder><t:Items><t:Task><t:ItemId Id=\"t-1\" ChangeKey=\"k\"/><t:Subject>Send the report</t:Subject>\
-         <t:StartDate>2026-10-01T00:00:00Z</t:StartDate><t:DueDate>2026-10-03T00:00:00Z</t:DueDate>\
-         <t:Status>Completed</t:Status><t:CompleteDate>2026-10-02T12:00:00Z</t:CompleteDate><t:Importance>High</t:Importance>\
-         </t:Task></t:Items></m:RootFolder>",
-    );
-    let page = FindItems::new(Kind::Tasks, "folder", 0, 100).answer(&reply).unwrap();
-    let Item::Task(task) = &page.items[0] else { panic!("not a to-do") };
-    assert_eq!(task.title, "Send the report");
-    assert!(task.completed.is_some());
-    assert_eq!(task.importance, mailcraft_model::Importance::High);
 }
 
 #[test]
@@ -114,7 +82,7 @@ fn an_all_day_event_keeps_the_instant_and_the_day_of_its_zone() {
          <t:IsAllDayEvent>true</t:IsAllDayEvent><t:CalendarItemType>Single</t:CalendarItemType><t:UID>uid-2</t:UID>\
          <t:StartTimeZone Id=\"W. Europe Standard Time\" Name=\"W. Europe Standard Time\"/></t:CalendarItem>",
     );
-    let Some(Item::Event(event)) = page.items.first() else { panic!("an event") };
+    let event = page.items.first().unwrap();
     assert!(event.all_day);
     assert_eq!(event.start_zone, "W. Europe Standard Time");
     assert_eq!((event.start, event.end), (1_795_388_400, 1_795_474_800), "the instants the server gave");

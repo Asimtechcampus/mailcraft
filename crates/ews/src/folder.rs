@@ -47,10 +47,6 @@ pub enum DistinguishedFolder {
     ServerFailures,
     /// The default calendar.
     Calendar,
-    /// The default address book.
-    Contacts,
-    /// The default to-do list.
-    Tasks,
 }
 
 impl DistinguishedFolder {
@@ -71,8 +67,6 @@ impl DistinguishedFolder {
             Self::LocalFailures => "localfailures",
             Self::ServerFailures => "serverfailures",
             Self::Calendar => "calendar",
-            Self::Contacts => "contacts",
-            Self::Tasks => "tasks",
         }
     }
 }
@@ -122,8 +116,7 @@ pub struct FolderInfo {
     pub unread_count: Option<u32>,
     /// How many folders lie in it, if the server says.
     pub child_folder_count: Option<u32>,
-    /// Its `FolderClass` (`IPF.Appointment` for a calendar, `IPF.Contact` for an address book,
-    /// `IPF.Task` for a to-do list), when the server says.
+    /// Its `FolderClass` (`IPF.Appointment` for a calendar), when the server says.
     pub class: String,
     /// What the account may do with it, from `EffectiveRights`; `Rights::Edit` when the server
     /// didn't say.
@@ -155,8 +148,7 @@ pub enum Shape {
     /// The default ones.
     #[default]
     Default,
-    /// Also its class and what may be done with it, which a listing of calendars, address books
-    /// and to-do lists needs (`FolderShape` with added `folder:FolderClass` and
+    /// Also its class and what may be done with it, which a listing of calendars needs (`FolderShape` with added `folder:FolderClass` and
     /// `folder:EffectiveRights`).
     Full,
 }
@@ -167,8 +159,8 @@ impl GetFolder {
         Self { folders: folders.iter().copied().take(MAX_FOLDERS).collect(), mailbox: String::new(), shape: Shape::Default }
     }
 
-    /// Asks for them in the mailbox at `address` rather than the account's own: a calendar or an
-    /// address book shared with the owner, read with the owner's sign-in.
+    /// Asks for them in the mailbox at `address` rather than the account's own: a shared mailbox
+    /// open under the account, read with the owner's sign-in.
     #[must_use]
     pub fn in_mailbox(mut self, address: &str) -> Self {
         self.mailbox = address.trim().to_owned();
@@ -257,10 +249,6 @@ fn read_folder(message: &Node) -> Result<FolderInfo, Error> {
     })
 }
 
-/// A folder whose class is one of the calendar, address-book and to-do kinds; the folders below
-/// `msgfolderroot` are listed to find the ones that are not the default.
-const DIRECTORY_CLASSES: [&str; 3] = ["IPF.Appointment", "IPF.Contact", "IPF.Task"];
-
 /// The request `FindFolder`: every folder below one parent, or the account's whole tree (
 /// `msgfolderroot`), with the class and the rights of each.
 #[derive(Clone, PartialEq, Eq)]
@@ -342,7 +330,7 @@ impl FindFolder {
                     continue;
                 }
                 // (A folder that can't be read as one is left out: it is no folder of this account's
-                // calendars, books or to-dos either way.)
+                // calendars either way.)
                 if let Ok(folder) = read_folder_node(folder) {
                     page.folders.push(folder);
                 }
@@ -371,7 +359,3 @@ fn read_folder_node(folder: &Node) -> Result<FolderInfo, Error> {
     })
 }
 
-/// Whether a folder's class is a calendar, an address book or a to-do list.
-pub fn directory_class(class: &str) -> Option<&'static str> {
-    DIRECTORY_CLASSES.iter().copied().find(|known| known.eq_ignore_ascii_case(class.trim()))
-}

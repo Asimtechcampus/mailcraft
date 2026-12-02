@@ -5,7 +5,7 @@
 //! A Send/Receive reads the account's calendars a month back and a year ahead, with its mail
 //! (`sync.ewsRequest`, [`crate::ews_mail`]). Days the owner goes to beyond that, and the days on
 //! screen when the last look at them is a few minutes old, are read by a small job of their own
-//! while the calendar is in front: the account's calendars (and those it opened by address) alone,
+//! while the calendar is in front: the account's calendars alone,
 //! for the days on screen and a week either side, through the host
 //! ([`crate::Services::ews_calendar`]). Microsoft accounts' calendars are kept the same way
 //! ([`crate::calendar_sync`]).

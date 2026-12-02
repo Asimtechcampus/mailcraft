@@ -265,35 +265,15 @@ impl Default for State {
                 },
                 class: if *distinguished == "root" || *distinguished == "msgfolderroot" { String::new() } else { "IPF.Note".into() },
             })
-            .chain([
-                Folder {
-                    distinguished: "calendar".into(),
-                    id: id_of(100),
-                    name: "Calendar".into(),
-                    total: 0,
-                    unread: 0,
-                    parent: id_of(1),
-                    class: "IPF.Appointment".into(),
-                },
-                Folder {
-                    distinguished: "contacts".into(),
-                    id: id_of(101),
-                    name: "Contacts".into(),
-                    total: 0,
-                    unread: 0,
-                    parent: id_of(1),
-                    class: "IPF.Contact".into(),
-                },
-                Folder {
-                    distinguished: "tasks".into(),
-                    id: id_of(102),
-                    name: "Tasks".into(),
-                    total: 0,
-                    unread: 0,
-                    parent: id_of(1),
-                    class: "IPF.Task".into(),
-                },
-            ])
+            .chain([Folder {
+                distinguished: "calendar".into(),
+                id: id_of(100),
+                name: "Calendar".into(),
+                total: 0,
+                unread: 0,
+                parent: id_of(1),
+                class: "IPF.Appointment".into(),
+            }])
             .collect();
         Self {
             authorization: AUTHORIZATION.into(),
@@ -636,7 +616,7 @@ impl State {
         Ok((200, "NoError".into(), response("FindFolder", &message)))
     }
 
-    /// A `FindItem` whose folder this stand-in has no calendar, contact or to-do items in: an
+    /// A `FindItem` whose folder this stand-in has no calendar items in: an
     /// empty page. (The tests of the directory run seed the answers by hand.)
     fn find_directory_item(&self, operation: &Node) -> Result<(u16, String, String), Refusal> {
         Check::is(operation, MESSAGES, "FindItem", &["Traversal"])?;

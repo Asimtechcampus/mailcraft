@@ -1,29 +1,25 @@
 // SPDX-FileCopyrightText: MailCraft contributors
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Calendars, address books and to-do lists over Exchange Web Services ([MS-OXWSCORE],
-//! [MS-OXWSCAL], [MS-OXWSCONT], [MS-OXWSTASK]): `FindFolder`, `FindItem`, `CreateItem`,
-//! `UpdateItem` and `DeleteItem`.
+//! Calendars over Exchange Web Services ([MS-OXWSCORE], [MS-OXWSCAL]): `FindFolder`, `FindItem`,
+//! `CreateItem`, `UpdateItem` and `DeleteItem`.
 //!
-//! The shapes are the service's own: a calendar item is a `t:CalendarItem`, a contact a
-//! `t:Contact`, a to-do a `t:Task`. What is read goes into the model's own remote shapes
-//! ([`RemoteEvent`], [`RemoteContact`], [`RemoteTask`]) so that the engine merges it exactly as a
-//! Microsoft account's calendar, contacts and to-dos are merged.
+//! The shapes are the service's own: a calendar item is a `t:CalendarItem`. What is read goes into
+//! the model's own remote shape ([`RemoteEvent`]) so that the engine merges it exactly as a
+//! Microsoft account's calendar is merged.
 //!
 //! **What the server says is hostile.** Every text is cut as it is read, every list is capped,
 //! every id is held to what an id may be, and a folder or item that can't be read is passed over
 //! rather than taken for something else. Nothing here runs, fetches or follows anything.
 //!
-//! A folder is read in the mailbox the request names (another person's calendar shared with the
-//! owner, or a shared mailbox's address book): `t:DistinguishedFolderId` carries a `t:Mailbox`
-//! and every item is then read in that mailbox with the owner's own sign-in.
+//! A folder is read in the mailbox the request names (a shared mailbox open under the account):
+//! `t:DistinguishedFolderId` carries a `t:Mailbox` and every item is then read in that mailbox
+//! with the owner's own sign-in.
 
-use mailcraft_model::remote::{RemoteContact, RemoteEvent, RemoteEventKind};
-use mailcraft_model::remote_tasks::{RemoteTask, RemoteTaskList};
-use mailcraft_model::{Address, Attendee, Freq, Importance, Labeled, PostalAddress, Recurrence, Response, ResponseOptions, ShowAs};
+use mailcraft_model::remote::{RemoteEvent, RemoteEventKind};
+use mailcraft_model::{Address, Attendee, Freq, Importance, Recurrence, Response, ResponseOptions, ShowAs};
 use mailcraft_time::{Date, DateTime, Timestamp, Weekday};
 
 use crate::error::Error;
-use crate::folder::FolderInfo;
 use crate::reply::Reply;
 use crate::soap::{Element, MESSAGES, TYPES};
 use crate::xml::Node;
@@ -35,59 +31,22 @@ const MAX_LINE: usize = 500;
 /// The longest description or note kept.
 const MAX_TEXT: usize = 8_000;
 const MAX_PEOPLE: usize = 500;
-const MAX_ENTRIES: usize = 50;
 const MAX_CATEGORIES: usize = 50;
 const MAX_CATEGORY: usize = 255;
 
-/// Which kind of item a folder holds.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Kind {
-    /// Calendar items (appointments and meetings).
-    Calendar,
-    /// Contacts.
-    Contacts,
-    /// To-dos.
-    Tasks,
-}
+/// The folder class of a calendar.
+pub const CALENDAR_CLASS: &str = "IPF.Appointment";
 
-impl Kind {
-    /// The folder class the service gives a folder of this kind.
-    pub fn class(self) -> &'static str {
-        match self {
-            Self::Calendar => "IPF.Appointment",
-            Self::Contacts => "IPF.Contact",
-            Self::Tasks => "IPF.Task",
-        }
-    }
-
-    /// The distinguished name of the account's default folder of this kind.
-    pub fn distinguished(self) -> crate::folder::DistinguishedFolder {
-        match self {
-            Self::Calendar => crate::folder::DistinguishedFolder::Calendar,
-            Self::Contacts => crate::folder::DistinguishedFolder::Contacts,
-            Self::Tasks => crate::folder::DistinguishedFolder::Tasks,
-        }
-    }
-}
-
-/// One item a `FindItem` brought.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Item {
-    /// A calendar item.
-    Event(Box<RemoteEvent>),
-    /// A contact.
-    Contact(Box<RemoteContact>),
-    /// A to-do.
-    Task(Box<RemoteTask>),
-}
-
-/// A page of a folder's items.
+/// A page of a calendar folder's items.
 #[derive(Clone, Default, PartialEq, Eq)]
 pub struct ItemsPage {
     /// The items of the page.
-    pub items: Vec<Item>,
+    pub items: Vec<RemoteEvent>,
     /// This page reaches the end (`IncludesLastItemInRange`).
     pub last: bool,
+    /// How many items the server put in the page, read or not: what the next page's offset moves
+    /// by, so that an item that can't be read is neither read twice nor ends the listing.
+    pub listed: usize,
 }
 
 impl std::fmt::Debug for ItemsPage {
@@ -99,7 +58,6 @@ impl std::fmt::Debug for ItemsPage {
 /// The request `FindItem` for a folder, with all of an item's properties.
 #[derive(Clone, PartialEq, Eq)]
 pub struct FindItems {
-    kind: Kind,
     folder: String,
     /// A calendar stretch (from, up to), as instants: read as a `CalendarView`.
     view: Option<(Timestamp, Timestamp)>,
@@ -113,14 +71,14 @@ pub struct FindItems {
 
 impl std::fmt::Debug for FindItems {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("FindItems").field("kind", &self.kind).field("view", &self.view.is_some()).field("offset", &self.offset).finish()
+        f.debug_struct("FindItems").field("view", &self.view.is_some()).field("offset", &self.offset).finish()
     }
 }
 
 impl FindItems {
     /// Reads `max` items of `folder` (its server id) from `offset`.
-    pub fn new(kind: Kind, folder: &str, offset: u32, max: u32) -> Self {
-        Self { kind, folder: folder.to_owned(), view: None, offset, max: max.clamp(1, MAX_PAGE), plain: false }
+    pub fn new(folder: &str, offset: u32, max: u32) -> Self {
+        Self { folder: folder.to_owned(), view: None, offset, max: max.clamp(1, MAX_PAGE), plain: false }
     }
 
     /// Asks for nothing beyond `BaseShape` (for a folder of another mailbox, where a server may
@@ -144,48 +102,27 @@ impl FindItems {
     pub fn element(&self) -> Element {
         let mut shape = Element::new("m:ItemShape").child(Element::new("t:BaseShape").text("AllProperties"));
         // `AllProperties` does not bring everything the mailbox keeps (Grommunio's answer leaves
-        // out the body, the people invited and a contact's places): ask for them by name.
-        let fields: &[&str] = match self.kind {
-            Kind::Calendar => &[
-                "item:Body",
-                "item:Categories",
-                "item:ReminderIsSet",
-                "item:ReminderMinutesBeforeStart",
-                "item:Sensitivity",
-                "item:HasAttachments",
-                "item:LastModifiedTime",
-                "calendar:RequiredAttendees",
-                "calendar:OptionalAttendees",
-                "calendar:StartTimeZone",
-                "calendar:EndTimeZone",
-                "calendar:OriginalStart",
-                "calendar:Recurrence",
-                "calendar:IsResponseRequested",
-                "calendar:AllowNewTimeProposal",
-                "calendar:MyResponseType",
-                "calendar:IsCancelled",
-            ],
-            Kind::Contacts => &[
-                "item:Body",
-                "item:Categories",
-                "item:LastModifiedTime",
-                "contacts:PhysicalAddresses",
-                "contacts:BusinessHomePage",
-                "contacts:Birthday",
-                "contacts:Department",
-                "contacts:Nickname",
-            ],
-            Kind::Tasks => &[
-                "item:Body",
-                "item:Categories",
-                "item:ReminderIsSet",
-                "item:ReminderDueBy",
-                "item:LastModifiedTime",
-                "task:IsComplete",
-                "task:CompleteDate",
-            ],
-        };
-        if !fields.is_empty() && !self.plain {
+        // out the body and the people invited): ask for them by name.
+        let fields: &[&str] = &[
+            "item:Body",
+            "item:Categories",
+            "item:ReminderIsSet",
+            "item:ReminderMinutesBeforeStart",
+            "item:Sensitivity",
+            "item:HasAttachments",
+            "item:LastModifiedTime",
+            "calendar:RequiredAttendees",
+            "calendar:OptionalAttendees",
+            "calendar:StartTimeZone",
+            "calendar:EndTimeZone",
+            "calendar:OriginalStart",
+            "calendar:Recurrence",
+            "calendar:IsResponseRequested",
+            "calendar:AllowNewTimeProposal",
+            "calendar:MyResponseType",
+            "calendar:IsCancelled",
+        ];
+        if !self.plain {
             shape = shape.child(
                 fields.iter().fold(Element::new("t:AdditionalProperties"), |list, uri| list.child(Element::new("t:FieldURI").attr("FieldURI", uri))),
             );
@@ -216,12 +153,8 @@ impl FindItems {
                 if *item.namespace != *TYPES {
                     continue;
                 }
-                let read = match self.kind {
-                    Kind::Calendar => read_calendar(item).map(|event| Item::Event(Box::new(event))),
-                    Kind::Contacts => read_contact(item).map(|contact| Item::Contact(Box::new(contact))),
-                    Kind::Tasks => read_task(item).map(|task| Item::Task(Box::new(task))),
-                };
-                if let Some(read) = read {
+                page.listed = page.listed.saturating_add(1);
+                if let Some(read) = read_calendar(item) {
                     page.items.push(read);
                 }
             }
@@ -229,11 +162,6 @@ impl FindItems {
         page.last = root.attribute("IncludesLastItemInRange").is_none_or(|last| !last.trim().eq_ignore_ascii_case("false"));
         Ok(page)
     }
-}
-
-/// One page of a `FindFolder`, with the folders of this kind only.
-pub fn folders_of_kind(page: &crate::folder::FoldersPage, kind: Kind) -> Vec<FolderInfo> {
-    page.folders.iter().filter(|folder| folder.class.eq_ignore_ascii_case(kind.class())).cloned().collect()
 }
 
 /// `text` on one line, `most` characters at the most.
@@ -557,154 +485,7 @@ fn days_of_week(text: &str) -> Vec<Weekday> {
         .collect()
 }
 
-/// A contact as a server has it.
-fn read_contact(node: &Node) -> Option<RemoteContact> {
-    if !node.is(TYPES, "Contact") {
-        return None;
-    }
-    let (id, change_key) = item_id(node)?;
-    let labeled = |name: &str, key: &str, map: &dyn Fn(&str) -> String| -> Vec<Labeled> {
-        let Some(dict) = node.child_in(TYPES, name) else { return Vec::new() };
-        dict.children
-            .iter()
-            .take(MAX_ENTRIES)
-            .filter_map(|entry| {
-                let value = line(entry.text.trim(), MAX_LINE);
-                if value.is_empty() {
-                    return None;
-                }
-                let key = entry.attribute(key).unwrap_or("");
-                Some(Labeled { label: map(key), value })
-            })
-            .collect()
-    };
-    let email_label = |key: &str| {
-        match key {
-            "EmailAddress1" => "work",
-            "EmailAddress2" => "home",
-            "EmailAddress3" => "other",
-            _ => "other",
-        }
-        .to_string()
-    };
-    let phone_label = |key: &str| {
-        match key {
-            "BusinessPhone" | "BusinessPhone2" => "business",
-            "HomePhone" | "HomePhone2" => "home",
-            "MobilePhone" => "mobile",
-            "BusinessFax" => "business fax",
-            "HomeFax" => "home fax",
-            "OtherFax" => "other fax",
-            "Pager" => "pager",
-            "AssistantPhone" => "assistant",
-            "CompanyMainPhone" => "company",
-            _ => "other",
-        }
-        .to_string()
-    };
-    let addresses = node
-        .child_in(TYPES, "PhysicalAddresses")
-        .map(|dict| {
-            dict.children
-                .iter()
-                .take(MAX_ENTRIES)
-                .map(|entry| PostalAddress {
-                    label: match entry.attribute("Key").unwrap_or("") {
-                        "Business" => "business",
-                        "Home" => "home",
-                        _ => "other",
-                    }
-                    .to_string(),
-                    street: text(child_text(entry, "Street"), MAX_LINE),
-                    city: line(child_text(entry, "City"), MAX_LINE),
-                    region: line(child_text(entry, "State"), MAX_LINE),
-                    postal_code: line(child_text(entry, "PostalCode"), MAX_LINE),
-                    country: line(child_text(entry, "CountryOrRegion"), MAX_LINE),
-                })
-                .filter(|address| !address.is_empty())
-                .collect()
-        })
-        .unwrap_or_default();
-    let websites: Vec<String> =
-        node.child_in(TYPES, "BusinessHomePage").map(|n| line(&n.text, MAX_LINE)).filter(|site| !site.is_empty()).into_iter().collect();
-    Some(RemoteContact {
-        id,
-        change_key,
-        uid: String::new(),
-        display_name: line(child_text(node, "DisplayName"), MAX_LINE),
-        first: line(child_text(node, "GivenName"), MAX_LINE),
-        middle: line(child_text(node, "MiddleName"), MAX_LINE),
-        last: line(child_text(node, "Surname"), MAX_LINE),
-        nickname: line(child_text(node, "Nickname"), MAX_LINE),
-        company: line(child_text(node, "CompanyName"), MAX_LINE),
-        title: line(child_text(node, "JobTitle"), MAX_LINE),
-        department: line(child_text(node, "Department"), MAX_LINE),
-        emails: labeled("EmailAddresses", "Key", &email_label),
-        phones: labeled("PhoneNumbers", "Key", &phone_label),
-        addresses,
-        websites,
-        birthday: child_day(node, "Birthday"),
-        notes: body_text(node),
-        modified: child_time(node, "LastModifiedTime").unwrap_or(0),
-        ..RemoteContact::default()
-    })
-}
-
-/// A to-do as a server has it.
-fn read_task(node: &Node) -> Option<RemoteTask> {
-    if !node.is(TYPES, "Task") {
-        return None;
-    }
-    let (id, change_key) = item_id(node)?;
-    let completed =
-        if child_true(node, "IsComplete") || child_text(node, "Status") == "Completed" { child_time(node, "CompleteDate").or(Some(1)) } else { None };
-    let reminder = child_true(node, "ReminderIsSet").then(|| child_time(node, "ReminderDueBy")).flatten();
-    Some(RemoteTask {
-        id,
-        list: String::new(),
-        change_key,
-        title: line(child_text(node, "Subject"), MAX_LINE),
-        notes: body_text(node),
-        start: child_day(node, "StartDate"),
-        due: child_day(node, "DueDate"),
-        completed,
-        importance: importance(node),
-        categories: categories(node),
-        reminder,
-    })
-}
-
-/// The to-do lists a folder listing names.
-pub fn task_lists(folders: &[FolderInfo]) -> Vec<RemoteTaskList> {
-    folders
-        .iter()
-        .take(mailcraft_model::remote_tasks::MAX_TASK_LISTS)
-        .map(|folder| RemoteTaskList { id: folder.id.as_str().to_owned(), complete: true, shared: false })
-        .collect()
-}
-
 // ---- what goes up ----
-
-/// What is sent as one item.
-#[derive(Clone, PartialEq, Eq)]
-pub enum ItemUp {
-    /// A calendar item.
-    Event(Box<RemoteEvent>),
-    /// A contact.
-    Contact(Box<RemoteContact>),
-    /// A to-do.
-    Task(Box<RemoteTask>),
-}
-
-impl std::fmt::Debug for ItemUp {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(match self {
-            Self::Event(_) => "ItemUp::Event(..)",
-            Self::Contact(_) => "ItemUp::Contact(..)",
-            Self::Task(_) => "ItemUp::Task(..)",
-        })
-    }
-}
 
 /// The `t:CalendarItem` element of an event: the whole of it, for a new one or a change.
 pub fn calendar_item(event: &RemoteEvent, zone: &str, sender: Option<&Address>) -> Element {
@@ -975,244 +756,14 @@ fn month_name(day: Option<Date>) -> &'static str {
     }
 }
 
-/// The `t:Contact` element of a contact.
-pub fn contact_item(contact: &RemoteContact) -> Element {
-    let mut item = Element::new("t:Contact")
-        .child(Element::new("t:DisplayName").text(&line(&contact.display_name, MAX_LINE)))
-        .child(Element::new("t:GivenName").text(&line(&contact.first, MAX_LINE)))
-        .child(Element::new("t:MiddleName").text(&line(&contact.middle, MAX_LINE)))
-        .child(Element::new("t:Surname").text(&line(&contact.last, MAX_LINE)))
-        .child(Element::new("t:Nickname").text(&line(&contact.nickname, MAX_LINE)))
-        .child(Element::new("t:CompanyName").text(&line(&contact.company, MAX_LINE)))
-        .child(Element::new("t:JobTitle").text(&line(&contact.title, MAX_LINE)))
-        .child(Element::new("t:Department").text(&line(&contact.department, MAX_LINE)));
-    if !contact.notes.trim().is_empty() {
-        item = item.child(Element::new("t:Body").attr("BodyType", "Text").text(&text(&contact.notes, MAX_TEXT)));
-    }
-    if !contact.emails.is_empty() {
-        item = item.child(contact.emails.iter().take(3).enumerate().fold(Element::new("t:EmailAddresses"), |list, (n, entry)| {
-            let key = match n {
-                0 => "EmailAddress1",
-                1 => "EmailAddress2",
-                _ => "EmailAddress3",
-            };
-            list.child(Element::new("t:Entry").attr("Key", key).text(&line(&entry.value, MAX_LINE)))
-        }));
-    }
-    if !contact.phones.is_empty() {
-        item = item.child(contact.phones.iter().take(MAX_ENTRIES).fold(Element::new("t:PhoneNumbers"), |list, entry| {
-            let key = match entry.label.to_ascii_lowercase().as_str() {
-                "business" | "work" => "BusinessPhone",
-                "home" => "HomePhone",
-                "mobile" | "cell" => "MobilePhone",
-                "business fax" => "BusinessFax",
-                "home fax" => "HomeFax",
-                "pager" => "Pager",
-                "assistant" => "AssistantPhone",
-                "company" => "CompanyMainPhone",
-                _ => "OtherTelephone",
-            };
-            list.child(Element::new("t:Entry").attr("Key", key).text(&line(&entry.value, MAX_LINE)))
-        }));
-    }
-    let with_addresses: Vec<_> = contact.addresses.iter().take(MAX_ENTRIES).collect();
-    if !with_addresses.is_empty() {
-        item = item.child(with_addresses.into_iter().fold(Element::new("t:PhysicalAddresses"), |list, address| {
-            let key = match address.label.to_ascii_lowercase().as_str() {
-                "business" | "work" => "Business",
-                "home" => "Home",
-                _ => "Other",
-            };
-            list.child(
-                Element::new("t:Entry")
-                    .attr("Key", key)
-                    .child(Element::new("t:Street").text(&text(&address.street, MAX_LINE)))
-                    .child(Element::new("t:City").text(&line(&address.city, MAX_LINE)))
-                    .child(Element::new("t:State").text(&line(&address.region, MAX_LINE)))
-                    .child(Element::new("t:PostalCode").text(&line(&address.postal_code, MAX_LINE)))
-                    .child(Element::new("t:CountryOrRegion").text(&line(&address.country, MAX_LINE))),
-            )
-        }));
-    }
-    if let Some(site) = contact.websites.first().filter(|site| !site.trim().is_empty()) {
-        item = item.child(Element::new("t:BusinessHomePage").text(&line(site, MAX_LINE)));
-    }
-    if let Some(day) = contact.birthday {
-        item = item.child(Element::new("t:Birthday").text(&format!("{}T00:00:00Z", day.iso())));
-    }
-    item
-}
-
-/// The `t:Task` element of a to-do.
-pub fn task_item(task: &RemoteTask) -> Element {
-    let mut item = Element::new("t:Task")
-        .child(Element::new("t:Subject").text(&line(&task.title, MAX_LINE)))
-        .child(Element::new("t:Body").attr("BodyType", "Text").text(&text(&task.notes, MAX_TEXT)));
-    if let Some(start) = task.start {
-        item = item.child(Element::new("t:StartDate").text(&format!("{}T00:00:00Z", start.iso())));
-    }
-    if let Some(due) = task.due {
-        item = item.child(Element::new("t:DueDate").text(&format!("{}T00:00:00Z", due.iso())));
-    }
-    match task.completed {
-        Some(when) => {
-            item = item
-                .child(Element::new("t:Status").text("Completed"))
-                .child(Element::new("t:PercentComplete").text("100"))
-                .child(Element::new("t:IsComplete").text("true"))
-                .child(Element::new("t:CompleteDate").text(&mailcraft_time::format_iso_utc(when)));
-        }
-        None => {
-            item = item.child(Element::new("t:Status").text("NotStarted")).child(Element::new("t:PercentComplete").text("0"));
-        }
-    }
-    let importance = match task.importance {
-        Importance::Low => "Low",
-        Importance::Normal => "Normal",
-        Importance::High => "High",
-    };
-    item = item.child(Element::new("t:Importance").text(importance));
-    if !task.categories.is_empty() {
-        item = item.child(
-            task.categories
-                .iter()
-                .take(MAX_CATEGORIES)
-                .fold(Element::new("t:Categories"), |list, name| list.child(Element::new("t:String").text(&line(name, MAX_CATEGORY)))),
-        );
-    }
-    if let Some(when) = task.reminder {
-        item = item
-            .child(Element::new("t:ReminderIsSet").text("true"))
-            .child(Element::new("t:ReminderDueBy").text(&mailcraft_time::format_iso_utc(when)));
-    }
-    item
-}
-
-/// `CreateItem` with one item in `folder` (`None`: the server's default folder for its kind).
-pub fn create_item(kind: Kind, folder: Option<&str>, item: Element, send: bool) -> Element {
-    let mut operation = Element::new("m:CreateItem");
-    if kind == Kind::Calendar {
-        operation = operation.attr("SendMeetingInvitations", if send { "SendToAllAndSaveCopy" } else { "SendToNone" });
-    }
+/// `CreateItem` with one calendar item in `folder` (`None`: the account's default calendar).
+pub fn create_item(folder: Option<&str>, item: Element, send: bool) -> Element {
+    let operation = Element::new("m:CreateItem").attr("SendMeetingInvitations", if send { "SendToAllAndSaveCopy" } else { "SendToNone" });
     let folder = folder.map_or_else(
-        || Element::new("m:SavedItemFolderId").child(Element::new("t:DistinguishedFolderId").attr("Id", default_folder(kind))),
+        || Element::new("m:SavedItemFolderId").child(Element::new("t:DistinguishedFolderId").attr("Id", "calendar")),
         |id| Element::new("m:SavedItemFolderId").child(Element::new("t:FolderId").attr("Id", id)),
     );
     operation.child(folder).child(Element::new("m:Items").child(item))
-}
-
-/// The field URI a child element of an item is set through.
-fn field_uri(kind: Kind, name: &str) -> Option<&'static str> {
-    let uri = match (kind, name) {
-        (_, "Subject") => "item:Subject",
-        (_, "Body") => "item:Body",
-        (_, "Importance") => "item:Importance",
-        (_, "Categories") => "item:Categories",
-        (_, "ReminderIsSet") => "item:ReminderIsSet",
-        (Kind::Calendar, "Start") => "calendar:Start",
-        (Kind::Calendar, "End") => "calendar:End",
-        (Kind::Calendar, "IsAllDayEvent") => "calendar:IsAllDayEvent",
-        (Kind::Calendar, "Location") => "calendar:Location",
-        (Kind::Calendar, "LegacyFreeBusyStatus") => "calendar:LegacyFreeBusyStatus",
-        (Kind::Calendar, "Sensitivity") => "item:Sensitivity",
-        (Kind::Calendar, "ReminderMinutesBeforeStart") => "item:ReminderMinutesBeforeStart",
-        (Kind::Calendar, "IsResponseRequested") => "calendar:IsResponseRequested",
-        (Kind::Calendar, "AllowNewTimeProposal") => "calendar:AllowNewTimeProposal",
-        (Kind::Calendar, "RequiredAttendees") => "calendar:RequiredAttendees",
-        (Kind::Calendar, "OptionalAttendees") => "calendar:OptionalAttendees",
-        (Kind::Calendar, "StartTimeZone") => "calendar:StartTimeZone",
-        (Kind::Calendar, "EndTimeZone") => "calendar:EndTimeZone",
-        (Kind::Calendar, "Recurrence") => "calendar:Recurrence",
-        (Kind::Contacts, "DisplayName") => "contacts:DisplayName",
-        (Kind::Contacts, "GivenName") => "contacts:GivenName",
-        (Kind::Contacts, "MiddleName") => "contacts:MiddleName",
-        (Kind::Contacts, "Surname") => "contacts:Surname",
-        (Kind::Contacts, "Nickname") => "contacts:Nickname",
-        (Kind::Contacts, "CompanyName") => "contacts:CompanyName",
-        (Kind::Contacts, "JobTitle") => "contacts:JobTitle",
-        (Kind::Contacts, "Department") => "contacts:Department",
-        (Kind::Contacts, "EmailAddresses") => "contacts:EmailAddresses",
-        (Kind::Contacts, "PhoneNumbers") => "contacts:PhoneNumbers",
-        (Kind::Contacts, "PhysicalAddresses") => "contacts:PhysicalAddresses",
-        (Kind::Contacts, "BusinessHomePage") => "contacts:BusinessHomePage",
-        (Kind::Contacts, "Birthday") => "contacts:Birthday",
-        (Kind::Tasks, "StartDate") => "task:StartDate",
-        (Kind::Tasks, "DueDate") => "task:DueDate",
-        (Kind::Tasks, "Status") => "task:Status",
-        (Kind::Tasks, "PercentComplete") => "task:PercentComplete",
-        (Kind::Tasks, "IsComplete") => "task:IsComplete",
-        (Kind::Tasks, "CompleteDate") => "task:CompleteDate",
-        (Kind::Tasks, "ReminderDueBy") => "item:ReminderDueBy",
-        _ => return None,
-    };
-    Some(uri)
-}
-
-/// The fields that are cleared when an item's whole state doesn't name them.
-fn clearable(kind: Kind) -> &'static [&'static str] {
-    match kind {
-        Kind::Calendar => &[
-            "Sensitivity",
-            "ReminderIsSet",
-            "ReminderMinutesBeforeStart",
-            "RequiredAttendees",
-            "OptionalAttendees",
-            "Recurrence",
-            "StartTimeZone",
-            "EndTimeZone",
-        ],
-        Kind::Contacts => &["EmailAddresses", "PhoneNumbers", "PhysicalAddresses", "BusinessHomePage", "Birthday"],
-        Kind::Tasks => &["StartDate", "DueDate", "CompleteDate", "Categories", "ReminderIsSet", "ReminderDueBy"],
-    }
-}
-
-/// `UpdateItem` of an item, with the whole of what the item is now set.
-pub fn update_item(kind: Kind, item: &ItemUp, id: &str, change_key: &str, send: bool, zone: &str) -> Element {
-    let mut operation = Element::new("m:UpdateItem");
-    if kind == Kind::Calendar {
-        operation = operation.attr("SendMeetingInvitationsOrCancellations", if send { "SendToAllAndSaveCopy" } else { "SendToNone" });
-    }
-    let item_id = match change_key.trim().is_empty() {
-        true => Element::new("t:ItemId").attr("Id", id),
-        false => Element::new("t:ItemId").attr("Id", id).attr("ChangeKey", change_key),
-    };
-    let holder = match kind {
-        Kind::Calendar => "t:CalendarItem",
-        Kind::Contacts => "t:Contact",
-        Kind::Tasks => "t:Task",
-    };
-    let full = match item {
-        ItemUp::Event(event) => calendar_item(event, zone, None),
-        ItemUp::Contact(contact) => contact_item(contact),
-        ItemUp::Task(task) => task_item(task),
-    };
-    let mut updates = Element::new("t:Updates");
-    let mut named: Vec<&str> = Vec::new();
-    for part in full.parts() {
-        let Some(uri) = field_uri(kind, part.name().trim_start_matches("t:")) else { continue };
-        named.push(part.name().trim_start_matches("t:"));
-        updates = updates.child(
-            Element::new("t:SetItemField").child(Element::new("t:FieldURI").attr("FieldURI", uri)).child(Element::new(holder).child(part.clone())),
-        );
-    }
-    for name in clearable(kind) {
-        if named.contains(name) {
-            continue;
-        }
-        if let Some(uri) = field_uri(kind, name) {
-            updates = updates.child(Element::new("t:DeleteItemField").child(Element::new("t:FieldURI").attr("FieldURI", uri)));
-        }
-    }
-    let change = Element::new("t:ItemChange").child(item_id).child(updates);
-    operation.attr("ConflictResolution", "AlwaysOverwrite").child(Element::new("m:ItemChanges").child(change))
-}
-
-fn default_folder(kind: Kind) -> &'static str {
-    match kind {
-        Kind::Calendar => "calendar",
-        Kind::Contacts => "contacts",
-        Kind::Tasks => "tasks",
-    }
 }
 
 /// A `SetItemField` of the item's own type.
@@ -1345,89 +896,12 @@ pub fn update_event(fields: &mailcraft_model::remote::EventFields, id: &str, cha
         .child(Element::new("m:ItemChanges").child(Element::new("t:ItemChange").child(item_id).child(updates)))
 }
 
-/// `UpdateItem` of a to-do, with only the fields its patch says.
-pub fn update_task(patch: &mailcraft_model::TaskPatch, id: &str, change_key: &str) -> Element {
-    let mut updates = Element::new("t:Updates");
-    let mut put = |field: Element| updates = std::mem::take(&mut updates).child(field);
-    if let Some(title) = &patch.title {
-        put(set_field("t:Task", "item:Subject", Element::new("t:Subject").text(&line(title, MAX_LINE))));
-    }
-    if let Some(notes) = &patch.notes {
-        put(set_field("t:Task", "item:Body", Element::new("t:Body").attr("BodyType", "Text").text(&text(notes, MAX_TEXT))));
-    }
-    for (field, name, uri) in [(patch.start, "t:StartDate", "task:StartDate"), (patch.due, "t:DueDate", "task:DueDate")] {
-        match field {
-            Some(Some(day)) => put(set_field("t:Task", uri, Element::new(name).text(&format!("{}T00:00:00Z", day.iso())))),
-            Some(None) => put(delete_field(uri)),
-            None => {}
-        }
-    }
-    if let Some(completed) = patch.completed {
-        match completed {
-            Some(when) => {
-                put(set_field("t:Task", "task:Status", Element::new("t:Status").text("Completed")));
-                put(set_field("t:Task", "task:PercentComplete", Element::new("t:PercentComplete").text("100")));
-                put(set_field("t:Task", "task:IsComplete", Element::new("t:IsComplete").text("true")));
-                put(set_field("t:Task", "task:CompleteDate", Element::new("t:CompleteDate").text(&mailcraft_time::format_iso_utc(when))));
-            }
-            None => {
-                put(set_field("t:Task", "task:Status", Element::new("t:Status").text("NotStarted")));
-                put(set_field("t:Task", "task:PercentComplete", Element::new("t:PercentComplete").text("0")));
-                put(set_field("t:Task", "task:IsComplete", Element::new("t:IsComplete").text("false")));
-                put(delete_field("task:CompleteDate"));
-            }
-        }
-    }
-    if let Some(importance) = patch.importance {
-        let name = match importance {
-            Importance::Low => "Low",
-            Importance::Normal => "Normal",
-            Importance::High => "High",
-        };
-        put(set_field("t:Task", "item:Importance", Element::new("t:Importance").text(name)));
-    }
-    if let Some(categories) = &patch.categories {
-        if categories.is_empty() {
-            put(delete_field("item:Categories"));
-        } else {
-            put(set_field(
-                "t:Task",
-                "item:Categories",
-                categories
-                    .iter()
-                    .take(MAX_CATEGORIES)
-                    .fold(Element::new("t:Categories"), |list, name| list.child(Element::new("t:String").text(&line(name, MAX_CATEGORY)))),
-            ));
-        }
-    }
-    if let Some(reminder) = patch.reminder {
-        match reminder {
-            Some(when) => {
-                put(set_field("t:Task", "item:ReminderIsSet", Element::new("t:ReminderIsSet").text("true")));
-                put(set_field("t:Task", "item:ReminderDueBy", Element::new("t:ReminderDueBy").text(&mailcraft_time::format_iso_utc(when))));
-            }
-            None => {
-                put(delete_field("item:ReminderIsSet"));
-                put(delete_field("item:ReminderDueBy"));
-            }
-        }
-    }
-    let item_id = match change_key.trim().is_empty() {
-        true => Element::new("t:ItemId").attr("Id", id),
-        false => Element::new("t:ItemId").attr("Id", id).attr("ChangeKey", change_key),
-    };
-    Element::new("m:UpdateItem")
-        .attr("ConflictResolution", "AlwaysOverwrite")
-        .child(Element::new("m:ItemChanges").child(Element::new("t:ItemChange").child(item_id).child(updates)))
-}
-
 /// `DeleteItem` of an item: to Deleted Items, or (a calendar item) with a cancellation.
-pub fn delete_item(kind: Kind, id: &str, change_key: &str, send: bool, soft: bool) -> Element {
+pub fn delete_item(id: &str, change_key: &str, send: bool, soft: bool) -> Element {
     let delete_type = if soft { "SoftDelete" } else { "MoveToDeletedItems" };
-    let mut operation = Element::new("m:DeleteItem").attr("DeleteType", delete_type);
-    if kind == Kind::Calendar {
-        operation = operation.attr("SendMeetingCancellations", if send { "SendToAllAndSaveCopy" } else { "SendToNone" });
-    }
+    let operation = Element::new("m:DeleteItem")
+        .attr("DeleteType", delete_type)
+        .attr("SendMeetingCancellations", if send { "SendToAllAndSaveCopy" } else { "SendToNone" });
     let item_id = match change_key.trim().is_empty() {
         true => Element::new("t:ItemId").attr("Id", id),
         false => Element::new("t:ItemId").attr("Id", id).attr("ChangeKey", change_key),

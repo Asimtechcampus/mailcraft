@@ -38,7 +38,6 @@ pub mod compose;
 mod compose_send_counts_tests;
 #[cfg(test)]
 mod compose_trust_tests;
-pub mod contacts_opened;
 pub mod contacts_remote;
 #[cfg(test)]
 mod conversation_thread_tests;
@@ -249,7 +248,6 @@ pub fn registry() -> Registry {
     v.extend(calendar_extra::specs());
     v.extend(calendar_opened::specs());
     v.extend(calendar_subscribed::specs());
-    v.extend(contacts_opened::specs());
     v.extend(calendar_settings::specs());
     v.extend(zones::specs());
     v.extend(people::specs());

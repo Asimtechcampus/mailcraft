@@ -52,8 +52,7 @@ use super::{
     MessageChangeDone, PlaceDone, PlaceUp, ReadState, SendDone, SendUp, ThreadOf, Timings, is_false,
 };
 use crate::Id;
-use crate::remote::{CalendarsDownload, ContactsDownload, ContactsUpload, ContactsUploaded, EventsUpload, EventsUploaded};
-use crate::remote_tasks::{TasksDownload, TasksUpload, TasksUploaded};
+use crate::remote::{CalendarsDownload, EventsUpload, EventsUploaded};
 
 /// Longest server id of a folder or an item, in bytes ([`crate::AccountKind::Exchange`]'s ids hold
 /// an id and a change key in one opaque string).
@@ -117,30 +116,10 @@ pub struct EwsFolderState {
     pub state: String,
 }
 
-/// Another mailbox whose calendar or address book an Exchange server account reads with its own
-/// sign-in (a person's calendar opened by address, an address book opened by address, or a
-/// shared mailbox's): what the owner asked for, and which of its folders are read.
-#[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-pub struct EwsSharedMailbox {
-    /// The mailbox's address.
-    pub address: String,
-    /// Read its calendars.
-    #[serde(skip_serializing_if = "is_false")]
-    pub calendar: bool,
-    /// Read its address books.
-    #[serde(skip_serializing_if = "is_false")]
-    pub contacts: bool,
-    /// It is a shared mailbox open here as an account of its own: its tasks are read too.
-    #[serde(skip_serializing_if = "is_false")]
-    pub tasks: bool,
-}
-
-/// Where an Exchange server run reads its calendar, contacts and to-dos ([`EwsMailRequest::directory`]).
+/// Where an Exchange server run reads its calendars ([`EwsMailRequest::directory`]).
 ///
-/// The calendar is read for a stretch of time; the contacts and to-dos are read whole. What was
-/// changed here goes up first, as mail does, and what the server says of each change comes back
-/// in [`EwsDirectoryResult`].
+/// The calendar is read for a stretch of time. What was changed here goes up first, as mail does,
+/// and what the server says of each change comes back in [`EwsDirectoryResult`].
 #[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct EwsDirectoryRequest {
@@ -160,30 +139,17 @@ pub struct EwsDirectoryRequest {
     /// The fingerprint of the one certificate the owner trusts; empty when none.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub trusted: String,
-    /// Read the account's calendars and address books (their lists, and what is in them).
+    /// Read the account's calendars (their list, and what is in them).
     #[serde(skip_serializing_if = "is_false")]
     pub calendars: bool,
-    #[serde(skip_serializing_if = "is_false")]
-    pub contacts: bool,
-    #[serde(skip_serializing_if = "is_false")]
-    pub tasks: bool,
     /// The stretch of the calendar to read (Unix seconds, UTC): from, and up to.
     #[serde(skip_serializing_if = "is_zero")]
     pub from: i64,
     #[serde(skip_serializing_if = "is_zero")]
     pub to: i64,
-    /// Other mailboxes whose calendar or address book is read with the same sign-in.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub shared: Vec<EwsSharedMailbox>,
     /// The calendar changes made here, first.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub changes: Option<EventsUpload>,
-    /// The contact changes made here.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub contact_changes: Option<ContactsUpload>,
-    /// The to-do changes made here.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub task_changes: Option<TasksUpload>,
     /// Nobody is waiting: it gets the share of requests background work has.
     #[serde(skip_serializing_if = "is_false")]
     pub background: bool,
@@ -193,7 +159,7 @@ fn is_zero(value: &i64) -> bool {
     *value == 0
 }
 
-/// What an Exchange server run brought for its calendar, contacts and to-dos.
+/// What an Exchange server run brought for its calendars.
 #[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct EwsDirectoryResult {
@@ -208,21 +174,9 @@ pub struct EwsDirectoryResult {
     /// The events of each calendar read: the main one (no calendar name), then the others.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub events: Vec<crate::remote::EventsDownload>,
-    /// The contacts and the address books, when read.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub contacts: Option<ContactsDownload>,
-    /// The to-dos, when read.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub tasks: Option<TasksDownload>,
     /// What became of the calendar changes sent.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub uploaded: Option<EventsUploaded>,
-    /// What became of the contact changes sent.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub contacts_uploaded: Option<ContactsUploaded>,
-    /// What became of the to-do changes sent.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub tasks_uploaded: Option<TasksUploaded>,
     /// Problems worth telling the owner; empty when all went well.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub errors: Vec<String>,
@@ -264,12 +218,6 @@ impl EwsDirectoryResult {
                 return Err(TOO_MANY);
             }
         }
-        if self.contacts.as_ref().is_some_and(|c| c.contacts.len() > crate::remote::MAX_CONTACTS) {
-            return Err(TOO_MANY);
-        }
-        if self.tasks.as_ref().is_some_and(|t| t.tasks.len() > crate::remote_tasks::MAX_TASKS) {
-            return Err(TOO_MANY);
-        }
         Ok(())
     }
 
@@ -284,12 +232,7 @@ impl std::fmt::Debug for EwsDirectoryRequest {
         f.debug_struct("EwsDirectoryRequest")
             .field("account", &self.account)
             .field("calendars", &self.calendars)
-            .field("contacts", &self.contacts)
-            .field("tasks", &self.tasks)
-            .field("shared", &self.shared.len())
             .field("changes", &self.changes.as_ref().map(|upload| upload.ops.len()))
-            .field("contact_changes", &self.contact_changes.as_ref().map(|upload| upload.ops.len()))
-            .field("task_changes", &self.task_changes.as_ref().map(|upload| upload.ops.len()))
             .field("background", &self.background)
             .finish()
     }
@@ -301,22 +244,12 @@ impl std::fmt::Debug for EwsDirectoryResult {
             .field("account", &self.account)
             .field("calendars", &self.calendars.as_ref().map(|list| list.calendars.len()))
             .field("events", &self.events.len())
-            .field("contacts", &self.contacts.as_ref().map(|list| list.contacts.len()))
-            .field("tasks", &self.tasks.as_ref().map(|list| list.tasks.len()))
             .field("uploaded", &self.uploaded.as_ref().map(|upload| upload.outcomes.len()))
-            .field("contacts_uploaded", &self.contacts_uploaded.as_ref().map(|upload| upload.outcomes.len()))
-            .field("tasks_uploaded", &self.tasks_uploaded.as_ref().map(|upload| upload.outcomes.len()))
             .field("errors", &self.errors.len())
             .field("busy_for", &self.busy_for)
             .field("auth_refused", &self.auth_refused)
             .field("untrusted", &!self.untrusted.is_empty())
             .finish()
-    }
-}
-
-impl std::fmt::Debug for EwsSharedMailbox {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("EwsSharedMailbox").field("calendar", &self.calendar).field("contacts", &self.contacts).field("tasks", &self.tasks).finish()
     }
 }
 
@@ -378,8 +311,7 @@ pub struct EwsMailRequest {
     /// Nobody is waiting for this run: it gets the share of requests background work has.
     #[serde(skip_serializing_if = "is_false")]
     pub background: bool,
-    /// The calendar, contacts and to-dos to keep in step after the mail: none in a light run or
-    /// an Inbox pass, and none when the account has no such work waiting.
+    /// The calendars to keep in step after the mail: none in a light run or an Inbox pass.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub directory: Option<Box<EwsDirectoryRequest>>,
     /// Messages listed before their conversation ids were asked for, by server id: the server is
@@ -572,7 +504,7 @@ pub struct EwsMailResult {
     /// measured by the host, which makes the requests.
     #[serde(skip_serializing_if = "Timings::is_empty")]
     pub timings: Timings,
-    /// What the calendar, contacts and to-dos came to, when the run was asked for them.
+    /// What the calendars came to, when the run was asked for them.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub directory: Option<Box<EwsDirectoryResult>>,
 }
