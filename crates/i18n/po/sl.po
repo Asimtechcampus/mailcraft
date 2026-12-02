@@ -11301,7 +11301,7 @@ msgstr "Novo srečanje"
 #: crates/ui-egui/src/forms.rs
 #, fuzzy
 msgid "New Rule"
-msgstr "Nova pravilo"
+msgstr "Novo pravilo"
 
 #. command label, interface
 #: crates/engine/src/cmd/tasks.rs crates/ui-egui/src/forms.rs
@@ -27450,7 +27450,7 @@ msgstr "to branje je bilo opravljeno pod prejšnjimi nastavitvami koledarskega s
 #: crates/engine/src/cmd/rules.rs
 #, fuzzy
 msgid "this rule has parts the server knows but MailCraft doesn't: it can be switched on or off, moved or deleted only"
-msgstr "ta pravilo ima dele, ki jih strežnik pozna, MailCraft pa ne: lahko jo samo vklopite ali izklopite, premaknete ali izbrišete"
+msgstr "to pravilo ima dele, ki jih strežnik pozna, MailCraft pa ne: lahko ga samo vklopite ali izklopite, premaknete ali izbrišete"
 
 #. what a command says
 #: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar/invitation.rs crates/engine/src/cmd/calendar/selection.rs
