@@ -594,8 +594,8 @@ fn server_cannot_change(mb: &Mailbox, before: &Rule, after: &Rule) -> Option<Not
     server_cannot(mb, &probe, after.account).or_else(|| two_of_a_kind(after).into_iter().find(|why| !had.contains(why)))
 }
 
-/// Every way the rule has parts the server would take one of: two conditions of one kind, two exceptions of one kind
-/// that look for different things, two moves, two copies, two importances.
+/// Every way the rule has parts the server would take one of: two conditions of one kind, two
+/// exceptions of one kind that look for different things, two moves, two copies, two importances.
 fn two_of_a_kind(rule: &Rule) -> Vec<NotOnServer> {
     let kind = |c: &Condition| std::mem::discriminant(c);
     let list = &rule.conditions;
