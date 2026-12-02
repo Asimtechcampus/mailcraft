@@ -3468,6 +3468,11 @@ msgstr "Az összes cseréje"
 msgid "Change Automatic Replies"
 msgstr "Automatikus válasz módosítása"
 
+#. ribbon location
+#: crates/engine/src/cmd/picture.rs
+msgid "Change Picture"
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/dialogs.rs
 #, fuzzy
@@ -15293,6 +15298,11 @@ msgstr "Az összes helyettesítése"
 #, fuzzy
 msgid "Replace It"
 msgstr "Lecserélés"
+
+#. command label
+#: crates/engine/src/cmd/picture.rs
+msgid "Replace Picture"
+msgstr ""
 
 #. command label
 #: crates/engine/src/cmd/compose.rs
