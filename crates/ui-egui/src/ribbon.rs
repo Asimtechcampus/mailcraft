@@ -1437,6 +1437,10 @@ fn folder_matches(list: &[FolderRow], query: &str) -> Vec<usize> {
 pub(crate) enum FolderScope {
     /// The account in view's folders, as rules, Move Folder and a message file's menu take them.
     ThisAccount,
+    /// The folders of the account whose rules are the account in view's, for Always Move
+    /// Messages From: an online archive's owner's (#2276), as the rule is theirs, and the
+    /// archive's folders are read anew each time MailCraft starts, so a rule would lose one.
+    RulesOwner,
     /// Every account's folders, for Move to Folder: mail reaches another account's server too
     /// (#451). Not an online archive's, unless every message selected may go there (#1834
     /// review: [`mailcraft_model::Mailbox::moves_into`]).
@@ -1497,6 +1501,7 @@ pub(crate) fn folder_rows(app: &MailApp, scope: FolderScope) -> (Vec<FolderRow>,
     let in_view = account_in_view(app);
     let mut accounts: Vec<&Account> = match scope {
         FolderScope::ThisAccount => in_view.and_then(|id| mb.account(id)).into_iter().collect(),
+        FolderScope::RulesOwner => in_view.and_then(|id| mb.account(mb.rules_owner(id))).into_iter().collect(),
         FolderScope::EveryAccount | FolderScope::CopyTargets => {
             let mut all = mb.pane_order();
             // (Only where the mail selected may go, by the rule a move or a copy is refused by,
@@ -1650,6 +1655,12 @@ fn folder_menu_scope(ui: &mut Ui, app: &mut MailApp, scope: FolderScope, mut pic
 /// A search box and then every folder of the account in view, as menu items.
 pub fn folder_menu(ui: &mut Ui, app: &mut MailApp, pick: impl FnMut(&mut MailApp, Id)) {
     folder_menu_scope(ui, app, FolderScope::ThisAccount, pick);
+}
+
+/// The same for Always Move Messages From: the folders of the account whose rule it makes, an
+/// online archive's owner's with one of the archive's folders in view (#2276).
+fn folder_menu_rules(ui: &mut Ui, app: &mut MailApp, pick: impl FnMut(&mut MailApp, Id)) {
+    folder_menu_scope(ui, app, FolderScope::RulesOwner, pick);
 }
 
 /// The same for Move to Folder, whose folders are every account's: a message moved from one
@@ -1830,7 +1841,7 @@ pub(crate) fn menu_contents(ui: &mut Ui, app: &mut MailApp, menu: Menu) {
                         .on_disabled_hover_text(tl!("A shared mailbox's rules are its own: this version doesn't make them"));
                 } else {
                     ui.menu_button(tl!("Always Move Messages From This Sender"), |ui| {
-                        folder_menu(ui, app, |app, folder| {
+                        folder_menu_rules(ui, app, |app, folder| {
                             // The New rule filled in, for the owner to see and add, where it is kept too.
                             let _ = app.run("ui.dialog", json!({"name": "rules", "folder": folder}));
                         });

@@ -406,3 +406,20 @@ fn an_archive_folder_named_like_its_owners_is_told_apart_by_the_archives_name() 
     assert!(shown.iter().any(|t| t == "Inbox - Online Archive – ada@corp.example"), "{shown:?}");
     assert!(!shown.iter().any(|t| t.contains("Kept under this name")), "{shown:?}");
 }
+
+/// #2276: Always Move Messages From with a folder of the archive in view offers its owner's
+/// folders, whose rule it makes, not the archive's: those are read anew each time MailCraft
+/// starts, and a rule would lose one.
+#[test]
+fn always_move_from_the_archive_offers_its_owners_folders() {
+    use crate::ribbon::{FolderScope, folder_rows};
+    let (mut app, owner, archive) = app();
+    let mb = &mut app.session.mailbox;
+    let year = mb.add_folder(archive, None, "2019").unwrap();
+    let inbox = mb.folder_of_kind(owner, mailcraft_model::FolderKind::Inbox).unwrap();
+    app.session.view.folder = year;
+    let ids = |scope: FolderScope| folder_rows(&app, scope).0.iter().map(|row| row.id).collect::<Vec<_>>();
+    let (theirs, own) = (ids(FolderScope::RulesOwner), ids(FolderScope::ThisAccount));
+    assert!(theirs.contains(&inbox) && !theirs.contains(&year), "{theirs:?}");
+    assert!(own.contains(&year), "Move Folder and the rest keep the archive's");
+}

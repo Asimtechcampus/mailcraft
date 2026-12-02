@@ -5590,7 +5590,8 @@ pub(crate) mod rules {
             let Some(m) = id.and_then(|id| mb.message(id)) else { return };
             let Some(target) = mb.folder(folder).filter(|_| !mb.is_send_queue(folder)) else { return };
             let sender = m.from.email.trim();
-            let account = m.account;
+            // (An online archive's message: its owner's rule, #2276.)
+            let account = mb.rules_owner(m.account);
             if sender.is_empty() || !rule_accounts(mb).iter().any(|(id, _)| *id == account) {
                 return;
             }
@@ -5636,8 +5637,9 @@ pub(crate) mod rules {
                 self.name = Self::always_move_name(sender, &to.name);
                 given.clone_from(&self.name);
             }
-            // The mail already there that the new rule may run over is the account's own.
-            if self.run_in.as_ref().is_some_and(|(f, _)| mb.folder(*f).is_none_or(|f| f.account != account)) {
+            // The mail already there that the new rule may run over is the account's own (an
+            // online archive's is its owner's, #2276).
+            if self.run_in.as_ref().is_some_and(|(f, _)| mb.folder(*f).is_none_or(|f| mb.rules_owner(f.account) != account)) {
                 self.run_in = None;
                 self.then_run = false;
             }

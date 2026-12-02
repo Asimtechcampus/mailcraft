@@ -215,6 +215,30 @@ fn an_always_move_name_follows_the_folder_when_rules_for_is_switched() {
     }
 }
 
+/// #2276: Always Move Messages From on a message in an online archive fills the New rule in for
+/// the archive's owner, whose rules are the archive's, with the archive's folder to run it over;
+/// added, it runs there, as one made from the owner's own mail runs over theirs.
+#[test]
+fn always_move_from_an_online_archives_mail_fills_in_its_owners_rule() {
+    let mut s = Session::empty();
+    let ews = json!({"url": "https://mail.corp.example/EWS/Exchange.asmx"});
+    let owner = s.run("account.add", &json!({"email": "ada@corp.example", "kind": "exchange", "ews": ews})).unwrap()["id"].as_u64().unwrap();
+    let archive = s.mailbox.add_archive(owner).unwrap();
+    let old = s.mailbox.add_folder(archive, None, "2019").unwrap();
+    let kept = s.mailbox.add_folder(owner, None, "Kept").unwrap();
+    let from = mailcraft_model::Address::new("Kit", "kit@example.org");
+    let m = s.mailbox.add_message(mailcraft_model::Message { folder: old, account: archive, from, ..Default::default() }).unwrap();
+    s.view.folder = old;
+    let f = RulesForm::new(&s, &json!({"folder": kept, "id": m}));
+    assert_eq!((f.account, f.name.as_str()), (owner, "Kit to Kept"));
+    assert_eq!(f.run_in.as_ref().map(|(folder, _)| *folder), Some(old));
+    assert!(f.then_run);
+    let (command, params) = f.command();
+    let rule = s.run(command, &params).unwrap()["id"].as_u64().unwrap();
+    assert_eq!(s.mailbox.rules.iter().find(|r| r.id == rule).map(|r| r.account), Some(owner));
+    assert_eq!(s.run("rules.run", &json!({"folder": old, "id": rule})).unwrap()["matched"], 1);
+}
+
 #[test]
 fn a_rule_opened_to_edit_is_saved_as_it_was_with_its_exceptions_and_alert() {
     let mut s = session();

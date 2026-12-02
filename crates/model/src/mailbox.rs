@@ -3685,12 +3685,13 @@ impl Mailbox {
     /// holds, and can be told, of both or of neither, and the categories, flag and importance
     /// that their actions change are the same ([`crate::Marks`]), so that the rules do the same to
     /// both. What only a server says of a message (what it last said, a read mark) is no part of
-    /// that.
+    /// that. Of an online archive's mail, its owner's rules, which Run Rules Now runs over it
+    /// (#2276).
     pub fn rules_read_alike(&self, then: &Message, now: &Message, zone: crate::time::Zone) -> bool {
         if then.account != now.account || crate::Marks::of(then) != crate::Marks::of(now) {
             return false;
         }
-        self.rules_in_order(then.account).into_iter().filter_map(|i| self.rules.get(i)).all(|r| {
+        self.rules_in_order(self.rules_owner(then.account)).into_iter().filter_map(|i| self.rules.get(i)).all(|r| {
             let how = self.rule_matching(r, then.account, zone);
             // (What the pane shows of a body is read alike when what it is worked out of is the
             // same, which costs no reading: one that changed is taken to read otherwise.)
@@ -3762,7 +3763,10 @@ impl Mailbox {
         let now = ruling == Ruling::Now;
         let mut ran = Vec::new();
         let Some((account, listed)) = self.message(id).map(|m| (m.account, m.unfetched)) else { return ran };
-        let order: Vec<Rule> = self.rules_in_order(account).into_iter().filter_map(|i| self.rules.get(i).cloned()).collect();
+        // Run Rules Now over an online archive's mail runs its owner's rules; mail coming into it
+        // is no new mail of the owner's, and theirs leave it alone (#2276).
+        let ruled = if now { self.rules_owner(account) } else { account };
+        let order: Vec<Rule> = self.rules_in_order(ruled).into_iter().filter_map(|i| self.rules.get(i).cloned()).collect();
         // What the pane shows of its body, worked out once for the rules that read it, within
         // what is left of [`Mailbox::rule_work`]. Past that, none of its rules runs yet: they all
         // wait, in order, for a later turn ([`Mailbox::run_rules_due`]), and run then as they
@@ -4036,7 +4040,9 @@ impl Mailbox {
         if !self.rules_reach(account) {
             return false;
         }
-        let Some(rule) = self.rules.iter().find(|r| r.id == rule && r.is_for(account)).cloned() else { return false };
+        // (Over an online archive's mail, one of its owner's rules: #2276.)
+        let ruled = self.rules_owner(account);
+        let Some(rule) = self.rules.iter().find(|r| r.id == rule && r.is_for(ruled)).cloned() else { return false };
         if !rule.matches_in(m, &self.rule_matching(&rule, account, clock.zone)) {
             return false;
         }
@@ -5505,6 +5511,9 @@ impl Mailbox {
         if self.rules.len() > MAX_RULES {
             self.rules.truncate(MAX_RULES);
             fixed.push(format!("rules cut to {MAX_RULES}"));
+        }
+        if self.give_archive_rules_to_owners() {
+            fixed.push("rules made for an online archive given to its owner".to_string());
         }
         let mut saved_searches = self.repair_search_favorites();
         if self.repair_follow_ups_pending() {
