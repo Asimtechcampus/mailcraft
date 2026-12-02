@@ -6789,9 +6789,9 @@ fn feedback(id: &str, v: &Value) -> Option<String> {
             (!line.is_empty()).then_some(line)
         }
         // Collapse All Groups that couldn't keep every group collapsed (#929): how many stayed open.
-        "view.collapseAllGroups" => n("left").filter(|c| *c > 0).map(|c| {
-            tln!(c, "{n} group stayed open: it can't be kept collapsed", "{n} groups stayed open: they can't be kept collapsed")
-        }),
+        "view.collapseAllGroups" => n("left")
+            .filter(|c| *c > 0)
+            .map(|c| tln!(c, "{n} group stayed open: it can't be kept collapsed", "{n} groups stayed open: they can't be kept collapsed")),
         "calendar.selectAll" => {
             let selected = tln!(n("selected")?, "{n} calendar item selected", "{n} calendar items selected");
             Some(if v.get("capped").and_then(Value::as_bool) == Some(true) {

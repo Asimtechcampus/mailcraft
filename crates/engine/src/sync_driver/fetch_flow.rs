@@ -310,7 +310,7 @@ impl Session {
     pub fn fetch_shown(&mut self, batch: bool) -> Option<(Id, Id)> {
         // (Not a collapsed group's row, which shows no message, #929.)
         let shown = match self.sel.messages.as_slice() {
-            [one] => Some(*one).filter(|_| self.reading().is_some()),
+            [one] if self.reading().is_some() => Some(*one),
             _ => None,
         };
         if shown == self.driver.fetch.opened {
