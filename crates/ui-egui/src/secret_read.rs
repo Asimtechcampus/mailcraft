@@ -146,8 +146,8 @@ impl MailApp {
         {
             // (A calendar and contacts server's password is read where it is used. One that a read
             // brings anyway, started before its settings changed, is let go if no account's
-            // settings give that name any more.)
-            let dav_now: std::collections::HashSet<String> = self.session.mailbox.accounts.iter().flat_map(Self::dav_secret_keys).collect();
+            // settings give that name, as a password of the servers' own, any more.)
+            let dav_now = self.dav_own_secret_keys();
             for (key, secret) in brought.answers {
                 let stale = key.starts_with(mailcraft_host::secrets::DAV_PASSWORD) && !dav_now.contains(&key);
                 if let Some(secret) = secret.filter(|_| !stale) {
@@ -181,7 +181,7 @@ impl MailApp {
     /// Whether the store could still say something about what the account needs to sign in that
     /// this session doesn't have: remembered sign-ins are on, and neither memory nor the answers
     /// so far hold its secret.
-    fn store_may_know(&self, account: Id) -> bool {
+    pub(crate) fn store_may_know(&self, account: Id) -> bool {
         if !self.ui.remember_sign_in || self.services.secrets.is_none() {
             return false;
         }
