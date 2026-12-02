@@ -2228,7 +2228,7 @@ pub struct MailApp {
     pub(crate) windows: windows::Windows,
     /// Pictures from the web: which messages may show them, and the ones on their way.
     pub(crate) remote_pictures: reading::RemotePictures,
-    /// A print job on its way to the printer (`printing::tick` says how it went).
+    /// A print job on its way to the printer ([`printing::tick`] says how it went).
     pub(crate) print_job: Option<printing::Sending>,
     /// The one-click unsubscribe on its way, and what came of the last one (#1207).
     pub(crate) unsubscribing: reading::unsubscribe::Unsubscribing,
@@ -5817,6 +5817,9 @@ impl MailApp {
         self.drain_control(ctx);
         // What is kept to show things again quickly goes once the window has been out of sight a while.
         out_of_sight::tick(self, ctx);
+        // A print job on its way is heard from here, which runs while the window is minimised
+        // too, whatever dialog is on top.
+        printing::tick(self, ctx);
         // A window given back by the system while the main window is minimized.
         windows::wake(self, ctx);
         control::trail(self, ctx);

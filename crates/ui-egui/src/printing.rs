@@ -260,15 +260,20 @@ fn answered(app: &mut MailApp) -> Option<Result<String, String>> {
     Some(answer.map(|()| said).map_err(|e| e.said()))
 }
 
-/// Once a frame: a job whose Print dialog is no longer there to hear how it went (another dialog
-/// took its place) says so in the status bar.
-pub fn tick(app: &mut MailApp) {
-    if matches!(&app.dialog, Some(crate::dialogs::Dialog::Print(d)) if d.sent) {
+/// Once a frame, from the window's logic (which runs while it is minimised too): a job whose
+/// Print dialog is no longer there to hear how it went (another dialog took its place) says so in
+/// the status bar. While a job is on its way the window looks again shortly, whatever is on top.
+pub fn tick(app: &mut MailApp, ctx: &egui::Context) {
+    if app.print_job.is_none() {
         return;
     }
-    if let Some(said) = answered(app) {
+    if !matches!(&app.dialog, Some(crate::dialogs::Dialog::Print(d)) if d.sent)
+        && let Some(said) = answered(app)
+    {
         app.status(said.unwrap_or_else(|e| e));
+        return;
     }
+    ctx.request_repaint_after(std::time::Duration::from_millis(100));
 }
 
 impl PrintDialog {

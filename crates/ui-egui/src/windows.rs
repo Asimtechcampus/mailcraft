@@ -976,7 +976,6 @@ pub fn show(app: &mut MailApp, ctx: &egui::Context) {
         app.windows.dialog_for = None;
     }
     crate::reading::tick(app, ctx);
-    crate::printing::tick(app);
     note_focus(app, ctx);
     // The message being written in the window that has the keyboard is the current one (#286).
     compose_window::follow_focus(app, ctx);
