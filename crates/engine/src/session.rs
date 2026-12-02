@@ -28,6 +28,13 @@ pub const MOST_KEPT_FOR_NOW: usize = 5_000;
 /// what it has searched (and says what it hasn't).
 const SEARCH_TIME: std::time::Duration = std::time::Duration::from_secs(2);
 
+/// How much of the HTML of bodies whose shown text isn't remembered one search reads
+/// ([`Session::search_work`]): bytes, each look of a body counting once
+/// (`mailcraft_model::shown::ShownBudget`). The browser's bound, which has no clock; on the
+/// desktop [`SEARCH_TIME`] mostly comes first. Some 1 to 3 seconds of reading (64 MB).
+// lean: one figure for every machine; measure the rate as it reads if slow machines need less.
+pub const SEARCH_WORK: u64 = 64 << 20;
+
 /// Most bytes of bodies and attachments a session keeps in its messages after bringing them in
 /// ([`Session::load_where`]), beyond what the mailbox brought in when it opened: past it, what
 /// was used longest ago and is safely on disk goes back to being named only (128 MB).
@@ -340,6 +347,10 @@ pub struct ViewState {
     pub task_account: AccountChoice,
     /// Whose contacts People shows.
     pub people_account: AccountChoice,
+    /// The contacts folder of that account People shows alone (`view.peopleFolder`, #1917); none:
+    /// all of its folders. Not kept between sessions: an id means another folder in another file.
+    #[serde(skip)]
+    pub people_folder: Option<Id>,
     /// The Exchange server account whose organisation's address list People shows in place of
     /// the contacts (`people.addressBook`, #1262); none: the contacts.
     pub people_book: Option<Id>,
@@ -382,6 +393,7 @@ impl Default for ViewState {
             task_sort: TaskSort::DueDate,
             task_account: AccountChoice::All,
             people_account: AccountChoice::All,
+            people_folder: None,
             people_book: None,
         }
     }
@@ -704,10 +716,32 @@ pub struct Quote {
     pub pictures: Vec<Attachment>,
 }
 
+/// One step of undo in the message being written: a body edit (the text keeps the snapshot) or a
+/// spelling replacement of the Subject (the whole line, before and after).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum SubjectStep {
+    Body,
+    Subject { before: String, after: String },
+}
+
+/// Undo and redo of Subject spelling replacements, in order with body edits. Not saved.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct SubjectEdits {
+    pub undo: Vec<SubjectStep>,
+    pub redo: Vec<SubjectStep>,
+    /// [`RichBody::undo_pushes`] last time body steps were lined up with [`Self::undo`].
+    pub body_pushes: u64,
+    /// [`RichBody::undo_len`] at that same time, after a body undo or redo has been applied.
+    pub body_len: usize,
+}
+
 /// The message being written. Recipient lines are text, as typed (`Ada <ada@example.org>; bob@…`).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Compose {
+    /// A local signature file could not be read; the normal signature was used instead.
+    #[serde(skip)]
+    pub signature_file_warning: String,
     pub mode: ComposeMode,
     /// The message replied to or forwarded.
     pub source: Option<Id>,
@@ -734,6 +768,10 @@ pub struct Compose {
     #[serde(skip_serializing_if = "String::is_empty")]
     pub reply_to: String,
     pub subject: String,
+    /// Spelling replacements of the Subject, interleaved with body edits, newest last.
+    /// Not saved. Characters typed in the Subject are undone by the field itself, not here.
+    #[serde(skip)]
+    pub(crate) subject_edits: SubjectEdits,
     /// What the owner writes, in rich text, with its selection and its own undo. Stored as plain
     /// text before rich text; that still reads.
     pub body: RichBody,
@@ -748,6 +786,25 @@ pub struct Compose {
     /// Request a Read Receipt: the message asks for one, to its sender (`compose.readReceipt`).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub read_receipt: bool,
+    /// Sign (`compose.sign`, #30 R16a): `None` while the owner hasn't set it for this message,
+    /// and the account's Always add a Digital signature holds, as it stands at Send.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sign: Option<bool>,
+    /// Encrypt (`compose.encrypt`, #30 R16a): `None` while the owner hasn't set it for this
+    /// message, and the account's Encrypt when every recipient has a key holds, as it stands at
+    /// Send. On for a reply to an Encrypted message.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub encrypt: Option<bool>,
+    /// What the last save of it as a draft kept (#30 part 7), when it was to be Encrypted:
+    /// `Some(true)` Encrypted to the owner's own key (it can't be opened to edit until MailCraft
+    /// decrypts), `Some(false)` on this computer only, as written, because it couldn't be. Not kept.
+    #[serde(skip)]
+    pub draft_sealed: Option<bool>,
+    /// What became of a copy of it a server had in the clear, when a save with Encrypt on dealt
+    /// with one (#30 part 7): `Some(true)` it is being deleted there, as a discarded draft is;
+    /// `Some(false)` it couldn't be taken out here, and it is still there, in Drafts. Not kept.
+    #[serde(skip)]
+    pub clear_copy_deleted: Option<bool>,
     /// Delay Delivery (#950, `compose.delay`): the message is not sent before this time (seconds
     /// since 1970). A time that has passed by the time of Send is no delay.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -803,6 +860,13 @@ pub(crate) enum Saving {
 }
 
 impl Compose {
+    /// Pictures still referenced by the text, including signature pictures; deleted pictures
+    /// retained only for Undo do not count.
+    pub fn has_pictures(&self) -> bool {
+        let held = self.body.text().pictures();
+        self.pictures.iter().any(|p| held.contains(&p.id)) || self.signature.as_ref().is_some_and(|s| s.pictures.iter().any(|p| held.contains(&p.id)))
+    }
+
     /// Whether the signature in the message is still the one that went in.
     pub fn signature_unedited(&self) -> bool {
         self.signature.as_ref().is_some_and(|inserted| self.body.text().signature().as_ref() == Some(&inserted.text))
@@ -913,6 +977,8 @@ pub struct Prefs {
     /// Typing `* `, `- `, `1. ` or `1) ` at the start of a paragraph of an HTML message starts a
     /// list (#973; `compose.type` with `autoList`, which only the keyboard sends).
     pub auto_lists: bool,
+    /// Capitalize the first word of a sentence in the message editor.
+    pub auto_capitalize: bool,
     /// Lines of body text under each message in the list (0–3).
     pub preview_lines: u8,
     /// The list has group headings (Today, Yesterday…; `view.groups`). Off: one continuous list.
@@ -1004,6 +1070,7 @@ impl Default for Prefs {
             default_reminder: Some(15),
             quote_on_reply: true,
             auto_lists: true,
+            auto_capitalize: true,
             preview_lines: 1,
             show_groups: true,
             one_line: false,
@@ -1135,6 +1202,8 @@ pub struct Clock {
 
 #[derive(Clone)]
 pub(crate) struct Undo {
+    /// Stable identity shared with a host's local sidecar across Undo and Redo.
+    token: Arc<()>,
     label: &'static str,
     pub(crate) mailbox: Mailbox,
     /// What the step did to the Microsoft accounts' mail, for keeping them in step when it is
@@ -1148,6 +1217,10 @@ pub(crate) struct Undo {
 }
 
 pub struct Session {
+    /// Trusted host settings only, never loaded from a mailbox or exposed as command parameters.
+    /// Called afresh when a message chooses its account's default signature.
+    pub signature_file: Option<Box<dyn Fn(&str) -> Result<Option<mailcraft_model::Signature>, String> + Send + Sync>>,
+    pub(crate) signature_file_warning: std::sync::Mutex<Option<String>>,
     pub mailbox: Mailbox,
     pub view: ViewState,
     pub sel: Selection,
@@ -1204,6 +1277,10 @@ pub struct Session {
     /// the run is not made good by one that says all went well). Set by any such piece, cleared
     /// when a run is asked for (`sync.ewsRequest`) and when its last piece has been taken in.
     pub(crate) ews_run_cut: std::collections::HashSet<Id>,
+    /// The folders (by server id) each Exchange server account's run now under way has taken a
+    /// page of: an online archive's run, only ever in part, sweeps what these said is gone and
+    /// nothing else (#1834 review). Cleared as [`Session::ews_run_cut`] is.
+    pub(crate) ews_run_read: std::collections::HashMap<Id, std::collections::HashSet<String>>,
     /// The `Message-ID`s each account had before its run now under way brought new mail into its
     /// Inbox or Junk E-mail ([`crate::cmd::account::message_ids`]), as the run first needed them:
     /// kept for the run's later pieces, so that a second copy of one message in a later piece is
@@ -1257,6 +1334,10 @@ pub struct Session {
     /// instead of writing one itself ([`crate::cmd::graph_switch::prepare_backup`]). Set only by
     /// the window once the copy is on disk, never by a command's params. Never saved.
     pub graph_switch_backup: Option<(Id, PathBuf)>,
+    /// Zimbra accounts may be added and kept in step through a Zimbra server's web service: the
+    /// switch for testing, off until a tester has confirmed it on a server of their own. Set by the
+    /// host (`MAILCRAFT_ZIMBRA=1`), never by a command's params. Never saved.
+    pub zimbra: bool,
     /// A folder tree of mbox files read and parsed by the host off the window's thread, waiting
     /// for `file.importFolderTree` with `staged` to put it in (#420). Never saved.
     pub staged_tree: Option<crate::import_tree::Parsed>,
@@ -1306,18 +1387,54 @@ pub struct Session {
     /// The known correspondents, and the sender warnings worked out against them
     /// ([`Session::sender_warnings`]). Never saved.
     pub(crate) sender_checks: crate::sender_warnings::SenderChecks,
+    /// The messages opened whose header block was looked at for lines this version reads by
+    /// name ([`Session::lift_working_headers`], #1751): each once a session. Never saved.
+    lifted: std::collections::HashSet<Id>,
+    /// The message a selection showed (in the reading pane, or opened), read or not, whose header
+    /// lines are looked at once the command that selected it has done ([`Session::opened`] is
+    /// the same for one to mark read).
+    pub(crate) shown: Option<Id>,
     /// The Digital signatures checked, and the certificates they are checked against
     /// ([`Session::digital_signature`], #30). Never saved.
     pub(crate) signatures: crate::digital_signature::SignatureChecks,
+    /// What the host does so that a draft that is to be Encrypted is kept Encrypted (#30 part 7).
+    /// `None` where there is no host that can (the browser, the command line, tests): such a draft
+    /// stays on this computer as it was written.
+    pub sealer: Option<std::sync::Arc<dyn crate::cmd::encrypting::Sealer>>,
+    /// Encrypted messages opened ([`Session::decrypted_message`], #30 part 6): in memory only, never
+    /// saved, never in a search, a rule, an undo step or what an agent reads.
+    pub(crate) decryptions: crate::decrypt::Decryptions,
     /// Where the content that isn't in memory comes from ([`Session::content`]). `None`: the
     /// content folder beside the mailbox file, where there is one (the desktop); the browser,
     /// which keeps everything in memory, never asks.
     pub content_source: Option<Arc<dyn crate::io::ContentSource>>,
+    /// The font files that print the scripts the bundled faces lack (Chinese, Arabic…), best
+    /// first, read when something is printed ([`crate::print`], #32). `None`: the system's own
+    /// ([`crate::system_fonts::fallback_paths`]), wherever the print is made; empty, the bundled
+    /// faces alone.
+    pub print_fallbacks: Option<Vec<std::path::PathBuf>>,
     /// Counts the parts brought into memory (caches that read bodies key on it with `rev`).
     loads: u64,
     /// Messages the last search left out because their bodies weren't in memory and loading them
-    /// ran past [`Session::search_time`]; the list says so.
+    /// ran past [`Session::search_time`], or because working out what the reading pane shows of
+    /// them ran past it or past [`Session::search_work`]; the list says so.
     pub unsearched: usize,
+    /// How much of [`Session::search_work`] is left to the search under way, for a body matched as
+    /// it is let go of again (`evict`).
+    search_work_left: u64,
+    /// How much HTML one search may read to work out what bodies show ([`SEARCH_WORK`]).
+    pub search_work: u64,
+    /// How much HTML the rules may read of mail as it comes in one [`Session::rule_period`]
+    /// ([`mailcraft_model::RULE_WORK`]).
+    pub rule_work: u64,
+    /// How often [`Session::rule_work`] is given again ([`mailcraft_model::RULE_PERIOD`]).
+    pub rule_period: std::time::Duration,
+    /// What is left of it this period, and when the period began.
+    pub(crate) rule_left: mailcraft_model::RuleWork,
+    rule_given: Option<mailcraft_time::Stopwatch>,
+    /// Mail here whole still has rules waiting for a later period ([`Session::rules_tick`]): the
+    /// window comes back for them.
+    pub rules_still_waiting: bool,
     /// How long one search spends bringing bodies into memory before it goes with what it has.
     pub search_time: std::time::Duration,
     /// How many bytes brought into messages are kept there ([`LOADED_MAX`]).
@@ -1363,12 +1480,32 @@ pub struct Session {
     /// reads `MAILCRAFT_DAV=1` and sets it; off, their commands are disabled and the window offers
     /// nothing. Ships off until the feature is ready. Never saved.
     pub dav_enabled: bool,
+    /// When each account's calendar server was last asked which calendars it has (Unix seconds):
+    /// the homes are listed again after an hour ([`crate::cmd::dav_sync`]). Never saved.
+    pub dav_listed: std::collections::HashMap<Id, i64>,
+    /// When each account's calendar server was last asked for anything (a Unix time that goes up
+    /// by at least one at each ask): the one asked longest ago is next, so that every account has its turn. Never saved.
+    pub dav_asked: std::collections::HashMap<Id, i64>,
+    /// Resources of a calendar server read in that no event here names, by account and address:
+    /// one without an ETag (read again after a day, since nothing else shows that it changed) or
+    /// one that gave no event (a to-do, a document that isn't a calendar), so that it is not
+    /// fetched again until it changes ([`crate::cmd::dav_sync`]). Never saved: after a restart
+    /// each is read once.
+    pub dav_seen: std::collections::HashMap<Id, std::collections::HashMap<String, crate::cmd::dav_sync::Seen>>,
+    /// How many times each account's calendar server settings were put away or changed: a read
+    /// asked for before (`DavAsk::generation`) is not taken in, even when the settings are the
+    /// same again. Never saved, and never cleared: it only goes up.
+    pub dav_generation: std::collections::HashMap<Id, u64>,
     /// The width and theme each message was last read at in each place (the reading pane, a window
     /// of its own), whether its text part was shown instead of its HTML, and when it was last said
     /// ([`Session::read_at`]): a reply or forward quotes it as it was read where it was asked for,
     /// with what its `@media` hid there left out. A message not read there is quoted with only
     /// what every pane would show of it.
     read_at: HashMap<(Id, ReadIn), (mailcraft_html::Env, bool, u64)>,
+    /// The messages whose drawn pictures were looked for ([`Session::note_drawn`]): forgotten
+    /// when an Undo or Redo may put back a message from before it, and with another mailbox.
+    // lean: one id per message opened; a cap if a session ever opens millions.
+    drawn_checked: HashSet<Id>,
     /// How many times [`Session::read_at`] was told something: the age of what it keeps.
     read_count: u64,
     /// The word index of the mailbox file, while [`Session::index_words`] is on and the mailbox
@@ -1433,6 +1570,12 @@ impl Session {
     /// it had HTML to choose from).
     pub fn read_at(&mut self, id: Id, place: ReadIn, env: mailcraft_html::Env, as_text: bool) {
         self.read_count = self.read_count.saturating_add(1);
+        // The pictures its body draws are the body's (looked for once: [`Session::note_drawn`]).
+        if !self.drawn_checked.contains(&id)
+            && let Some(m) = self.mailbox.messages.get(&id).cloned()
+        {
+            self.note_drawn(id, &m);
+        }
         if self.read_at.len() >= MAX_READ_AT && !self.read_at.contains_key(&(id, place)) {
             // lean: a walk of the 1024 at the cap; an ordered map if it is ever felt.
             if let Some(oldest) = self.read_at.iter().min_by_key(|(_, r)| r.2).map(|(k, _)| *k) {
@@ -1440,6 +1583,43 @@ impl Session {
             }
         }
         self.read_at.insert((id, place), (env, as_text, self.read_count));
+    }
+
+    /// Mark inline the parts of message `id` that its HTML draws, as `seen` (the message with its
+    /// body in memory) has it ([`mailcraft_mime_model::drawn_parts`]): for a message read in
+    /// before that was told (#1970), so that its signature pictures are no longer attachments,
+    /// here or in the list, with its body on disk too. Outside the history: nothing the owner did.
+    ///
+    /// Looked for once per message with its HTML at hand ([`Session::drawn_checked`]). The
+    /// message list and the counts stand through it, as through a read mark: a mark changes
+    /// nothing the list is built from, unless it lists by attachments or searches.
+    pub fn note_drawn(&mut self, id: Id, seen: &Message) {
+        let Some(html) = seen.body.html.as_deref() else { return };
+        if self.drawn_checked.contains(&id) {
+            return;
+        }
+        self.drawn_checked.insert(id);
+        let Some(m) = self.mailbox.messages.get(&id).filter(|m| !m.draft && m.attachments.iter().any(|a| !a.inline && !a.content_id.is_empty()))
+        else {
+            return;
+        };
+        let drawn = mailcraft_mime_model::drawn_parts(html, &m.attachments);
+        if drawn.iter().all(|i| m.attachments.get(*i).is_none_or(|a| a.inline)) {
+            return;
+        }
+        let mut copy = Message::clone(m);
+        mailcraft_mime_model::mark_parts(&mut copy.attachments, &drawn);
+        let stands = self.view.filter == Filter::All
+            && mailcraft_model::search::Query::parse(&self.view.search).is_empty()
+            && self.list_cache.as_ref().is_some_and(|c| c.key == self.list_key());
+        let counts_before = self.counts_cache.as_ref().map(|(_, counts)| counts.clone());
+        let rev_before = self.rev;
+        self.put_message(id, copy);
+        self.rev += 1;
+        self.dirty = true;
+        if stands {
+            self.keep_through_read_marks(&[], rev_before, counts_before);
+        }
     }
 
     /// How message `id` was last read in each place it is remembered in ([`Session::read_as`]).
@@ -1464,6 +1644,8 @@ impl Session {
     /// mailbox is looked at: what zone its times are in is settled by it, [`Session::settle_zone`].)
     pub fn with_clock(mailbox: Mailbox, clock: Clock) -> Self {
         let mut s = Session {
+            signature_file: None,
+            signature_file_warning: Default::default(),
             mailbox,
             view: ViewState::default(),
             sel: Selection::default(),
@@ -1487,6 +1669,7 @@ impl Session {
             sync_progress: Default::default(),
             graph_index: Default::default(),
             ews_run_cut: Default::default(),
+            ews_run_read: Default::default(),
             run_had: Default::default(),
             graph_unfetchable: Default::default(),
             kept_for_now: Default::default(),
@@ -1502,6 +1685,7 @@ impl Session {
             only_shown: None,
             saving: Saving::Asked,
             graph_switch_backup: None,
+            zimbra: false,
             staged_tree: None,
             staged_pst: None,
             pst_running: None,
@@ -1521,10 +1705,22 @@ impl Session {
             list_builds: 0,
             opened: None,
             sender_checks: Default::default(),
+            lifted: Default::default(),
+            shown: None,
             signatures: Default::default(),
+            sealer: None,
+            decryptions: Default::default(),
             content_source: None,
+            print_fallbacks: None,
             loads: 0,
             unsearched: 0,
+            search_work_left: 0,
+            search_work: SEARCH_WORK,
+            rule_work: mailcraft_model::RULE_WORK,
+            rule_period: mailcraft_model::RULE_PERIOD,
+            rule_left: mailcraft_model::RuleWork::default(),
+            rule_given: None,
+            rules_still_waiting: false,
             search_time: SEARCH_TIME,
             loaded_budget: LOADED_MAX,
             resident: std::collections::VecDeque::new(),
@@ -1538,7 +1734,12 @@ impl Session {
             date_region: None,
             gmail_category_moves: crate::gmail::GMAIL_CATEGORY_MOVES,
             dav_enabled: false,
+            dav_listed: Default::default(),
+            dav_asked: Default::default(),
+            dav_seen: Default::default(),
+            dav_generation: Default::default(),
             read_at: HashMap::new(),
+            drawn_checked: HashSet::new(),
             read_count: 0,
             #[cfg(not(target_arch = "wasm32"))]
             words: None,
@@ -1769,7 +1970,13 @@ impl Session {
         self.restored
     }
 
-    /// The message the reading pane shows.
+    /// Where the spelling check stops in the text being edited. The signature block is inside
+    /// that text. In a reply or forward, or a draft continuing one, a plain-text quoted original
+    /// is not, and neither is text written below it. A new message is checked in full.
+    pub fn edit_reach(&self) -> usize {
+        crate::cmd::format::spelling_stop(self)
+    }
+
     /// The text being edited and whether it is plain: a signature open in the options, else the
     /// message being written.
     pub fn doc(&self) -> Option<(&RichBody, bool)> {
@@ -1788,6 +1995,7 @@ impl Session {
         }
     }
 
+    /// The message the reading pane shows.
     pub fn focused_message(&self) -> Option<&Message> {
         self.sel.focus().and_then(|id| self.mailbox.message(id))
     }
@@ -1927,18 +2135,7 @@ impl Session {
         // they list only because it is selected is still kept: a message comes to be kept only
         // from a list it is in, so one kept since is in these rows already (a command that fails
         // puts back what was kept before it, and these rows go then).
-        let fresh = self.list_cache.as_ref().filter(|c| c.key == key(self)).and_then(|c| {
-            let same = match (&c.stays, &self.sel.stays) {
-                (Some(then), Some(now)) => Arc::ptr_eq(then, now),
-                (then, now) => then.is_none() && now.is_none(),
-            };
-            let still = || {
-                let now = self.kept();
-                c.kept.iter().all(|id| now.as_ref().is_some_and(|now| now.contains(id)))
-            };
-            (same || still()).then(|| (c.rows.clone(), same))
-        });
-        if let Some((rows, same)) = fresh {
+        if let Some((rows, same)) = self.rows_standing() {
             if !same {
                 // What they list of a selection made since stays in them too.
                 let list = self.list_of();
@@ -1951,19 +2148,24 @@ impl Session {
         }
         let day = self.today();
         let list_now = self.list_state();
+        // One time and one amount of reading for the whole search (the browser has no clock to
+        // time it by; a deadline past what the clock can say is none), and what it reads of the
+        // bodies' shown text kept while it runs (`remembered::pass`).
+        let out_of_time = self.search_clock();
+        let _pass = mailcraft_model::shown::remembered::pass();
+        let mut budget = mailcraft_model::shown::ShownBudget { work: self.search_work, out_of_time: &out_of_time };
         #[cfg(not(target_arch = "wasm32"))]
         self.words_in_step(!mailcraft_model::search::Query::parse(&self.view.search).is_empty());
         #[cfg(not(target_arch = "wasm32"))]
-        let (decided, unverified) = self.search_words();
+        let (decided, unverified) = self.search_words(&mut budget);
         #[cfg(target_arch = "wasm32")]
-        let (decided, unverified) = (std::collections::HashMap::new(), 0);
+        let (decided, unverified) = (std::collections::HashMap::new(), 0usize);
         let searched = match &self.search_pass {
             // Only content came in or went since this list was searched (a result opened): what
             // was found stands, and nothing is brought in for it again.
             Some((_, hits)) if self.searched_for.as_deref() == Some(list_now.as_str()) => hits.clone(),
             _ => {
-                let hits = self.load_bodies_for_search(&decided);
-                self.unsearched = self.unsearched.saturating_add(unverified);
+                let hits = self.load_bodies_for_search(&decided, &mut budget);
                 self.searched_for = self.search_pass.is_some().then_some(list_now);
                 hits
             }
@@ -1974,7 +2176,11 @@ impl Session {
         // (So that the list is built from the folder's own messages: `list::listing`.)
         let _ = self.folder_counts();
         let _ = self.threads();
-        let (rows, kept, unfetched) = crate::list::listing(self, &decided, &searched);
+        let (rows, kept, unfetched, unread) = crate::list::listing(self, &decided, &searched, &mut budget);
+        // (What the list spent isn't there for a body let go of later in the same search.)
+        self.search_work_left = self.search_work_left.min(budget.work);
+        // (A body it didn't bring in is one the list couldn't say of, and counted there.)
+        self.unsearched = unverified.saturating_add(unread);
         self.list_builds = self.list_builds.saturating_add(1);
         // What it lists of the selection stays in it too: the rows don't change for that, as each
         // of those matches or is kept already.
@@ -1983,6 +2189,75 @@ impl Session {
         let rows = Arc::new(rows);
         self.list_cache = Some(ListCache { key, kept, stays: self.sel.stays.clone(), rows: rows.clone(), unfetched });
         rows
+    }
+
+    /// What the search of the list in view found of bodies it brought in and let go of again
+    /// (`load_bodies_for_search`), while that search is of the list as it is now: for a list built
+    /// without bringing anything in (`list::rows`), which can't read them any more.
+    pub(crate) fn search_hits(&self) -> std::collections::HashMap<Id, bool> {
+        match &self.search_pass {
+            Some((_, hits)) if self.searched_for.as_deref() == Some(self.list_state().as_str()) => hits.clone(),
+            _ => Default::default(),
+        }
+    }
+
+    /// What the rules may still read of mail as it comes: what is left of this period's
+    /// [`Session::rule_work`], or all of it again once [`Session::rule_period`] has gone by since
+    /// it was given.
+    pub(crate) fn rule_work_now(&mut self) -> mailcraft_model::RuleWork {
+        if self.rule_period_over() {
+            self.rule_left = mailcraft_model::RuleWork { left: self.rule_work, fresh: true };
+            self.rule_given = Some(mailcraft_time::Stopwatch::start());
+        }
+        // (A budget lowered meanwhile holds at once.)
+        self.rule_left.left = self.rule_left.left.min(self.rule_work);
+        self.rule_left
+    }
+
+    fn rule_period_over(&self) -> bool {
+        self.rule_given.is_none_or(|at| at.so_far() >= self.rule_period)
+    }
+
+    /// The rules that wait for mail here whole have their say, within the work of a new period
+    /// ([`Session::rule_work`]), with no server answer to take in: the window and the phone call
+    /// this at every frame or wake, and it does nothing until [`Session::rule_period`] has gone by
+    /// since the work was last given. Returns the messages a rule marked for a desktop alert.
+    pub fn rules_tick(&mut self) -> Vec<Id> {
+        if !self.rule_period_over() {
+            return Vec::new();
+        }
+        let said = crate::cmd::with_rule_work(self, |_| Ok(serde_json::json!({})));
+        said.ok()
+            .and_then(|v| v.get("alerts").and_then(|a| a.as_array()).map(|a| a.iter().filter_map(|id| id.as_u64()).collect()))
+            .unwrap_or_default()
+    }
+
+    /// The rows last built ([`Session::rows`]) while they stand: of the list in view, as it is now
+    /// (the content brought in too), and what they list only because it was selected still kept;
+    /// with whether the selection's stays are the ones they were built for.
+    fn rows_standing(&self) -> Option<(Arc<Vec<Row>>, bool)> {
+        let c = self.list_cache.as_ref().filter(|c| c.key == self.list_key())?;
+        let same = match (&c.stays, &self.sel.stays) {
+            (Some(then), Some(now)) => Arc::ptr_eq(then, now),
+            (then, now) => then.is_none() && now.is_none(),
+        };
+        let still = || {
+            let now = self.kept();
+            c.kept.iter().all(|id| now.as_ref().is_some_and(|now| now.contains(id)))
+        };
+        (same || still()).then(|| (c.rows.clone(), same))
+    }
+
+    /// Whether a search begun now has run past [`Session::search_time`] (never, in the browser,
+    /// which has no clock to time it by; nor when the deadline is past what the clock can say).
+    pub(crate) fn search_clock(&self) -> impl Fn() -> bool + use<> {
+        #[cfg(not(target_arch = "wasm32"))]
+        let deadline = std::time::Instant::now().checked_add(self.search_time);
+        #[cfg(not(target_arch = "wasm32"))]
+        let out = move || deadline.is_some_and(|d| std::time::Instant::now() >= d);
+        #[cfg(target_arch = "wasm32")]
+        let out = || false;
+        out
     }
 
     /// How many of the messages the list in view looks at are not fetched whole (a Microsoft
@@ -2126,6 +2401,35 @@ impl Session {
         }
     }
 
+    /// Message `id`, just opened: the header lines this version reads by name that an earlier
+    /// version left in its block are put back on it (#1751), so that mail read before an update
+    /// is read as mail that came after it (Unsubscribe, the sender checks). Its block is brought
+    /// in for that, once a session; the message changes only when a line comes back. On the
+    /// light path (`light`) the message as it was is held, as [`Session::mark_opened_read`]
+    /// holds it.
+    fn lift_working_headers(&mut self, id: Id, light: bool) {
+        if !self.lifted.insert(id) {
+            return;
+        }
+        let Some(old) = self.mailbox.messages.get(&id).cloned().filter(|m| !m.header_block.is_empty()) else { return };
+        let mut lifted = Message::clone(&self.with_header_block(old.clone()));
+        if !lifted.header_block.is_loaded() {
+            // The block couldn't be read: tried again the next time it is shown.
+            self.lifted.remove(&id);
+            return;
+        }
+        if !lifted.lift_working() {
+            return;
+        }
+        let Ok(m) = self.mailbox.message_mut(id) else { return };
+        (m.headers, m.header_block) = (lifted.headers, lifted.header_block);
+        self.dirty = true;
+        if light {
+            self.hold([&old]);
+        }
+        self.rev += 1;
+    }
+
     /// The list, the counts and the conversation stand through the read marks of `changed`
     /// ([`Session::list_stands`]), with the rows' and the folders' unread counts put right,
     /// under the revision after them. Only what was of the mailbox as it was before them
@@ -2247,7 +2551,10 @@ impl Session {
         };
         let mut words = match self.words.take() {
             Some(words) if words.mailbox() == path => words,
-            _ => crate::words::Words::open(&path, self.mailbox.messages.values().cloned().collect()),
+            _ => crate::words::Words::open(
+                &path,
+                self.mailbox.messages.values().filter(|m| crate::words::on_disk(&self.mailbox, m)).cloned().collect(),
+            ),
         };
         // Also once the background is done: what came while it read is looked at then.
         if search || words.account_gone(&self.mailbox) || (!words.building() && !words.complete()) {
@@ -2264,8 +2571,11 @@ impl Session {
     /// [`Session::search_time`]: what that leaves unread doesn't match and is counted (the
     /// second number). Messages the index hasn't got (being read in the background) are left out,
     /// to be searched as without an index.
+    /// What the index can't say, and the message's body must, is worked out within `budget`
+    /// (`Message::shown_within`); a message it can't be for is left to the list to search, which
+    /// counts it when it can't either.
     #[cfg(not(target_arch = "wasm32"))]
-    fn search_words(&self) -> (std::collections::HashMap<Id, bool>, usize) {
+    fn search_words(&self, budget: &mut mailcraft_model::shown::ShownBudget<'_>) -> (std::collections::HashMap<Id, bool>, usize) {
         use std::cell::Cell;
         let mut decided = std::collections::HashMap::new();
         let query = self.search_query();
@@ -2282,9 +2592,9 @@ impl Session {
                 if !in_view(m) {
                     continue;
                 }
-                let text_on_disk = crate::words::body_in_memory(m).is_none();
+                let text_on_disk = crate::words::body_on_disk(m);
                 let unread_phrase = Cell::new(false);
-                let hit = query.matches_with(
+                let hit = query.matches_within(
                     m,
                     |at| self.offset_at(at),
                     |i| {
@@ -2308,23 +2618,30 @@ impl Session {
                         }
                         None
                     },
+                    || m.shown_within(budget).map(|shown| shown.text),
                 );
                 // Said to be there before it was looked at: the whole query is looked at on
                 // the text as it is (a phrase that is there may make a `-` term fail).
                 if unread_phrase.get() {
                     verify.push(m.id);
-                } else {
+                } else if let Some(hit) = hit {
                     decided.insert(m.id, hit);
                 }
             }
         }
-        let deadline = std::time::Instant::now().checked_add(self.search_time);
         let mut unread = 0;
         for id in verify {
-            let in_time = deadline.is_none_or(|d| std::time::Instant::now() < d);
-            let hit = in_time && self.loaded_message_where(id, |_| false).is_ok_and(|m| query.matches_in(&m, |at| self.offset_at(at)));
-            unread += usize::from(!in_time);
-            decided.insert(id, hit);
+            // (Within the search's budget too: what the pane shows of it is worked out to look.)
+            let hit = if (budget.out_of_time)() {
+                None
+            } else {
+                match self.loaded_message_where(id, |_| false) {
+                    Ok(m) => query.matches_within(&m, |at| self.offset_at(at), |_| None, || m.shown_within(budget).map(|shown| shown.text)),
+                    Err(_) => Some(false),
+                }
+            };
+            unread += usize::from(hit.is_none());
+            decided.insert(id, hit.unwrap_or(false));
         }
         (decided, unread)
     }
@@ -2375,12 +2692,12 @@ impl Session {
         self.words.as_ref()
     }
 
-    /// The text of message `m` that is kept outside memory, read from where it is kept (also when
-    /// reading it failed before, and the message says so in its place).
+    /// The text of message `m` the word index reads ([`crate::words::body_text`]), its text and HTML
+    /// read from where they are kept outside memory (also when reading the text failed before,
+    /// and the message says so in its place).
     #[cfg(not(target_arch = "wasm32"))]
     fn kept_text(&self, m: &Message) -> Option<String> {
-        let r = m.kept.as_deref()?.text?;
-        self.fetch(&r).ok().map(|bytes| text_of(&bytes))
+        Some(crate::words::body_text(m, &|r| self.fetch(r).ok().map(|bytes| bytes.to_vec())))
     }
 
     // ---- content that isn't in memory ----
@@ -2543,6 +2860,21 @@ impl Session {
         Ok(Arc::new(copy))
     }
 
+    /// [`Session::loaded_message`] as it is written as an Internet message (an export, a copy put
+    /// on a server). Mail not split with its hops kept ([`Message::hops_kept`], #2059) leaves its
+    /// verdicts and Exchange's stamps behind, as a copy put on another server does: its block may
+    /// be one lost (unreadable, read as none, or split again without it) with the server's hop
+    /// in it, and read back as fresh mail its verdicts would stand above a sender's hop.
+    pub(crate) fn loaded_to_write(&self, id: Id) -> Result<Arc<Message>, CmdError> {
+        let m = self.loaded_message(id)?;
+        if m.hops_kept {
+            return Ok(m);
+        }
+        let mut copy = Message::clone(&m);
+        mailcraft_model::auth_results::forget_stamps(&mut copy);
+        Ok(Arc::new(copy))
+    }
+
     /// Whether every part of `m` can be read here: what is in memory, and what the mailbox keeps
     /// outside it read back whole (checked against its length and SHA-256). The server's copy of
     /// a message moved to this computer goes only then (#451): a body or a file whose content
@@ -2589,14 +2921,14 @@ impl Session {
         m.attachments.iter().filter_map(|a| a.kept.filter(|_| a.data.is_empty())).chain(original).all(|r| self.fetch(&r).is_ok())
     }
 
-    /// What a copy of `m` put on another server is made of ([`Session::loaded_message`]), or
+    /// What a copy of `m` put on another server is made of ([`Session::loaded_to_write`]), or
     /// `None` while it waits: the bytes a protected message came as (#30) couldn't be read in that
     /// one read, and the copy it is being moved out of may hold them
     /// ([`crate::cmd::mail::check_again::source_may_hold`]). That copy is asked for them first
     /// ([`Session::ask_for_lost_originals`]), and goes only once nothing can be lost with it:
     /// made of its parts the copy would be taken for the message.
     pub(crate) fn placeable(&self, m: &Message) -> Result<Option<Arc<Message>>, CmdError> {
-        let whole = self.loaded_message(m.id)?;
+        let whole = self.loaded_to_write(m.id)?;
         let fell_back = m.original.is_some() && whole.original.is_none();
         Ok((!fell_back || !crate::cmd::mail::check_again::source_may_hold(&self.mailbox, m.id)).then_some(whole))
     }
@@ -2974,7 +3306,13 @@ impl Session {
                 let lean = if id == keep || self.sel.messages.contains(&id) { None } else { crate::store::evictable(&path, id, m) };
                 // A search under way has what it is looking for matched first: its body is
                 // about to be named only, and the list reads it after this.
-                let hit = lean.as_ref().and(self.search_pass.as_ref()).map(|(q, _)| q.matches_in(m, |at| self.offset_at(at)));
+                // Within what is left of its budget: one it can't say of is left to the list,
+                // which counts it as not searched.
+                let mut budget = mailcraft_model::shown::ShownBudget::of(self.search_work_left);
+                let hit = lean.as_ref().and(self.search_pass.as_ref()).and_then(|(q, _)| {
+                    q.matches_within(m, |at| self.offset_at(at), |_| None, || m.shown_within(&mut budget).map(|shown| shown.text))
+                });
+                self.search_work_left = budget.work;
                 if let (Some(hit), Some((_, hits))) = (hit, &mut self.search_pass) {
                     hits.insert(id, hit);
                 }
@@ -3144,7 +3482,10 @@ impl Session {
                     return Some(m);
                 }
                 match self.loaded_message(m.id) {
-                    Ok(loaded) => Some(Message::clone(&loaded)),
+                    // (With the Outbox message's own slot for what it goes as, so that the Encrypted
+                    // message the host makes of this copy reaches it, and Sent Items keeps that,
+                    // never the clear text: CodeRabbit on #1116.)
+                    Ok(loaded) => Some(Message { sealed: m.sealed.clone(), ..Message::clone(&loaded) }),
                     Err(e) => {
                         log::warn!("message {} stays in the Outbox this time: {e}", m.id);
                         None
@@ -3158,9 +3499,12 @@ impl Session {
     /// messages the word index didn't answer for (`decided`), newest first, within [`Session::search_time`]; the rest are counted as not searched. Bringing them
     /// in keeps within [`Session::loaded_budget`], so a body may be let go of again before the
     /// list is built: each is matched before it goes, and what is returned says whether it did
-    /// (for [`crate::list::rows_with`]).
-    fn load_bodies_for_search(&mut self, decided: &std::collections::HashMap<Id, bool>) -> std::collections::HashMap<Id, bool> {
-        self.unsearched = 0;
+    /// (for `list::listing`).
+    fn load_bodies_for_search(
+        &mut self,
+        decided: &std::collections::HashMap<Id, bool>,
+        budget: &mut mailcraft_model::shown::ShownBudget<'_>,
+    ) -> std::collections::HashMap<Id, bool> {
         self.search_pass = None;
         let query = self.search_query();
         if query.is_empty() || !query.reads_bodies() {
@@ -3180,28 +3524,18 @@ impl Session {
             return Default::default();
         }
         wanted.sort_unstable_by(|a, b| b.cmp(a));
-        // The browser has no clock to time it by (and keeps every body in memory anyway); a
-        // deadline past what the clock can say is none.
-        #[cfg(not(target_arch = "wasm32"))]
-        let deadline = std::time::Instant::now().checked_add(self.search_time);
-        let out_of_time = || {
-            #[cfg(not(target_arch = "wasm32"))]
-            let out = deadline.is_some_and(|d| std::time::Instant::now() >= d);
-            #[cfg(target_arch = "wasm32")]
-            let out = false;
-            out
-        };
-        let mut left = wanted.len();
         self.search_pass = Some((query, Default::default()));
+        // (A body matched as it is let go of again is worked out within the same budget.)
+        self.search_work_left = budget.work;
         for (_, id) in wanted {
-            if out_of_time() {
+            if (budget.out_of_time)() {
                 break;
             }
-            // A body that can't be read says so in its place, and is not asked for again.
+            // A body that can't be read says so in its place, and is not asked for again. One not
+            // brought in is one the list can't say of (`list::listing`).
             let _ = self.load_where(id, |_| false);
-            left = left.saturating_sub(1);
         }
-        self.unsearched = left;
+        budget.work = budget.work.min(self.search_work_left);
         // Kept: what is let go of until the list changes is matched before it goes, too.
         self.search_pass.as_ref().map(|(_, hits)| hits.clone()).unwrap_or_default()
     }
@@ -3246,7 +3580,10 @@ impl Session {
         if !self.view.conversations || self.sel.messages.is_empty() {
             return self.sel.messages.clone();
         }
-        self.acting_on_in(&crate::list::rows(self))
+        // (The window's while they stand, with what its search found of bodies on disk; else built
+        // now, a search within its budget.)
+        let rows = self.rows_standing().map_or_else(|| Arc::new(crate::list::rows(self)), |(rows, _)| rows);
+        self.acting_on_in(&rows)
     }
 
     /// What the list's `rows` draw selected (#503), worked out once for them and the selection, so
@@ -3470,8 +3807,11 @@ impl Session {
     pub fn replace_mailbox(&mut self, mailbox: Mailbox) {
         self.mailbox = mailbox;
         self.resident.clear();
+        // (Its messages are looked at for the first time, whatever their ids.)
+        self.drawn_checked.clear();
         self.resident_bytes = 0;
         self.display_failed.clear();
+        self.lifted.clear();
         self.search_pass = None;
         self.searched_for = None;
         self.saved_whole.clear();
@@ -3484,11 +3824,16 @@ impl Session {
         }
         // (The trust anchors stay: they are this computer's, not the mailbox's.)
         self.signatures.forget_messages();
+        self.decryptions.forget_messages();
         self.graph_swept.clear();
         self.graph_listed_short.clear();
         self.run_had.clear();
         self.jmap_read.clear();
         self.auto_replies.clear();
+        // When a calendar server was asked, and what of it was read, is of the old mailbox's accounts.
+        self.dav_listed.clear();
+        self.dav_asked.clear();
+        self.dav_seen.clear();
         // The background fetch's waits and offline flag were the old mailbox's.
         self.driver.fetch.forget();
         self.openings = self.openings.wrapping_add(1);
@@ -3512,6 +3857,7 @@ impl Session {
         // An account's id means another account there, or none.
         self.view.task_account = AccountChoice::All;
         self.view.people_account = AccountChoice::All;
+        self.view.people_folder = None;
         self.dirty = false;
         self.rev += 1;
         self.normalize();
@@ -3521,13 +3867,29 @@ impl Session {
     // ---- undo ----
 
     fn snapshot(&self, label: &'static str) -> Undo {
-        Undo { label, mailbox: self.mailbox.clone(), touched: Default::default(), sel: self.sel.clone(), folder: self.view.folder, mail: false }
+        Undo {
+            token: Arc::new(()),
+            label,
+            mailbox: self.mailbox.clone(),
+            touched: Default::default(),
+            sel: self.sel.clone(),
+            folder: self.view.folder,
+            mail: false,
+        }
     }
 
     /// [`Session::snapshot`] without the mailbox, for a command that doesn't change it
     /// ([`Session::run`]): never kept as a step of the history.
     fn snapshot_light(&self, label: &'static str) -> Undo {
-        Undo { label, mailbox: Mailbox::default(), touched: Default::default(), sel: self.sel.clone(), folder: self.view.folder, mail: false }
+        Undo {
+            token: Arc::new(()),
+            label,
+            mailbox: Mailbox::default(),
+            touched: Default::default(),
+            sel: self.sel.clone(),
+            folder: self.view.folder,
+            mail: false,
+        }
     }
 
     /// A .pst import that came in a batch at a time, kept as one step to undo: the mailbox as it
@@ -3663,6 +4025,12 @@ impl Session {
         self.steps_moved
     }
 
+    /// Identity of the next step, for host-local settings that must follow that operation.
+    /// A weak reference expires when the step leaves both stacks; no mailbox data is exposed.
+    pub fn undo_token(&self, redo: bool) -> Option<std::sync::Weak<()>> {
+        (if redo { &self.redo } else { &self.history }).last().map(|u| Arc::downgrade(&u.token))
+    }
+
     /// What the last undo or redo couldn't do, in words (empty when it did everything).
     pub fn undo_said(&self) -> &[String] {
         &self.undo_said
@@ -3773,9 +4141,18 @@ impl Session {
         // Where each message is, is looked at afresh.
         self.graph_index = Default::default();
         self.ews_run_cut.clear();
+        self.ews_run_read.clear();
         self.run_had.clear();
         let mail = u.mail;
-        let cur = Undo { label: u.label, mailbox: now, touched, sel: std::mem::replace(&mut self.sel, u.sel), folder: self.view.folder, mail };
+        let cur = Undo {
+            token: u.token,
+            label: u.label,
+            mailbox: now,
+            touched,
+            sel: std::mem::replace(&mut self.sel, u.sel),
+            folder: self.view.folder,
+            mail,
+        };
         self.rev += 1;
         self.restored = self.restored.wrapping_add(1);
         self.dirty = true;
@@ -4350,6 +4727,10 @@ impl Session {
         // what it changed, [`FolderCounts::apply`](crate::counts::FolderCounts::apply).)
         // (Undo and Redo bring the counts in step with what they put back themselves, [`Session::swap`].)
         let steps = matches!(id, "edit.undo" | "edit.redo");
+        if steps {
+            // A message put back as it was before its pictures were told is told again.
+            self.drawn_checked.clear();
+        }
         let counts_aside = if spec.mutates && !steps { self.counts_cache.take() } else { None };
         // How many messages the command finds, beside the revision the counts are keyed by
         // ([`Session::counts_through`]); no copy of the mailbox is needed for it.
@@ -4420,6 +4801,9 @@ impl Session {
         if let Some(opened) = self.opened.take().filter(|_| result.is_ok()) {
             self.mark_opened_read(opened, light, if light { counts_before.clone() } else { None });
         }
+        if let Some(shown) = self.shown.take().filter(|_| result.is_ok()) {
+            self.lift_working_headers(shown, light);
+        }
         // An agent's command that did more than it was allowed (mail into an Outbox, messages
         // gone for good, an appointment the owner is changing taken away) is undone, whatever
         // path it took there.
@@ -4437,6 +4821,12 @@ impl Session {
             }
             (r, _) => r,
         };
+        // What an agent made of the contacts, or gave them an address of, isn't trusted for
+        // pictures until the owner edits it (#891). Whatever the command, not only those that
+        // change the mailbox: `file.open` with `data` doesn't, and brings the agent's own contacts.
+        if result.is_ok() && self.agent.is_some() {
+            crate::agent::mark_agent_contacts(&before.mailbox, &mut self.mailbox);
+        }
         match &result {
             Ok(_) => {
                 // Whatever put the caret there (a format, an account, a signature, an undo, an agent).
@@ -4632,6 +5022,8 @@ fn changes_owners_message(before: Option<&Compose>, now: Option<&Compose>) -> bo
     }
     let mut saved = before.clone();
     (saved.dirty, saved.draft, saved.autosaved) = (now.dirty, now.draft, now.autosaved);
+    // (What a save kept of it, and of a copy a server had, is the save's, not the owner's edit.)
+    (saved.draft_sealed, saved.clear_copy_deleted) = (now.draft_sealed, now.clear_copy_deleted);
     saved != *now && !as_it_was(&saved, now)
 }
 

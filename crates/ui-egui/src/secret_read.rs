@@ -83,14 +83,14 @@ impl MailApp {
             .mailbox
             .accounts
             .iter()
+            .filter(|a| a.goa.is_none())
             .flat_map(|a| {
                 ["password", "refresh"].map(|kind| Ask {
                     key: Self::secret_key(kind, a),
                     // (An Exchange server account is newer than the old names: nothing moves to it;
                     // nor to either of two accounts with one address: the old name doesn't say
                     // whose it was, AU3-03.)
-                    old: (migrate && a.kind != mailcraft_model::AccountKind::Exchange && !self.address_shared(&a.email))
-                        .then(|| Self::legacy_secret_key(kind, &a.email)),
+                    old: (migrate && !self.address_shared(&a.email)).then(|| mailcraft_host::secrets::legacy_secret_key_for(kind, a)).flatten(),
                 })
             })
             .collect();
@@ -189,7 +189,7 @@ impl MailApp {
         let Some(a) = self.session.mailbox.account(account) else { return false };
         // (A JMAP account's secret is never with the store; an Exchange server account's is, under
         // the name that holds its server's address and its user name, #252.)
-        if a.kind == mailcraft_model::AccountKind::Jmap {
+        if a.kind == mailcraft_model::AccountKind::Jmap || a.goa.is_some() {
             return false;
         }
         if a.oauth.is_some() {
