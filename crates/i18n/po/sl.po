@@ -2084,6 +2084,12 @@ msgid "Apply Downloaded To-dos"
 msgstr "Uporabi prenesena opravila"
 
 #. command label
+#: crates/engine/src/cmd/ews_directory.rs
+#, fuzzy
+msgid "Apply Read Exchange Calendar"
+msgstr "Uporabi prebrani koledar Exchange"
+
+#. command label
 #: crates/engine/src/cmd/search_server.rs
 #, fuzzy
 msgid "Apply Results from the Server"
@@ -6432,6 +6438,12 @@ msgstr "Vse, kar naredi vmesnik, je ukaz: {commands} ukazov, ki pokrivajo {perce
 #, fuzzy
 msgid "Except if"
 msgstr "Razen če"
+
+#. command label
+#: crates/engine/src/cmd/ews_directory.rs
+#, fuzzy
+msgid "Exchange Calendar to Read"
+msgstr "Koledar Exchange za branje"
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -16564,7 +16576,7 @@ msgid "Send & Receive"
 msgstr "Pošlji/&prejmi"
 
 #. ribbon location
-#: crates/engine/src/cmd/account.rs crates/engine/src/cmd/auto_replies.rs crates/engine/src/cmd/calendar_settings.rs crates/engine/src/cmd/calendar_subscribed.rs crates/engine/src/cmd/categories_remote.rs crates/engine/src/cmd/contacts_remote.rs crates/engine/src/cmd/dav_sync.rs crates/engine/src/cmd/ews_mail.rs crates/engine/src/cmd/followup.rs crates/engine/src/cmd/graph_mail.rs crates/engine/src/cmd/graph_send.rs crates/engine/src/cmd/jmap_mail.rs crates/engine/src/cmd/remote.rs crates/engine/src/cmd/rules_remote.rs crates/engine/src/cmd/send_later.rs crates/engine/src/cmd/send_receive.rs crates/engine/src/cmd/snooze.rs crates/engine/src/cmd/sync_progress.rs crates/engine/src/cmd/tasks_remote.rs crates/engine/src/cmd/zimbra_mail.rs crates/ui-egui/src/lib.rs
+#: crates/engine/src/cmd/account.rs crates/engine/src/cmd/auto_replies.rs crates/engine/src/cmd/calendar_settings.rs crates/engine/src/cmd/calendar_subscribed.rs crates/engine/src/cmd/categories_remote.rs crates/engine/src/cmd/contacts_remote.rs crates/engine/src/cmd/dav_sync.rs crates/engine/src/cmd/ews_directory.rs crates/engine/src/cmd/ews_mail.rs crates/engine/src/cmd/followup.rs crates/engine/src/cmd/graph_mail.rs crates/engine/src/cmd/graph_send.rs crates/engine/src/cmd/jmap_mail.rs crates/engine/src/cmd/remote.rs crates/engine/src/cmd/rules_remote.rs crates/engine/src/cmd/send_later.rs crates/engine/src/cmd/send_receive.rs crates/engine/src/cmd/snooze.rs crates/engine/src/cmd/sync_progress.rs crates/engine/src/cmd/tasks_remote.rs crates/engine/src/cmd/zimbra_mail.rs crates/ui-egui/src/lib.rs
 #, fuzzy
 msgid "Send / Receive"
 msgstr "Pošlji/prejmi"
@@ -25983,7 +25995,7 @@ msgid "no account is a Zimbra account"
 msgstr "noben račun ni račun Zimbra"
 
 #. what a command says, why a command can't run
-#: crates/engine/src/cmd/ews_mail.rs
+#: crates/engine/src/cmd/ews_directory.rs crates/engine/src/cmd/ews_mail.rs
 #, fuzzy
 msgid "no account is an Exchange server account"
 msgstr "noben račun ni račun strežnika Exchange"
@@ -26019,7 +26031,7 @@ msgid "no account with id {account}"
 msgstr "ni računa z identifikatorjem {account}"
 
 #. what a command says
-#: crates/engine/src/cmd/account.rs crates/engine/src/cmd/calendar_opened.rs crates/engine/src/cmd/calendar_settings.rs crates/engine/src/cmd/compose.rs crates/engine/src/cmd/contacts_remote.rs crates/engine/src/cmd/dav_account.rs crates/engine/src/cmd/encrypting.rs crates/engine/src/cmd/ews_mail.rs crates/engine/src/cmd/folder.rs crates/engine/src/cmd/graph_mail.rs crates/engine/src/cmd/graph_send.rs crates/engine/src/cmd/graph_switch.rs crates/engine/src/cmd/jmap_mail.rs crates/engine/src/cmd/offline.rs crates/engine/src/cmd/remote.rs crates/engine/src/cmd/rules.rs crates/engine/src/cmd/search_server.rs crates/engine/src/cmd/senders.rs crates/engine/src/cmd/shared.rs crates/engine/src/cmd/signature.rs crates/engine/src/cmd/signing.rs crates/engine/src/cmd/zimbra_mail.rs
+#: crates/engine/src/cmd/account.rs crates/engine/src/cmd/calendar_opened.rs crates/engine/src/cmd/calendar_settings.rs crates/engine/src/cmd/compose.rs crates/engine/src/cmd/contacts_remote.rs crates/engine/src/cmd/dav_account.rs crates/engine/src/cmd/encrypting.rs crates/engine/src/cmd/ews_directory.rs crates/engine/src/cmd/ews_mail.rs crates/engine/src/cmd/folder.rs crates/engine/src/cmd/graph_mail.rs crates/engine/src/cmd/graph_send.rs crates/engine/src/cmd/graph_switch.rs crates/engine/src/cmd/jmap_mail.rs crates/engine/src/cmd/offline.rs crates/engine/src/cmd/remote.rs crates/engine/src/cmd/rules.rs crates/engine/src/cmd/search_server.rs crates/engine/src/cmd/senders.rs crates/engine/src/cmd/shared.rs crates/engine/src/cmd/signature.rs crates/engine/src/cmd/signing.rs crates/engine/src/cmd/zimbra_mail.rs
 #, fuzzy
 msgid "no account with id {id}"
 msgstr "ni računa z identifikatorjem {id}"
@@ -27481,7 +27493,7 @@ msgid "the result would make this account keep more sync state than is taken in"
 msgstr "rezultat bi povzročil, da ta račun hrani več stanja sinhronizacije, kot se ga sprejme"
 
 #. what a command says
-#: crates/engine/src/cmd/ews_mail.rs crates/engine/src/cmd/zimbra_mail.rs
+#: crates/engine/src/cmd/ews_directory.rs crates/engine/src/cmd/ews_mail.rs crates/engine/src/cmd/zimbra_mail.rs
 #, fuzzy
 msgid "the result {why}"
 msgstr "rezultat {why}"
@@ -28265,6 +28277,18 @@ msgstr "ta stik nima e-poštnega naslova"
 #, fuzzy
 msgid "this contacts folder can only be read"
 msgstr "to mapo stikov je mogoče samo brati"
+
+#. what a command says
+#: crates/engine/src/cmd/ews_directory.rs
+#, fuzzy
+msgid "this directory was for another account, not for {name}"
+msgstr "ta imenik je bil za drug račun, ne za {name}"
+
+#. what a command says
+#: crates/engine/src/cmd/ews_directory.rs
+#, fuzzy
+msgid "this directory was read from another server or user than {name}'s"
+msgstr "ta imenik je bil prebran z drugega strežnika ali kot drug uporabnik kot pri {name}"
 
 #. what a command says
 #: crates/engine/src/cmd/remote.rs
@@ -29081,7 +29105,13 @@ msgid "{name} has declined this meeting."
 msgstr "{name} je zavrnil(a) to srečanje."
 
 #. what a command says
-#: crates/engine/src/cmd/ews_mail.rs
+#: crates/engine/src/cmd/ews_directory.rs
+#, fuzzy
+msgid "{name} has no Exchange server account it is opened through"
+msgstr "{name} nima računa strežnika Exchange, prek katerega se odpre"
+
+#. what a command says
+#: crates/engine/src/cmd/ews_directory.rs crates/engine/src/cmd/ews_mail.rs
 #, fuzzy
 msgid "{name} has no Exchange server address that can be used"
 msgstr "{name} nima naslova strežnika Exchange, ki bi ga bilo mogoče uporabiti"
@@ -29225,7 +29255,7 @@ msgid "{name} isn't among the Favorites"
 msgstr "{name} ni med priljubljenimi"
 
 #. what a command says
-#: crates/engine/src/cmd/account.rs crates/engine/src/cmd/ews_mail.rs
+#: crates/engine/src/cmd/account.rs crates/engine/src/cmd/ews_directory.rs crates/engine/src/cmd/ews_mail.rs
 #, fuzzy
 msgid "{name} isn't an Exchange server account"
 msgstr "{name} ni račun strežnika Exchange"

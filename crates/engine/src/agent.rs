@@ -691,6 +691,8 @@ const NEVER: &[&str] = &[
     "sync.applyJmapFetch",
     "sync.ewsRequest",
     "sync.applyEws",
+    "sync.ewsDirectoryRequest",
+    "sync.applyEwsDirectory",
     "sync.ewsFetchRequest",
     "sync.applyEwsFetch",
     // Calendars and contacts on a server (#209), likewise.

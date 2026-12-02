@@ -59,6 +59,7 @@ pub mod edit;
 pub mod encrypting;
 #[cfg(test)]
 mod encrypting_tests;
+pub mod ews_directory;
 mod ews_down;
 pub mod ews_mail;
 mod ews_signature;
@@ -301,6 +302,7 @@ pub fn registry() -> Registry {
     v.extend(ews_mail::specs());
     v.extend(dav_account::specs());
     v.extend(dav_sync::specs());
+    v.extend(ews_directory::specs());
     v.extend(zimbra_mail::specs());
     v.extend(shared::specs());
     v.extend(graph_switch::specs());
