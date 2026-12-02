@@ -4125,6 +4125,11 @@ msgid "Collapse Conversation"
 msgstr "折叠对话"
 
 #. command label
+#: crates/engine/src/cmd/mail.rs
+msgid "Collapse or Expand Group"
+msgstr ""
+
+#. command label
 #: crates/ui-egui/src/lib.rs
 #, fuzzy
 msgid "Collapse the Ribbon"
@@ -26529,6 +26534,11 @@ msgstr "该账户不是在线存档"
 #, fuzzy
 msgid "that event doesn't repeat"
 msgstr "此日程不重复"
+
+#. what a command says
+#: crates/engine/src/cmd/mail.rs
+msgid "that is not a group of this list"
+msgstr ""
 
 #. what a command says
 #: crates/mobile/src/message.rs

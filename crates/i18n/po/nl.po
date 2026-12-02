@@ -4004,6 +4004,11 @@ msgid "Collapse Conversation"
 msgstr "Gesprek samenvouwen"
 
 #. command label
+#: crates/engine/src/cmd/mail.rs
+msgid "Collapse or Expand Group"
+msgstr ""
+
+#. command label
 #: crates/ui-egui/src/lib.rs
 msgid "Collapse the Ribbon"
 msgstr "Het lint samenvouwen"
@@ -25938,6 +25943,11 @@ msgstr "dat account is geen onlinearchief"
 #, fuzzy
 msgid "that event doesn't repeat"
 msgstr "die gebeurtenis herhaalt zich niet"
+
+#. what a command says
+#: crates/engine/src/cmd/mail.rs
+msgid "that is not a group of this list"
+msgstr ""
 
 #. what a command says
 #: crates/mobile/src/message.rs

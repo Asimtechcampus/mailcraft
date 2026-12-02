@@ -4129,6 +4129,11 @@ msgid "Collapse Conversation"
 msgstr "כיווץ שיחה"
 
 #. command label
+#: crates/engine/src/cmd/mail.rs
+msgid "Collapse or Expand Group"
+msgstr ""
+
+#. command label
 #: crates/ui-egui/src/lib.rs
 #, fuzzy
 msgid "Collapse the Ribbon"
@@ -26596,6 +26601,11 @@ msgstr "החשבון הזה אינו ארכיון מקוון"
 #, fuzzy
 msgid "that event doesn't repeat"
 msgstr "אירוע זה אינו חוזר"
+
+#. what a command says
+#: crates/engine/src/cmd/mail.rs
+msgid "that is not a group of this list"
+msgstr ""
 
 #. what a command says
 #: crates/mobile/src/message.rs
