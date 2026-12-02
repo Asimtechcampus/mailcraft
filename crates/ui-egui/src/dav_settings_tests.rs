@@ -600,3 +600,105 @@ fn turned_off_the_servers_own_password_gives_way_to_the_mail_password() {
     a.dav_tick();
     assert_eq!(a.dav_password(id, CAL).as_deref(), Some("mail"));
 }
+
+/// Find tells the search which origin a password of the servers' own is for, so no other host
+/// has it unasked; the mail password is for no one origin (#1971 review).
+#[test]
+fn find_says_which_server_the_servers_own_password_is_for() {
+    let (mut a, id, shared) = finding();
+    a.passwords.insert(id, "mail".into());
+    let mut d = DavSettings::open(&a, id).unwrap();
+    d.calendars = format!("{CAL}/calendars/ada/");
+    assert!(d.find(&a));
+    d.finding = None;
+    d.separate = true;
+    d.password = "own".into();
+    assert!(d.find(&a));
+    let searches = shared.lock().unwrap();
+    assert_eq!(searches.jobs[0].password_for, "");
+    assert_eq!(searches.jobs[1].password_for, CAL);
+}
+
+/// A password typed before any address is for the server named when it is first used: another
+/// address later doesn't take it along (#1971 review).
+#[test]
+fn a_password_typed_before_the_address_stays_with_the_first_server() {
+    let (a, id, shared) = finding();
+    let mut d = DavSettings::open(&a, id).unwrap();
+    d.separate = true;
+    d.password = "own".into();
+    d.calendars = format!("{CAL}/calendars/ada/");
+    assert!(d.find(&a));
+    assert_eq!(d.typed_for.as_deref(), Some(CAL));
+    shared.lock().unwrap().tell[0].send(crate::dav_find::DavFindEvent::Finished(Err(mailcraft_model::DavFindFailure::NotFound))).unwrap();
+    d.poll();
+    d.calendars = format!("{CARD}/calendars/ada/");
+    assert_eq!(d.find_password(&a), None);
+}
+
+/// Spaces around an address aren't a change: what was found still fills the fields.
+#[test]
+fn spaces_around_an_address_are_no_change() {
+    let (a, id, shared) = finding();
+    let mut d = DavSettings::open(&a, id).unwrap();
+    d.separate = true;
+    d.password = "own".into();
+    d.calendars = format!("  {CAL}/typed/ ");
+    assert!(d.find(&a));
+    d.calendars = format!("{CAL}/typed/");
+    let found = mailcraft_model::DavFound { calendar_homes: vec![format!("{CAL}/calendars/ada/")], calendars: 1, ..Default::default() };
+    shared.lock().unwrap().tell[0].send(crate::dav_find::DavFindEvent::Finished(Ok(found))).unwrap();
+    d.poll();
+    assert_eq!(d.calendars, format!("{CAL}/calendars/ada/"));
+    assert!(d.found.is_some());
+}
+
+/// A job asked while the servers had a password of their own, back after it was turned off, has
+/// that password neither held nor remembered again (#1971 review).
+#[test]
+fn a_job_back_after_the_rule_changed_holds_nothing() {
+    let (mut a, id) = app();
+    a.execute("account.davSet", json!({"id": id, "calendarHomes": [format!("{CAL}/calendars/ada/")], "separatePassword": true})).unwrap();
+    assert!(a.hold_dav_password(id, CAL, "own"));
+    let (answer, answered) = std::sync::mpsc::channel::<crate::dav_job::DavDone>();
+    let answered = std::sync::Mutex::new(Some(answered));
+    let asked = std::sync::Arc::new(std::sync::Mutex::new(None));
+    let kept = asked.clone();
+    a.services.dav = Some(Box::new(move |job: crate::dav_job::DavJob| {
+        *kept.lock().unwrap() = Some((job.ask.account, job.ask.email.clone(), job.ask.server.clone(), job.ask.generation));
+        answered.lock().unwrap().take().unwrap_or_else(|| std::sync::mpsc::channel().1)
+    }));
+    a.dav_tick();
+    let (account, email, server, generation) = asked.lock().unwrap().clone().expect("a job went");
+    a.execute("account.davSet", json!({"id": id, "separatePassword": false})).unwrap();
+    let download = mailcraft_model::DavDownload { account, email, server, generation, signed_in: vec![CAL.into()], ..Default::default() };
+    answer.send(crate::dav_job::DavDone { download }).unwrap();
+    a.dav_tick();
+    a.dav_tick();
+    assert!(a.dav_passwords.is_empty(), "not held again");
+}
+
+/// Turned off and on again in one session, the servers' own password is read from the store
+/// again (#1971 review).
+#[test]
+fn turned_on_again_the_store_is_read_again() {
+    let (mut a, id, store) = remembering();
+    a.services.dav = Some(Box::new(|_| std::sync::mpsc::channel().1));
+    a.execute("account.davSet", json!({"id": id, "calendarHomes": [format!("{CAL}/calendars/ada/")], "separatePassword": true})).unwrap();
+    let key = MailApp::dav_secret_key(a.session.mailbox.account(id).unwrap(), CAL).unwrap();
+    let ticks = |a: &mut MailApp| {
+        for _ in 0..200 {
+            a.dav.next = 0.0;
+            a.dav_tick();
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+    };
+    ticks(&mut a);
+    assert!(!a.secret_cache.contains_key(&key), "nothing in the store yet");
+    store.held.lock().unwrap().insert(key.clone(), "kept".into());
+    a.execute("account.davSet", json!({"id": id, "separatePassword": false})).unwrap();
+    ticks(&mut a);
+    a.execute("account.davSet", json!({"id": id, "separatePassword": true})).unwrap();
+    ticks(&mut a);
+    assert_eq!(a.secret_cache.get(&key).map(String::as_str), Some("kept"));
+}

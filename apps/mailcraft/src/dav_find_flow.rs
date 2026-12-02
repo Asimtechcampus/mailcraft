@@ -26,6 +26,7 @@ fn job() -> (DavFindJob, Sender<bool>) {
         calendars: String::new(),
         contacts: String::new(),
         trusted: String::new(),
+        password_for: String::new(),
         cancel: Arc::new(AtomicBool::new(false)),
         answers,
     };

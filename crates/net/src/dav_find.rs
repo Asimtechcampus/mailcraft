@@ -40,6 +40,9 @@ pub struct DavFindAsk<'a> {
     pub contacts: &'a str,
     /// The one certificate trusted besides the system's (a SHA-256 fingerprint); empty for none.
     pub trusted: &'a str,
+    /// The origin the password was given for, when it is a server's own: it goes unasked there
+    /// alone ([`Discovery::password_for`]); empty for the account's mail password.
+    pub password_for: &'a str,
 }
 
 /// The window's kind for a way the search failed.
@@ -84,6 +87,9 @@ pub fn find_with(
     let mut search = Discovery::new(ask.email.trim(), secret, true, true).map_err(|_| DavFindFailure::BadSettings)?;
     if !ask.mail_host.trim().is_empty() {
         search = search.mail_host(ask.mail_host);
+    }
+    if !ask.password_for.trim().is_empty() {
+        search = search.password_for(ask.password_for);
     }
     for (kind, typed) in [(Kind::Calendar, ask.calendars), (Kind::AddressBook, ask.contacts)] {
         if !typed.trim().is_empty() {

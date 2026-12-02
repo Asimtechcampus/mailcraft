@@ -127,9 +127,16 @@ impl DavSettings {
         })
     }
 
+    /// A password typed before any address is for the server named when it is first used (Find,
+    /// Save) or when Find fills the address in: from then on it is that server's.
+    pub(crate) fn bind_typed_password(&mut self) {
+        if self.typed_for.is_none() && !self.password.is_empty() {
+            self.typed_for = self.password_origin();
+        }
+    }
+
     /// A password typed for one origin isn't kept for another: once the address names another
-    /// server, the field is emptied for that server's own. (Typed before any address, it is for
-    /// the server the address or Find names.)
+    /// server, the field is emptied for that server's own.
     pub(crate) fn drop_password_of_another_origin(&mut self) {
         if self.typed_for.is_some() && self.typed_for != self.password_origin() {
             self.password.clear();
@@ -181,6 +188,8 @@ impl DavSettings {
     /// Start the search: from the typed addresses, else from the account's domain. Nothing is
     /// sent before this. False when the host can't search or there is no password.
     pub(crate) fn find(&mut self, app: &MailApp) -> bool {
+        // (Typed before an address, the password is for the server the address names now.)
+        self.bind_typed_password();
         let (Some(search), Some(password)) = (app.services.dav_find.as_ref(), self.find_password(app)) else { return false };
         let Some(a) = app.session.mailbox.account(self.account) else { return false };
         let (answers, asked) = std::sync::mpsc::channel();
@@ -193,12 +202,15 @@ impl DavSettings {
             calendars: self.calendars.trim().to_string(),
             contacts: self.contacts.trim().to_string(),
             trusted: a.dav.as_ref().map(|s| s.trusted.clone()).unwrap_or_default(),
+            // (The servers' own password is for its origin alone: no other host has it unasked,
+            // the mail server and a known provider's included.)
+            password_for: if self.own_password() { self.password_origin().unwrap_or_default() } else { String::new() },
             cancel: cancel.clone(),
             answers: asked,
         };
         self.error.clear();
         self.found = None;
-        let asked = (self.calendars.clone(), self.contacts.clone());
+        let asked = (self.calendars.trim().to_string(), self.contacts.trim().to_string());
         self.finding = Some(Finding { events: search(job), answers, cancel, question: None, asked });
         true
     }
@@ -211,7 +223,7 @@ impl DavSettings {
                 Ok(DavFindEvent::Question { host, why }) => finding.question = Some((host, why)),
                 Ok(DavFindEvent::Finished(end)) => {
                     // (An address the owner changed while it searched stays as typed.)
-                    let untouched = finding.asked == (self.calendars.clone(), self.contacts.clone());
+                    let untouched = (finding.asked.0.as_str(), finding.asked.1.as_str()) == (self.calendars.trim(), self.contacts.trim());
                     if let Ok(found) = &end
                         && untouched
                     {
@@ -224,6 +236,8 @@ impl DavSettings {
                             self.contact_homes = found.contact_homes.clone();
                         }
                     }
+                    // (A password typed before any address is for the server it found.)
+                    self.bind_typed_password();
                     // (What wasn't put in the fields isn't offered as found: Save wouldn't keep it.)
                     self.found = if untouched || end.is_err() { Some(end) } else { None };
                     self.finding = None;
@@ -263,6 +277,7 @@ impl DavSettings {
     /// Keep the settings, and hold the password typed for its origin. False, with the reason in
     /// [`DavSettings::error`], when the command refused them.
     pub(crate) fn save(&mut self, app: &mut MailApp) -> bool {
+        self.bind_typed_password();
         self.drop_password_of_another_origin();
         // (A field as it was stands for its whole list; one the owner changed, for what it says.)
         let homes = |field: &str, list: &[String]| match field.trim() {
@@ -302,10 +317,12 @@ impl DavSettings {
         // (A change of the rule drops what was held under the old one now, not at the next tick,
         // which would take the password typed with it for an old one.)
         app.note_dav_own_password(self.account);
-        if typed
-            && let Some(origin) = self.password_origin()
-            && app.hold_dav_password(self.account, &origin, &self.password)
-        {
+        if typed && let Some(origin) = self.password_origin() {
+            if !app.hold_dav_password(self.account, &origin, &self.password) {
+                // (Kept, but the password couldn't be: the window stays, with it, for another Save.)
+                self.error = tl!("MailCraft is still removing the old password for this server. Try Save again in a moment.").to_string();
+                return false;
+            }
             app.dav.trouble.remove(&self.account);
         }
         // (The settings are new: the job may look at once, and what the last one said of the old

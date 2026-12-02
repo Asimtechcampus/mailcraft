@@ -86,6 +86,9 @@ pub(crate) struct DavSync {
     key: RandomState,
     /// The settings the job in flight was asked under ([`mailcraft_model::DavServer::identity`]).
     sent_under: String,
+    /// Whether the account's servers had a password of their own when the job in flight was
+    /// asked: one that comes back under the other rule says nothing of what to hold.
+    sent_own: bool,
     /// The trouble each account was last told to the owner for, so that it is said once.
     pub(crate) shown: HashMap<Id, DavProblem>,
     /// Whether each account's servers have a password of their own, to see it change.
@@ -178,9 +181,11 @@ impl MailApp {
             // (So is the store's copy read this session: turned off, it would be given in the
             // mail password's place.)
             let keys: Vec<String> = self.session.mailbox.account(account).map(Self::dav_secret_keys).unwrap_or_default();
-            for key in keys {
-                self.secret_cache.remove(&key);
+            for key in &keys {
+                self.secret_cache.remove(key);
             }
+            // (Turned on again, the store is read for them again.)
+            self.dav.secrets.ask_again(&keys);
         }
     }
 
@@ -270,6 +275,7 @@ impl MailApp {
         let Some(start) = &self.services.dav else { return };
         self.dav.sent = sent;
         self.dav.sent_under = ask.server.clone();
+        self.dav.sent_own = self.session.mailbox.account(account).is_some_and(|a| a.dav_own_password());
         let receive = start(DavJob { ask, passwords });
         self.dav.job = Some((account, receive));
     }
@@ -302,7 +308,9 @@ impl MailApp {
         // password it carried is held, and no trouble is counted. So for one asked before the
         // settings were put away or changed, even when they are as they were again.
         let generation = self.session.dav_generation.get(&account).copied().unwrap_or(0);
-        if sent_under != self.dav_identity(account) || download.generation != generation {
+        let own_now = self.session.mailbox.account(account).is_some_and(|a| a.dav_own_password());
+        let sent_own = std::mem::take(&mut self.dav.sent_own);
+        if sent_under != self.dav_identity(account) || download.generation != generation || sent_own != own_now {
             return;
         }
         let applied = match self.session.run("sync.applyDav", &json!({"result": download})) {

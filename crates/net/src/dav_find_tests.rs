@@ -46,6 +46,9 @@ impl HttpExchange for World {
     fn exchange(&self, request: &HttpRequest) -> Result<HttpResponse, TransportError> {
         let origin = Origin::parse(request.url()).unwrap().base();
         self.log.lock().unwrap().push((origin.clone(), request.field("authorization").is_some()));
+        if request.url().starts_with("https://old.example.org/") {
+            return Ok(HttpResponse::new(301, Vec::new()).with_field("Location", &format!("{DAV}/dav/")));
+        }
         if request.url().starts_with("https://example.org/.well-known/") {
             return Ok(HttpResponse::new(301, Vec::new()).with_field("Location", &format!("{DAV}/dav/")));
         }
@@ -54,7 +57,7 @@ impl HttpExchange for World {
 }
 
 fn ask<'a>(calendars: &'a str, contacts: &'a str, password: &'a str) -> DavFindAsk<'a> {
-    DavFindAsk { email: USER, mail_host: "", username: "", password, calendars, contacts, trusted: "" }
+    DavFindAsk { email: USER, mail_host: "", username: "", password, calendars, contacts, trusted: "", password_for: "" }
 }
 
 fn no_srv(_: DavService, _: &str) -> Option<DavRecords> {
@@ -168,4 +171,39 @@ fn a_search_that_was_stopped_sends_nothing_more() {
     let sent = world.log.lock().unwrap().clone();
     assert_eq!(sent.len(), 1);
     assert!(!sent[0].1);
+}
+
+/// A server's own password, held for the origin it was given for, goes unasked there alone: a
+/// redirect to the mail server (which the mail password may reach unasked) asks first, and a no
+/// sends it nothing (#1971 review).
+#[test]
+fn a_servers_own_password_goes_unasked_only_to_its_origin() {
+    let typed = "https://old.example.org/dav/";
+    // The mail password: the mail server has it unasked.
+    let world = World::new();
+    let mail = DavFindAsk { mail_host: "dav.example.net", ..ask(typed, "", PASSWORD) };
+    let found = find_with(&mail, &world, &mut no_srv, &mut |host, _| panic!("asked about {host}"), &|| false);
+    assert!(found.is_ok());
+    assert!(world.to(DAV).iter().any(|(_, password)| *password));
+    // Held for the typed origin: the mail server is asked about, and a no sends it nothing.
+    let world = World::new();
+    let own = DavFindAsk { password_for: "https://old.example.org", ..mail };
+    let mut asked = Vec::new();
+    let found = find_with(
+        &own,
+        &world,
+        &mut no_srv,
+        &mut |host, _| {
+            asked.push(host.to_string());
+            Some(false)
+        },
+        &|| false,
+    );
+    assert_eq!(asked, ["dav.example.net"]);
+    assert!(found.is_err());
+    assert!(world.to(DAV).iter().all(|(_, password)| !password), "nothing with the password went there");
+    // A yes lets it go.
+    let world = World::new();
+    let found = find_with(&own, &world, &mut no_srv, &mut |_, _| Some(true), &|| false);
+    assert!(found.is_ok());
 }
