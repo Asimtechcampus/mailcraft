@@ -10938,7 +10938,7 @@ msgid "NBSP"
 msgstr "NBSP"
 
 #. interface, name
-#: crates/engine/src/session.rs crates/ui-egui/src/credits.rs crates/ui-egui/src/folder_properties.rs crates/ui-egui/src/forms.rs crates/ui-egui/src/meeting_dialogs/share.rs crates/ui-egui/src/signatures.rs
+#: crates/engine/src/session.rs crates/ui-egui/src/credits.rs crates/ui-egui/src/dialogs.rs crates/ui-egui/src/folder_properties.rs crates/ui-egui/src/forms.rs crates/ui-egui/src/meeting_dialogs/share.rs crates/ui-egui/src/signatures.rs
 #, fuzzy
 msgid "Name"
 msgstr "Nome"
@@ -14632,8 +14632,8 @@ msgstr "Rimuovi dal calendario"
 msgid "Remove from Dictionary"
 msgstr "Rimuovi dal dizionario"
 
-#. interface
-#: crates/ui-egui/src/nav.rs crates/ui-egui/src/people_view.rs
+#. command label, interface
+#: crates/engine/src/cmd/view.rs crates/ui-egui/src/nav.rs crates/ui-egui/src/people_view.rs
 #, fuzzy
 msgid "Remove from Favorites"
 msgstr "Rimuovi dai Preferiti"
@@ -15433,6 +15433,12 @@ msgstr "Salva elemento inviato in"
 #, fuzzy
 msgid "Save Signature"
 msgstr "Salva firma"
+
+#. command label, interface
+#: crates/engine/src/cmd/view.rs crates/ui-egui/src/advanced_search.rs crates/ui-egui/src/dialogs.rs
+#, fuzzy
+msgid "Save as a favorite"
+msgstr "Salva come preferito"
 
 #. interface
 #: crates/ui-egui/src/calendar_view.rs
@@ -16456,6 +16462,12 @@ msgstr "Server: {address}"
 #, fuzzy
 msgid "Set Sender Addresses"
 msgstr "Imposta indirizzi mittente"
+
+#. interface
+#: crates/ui-egui/src/advanced_search.rs
+#, fuzzy
+msgid "Set a filter first"
+msgstr "Imposta prima un filtro"
 
 #. name
 #: crates/ui-egui/src/forms.rs
@@ -25103,6 +25115,12 @@ msgstr "nessuna immagine {id} è stata inserita in questo messaggio"
 msgid "no rule with id {id}"
 msgstr "nessuna regola con id {id}"
 
+#. what a command says
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "no saved search has that id"
+msgstr "nessuna ricerca salvata ha questo id"
+
 #. why a command can't run
 #: crates/engine/src/cmd/calendar_opened.rs crates/engine/src/cmd/shared.rs
 #, fuzzy
@@ -25742,6 +25760,12 @@ msgstr "quel messaggio non è qui"
 #, fuzzy
 msgid "that message isn't waiting in the Outbox"
 msgstr "quel messaggio non attende nella Posta in uscita"
+
+#. what a command says
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "that search is already in Favorites"
+msgstr "questa ricerca è già nei Preferiti"
 
 #. what a command says
 #: crates/engine/src/cmd/calendar/selection.rs
@@ -26894,6 +26918,12 @@ msgstr "il loro calendario"
 #, fuzzy
 msgid "their own calendars"
 msgstr "i loro calendari"
+
+#. what a command says
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "there are already 50 saved searches"
+msgstr "ci sono già 50 ricerche salvate"
 
 #. what a command says
 #: crates/engine/src/cmd/file.rs
