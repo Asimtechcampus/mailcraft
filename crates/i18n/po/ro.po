@@ -5942,6 +5942,12 @@ msgstr "Editare eveniment"
 msgid "Edit Message"
 msgstr "Editare mesaj"
 
+#. command label, interface
+#: crates/engine/src/cmd/rules.rs crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "Edit Rule"
+msgstr "Editează regula"
+
 #. command label
 #: crates/engine/src/cmd/signature.rs
 #, fuzzy
@@ -5983,6 +5989,12 @@ msgstr "Editare semnătură ca text"
 #, fuzzy
 msgid "Edit task"
 msgstr "Editează sarcina"
+
+#. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "Edit this rule"
+msgstr "Editează această regulă"
 
 #. ribbon, ribbon location
 #: crates/engine/src/cmd/edit.rs crates/ui-egui/src/ribbon.rs
@@ -10016,6 +10028,12 @@ msgstr "MailCraft nu redenumește și nu mută încă dosarele unui cont JMAP: s
 msgid "MailCraft doesn't support POP yet. Use your provider's IMAP server instead (usually imap.<your domain>, port 993)."
 msgstr "MailCraft nu acceptă încă POP. Folosiți în schimb serverul IMAP al furnizorului (de obicei imap.<domeniul dvs.>, portul 993)."
 
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "MailCraft hasn't read this rule from the server yet: change it after the next Send/Receive"
+msgstr "MailCraft nu a citit încă această regulă de pe server: modificați-o după următoarea Trimitere/primire"
+
 #. interface
 #: crates/ui-egui/src/dav_job.rs
 #, fuzzy
@@ -11547,6 +11565,12 @@ msgstr "Cutie poștală nouă"
 msgid "New Meeting"
 msgstr "Întâlnire nouă"
 
+#. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "New Rule"
+msgstr "Regulă nouă"
+
 #. command label, interface
 #: crates/engine/src/cmd/tasks.rs crates/ui-egui/src/forms.rs
 #, fuzzy
@@ -11612,12 +11636,6 @@ msgstr "Mesaje noi"
 #, fuzzy
 msgid "New person"
 msgstr "Persoană nouă"
-
-#. interface
-#: crates/ui-egui/src/forms.rs
-#, fuzzy
-msgid "New rule"
-msgstr "Regulă nouă"
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/TasksScreen.kt
@@ -14103,6 +14121,12 @@ msgid "Pictures are not included in plain-text messages. Switch to HTML to inclu
 msgstr "Imaginile nu sunt incluse în mesajele text simplu. Comutați la HTML pentru a le include."
 
 #. interface
+#: crates/ui-egui/src/printing.rs
+#, fuzzy
+msgid "Pictures from the web weren't printed."
+msgstr "Imaginile de pe web nu au fost tipărite."
+
+#. interface
 #: crates/ui-egui/src/backstage.rs
 #, fuzzy
 msgid "Pictures in mail"
@@ -14388,6 +14412,15 @@ msgid_plural "Printing {n} pages on {printer}"
 msgstr[0] "Se imprimă {n} pagină pe {printer}"
 msgstr[1] "Se imprimă {n} pagini pe {printer}"
 msgstr[2] "Se imprimă {n} de pagini pe {printer}"
+
+#. interface
+#: crates/ui-egui/src/printing.rs
+#, fuzzy
+msgid "Printing {n} page on {printer}. Only the first {n} page is printed: the rest is left out"
+msgid_plural "Printing {n} pages on {printer}. Only the first {n} pages are printed: the rest is left out"
+msgstr[0] "Se imprimă {n} pagină pe {printer}. Se tipărește doar prima pagină: restul este omis"
+msgstr[1] "Se imprimă {n} pagini pe {printer}. Se tipăresc doar primele {n} pagini: restul este omis"
+msgstr[2] "Se imprimă {n} de pagini pe {printer}. Se tipăresc doar primele {n} de pagini: restul este omis"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
@@ -17805,8 +17838,8 @@ msgstr "Semnături"
 #. interface
 #: crates/ui-egui/src/signatures.rs
 #, fuzzy
-msgid "Signatures are kept on this computer. They can't be kept in step with Outlook: on another device set them up there, or paste one from Outlook on the web (Settings › Signatures)."
-msgstr "Semnăturile se păstrează pe acest computer. Nu pot fi sincronizate cu Outlook: pe alt dispozitiv configurați-le acolo sau lipiți una din Outlook pe web (Setări › Semnături)."
+msgid "Signatures are kept on this computer. They can't be kept in step with Outlook: on another device set them up there, or paste one from Outlook on the web (Settings › Signatures). An Exchange server account takes in the one saved there, under a name for the account, and only reads it."
+msgstr "Semnăturile se păstrează pe acest computer. Nu pot fi sincronizate cu Outlook: pe alt dispozitiv configurați-le acolo sau lipiți una din Outlook pe web (Setări › Semnături). Un cont de server Exchange preia semnătura salvată acolo, cu un nume după cont, și doar o citește."
 
 #. interface
 #: crates/ui-egui/src/ribbon.rs
@@ -19808,6 +19841,12 @@ msgid_plural "The folder \"{name}\" wasn't deleted: the server has {n} new items
 msgstr[0] "Dosarul „{name}” nu a fost șters: serverul are în el {n} element nou pe care nu l-ați văzut. Revine împreună cu el; ștergeți-l din nou dacă tot vreți să dispară."
 msgstr[1] "Dosarul „{name}” nu a fost șters: serverul are în el {n} elemente noi pe care nu le-ați văzut. Revine împreună cu ele; ștergeți-l din nou dacă tot vreți să dispară."
 msgstr[2] "Dosarul „{name}” nu a fost șters: serverul are în el {n} de elemente noi pe care nu le-ați văzut. Revine împreună cu ele; ștergeți-l din nou dacă tot vreți să dispară."
+
+#. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "The folder is gone: choose another"
+msgstr "Dosarul nu mai există: alegeți altul"
 
 #. interface
 #: crates/ui-egui/src/data_removal.rs
@@ -24809,6 +24848,12 @@ msgstr "o regulă a unui cont nu poate ajunge pe serverul altui cont"
 #. what a command says
 #: crates/engine/src/cmd/rules.rs
 #, fuzzy
+msgid "a rule stays for the mail of its own account: make a new one for another account's"
+msgstr "o regulă rămâne pentru e-mailul propriului cont: creați una nouă pentru alt cont"
+
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
 msgid "a rule waiting to go to the server goes after those there; it can be moved once it is there"
 msgstr "o regulă care așteaptă să ajungă pe server vine după cele de acolo; poate fi mutată după ce ajunge acolo"
 
@@ -27593,6 +27638,12 @@ msgstr "serverul a încheiat sesiunea: {reason}"
 msgid "the server greeted with a refusal: {reason}"
 msgstr "serverul a salutat cu un refuz: {reason}"
 
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "the server hasn't said yet whether it made this rule: change it after the next Send/Receive"
+msgstr "serverul nu a spus încă dacă a creat această regulă: modificați-o după următoarea Trimitere/primire"
+
 #. why a mail server couldn't be used
 #: crates/proto/src/imap/idle.rs
 #, fuzzy
@@ -28236,6 +28287,12 @@ msgid "this read was made under the calendar server's earlier settings"
 msgstr "această citire a fost făcută cu setările anterioare ale serverului de calendar"
 
 #. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "this rule has parts the server knows but MailCraft doesn't: it can be switched on or off, moved or deleted only"
+msgstr "această regulă are părți pe care serverul le cunoaște, dar MailCraft nu: poate fi doar activată sau dezactivată, mutată sau ștearsă"
+
+#. what a command says
 #: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar/invitation.rs crates/engine/src/cmd/calendar/selection.rs
 #, fuzzy
 msgid "this series has too many cancelled days"
@@ -28276,6 +28333,12 @@ msgstr "către {people}"
 #, fuzzy
 msgid "to {recipient}"
 msgstr "către {recipient}"
+
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "too many deleted rules wait to be deleted from the server: try again after the next Send/Receive"
+msgstr "prea multe reguli șterse așteaptă să fie șterse de pe server: încercați din nou după următoarea Trimitere/primire"
 
 #. what a command says
 #: crates/engine/src/cmd/tasks.rs
@@ -30770,6 +30833,13 @@ msgstr "−Bin"
 #, fuzzy
 msgid "−Lines"
 msgstr "−Linii"
+
+#, fuzzy
+#~ msgid "Signatures are kept on this computer. They can't be kept in step with Outlook: on another device set them up there, or paste one from Outlook on the web (Settings › Signatures)."
+#~ msgstr "Semnăturile se păstrează pe acest computer. Nu pot fi sincronizate cu Outlook: pe alt dispozitiv configurați-le acolo sau lipiți una din Outlook pe web (Setări › Semnături)."
+
+#~ msgid "New rule"
+#~ msgstr "Regulă nouă"
 
 #, fuzzy
 #~ msgid "this account doesn't send mail from here, so its messages can't be Digitally signed: turn Sign off"

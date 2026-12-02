@@ -5930,6 +5930,12 @@ msgstr "Esemény szerkesztése"
 msgid "Edit Message"
 msgstr "Üzenet szerkesztése"
 
+#. command label, interface
+#: crates/engine/src/cmd/rules.rs crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "Edit Rule"
+msgstr "Szabály szerkesztése"
+
 #. command label
 #: crates/engine/src/cmd/signature.rs
 #, fuzzy
@@ -5971,6 +5977,12 @@ msgstr "Az aláírás szerkesztése szövegként"
 #, fuzzy
 msgid "Edit task"
 msgstr "Feladat szerkesztése"
+
+#. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "Edit this rule"
+msgstr "A szabály szerkesztése"
 
 #. ribbon, ribbon location
 #: crates/engine/src/cmd/edit.rs crates/ui-egui/src/ribbon.rs
@@ -9982,6 +9994,12 @@ msgstr "A MailCraft még nem nevezi át vagy mozgatja át a JMAP fiók mappáit:
 msgid "MailCraft doesn't support POP yet. Use your provider's IMAP server instead (usually imap.<your domain>, port 993)."
 msgstr "MailCraft még nem támogatja a POP-t. Használja a szolgáltató IMAP szerverét helyette (általában az imap. < domain>, port 993)."
 
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "MailCraft hasn't read this rule from the server yet: change it after the next Send/Receive"
+msgstr "A MailCraft még nem olvasta be ezt a szabályt a kiszolgálóról: a következő Küldés/fogadás után módosítsa"
+
 #. interface
 #: crates/ui-egui/src/dav_job.rs
 #, fuzzy
@@ -11506,6 +11524,12 @@ msgstr "Új postafiók"
 msgid "New Meeting"
 msgstr "Új értekezlet"
 
+#. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "New Rule"
+msgstr "Új szabály"
+
 #. command label, interface
 #: crates/engine/src/cmd/tasks.rs crates/ui-egui/src/forms.rs
 #, fuzzy
@@ -11571,12 +11595,6 @@ msgstr "Új üzenetek"
 #, fuzzy
 msgid "New person"
 msgstr "Új személy"
-
-#. interface
-#: crates/ui-egui/src/forms.rs
-#, fuzzy
-msgid "New rule"
-msgstr "Új szabály"
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/TasksScreen.kt
@@ -14061,6 +14079,12 @@ msgid "Pictures are not included in plain-text messages. Switch to HTML to inclu
 msgstr "A képek nem szerepelnek az egyszerű szöveges üzenetekben. Váltson HTML-re a felvételükhöz."
 
 #. interface
+#: crates/ui-egui/src/printing.rs
+#, fuzzy
+msgid "Pictures from the web weren't printed."
+msgstr "A webes képek nem lettek kinyomtatva."
+
+#. interface
 #: crates/ui-egui/src/backstage.rs
 #, fuzzy
 msgid "Pictures in mail"
@@ -14345,6 +14369,14 @@ msgid "Printing {n} page on {printer}"
 msgid_plural "Printing {n} pages on {printer}"
 msgstr[0] "{n} oldal nyomtatása ezen: {printer}"
 msgstr[1] "{n} oldal nyomtatása ezen: {printer}"
+
+#. interface
+#: crates/ui-egui/src/printing.rs
+#, fuzzy
+msgid "Printing {n} page on {printer}. Only the first {n} page is printed: the rest is left out"
+msgid_plural "Printing {n} pages on {printer}. Only the first {n} pages are printed: the rest is left out"
+msgstr[0] "{n} oldal nyomtatása ezen: {printer}. Csak az első oldal kerül nyomtatásra: a többi kimarad"
+msgstr[1] "{n} oldal nyomtatása ezen: {printer}. Csak az első {n} oldal kerül nyomtatásra: a többi kimarad"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
@@ -17747,8 +17779,8 @@ msgstr "Aláírások"
 #. interface
 #: crates/ui-egui/src/signatures.rs
 #, fuzzy
-msgid "Signatures are kept on this computer. They can't be kept in step with Outlook: on another device set them up there, or paste one from Outlook on the web (Settings › Signatures)."
-msgstr "Az aláírások ezen a számítógépen maradnak. Nem lehet lépést tartani az Outlook-kal: egy másik eszközön, amit ott helyeznek el, vagy az Outlook-ból az interneten (Beállítások › Aláírások)."
+msgid "Signatures are kept on this computer. They can't be kept in step with Outlook: on another device set them up there, or paste one from Outlook on the web (Settings › Signatures). An Exchange server account takes in the one saved there, under a name for the account, and only reads it."
+msgstr "Az aláírások ezen a számítógépen maradnak. Nem lehet lépést tartani az Outlook-kal: egy másik eszközön, amit ott helyeznek el, vagy az Outlook-ból az interneten (Beállítások › Aláírások). Egy Exchange-kiszolgálói fiók átveszi az ott mentett aláírást a fiókról elnevezve, és csak olvassa."
 
 #. interface
 #: crates/ui-egui/src/ribbon.rs
@@ -19747,6 +19779,12 @@ msgid "The folder \"{name}\" wasn't deleted: the server has {n} new item in it t
 msgid_plural "The folder \"{name}\" wasn't deleted: the server has {n} new items in it that you hadn't seen. It comes back with them; delete it again if you still want it gone."
 msgstr[0] "A(z) „{name}” mappa nem törlődött, mert {n} új, eddig nem látott elem van benne a kiszolgálón. A mappa ezekkel együtt visszakerült. Ha továbbra is törölni szeretné, törölje újra."
 msgstr[1] "A(z) „{name}” mappa nem törlődött, mert {n} új, eddig nem látott elem van benne a kiszolgálón. A mappa ezekkel együtt visszakerült. Ha továbbra is törölni szeretné, törölje újra."
+
+#. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "The folder is gone: choose another"
+msgstr "A mappa már nem létezik: válasszon másikat"
 
 #. interface
 #: crates/ui-egui/src/data_removal.rs
@@ -24721,6 +24759,12 @@ msgstr "a fiók szabálya nem helyezhető át másik fiók kiszolgálójára"
 #. what a command says
 #: crates/engine/src/cmd/rules.rs
 #, fuzzy
+msgid "a rule stays for the mail of its own account: make a new one for another account's"
+msgstr "a szabály a saját fiókja leveleire vonatkozik: másik fiókhoz hozzon létre újat"
+
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
 msgid "a rule waiting to go to the server goes after those there; it can be moved once it is there"
 msgstr "A szerverre váró szabály azok után megy, amit ott kell megtenni; a szerver elmozdítható, ha már ott van"
 
@@ -27503,6 +27547,12 @@ msgstr "a szerver befejezte a munkamenetet: {reason}"
 msgid "the server greeted with a refusal: {reason}"
 msgstr "a szerver nem fogadta el: {reason}"
 
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "the server hasn't said yet whether it made this rule: change it after the next Send/Receive"
+msgstr "a kiszolgáló még nem jelezte, hogy létrehozta-e ezt a szabályt: a következő Küldés/fogadás után módosítsa"
+
 #. why a mail server couldn't be used
 #: crates/proto/src/imap/idle.rs
 #, fuzzy
@@ -28146,6 +28196,12 @@ msgid "this read was made under the calendar server's earlier settings"
 msgstr "ez az olvasás a naptárkiszolgáló korábbi beállításaival történt"
 
 #. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "this rule has parts the server knows but MailCraft doesn't: it can be switched on or off, moved or deleted only"
+msgstr "ennek a szabálynak vannak olyan részei, amelyeket a kiszolgáló ismer, a MailCraft viszont nem: csak be- vagy kikapcsolni, áthelyezni vagy törölni lehet"
+
+#. what a command says
 #: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar/invitation.rs crates/engine/src/cmd/calendar/selection.rs
 #, fuzzy
 msgid "this series has too many cancelled days"
@@ -28184,6 +28240,12 @@ msgstr "címzettek: {people}"
 #, fuzzy
 msgid "to {recipient}"
 msgstr "címzett: {recipient}"
+
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "too many deleted rules wait to be deleted from the server: try again after the next Send/Receive"
+msgstr "túl sok törölt szabály vár a kiszolgálóról való törlésre: próbálja újra a következő Küldés/fogadás után"
 
 #. what a command says
 #: crates/engine/src/cmd/tasks.rs
@@ -30542,6 +30604,10 @@ msgid "−Lines"
 msgstr "−Sorok"
 
 #, fuzzy
+#~ msgid "New rule"
+#~ msgstr "Új szabály"
+
+#, fuzzy
 #~ msgid "this account doesn't send mail from here, so its messages can't be Digitally signed: turn Sign off"
 #~ msgstr "ez a fiók innen nem küld levelet, ezért az üzenetei nem írhatók alá digitálisan: kapcsolja ki az aláírást"
 
@@ -30710,6 +30776,10 @@ msgstr "−Sorok"
 #, fuzzy
 #~ msgid "Your organisation's administrator has to approve reading shared mailboxes' calendars once: File › Info"
 #~ msgstr "A szervezet adminisztrátorának jóvá kell hagynia a megosztott postafiókok naptárainak olvasását egyszer: Fájl › Info"
+
+#, fuzzy
+#~ msgid "Signatures are kept on this computer. They can't be kept in step with Outlook: on another device set them up there, or paste one from Outlook on the web (Settings › Signatures)."
+#~ msgstr "Az aláírások ezen a számítógépen maradnak. Nem lehet lépést tartani az Outlook-kal: egy másik eszközön, amit ott helyeznek el, vagy az Outlook-ból az interneten (Beállítások › Aláírások)."
 
 #, fuzzy
 #~ msgid "Allow MailCraft to change your automatic replies on the page that opened in your browser…"

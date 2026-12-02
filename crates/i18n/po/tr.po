@@ -5942,6 +5942,12 @@ msgstr "Etkinliği Düzenle"
 msgid "Edit Message"
 msgstr "İletiyi Düzenle"
 
+#. command label, interface
+#: crates/engine/src/cmd/rules.rs crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "Edit Rule"
+msgstr "Kuralı düzenle"
+
 #. command label
 #: crates/engine/src/cmd/signature.rs
 #, fuzzy
@@ -5983,6 +5989,12 @@ msgstr "İmzayı metin olarak düzenle"
 #, fuzzy
 msgid "Edit task"
 msgstr "Görevi düzenle"
+
+#. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "Edit this rule"
+msgstr "Bu kuralı düzenle"
 
 #. ribbon, ribbon location
 #: crates/engine/src/cmd/edit.rs crates/ui-egui/src/ribbon.rs
@@ -10004,6 +10016,12 @@ msgstr "MailCraft henüz bir JMAP hesabının klasörlerini yeniden adlandırmı
 msgid "MailCraft doesn't support POP yet. Use your provider's IMAP server instead (usually imap.<your domain>, port 993)."
 msgstr "MailCraft henüz POP'u desteklemiyor. Bunun yerine sağlayıcınızın IMAP sunucusunu kullanın (genellikle imap.<alan adınız>, bağlantı noktası 993)."
 
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "MailCraft hasn't read this rule from the server yet: change it after the next Send/Receive"
+msgstr "MailCraft bu kuralı henüz sunucudan okumadı: sonraki Gönder/Al işleminden sonra değiştirin"
+
 #. interface
 #: crates/ui-egui/src/dav_job.rs
 #, fuzzy
@@ -11532,6 +11550,12 @@ msgstr "Yeni Posta Kutusu"
 msgid "New Meeting"
 msgstr "Yeni Toplantı"
 
+#. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "New Rule"
+msgstr "Yeni kural"
+
 #. command label, interface
 #: crates/engine/src/cmd/tasks.rs crates/ui-egui/src/forms.rs
 #, fuzzy
@@ -11597,12 +11621,6 @@ msgstr "Yeni iletiler"
 #, fuzzy
 msgid "New person"
 msgstr "Yeni kişi"
-
-#. interface
-#: crates/ui-egui/src/forms.rs
-#, fuzzy
-msgid "New rule"
-msgstr "Yeni kural"
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/TasksScreen.kt
@@ -14087,6 +14105,12 @@ msgid "Pictures are not included in plain-text messages. Switch to HTML to inclu
 msgstr "Düz metin iletilerde resimler yer almaz. Eklemek için HTML'ye geçin."
 
 #. interface
+#: crates/ui-egui/src/printing.rs
+#, fuzzy
+msgid "Pictures from the web weren't printed."
+msgstr "Web'deki resimler yazdırılmadı."
+
+#. interface
 #: crates/ui-egui/src/backstage.rs
 #, fuzzy
 msgid "Pictures in mail"
@@ -14371,6 +14395,14 @@ msgid "Printing {n} page on {printer}"
 msgid_plural "Printing {n} pages on {printer}"
 msgstr[0] "{printer} yazıcısında {n} sayfa yazdırılıyor"
 msgstr[1] "{printer} yazıcısında {n} sayfa yazdırılıyor"
+
+#. interface
+#: crates/ui-egui/src/printing.rs
+#, fuzzy
+msgid "Printing {n} page on {printer}. Only the first {n} page is printed: the rest is left out"
+msgid_plural "Printing {n} pages on {printer}. Only the first {n} pages are printed: the rest is left out"
+msgstr[0] "{printer} yazıcısında {n} sayfa yazdırılıyor. Yalnızca ilk {n} sayfa yazdırılır: geri kalanı dışarıda bırakılır"
+msgstr[1] "{printer} yazıcısında {n} sayfa yazdırılıyor. Yalnızca ilk {n} sayfa yazdırılır: geri kalanı dışarıda bırakılır"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
@@ -17783,8 +17815,8 @@ msgstr "İmzalar"
 #. interface
 #: crates/ui-egui/src/signatures.rs
 #, fuzzy
-msgid "Signatures are kept on this computer. They can't be kept in step with Outlook: on another device set them up there, or paste one from Outlook on the web (Settings › Signatures)."
-msgstr "İmzalar bu bilgisayarda saklanır. Outlook ile eşitlenemezler: başka bir aygıtta imzaları orada ayarlayın veya web üzerinde Outlook'tan (Ayarlar › İmzalar) bir imza yapıştırın."
+msgid "Signatures are kept on this computer. They can't be kept in step with Outlook: on another device set them up there, or paste one from Outlook on the web (Settings › Signatures). An Exchange server account takes in the one saved there, under a name for the account, and only reads it."
+msgstr "İmzalar bu bilgisayarda saklanır. Outlook ile eşitlenemezler: başka bir aygıtta imzaları orada ayarlayın veya web üzerinde Outlook'tan (Ayarlar › İmzalar) bir imza yapıştırın. Bir Exchange sunucu hesabı, orada kayıtlı olan imzayı hesap için bir adla alır ve yalnızca okur."
 
 #. interface
 #: crates/ui-egui/src/ribbon.rs
@@ -19783,6 +19815,12 @@ msgid "The folder \"{name}\" wasn't deleted: the server has {n} new item in it t
 msgid_plural "The folder \"{name}\" wasn't deleted: the server has {n} new items in it that you hadn't seen. It comes back with them; delete it again if you still want it gone."
 msgstr[0] "\"{name}\" klasörü silinmedi: sunucuda henüz görmediğiniz {n} yeni öğe var. Klasör onunla birlikte geri gelir; yine de silinmesini istiyorsanız tekrar silin."
 msgstr[1] "\"{name}\" klasörü silinmedi: sunucuda henüz görmediğiniz {n} yeni öğe var. Klasör onlarla birlikte geri gelir; yine de silinmesini istiyorsanız tekrar silin."
+
+#. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "The folder is gone: choose another"
+msgstr "Klasör artık yok: başka birini seçin"
 
 #. interface
 #: crates/ui-egui/src/data_removal.rs
@@ -24763,6 +24801,12 @@ msgstr "bir hesabın kuralı başka bir hesabın sunucusuna gidemez"
 #. what a command says
 #: crates/engine/src/cmd/rules.rs
 #, fuzzy
+msgid "a rule stays for the mail of its own account: make a new one for another account's"
+msgstr "Bir kural kendi hesabının postası için kalır: başka bir hesap için yeni bir kural oluşturun"
+
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
 msgid "a rule waiting to go to the server goes after those there; it can be moved once it is there"
 msgstr "sunucuya gitmeyi bekleyen bir kural oradakilerin ardından gelir; oraya ulaştıktan sonra taşınabilir"
 
@@ -27545,6 +27589,12 @@ msgstr "sunucu oturumu sonlandırdı: {reason}"
 msgid "the server greeted with a refusal: {reason}"
 msgstr "sunucu bir ret yanıtıyla karşıladı: {reason}"
 
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "the server hasn't said yet whether it made this rule: change it after the next Send/Receive"
+msgstr "Sunucu bu kuralı oluşturup oluşturmadığını henüz bildirmedi: sonraki Gönder/Al işleminden sonra değiştirin"
+
 #. why a mail server couldn't be used
 #: crates/proto/src/imap/idle.rs
 #, fuzzy
@@ -28188,6 +28238,12 @@ msgid "this read was made under the calendar server's earlier settings"
 msgstr "bu okuma takvim sunucusunun önceki ayarlarıyla yapılmıştı"
 
 #. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "this rule has parts the server knows but MailCraft doesn't: it can be switched on or off, moved or deleted only"
+msgstr "Bu kuralın sunucunun bildiği ama MailCraft'ın bilmediği parçaları var: yalnızca açılıp kapatılabilir, taşınabilir veya silinebilir"
+
+#. what a command says
 #: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar/invitation.rs crates/engine/src/cmd/calendar/selection.rs
 #, fuzzy
 msgid "this series has too many cancelled days"
@@ -28226,6 +28282,12 @@ msgstr "{people} kişisine"
 #, fuzzy
 msgid "to {recipient}"
 msgstr "{recipient} alıcısına"
+
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "too many deleted rules wait to be deleted from the server: try again after the next Send/Receive"
+msgstr "Sunucudan silinmeyi bekleyen çok fazla silinmiş kural var: sonraki Gönder/Al işleminden sonra yeniden deneyin"
 
 #. what a command says
 #: crates/engine/src/cmd/tasks.rs
@@ -30582,6 +30644,10 @@ msgstr "−İkili"
 #, fuzzy
 msgid "−Lines"
 msgstr "−Satır"
+
+#, fuzzy
+#~ msgid "New rule"
+#~ msgstr "Yeni kural"
 
 #, fuzzy
 #~ msgid "this account doesn't send mail from here, so its messages can't be Digitally signed: turn Sign off"

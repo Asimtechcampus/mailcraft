@@ -5933,6 +5933,12 @@ msgstr "编辑事件"
 msgid "Edit Message"
 msgstr "编辑邮件"
 
+#. command label, interface
+#: crates/engine/src/cmd/rules.rs crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "Edit Rule"
+msgstr "编辑规则"
+
 #. command label
 #: crates/engine/src/cmd/signature.rs
 #, fuzzy
@@ -5974,6 +5980,12 @@ msgstr "将签名编辑为文本"
 #, fuzzy
 msgid "Edit task"
 msgstr "编辑任务"
+
+#. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "Edit this rule"
+msgstr "编辑此规则"
 
 #. ribbon, ribbon location
 #: crates/engine/src/cmd/edit.rs crates/ui-egui/src/ribbon.rs
@@ -9979,6 +9991,12 @@ msgstr "MailCraft 暂不支持重命名或移动 JMAP 账户的文件夹：这�
 msgid "MailCraft doesn't support POP yet. Use your provider's IMAP server instead (usually imap.<your domain>, port 993)."
 msgstr "MailCraft 尚不支持 POP。请改用服务提供商的 IMAP 服务器（通常为 imap.<your domain>，端口 993）。"
 
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "MailCraft hasn't read this rule from the server yet: change it after the next Send/Receive"
+msgstr "MailCraft 尚未从服务器读取此规则：请在下次发送/接收后再更改"
+
 #. interface
 #: crates/ui-egui/src/dav_job.rs
 #, fuzzy
@@ -11504,6 +11522,12 @@ msgstr "新建邮箱"
 msgid "New Meeting"
 msgstr "新建会议"
 
+#. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "New Rule"
+msgstr "新建规则"
+
 #. command label, interface
 #: crates/engine/src/cmd/tasks.rs crates/ui-egui/src/forms.rs
 #, fuzzy
@@ -11569,12 +11593,6 @@ msgstr "新邮件"
 #, fuzzy
 msgid "New person"
 msgstr "新联系人"
-
-#. interface
-#: crates/ui-egui/src/forms.rs
-#, fuzzy
-msgid "New rule"
-msgstr "新规则"
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/TasksScreen.kt
@@ -14056,6 +14074,12 @@ msgid "Pictures are not included in plain-text messages. Switch to HTML to inclu
 msgstr "纯文本邮件不包含图片。切换到 HTML 即可包含图片。"
 
 #. interface
+#: crates/ui-egui/src/printing.rs
+#, fuzzy
+msgid "Pictures from the web weren't printed."
+msgstr "未打印来自网络的图片。"
+
+#. interface
 #: crates/ui-egui/src/backstage.rs
 #, fuzzy
 msgid "Pictures in mail"
@@ -14337,6 +14361,13 @@ msgstr "此处无法打印：请改用“另存为 PDF”。"
 msgid "Printing {n} page on {printer}"
 msgid_plural "Printing {n} pages on {printer}"
 msgstr[0] "正在 {printer} 上打印 {n} 页"
+
+#. interface
+#: crates/ui-egui/src/printing.rs
+#, fuzzy
+msgid "Printing {n} page on {printer}. Only the first {n} page is printed: the rest is left out"
+msgid_plural "Printing {n} pages on {printer}. Only the first {n} pages are printed: the rest is left out"
+msgstr[0] "正在 {printer} 上打印 {n} 页。仅打印前 {n} 页：其余部分被省略"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
@@ -17740,8 +17771,8 @@ msgstr "签名"
 #. interface
 #: crates/ui-egui/src/signatures.rs
 #, fuzzy
-msgid "Signatures are kept on this computer. They can't be kept in step with Outlook: on another device set them up there, or paste one from Outlook on the web (Settings › Signatures)."
-msgstr "签名保存在本机，无法与 Outlook 同步。请在其他设备上分别设置，或从 Outlook 网页版（设置 › 签名）粘贴。"
+msgid "Signatures are kept on this computer. They can't be kept in step with Outlook: on another device set them up there, or paste one from Outlook on the web (Settings › Signatures). An Exchange server account takes in the one saved there, under a name for the account, and only reads it."
+msgstr "签名保存在本机，无法与 Outlook 同步。请在其他设备上分别设置，或从 Outlook 网页版（设置 › 签名）粘贴。Exchange 服务器账户会导入在那里保存的签名，以该账户命名，并且只读取它。"
 
 #. interface
 #: crates/ui-egui/src/ribbon.rs
@@ -19737,6 +19768,12 @@ msgstr "文件夹“{folder}”及其中的所有内容都将被删除。"
 msgid "The folder \"{name}\" wasn't deleted: the server has {n} new item in it that you hadn't seen. It comes back with it; delete it again if you still want it gone."
 msgid_plural "The folder \"{name}\" wasn't deleted: the server has {n} new items in it that you hadn't seen. It comes back with them; delete it again if you still want it gone."
 msgstr[0] "未删除文件夹“{name}”：服务器上有 {n} 个您尚未看到的新项目。文件夹及这些项目会重新出现；如果仍想删除，请再次删除。"
+
+#. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "The folder is gone: choose another"
+msgstr "文件夹已不存在：请选择其他文件夹"
 
 #. interface
 #: crates/ui-egui/src/data_removal.rs
@@ -24698,6 +24735,12 @@ msgstr "一个账户的规则不能放到另一个账户的服务器上"
 #. what a command says
 #: crates/engine/src/cmd/rules.rs
 #, fuzzy
+msgid "a rule stays for the mail of its own account: make a new one for another account's"
+msgstr "规则仍适用于其所属帐户的邮件：请为其他帐户新建规则"
+
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
 msgid "a rule waiting to go to the server goes after those there; it can be moved once it is there"
 msgstr "等待发送到服务器的规则将排在服务器现有规则之后；发送后可以移动"
 
@@ -27477,6 +27520,12 @@ msgstr "服务器结束会话：{reason}"
 msgid "the server greeted with a refusal: {reason}"
 msgstr "服务器在问候响应中拒绝连接：{reason}"
 
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "the server hasn't said yet whether it made this rule: change it after the next Send/Receive"
+msgstr "服务器尚未告知是否已创建此规则：请在下次发送/接收后再更改"
+
 #. why a mail server couldn't be used
 #: crates/proto/src/imap/idle.rs
 #, fuzzy
@@ -28120,6 +28169,12 @@ msgid "this read was made under the calendar server's earlier settings"
 msgstr "此次读取是在日历服务器之前的设置下进行的"
 
 #. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "this rule has parts the server knows but MailCraft doesn't: it can be switched on or off, moved or deleted only"
+msgstr "此规则包含服务器认识但 MailCraft 不认识的部分：只能开启或关闭、移动或删除"
+
+#. what a command says
 #: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar/invitation.rs crates/engine/src/cmd/calendar/selection.rs
 #, fuzzy
 msgid "this series has too many cancelled days"
@@ -28156,6 +28211,12 @@ msgstr "发给 {people}"
 #, fuzzy
 msgid "to {recipient}"
 msgstr "发送给 {recipient}"
+
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "too many deleted rules wait to be deleted from the server: try again after the next Send/Receive"
+msgstr "等待从服务器删除的已删除规则过多：请在下次发送/接收后重试"
 
 #. what a command says
 #: crates/engine/src/cmd/tasks.rs
@@ -30374,6 +30435,13 @@ msgstr "−二进制"
 #, fuzzy
 msgid "−Lines"
 msgstr "−行"
+
+#, fuzzy
+#~ msgid "Signatures are kept on this computer. They can't be kept in step with Outlook: on another device set them up there, or paste one from Outlook on the web (Settings › Signatures)."
+#~ msgstr "签名保存在本机，无法与 Outlook 同步。请在其他设备上分别设置，或从 Outlook 网页版（设置 › 签名）粘贴。"
+
+#~ msgid "New rule"
+#~ msgstr "新规则"
 
 #, fuzzy
 #~ msgid "this account doesn't send mail from here, so its messages can't be Digitally signed: turn Sign off"

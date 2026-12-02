@@ -440,7 +440,7 @@ pub fn print_request(s: &Session, v: &Value) -> Result<crate::print::Request, cr
         }
         other => other,
     };
-    Ok(crate::print::Request { what, ids, labels: crate::print::Labels::from_params(v.get("labels")), paper })
+    Ok(crate::print::Request { what, ids, labels: crate::print::Labels::from_params(v.get("labels")), paper, ..Default::default() })
 }
 
 /// The contacts or tasks (`kind`) `id` or `ids` names; none for what the list shows.

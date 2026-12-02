@@ -5949,6 +5949,12 @@ msgstr "Uredi dogodek"
 msgid "Edit Message"
 msgstr "Uredi sporočilo"
 
+#. command label, interface
+#: crates/engine/src/cmd/rules.rs crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "Edit Rule"
+msgstr "Uredi pravilo"
+
 #. command label
 #: crates/engine/src/cmd/signature.rs
 #, fuzzy
@@ -5990,6 +5996,12 @@ msgstr "Uredi podpis kot besedilo"
 #, fuzzy
 msgid "Edit task"
 msgstr "Uredi opravilo"
+
+#. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "Edit this rule"
+msgstr "Uredi to pravilo"
 
 #. ribbon, ribbon location
 #: crates/engine/src/cmd/edit.rs crates/ui-egui/src/ribbon.rs
@@ -10039,6 +10051,12 @@ msgstr "MailCraft map računa JMAP še ne preimenuje in ne premika: njegov stre�
 msgid "MailCraft doesn't support POP yet. Use your provider's IMAP server instead (usually imap.<your domain>, port 993)."
 msgstr "MailCraft še ne podpira POP. Namesto tega uporabite ponudnikov strežnik IMAP (običajno imap.<vaša domena>, vrata 993)."
 
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "MailCraft hasn't read this rule from the server yet: change it after the next Send/Receive"
+msgstr "MailCraft tega pravila s strežnika še ni prebral: spremenite ga po naslednjem Pošlji/prejmi"
+
 #. interface
 #: crates/ui-egui/src/dav_job.rs
 #, fuzzy
@@ -11573,6 +11591,12 @@ msgstr "Nov nabiralnik"
 msgid "New Meeting"
 msgstr "Novo srečanje"
 
+#. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "New Rule"
+msgstr "Novo pravilo"
+
 #. command label, interface
 #: crates/engine/src/cmd/tasks.rs crates/ui-egui/src/forms.rs
 #, fuzzy
@@ -11638,12 +11662,6 @@ msgstr "Nova sporočila"
 #, fuzzy
 msgid "New person"
 msgstr "Nova oseba"
-
-#. interface
-#: crates/ui-egui/src/forms.rs
-#, fuzzy
-msgid "New rule"
-msgstr "Novo pravilo"
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/TasksScreen.kt
@@ -14130,6 +14148,12 @@ msgid "Pictures are not included in plain-text messages. Switch to HTML to inclu
 msgstr "Slike niso vključene v sporočila z navadnim besedilom. Preklopite na HTML, da jih vključite."
 
 #. interface
+#: crates/ui-egui/src/printing.rs
+#, fuzzy
+msgid "Pictures from the web weren't printed."
+msgstr "Slike s spleta niso bile natisnjene."
+
+#. interface
 #: crates/ui-egui/src/backstage.rs
 #, fuzzy
 msgid "Pictures in mail"
@@ -14416,6 +14440,16 @@ msgstr[0] "Tiskanje {n} strani na {printer}"
 msgstr[1] "Tiskanje {n} strani na {printer}"
 msgstr[2] "Tiskanje {n} strani na {printer}"
 msgstr[3] "Tiskanje {n} strani na {printer}"
+
+#. interface
+#: crates/ui-egui/src/printing.rs
+#, fuzzy
+msgid "Printing {n} page on {printer}. Only the first {n} page is printed: the rest is left out"
+msgid_plural "Printing {n} pages on {printer}. Only the first {n} pages are printed: the rest is left out"
+msgstr[0] "Tiskanje {n} strani na {printer}. Natisne se samo prva stran: ostalo je izpuščeno"
+msgstr[1] "Tiskanje {n} strani na {printer}. Natisnjeni sta samo prvi {n} strani: ostalo je izpuščeno"
+msgstr[2] "Tiskanje {n} strani na {printer}. Natisnjene so samo prve {n} strani: ostalo je izpuščeno"
+msgstr[3] "Tiskanje {n} strani na {printer}. Natisne se samo prvih {n} strani: ostalo je izpuščeno"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
@@ -17838,8 +17872,8 @@ msgstr "Podpisi"
 #. interface
 #: crates/ui-egui/src/signatures.rs
 #, fuzzy
-msgid "Signatures are kept on this computer. They can't be kept in step with Outlook: on another device set them up there, or paste one from Outlook on the web (Settings › Signatures)."
-msgstr "Podpisi so shranjeni na tem računalniku. Z Outlookom jih ni mogoče sinhronizirati: na drugi napravi jih nastavite tam ali prilepite enega iz Outlooka v spletu (Nastavitve › Podpisi)."
+msgid "Signatures are kept on this computer. They can't be kept in step with Outlook: on another device set them up there, or paste one from Outlook on the web (Settings › Signatures). An Exchange server account takes in the one saved there, under a name for the account, and only reads it."
+msgstr "Podpisi so shranjeni na tem računalniku. Z Outlookom jih ni mogoče sinhronizirati: na drugi napravi jih nastavite tam ali prilepite enega iz Outlooka v spletu (Nastavitve › Podpisi). Račun strežnika Exchange prevzame tam shranjeni podpis pod imenom za račun in ga le prebere."
 
 #. interface
 #: crates/ui-egui/src/ribbon.rs
@@ -19844,6 +19878,12 @@ msgstr[0] "Mapa „{name}“ ni bila izbrisana: v njej je na strežniku {n} nov 
 msgstr[1] "Mapa „{name}“ ni bila izbrisana: v njej sta na strežniku {n} nova elementa, ki ju še niste videli. Mapa se vrne z njima; znova jo izbrišite, če jo še vedno želite odstraniti."
 msgstr[2] "Mapa „{name}“ ni bila izbrisana: v njej so na strežniku {n} novi elementi, ki jih še niste videli. Mapa se vrne z njimi; znova jo izbrišite, če jo še vedno želite odstraniti."
 msgstr[3] "Mapa „{name}“ ni bila izbrisana: v njej je na strežniku {n} novih elementov, ki jih še niste videli. Mapa se vrne z njimi; znova jo izbrišite, če jo še vedno želite odstraniti."
+
+#. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "The folder is gone: choose another"
+msgstr "Mape ni več: izberite drugo"
 
 #. interface
 #: crates/ui-egui/src/data_removal.rs
@@ -24868,6 +24908,12 @@ msgstr "pravilo enega računa ne more na strežnik drugega računa"
 #. what a command says
 #: crates/engine/src/cmd/rules.rs
 #, fuzzy
+msgid "a rule stays for the mail of its own account: make a new one for another account's"
+msgstr "pravilo ostane za pošto svojega računa: za drug račun ustvarite novo"
+
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
 msgid "a rule waiting to go to the server goes after those there; it can be moved once it is there"
 msgstr "pravilo, ki čaka na prenos na strežnik, se uvrsti za tista, ki so že tam; premakniti ga je mogoče, ko je tam"
 
@@ -27656,6 +27702,12 @@ msgstr "strežnik je končal sejo: {reason}"
 msgid "the server greeted with a refusal: {reason}"
 msgstr "strežnik se je oglasil z zavrnitvijo: {reason}"
 
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "the server hasn't said yet whether it made this rule: change it after the next Send/Receive"
+msgstr "strežnik še ni sporočil, ali je ustvaril to pravilo: spremenite ga po naslednjem Pošlji/prejmi"
+
 #. why a mail server couldn't be used
 #: crates/proto/src/imap/idle.rs
 #, fuzzy
@@ -28299,6 +28351,12 @@ msgid "this read was made under the calendar server's earlier settings"
 msgstr "to branje je bilo opravljeno pod prejšnjimi nastavitvami koledarskega strežnika"
 
 #. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "this rule has parts the server knows but MailCraft doesn't: it can be switched on or off, moved or deleted only"
+msgstr "to pravilo ima dele, ki jih strežnik pozna, MailCraft pa ne: lahko ga samo vklopite ali izklopite, premaknete ali izbrišete"
+
+#. what a command says
 #: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar/invitation.rs crates/engine/src/cmd/calendar/selection.rs
 #, fuzzy
 msgid "this series has too many cancelled days"
@@ -28341,6 +28399,12 @@ msgstr "{people}"
 #, fuzzy
 msgid "to {recipient}"
 msgstr "za {recipient}"
+
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "too many deleted rules wait to be deleted from the server: try again after the next Send/Receive"
+msgstr "preveč izbrisanih pravil čaka na izbris s strežnika: poskusite znova po naslednjem Pošlji/prejmi"
 
 #. what a command says
 #: crates/engine/src/cmd/tasks.rs
@@ -30973,6 +31037,13 @@ msgstr "−Bin"
 #, fuzzy
 msgid "−Lines"
 msgstr "−Vrstice"
+
+#, fuzzy
+#~ msgid "Signatures are kept on this computer. They can't be kept in step with Outlook: on another device set them up there, or paste one from Outlook on the web (Settings › Signatures)."
+#~ msgstr "Podpisi so shranjeni na tem računalniku. Z Outlookom jih ni mogoče sinhronizirati: na drugi napravi jih nastavite tam ali prilepite enega iz Outlooka v spletu (Nastavitve › Podpisi)."
+
+#~ msgid "New rule"
+#~ msgstr "Novo pravilo"
 
 #, fuzzy
 #~ msgid "this account doesn't send mail from here, so its messages can't be Digitally signed: turn Sign off"
