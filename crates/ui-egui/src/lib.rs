@@ -139,10 +139,10 @@ mod draft_selection_tests;
 mod drag_pointer;
 #[cfg(test)]
 mod drag_pointer_tests;
-pub mod ews_calendar;
 pub mod encryption;
 #[cfg(test)]
 mod encryption_tests;
+pub mod ews_calendar;
 #[cfg(test)]
 mod ews_info_tests;
 pub mod ews_mail;

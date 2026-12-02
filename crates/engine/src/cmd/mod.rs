@@ -56,10 +56,10 @@ mod device_limits_relist_tests;
 #[cfg(test)]
 mod device_limits_tests;
 pub mod edit;
-pub mod ews_directory;
 pub mod encrypting;
 #[cfg(test)]
 mod encrypting_tests;
+pub mod ews_directory;
 mod ews_down;
 pub mod ews_mail;
 mod ews_up;

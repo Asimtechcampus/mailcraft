@@ -395,4 +395,3 @@ fn read_folder_node(folder: &Node) -> Result<FolderInfo, Error> {
         rights: rights(folder),
     })
 }
-
