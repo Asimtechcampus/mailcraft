@@ -99,7 +99,8 @@ in the browser build until you close the page, and in either sooner when the ser
 the account's server address changes, the account is removed or another mailbox is opened. It is
 never put in the operating system's credential store, whatever File › Options says of remembering
 sign-ins, nor written to the browser's storage, the mailbox or any other file, so the desktop app
-asks for it again at the next start. A server
+asks for it again at the next start. A password (never an access token) also goes to a calendar
+and contacts server you set up for the account without a password of its own. A server
 that turns it down is not asked again by itself: its messages say so when you open them, and the
 next Send/Receive you start asks for it again.
 
