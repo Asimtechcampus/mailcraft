@@ -6892,7 +6892,7 @@ msgid "Format Painter"
 msgstr "Pincel de Formatação"
 
 #. ribbon location
-#: crates/engine/src/cmd/edit.rs crates/engine/src/cmd/format.rs
+#: crates/engine/src/cmd/edit.rs crates/engine/src/cmd/format.rs crates/ui-egui/src/lib.rs
 #, fuzzy
 msgid "Format Text"
 msgstr "Formatar Texto"
@@ -13473,8 +13473,8 @@ msgstr "Página {page} de {pages}"
 msgid "Pages like this open in the browser, where scripts in them run. Open it only if you know who sent it and expect it."
 msgstr "Páginas assim abrem no navegador, onde scripts nelas rodam. Abra só se souber quem enviou e esperar isso."
 
-#. ribbon
-#: crates/ui-egui/src/ribbon.rs
+#. ribbon, ribbon location
+#: crates/ui-egui/src/lib.rs crates/ui-egui/src/ribbon.rs
 #, fuzzy
 msgid "Paragraph"
 msgstr "Parágrafo"
@@ -16990,6 +16990,18 @@ msgstr "Mostrar nomes de usuário, nomes de exibição ou nomes reais"
 #, fuzzy
 msgid "Show week numbers in the Month view and the date navigator"
 msgstr "Mostrar números da semana na vista Mês e no navegador de datas"
+
+#. command label, interface, ribbon
+#: crates/ui-egui/src/lib.rs crates/ui-egui/src/ribbon.rs crates/ui-egui/src/signatures.rs
+#, fuzzy
+msgid "Show/Hide formatting marks"
+msgstr "Mostrar ou ocultar marcas de formatação"
+
+#. interface, ribbon
+#: crates/ui-egui/src/ribbon.rs crates/ui-egui/src/signatures.rs
+#, fuzzy
+msgid "Show/Hide ¶"
+msgstr "Mostrar/Ocultar ¶"
 
 #. interface
 #: crates/ui-egui/src/forms.rs

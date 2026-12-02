@@ -6897,7 +6897,7 @@ msgid "Format Painter"
 msgstr "Biçim Boyacısı"
 
 #. ribbon location
-#: crates/engine/src/cmd/edit.rs crates/engine/src/cmd/format.rs
+#: crates/engine/src/cmd/edit.rs crates/engine/src/cmd/format.rs crates/ui-egui/src/lib.rs
 #, fuzzy
 msgid "Format Text"
 msgstr "Metni Biçimlendir"
@@ -10961,7 +10961,7 @@ msgid "NBSP"
 msgstr "NBSP"
 
 #. interface, name
-#: crates/engine/src/session.rs crates/ui-egui/src/credits.rs crates/ui-egui/src/folder_properties.rs crates/ui-egui/src/forms.rs crates/ui-egui/src/meeting_dialogs/share.rs crates/ui-egui/src/signatures.rs
+#: crates/engine/src/session.rs crates/ui-egui/src/credits.rs crates/ui-egui/src/dialogs.rs crates/ui-egui/src/folder_properties.rs crates/ui-egui/src/forms.rs crates/ui-egui/src/meeting_dialogs/share.rs crates/ui-egui/src/signatures.rs
 #, fuzzy
 msgid "Name"
 msgstr "Ad"
@@ -13478,8 +13478,8 @@ msgstr "Sayfa {page} / {pages}"
 msgid "Pages like this open in the browser, where scripts in them run. Open it only if you know who sent it and expect it."
 msgstr "Bunun gibi sayfalar tarayıcıda açılır ve içlerindeki betikler çalışır. Yalnızca kimden geldiğini biliyor ve bekliyorsanız açın."
 
-#. ribbon
-#: crates/ui-egui/src/ribbon.rs
+#. ribbon, ribbon location
+#: crates/ui-egui/src/lib.rs crates/ui-egui/src/ribbon.rs
 #, fuzzy
 msgid "Paragraph"
 msgstr "Paragraf"
@@ -14668,8 +14668,8 @@ msgstr "Takvimden Kaldır"
 msgid "Remove from Dictionary"
 msgstr "Sözlükten Kaldır"
 
-#. interface
-#: crates/ui-egui/src/nav.rs crates/ui-egui/src/people_view.rs
+#. command label, interface
+#: crates/engine/src/cmd/view.rs crates/ui-egui/src/nav.rs crates/ui-egui/src/people_view.rs
 #, fuzzy
 msgid "Remove from Favorites"
 msgstr "Favorilerden Kaldır"
@@ -15469,6 +15469,11 @@ msgstr "Gönderilen Öğeyi Şuraya Kaydet"
 #, fuzzy
 msgid "Save Signature"
 msgstr "İmzayı Kaydet"
+
+#. command label, interface
+#: crates/engine/src/cmd/view.rs crates/ui-egui/src/advanced_search.rs crates/ui-egui/src/dialogs.rs
+msgid "Save as a favorite"
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/calendar_view.rs
@@ -16496,6 +16501,11 @@ msgstr "Sunucu: {address}"
 msgid "Set Sender Addresses"
 msgstr "Gönderen Adreslerini Ayarla"
 
+#. interface
+#: crates/ui-egui/src/advanced_search.rs
+msgid "Set a filter first"
+msgstr ""
+
 #. name
 #: crates/ui-egui/src/forms.rs
 #, fuzzy
@@ -16983,6 +16993,18 @@ msgstr "Kullanıcı adlarını, görünen adları veya gerçek adları göster"
 #, fuzzy
 msgid "Show week numbers in the Month view and the date navigator"
 msgstr "Ay görünümünde ve tarih gezgininde hafta numaralarını göster"
+
+#. command label, interface, ribbon
+#: crates/ui-egui/src/lib.rs crates/ui-egui/src/ribbon.rs crates/ui-egui/src/signatures.rs
+#, fuzzy
+msgid "Show/Hide formatting marks"
+msgstr "Biçimlendirme işaretlerini göster veya gizle"
+
+#. interface, ribbon
+#: crates/ui-egui/src/ribbon.rs crates/ui-egui/src/signatures.rs
+#, fuzzy
+msgid "Show/Hide ¶"
+msgstr "Göster/Gizle ¶"
 
 #. interface
 #: crates/ui-egui/src/forms.rs
@@ -25165,6 +25187,11 @@ msgstr "bu iletiye {id} resmi eklenmemiş"
 msgid "no rule with id {id}"
 msgstr "{id} kimlikli kural yok"
 
+#. what a command says
+#: crates/engine/src/cmd/view.rs
+msgid "no saved search has that id"
+msgstr ""
+
 #. why a command can't run
 #: crates/engine/src/cmd/calendar_opened.rs crates/engine/src/cmd/shared.rs
 #, fuzzy
@@ -25804,6 +25831,11 @@ msgstr "bu ileti burada değil"
 #, fuzzy
 msgid "that message isn't waiting in the Outbox"
 msgstr "bu ileti Giden Kutusunda beklemiyor"
+
+#. what a command says
+#: crates/engine/src/cmd/view.rs
+msgid "that search is already in Favorites"
+msgstr ""
 
 #. what a command says
 #: crates/engine/src/cmd/calendar/selection.rs
@@ -26956,6 +26988,11 @@ msgstr "takvimleri"
 #, fuzzy
 msgid "their own calendars"
 msgstr "kendi takvimleri"
+
+#. what a command says
+#: crates/engine/src/cmd/view.rs
+msgid "there are already 50 saved searches"
+msgstr ""
 
 #. what a command says
 #: crates/engine/src/cmd/file.rs
