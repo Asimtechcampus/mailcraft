@@ -29882,6 +29882,16 @@ msgstr[1] "{n} skupini stikov sta bili združeni."
 msgstr[2] "{n} skupine stikov so bile združene."
 msgstr[3] "{n} skupin stikov je bilo združenih."
 
+#. interface
+#: crates/ui-egui/src/lib.rs
+#, fuzzy
+msgid "{n} group stayed open: it can't be kept collapsed"
+msgid_plural "{n} groups stayed open: they can't be kept collapsed"
+msgstr[0] "{n} skupina je ostala razširjena: ni je mogoče ohraniti strnjene"
+msgstr[1] "{n} skupini sta ostali razširjeni: ni ju mogoče ohraniti strnjenih"
+msgstr[2] "{n} skupine so ostale razširjene: ni jih mogoče ohraniti strnjenih"
+msgstr[3] "{n} skupin je ostalo razširjenih: ni jih mogoče ohraniti strnjenih"
+
 #. date and time, interface
 #: crates/i18n/src/date.rs crates/ui-egui/src/reminders.rs
 #, fuzzy

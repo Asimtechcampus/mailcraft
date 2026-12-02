@@ -29776,6 +29776,15 @@ msgstr[0] "Scalono {n} grupę kontaktów."
 msgstr[1] "Scalono {n} grupy kontaktów."
 msgstr[2] "Scalono {n} grup kontaktów."
 
+#. interface
+#: crates/ui-egui/src/lib.rs
+#, fuzzy
+msgid "{n} group stayed open: it can't be kept collapsed"
+msgid_plural "{n} groups stayed open: they can't be kept collapsed"
+msgstr[0] "{n} grupa pozostała rozwinięta: nie można jej zachować zwiniętej"
+msgstr[1] "{n} grupy pozostały rozwinięte: nie można ich zachować zwiniętych"
+msgstr[2] "{n} grup pozostało rozwiniętych: nie można ich zachować zwiniętych"
+
 #. date and time, interface
 #: crates/i18n/src/date.rs crates/ui-egui/src/reminders.rs
 #, fuzzy

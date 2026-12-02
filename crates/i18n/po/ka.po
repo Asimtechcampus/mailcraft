@@ -29669,6 +29669,14 @@ msgid_plural "{n} groups of contacts were merged."
 msgstr[0] "შერწყმული კონტაქტების ჯგუფი: {n}."
 msgstr[1] "შერწყმული კონტაქტების ჯგუფი: {n}."
 
+#. interface
+#: crates/ui-egui/src/lib.rs
+#, fuzzy
+msgid "{n} group stayed open: it can't be kept collapsed"
+msgid_plural "{n} groups stayed open: they can't be kept collapsed"
+msgstr[0] "{n} ჯგუფი გაშლილი დარჩა: მისი აკეცილად შენარჩუნება შეუძლებელია"
+msgstr[1] "{n} ჯგუფი გაშლილი დარჩა: მათი აკეცილად შენარჩუნება შეუძლებელია"
+
 #. date and time, interface
 #: crates/i18n/src/date.rs crates/ui-egui/src/reminders.rs
 #, fuzzy

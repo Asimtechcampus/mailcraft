@@ -199,3 +199,12 @@ fn a_heading_is_no_switch_where_the_groups_do_not_collapse() {
     w.run_steps(3);
     assert!(switch(&w, &group), "a switch again");
 }
+
+/// Collapse All Groups that couldn't collapse every group says how many stayed open (#1318
+/// review), and says nothing when all of them did.
+#[test]
+fn collapse_all_says_how_many_groups_stayed_open() {
+    let said = crate::feedback("view.collapseAllGroups", &json!({"folder": 1, "collapsed": [], "left": 3})).unwrap();
+    assert!(said.contains('3'), "{said}");
+    assert_eq!(crate::feedback("view.collapseAllGroups", &json!({"folder": 1, "collapsed": [], "left": 0})), None);
+}

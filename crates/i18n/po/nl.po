@@ -29000,6 +29000,14 @@ msgid_plural "{n} groups of contacts were merged."
 msgstr[0] "{n} groep contactpersonen is samengevoegd."
 msgstr[1] "{n} groepen contactpersonen zijn samengevoegd."
 
+#. interface
+#: crates/ui-egui/src/lib.rs
+#, fuzzy
+msgid "{n} group stayed open: it can't be kept collapsed"
+msgid_plural "{n} groups stayed open: they can't be kept collapsed"
+msgstr[0] "{n} groep bleef uitgevouwen: deze kan niet samengevouwen blijven"
+msgstr[1] "{n} groepen bleven uitgevouwen: deze kunnen niet samengevouwen blijven"
+
 #. date and time, interface
 #: crates/i18n/src/date.rs crates/ui-egui/src/reminders.rs
 #, fuzzy

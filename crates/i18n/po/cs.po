@@ -29774,6 +29774,15 @@ msgstr[0] "Byla sloučena {n} skupina kontaktů."
 msgstr[1] "Byly sloučeny {n} skupiny kontaktů."
 msgstr[2] "Bylo sloučeno {n} skupin kontaktů."
 
+#. interface
+#: crates/ui-egui/src/lib.rs
+#, fuzzy
+msgid "{n} group stayed open: it can't be kept collapsed"
+msgid_plural "{n} groups stayed open: they can't be kept collapsed"
+msgstr[0] "{n} skupina zůstala rozbalená: nelze ji ponechat sbalenou"
+msgstr[1] "{n} skupiny zůstaly rozbalené: nelze je ponechat sbalené"
+msgstr[2] "{n} skupin zůstalo rozbalených: nelze je ponechat sbalené"
+
 #. date and time, interface
 #: crates/i18n/src/date.rs crates/ui-egui/src/reminders.rs
 #, fuzzy

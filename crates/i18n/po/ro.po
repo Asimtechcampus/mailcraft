@@ -29768,6 +29768,15 @@ msgstr[0] "{n} grup de contacte a fost îmbinat."
 msgstr[1] "{n} grupuri de contacte au fost îmbinate."
 msgstr[2] "{n} de grupuri de contacte au fost îmbinate."
 
+#. interface
+#: crates/ui-egui/src/lib.rs
+#, fuzzy
+msgid "{n} group stayed open: it can't be kept collapsed"
+msgid_plural "{n} groups stayed open: they can't be kept collapsed"
+msgstr[0] "{n} grup a rămas extins: nu poate fi păstrat restrâns"
+msgstr[1] "{n} grupuri au rămas extinse: nu pot fi păstrate restrânse"
+msgstr[2] "{n} de grupuri au rămas extinse: nu pot fi păstrate restrânse"
+
 #. date and time, interface
 #: crates/i18n/src/date.rs crates/ui-egui/src/reminders.rs
 #, fuzzy
