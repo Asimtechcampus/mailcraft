@@ -3702,6 +3702,12 @@ impl MailApp {
         mailcraft_host::secrets::dav_secret_keys(a)
     }
 
+    /// The names of the passwords the servers have of their own now: what a read of the store
+    /// brings under any other name is from before the owner turned that off, and isn't taken in.
+    pub(crate) fn dav_own_secret_keys(&self) -> std::collections::HashSet<String> {
+        self.session.mailbox.accounts.iter().filter(|a| a.dav_own_password()).flat_map(Self::dav_secret_keys).collect()
+    }
+
     /// What was kept for a calendar and contacts server that changed (another home, user name or
     /// certificate, or one gone) is not given to the new: the passwords of the origins the
     /// account's settings no longer name under the same terms are forgotten, in memory and in the

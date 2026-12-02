@@ -615,8 +615,8 @@ fn find_says_which_server_the_servers_own_password_is_for() {
     d.password = "own".into();
     assert!(d.find(&a));
     let searches = shared.lock().unwrap();
-    assert_eq!(searches.jobs[0].password_for, "");
-    assert_eq!(searches.jobs[1].password_for, CAL);
+    assert_eq!(searches.jobs[0].password_for, None);
+    assert_eq!(searches.jobs[1].password_for.as_deref(), Some(CAL));
 }
 
 /// A password typed before any address is for the server named when it is first used: another
@@ -701,4 +701,57 @@ fn turned_on_again_the_store_is_read_again() {
     a.execute("account.davSet", json!({"id": id, "separatePassword": true})).unwrap();
     ticks(&mut a);
     assert_eq!(a.secret_cache.get(&key).map(String::as_str), Some("kept"));
+}
+
+/// A password of the servers' own typed before any address is for no host yet: the search asks
+/// before it goes anywhere, the mail server's included (#1971 review).
+#[test]
+fn an_own_password_with_no_address_is_for_no_host_unasked() {
+    let (a, id, shared) = finding();
+    let mut d = DavSettings::open(&a, id).unwrap();
+    d.separate = true;
+    d.password = "own".into();
+    assert!(d.find(&a));
+    assert_eq!(shared.lock().unwrap().jobs[0].password_for.as_deref(), Some(""));
+}
+
+/// What Find found for one user name isn't put in the fields once the owner typed another
+/// (#1971 review).
+#[test]
+fn a_user_name_changed_during_the_search_keeps_the_fields() {
+    let (a, id, shared) = finding();
+    let mut d = DavSettings::open(&a, id).unwrap();
+    d.separate = true;
+    d.password = "own".into();
+    d.username = "ada".into();
+    d.calendars = format!("{CAL}/typed/");
+    assert!(d.find(&a));
+    d.username = "grace".into();
+    let found = mailcraft_model::DavFound { calendar_homes: vec![format!("{CAL}/calendars/ada/")], calendars: 1, ..Default::default() };
+    shared.lock().unwrap().tell[0].send(crate::dav_find::DavFindEvent::Finished(Ok(found))).unwrap();
+    d.poll();
+    assert_eq!(d.calendars, format!("{CAL}/typed/"));
+    assert!(d.found.is_none());
+}
+
+/// A read of the store under way when the servers' own password is turned off brings nothing
+/// back into use: the mail password is theirs now (#1971 review).
+#[test]
+fn a_read_under_way_when_turned_off_brings_nothing() {
+    let (mut a, id, store) = remembering();
+    a.services.dav = Some(Box::new(|_| std::sync::mpsc::channel().1));
+    a.execute("account.davSet", json!({"id": id, "calendarHomes": [format!("{CAL}/calendars/ada/")], "separatePassword": true})).unwrap();
+    let key = MailApp::dav_secret_key(a.session.mailbox.account(id).unwrap(), CAL).unwrap();
+    store.held.lock().unwrap().insert(key.clone(), "kept".into());
+    a.dav.next = 0.0;
+    a.dav_tick();
+    assert!(a.dav.secrets.is_reading(), "a read started");
+    std::thread::sleep(std::time::Duration::from_millis(50));
+    a.execute("account.davSet", json!({"id": id, "separatePassword": false})).unwrap();
+    for _ in 0..20 {
+        a.dav.next = 0.0;
+        a.dav_tick();
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+    assert!(!a.secret_cache.contains_key(&key));
 }

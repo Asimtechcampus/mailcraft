@@ -64,9 +64,9 @@ pub(crate) struct Finding {
     answers: Sender<bool>,
     cancel: Arc<AtomicBool>,
     pub(crate) question: Option<(String, DavFindQuestion)>,
-    /// The addresses the search was asked with: what it found fills them only while they are
-    /// what the owner left in the fields.
-    asked: (String, String),
+    /// The addresses and user name the search was asked with: what it found fills the fields
+    /// only while they are what the owner left there.
+    asked: (String, String, String),
 }
 
 /// A dialog that goes away stops its search.
@@ -204,13 +204,13 @@ impl DavSettings {
             trusted: a.dav.as_ref().map(|s| s.trusted.clone()).unwrap_or_default(),
             // (The servers' own password is for its origin alone: no other host has it unasked,
             // the mail server and a known provider's included.)
-            password_for: if self.own_password() { self.password_origin().unwrap_or_default() } else { String::new() },
+            password_for: self.own_password().then(|| self.password_origin().unwrap_or_default()),
             cancel: cancel.clone(),
             answers: asked,
         };
         self.error.clear();
         self.found = None;
-        let asked = (self.calendars.trim().to_string(), self.contacts.trim().to_string());
+        let asked = (self.calendars.trim().to_string(), self.contacts.trim().to_string(), self.username.trim().to_string());
         self.finding = Some(Finding { events: search(job), answers, cancel, question: None, asked });
         true
     }
@@ -222,8 +222,10 @@ impl DavSettings {
             match finding.events.try_recv() {
                 Ok(DavFindEvent::Question { host, why }) => finding.question = Some((host, why)),
                 Ok(DavFindEvent::Finished(end)) => {
-                    // (An address the owner changed while it searched stays as typed.)
-                    let untouched = (finding.asked.0.as_str(), finding.asked.1.as_str()) == (self.calendars.trim(), self.contacts.trim());
+                    // (An address or user name the owner changed while it searched stays as typed.)
+                    let (calendars, contacts, username) = &finding.asked;
+                    let untouched = (calendars.as_str(), contacts.as_str(), username.as_str())
+                        == (self.calendars.trim(), self.contacts.trim(), self.username.trim());
                     if let Ok(found) = &end
                         && untouched
                     {

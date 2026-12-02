@@ -141,10 +141,10 @@ impl MailApp {
         }
     }
 
-    /// Take in what the store gave, for the names the settings still give, no forget is pending
-    /// for, and none started for since the read did.
+    /// Take in what the store gave, for the names the settings still give as the servers' own, no
+    /// forget is pending for, and none started for since the read did.
     fn take_in_dav_secrets(&mut self, answers: Vec<(String, Option<String>)>) {
-        let now: HashSet<String> = self.session.mailbox.accounts.iter().flat_map(Self::dav_secret_keys).collect();
+        let now = self.dav_own_secret_keys();
         let forgotten = std::mem::take(&mut self.dav.secrets.forgotten);
         for (key, secret) in answers {
             if !now.contains(&key) || self.dav_forget_pending(&key) || forgotten.contains(&key) {

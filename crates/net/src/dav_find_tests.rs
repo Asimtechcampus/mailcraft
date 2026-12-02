@@ -57,7 +57,7 @@ impl HttpExchange for World {
 }
 
 fn ask<'a>(calendars: &'a str, contacts: &'a str, password: &'a str) -> DavFindAsk<'a> {
-    DavFindAsk { email: USER, mail_host: "", username: "", password, calendars, contacts, trusted: "", password_for: "" }
+    DavFindAsk { email: USER, mail_host: "", username: "", password, calendars, contacts, trusted: "", password_for: None }
 }
 
 fn no_srv(_: DavService, _: &str) -> Option<DavRecords> {
@@ -187,7 +187,7 @@ fn a_servers_own_password_goes_unasked_only_to_its_origin() {
     assert!(world.to(DAV).iter().any(|(_, password)| *password));
     // Held for the typed origin: the mail server is asked about, and a no sends it nothing.
     let world = World::new();
-    let own = DavFindAsk { password_for: "https://old.example.org", ..mail };
+    let own = DavFindAsk { password_for: Some("https://old.example.org"), ..mail };
     let mut asked = Vec::new();
     let found = find_with(
         &own,
@@ -206,4 +206,26 @@ fn a_servers_own_password_goes_unasked_only_to_its_origin() {
     let world = World::new();
     let found = find_with(&own, &world, &mut no_srv, &mut |_, _| Some(true), &|| false);
     assert!(found.is_ok());
+}
+
+/// A server's own password given for no address is for no host unasked, the mail server's
+/// included (#1971 review).
+#[test]
+fn a_servers_own_password_for_no_address_is_asked_about_everywhere() {
+    let world = World::new();
+    let own = DavFindAsk { mail_host: "dav.example.net", password_for: Some(""), ..ask("", "", PASSWORD) };
+    let mut asked = Vec::new();
+    let found = find_with(
+        &own,
+        &world,
+        &mut no_srv,
+        &mut |host, _| {
+            asked.push(host.to_string());
+            Some(false)
+        },
+        &|| false,
+    );
+    assert!(found.is_err());
+    assert!(asked.contains(&"dav.example.net".to_string()));
+    assert!(world.log.lock().unwrap().iter().all(|(_, password)| !password), "no password went anywhere");
 }

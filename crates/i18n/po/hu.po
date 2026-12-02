@@ -18726,7 +18726,7 @@ msgstr "A fiók kiszolgálója a meghívó elküldésekor hozza létre az értek
 #: crates/ui-egui/src/dav_settings.rs
 #, fuzzy
 msgid "The address doesn't lead to calendars or contacts. Check it in Change…."
-msgstr "A cím nem vezet naptárakhoz vagy névjegyekhez. Ellenőrizze a Módosítás… alatt."
+msgstr "A cím nem vezet naptárakhoz vagy névjegyekhez. Ellenőrizze a Változás… alatt."
 
 #. interface
 #: crates/ui-egui/src/check_names.rs

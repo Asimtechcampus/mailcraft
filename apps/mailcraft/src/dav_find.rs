@@ -43,7 +43,7 @@ pub(crate) fn find_with(search: Search<'_>, job: &DavFindJob, emit: &mut dyn FnM
         calendars: &job.calendars,
         contacts: &job.contacts,
         trusted: &job.trusted,
-        password_for: &job.password_for,
+        password_for: job.password_for.as_deref(),
     };
     let stopped = || job.cancel.load(Ordering::Relaxed);
     let end = search(

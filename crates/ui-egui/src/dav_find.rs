@@ -36,8 +36,9 @@ pub struct DavFindJob {
     /// the system's; empty for none.
     pub trusted: String,
     /// The origin the password was given for, when it is the servers' own: it goes unasked there
-    /// alone, and anywhere else only after the owner's yes. Empty for the mail password.
-    pub password_for: String,
+    /// alone, and anywhere else only after the owner's yes (empty: nowhere unasked). `None` for the
+    /// mail password.
+    pub password_for: Option<String>,
     /// Set when the owner gives up (the dialog closed): the host stops at the next safe place.
     pub cancel: Arc<AtomicBool>,
     /// The owner's answers to the host's questions ([`DavFindEvent::Question`]): yes or no.
