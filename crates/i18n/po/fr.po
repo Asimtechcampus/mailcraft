@@ -4114,11 +4114,6 @@ msgid "Collapse Conversation"
 msgstr "Réduire la conversation"
 
 #. command label
-#: crates/engine/src/cmd/mail.rs
-msgid "Collapse or Expand Group"
-msgstr ""
-
-#. command label
 #: crates/ui-egui/src/lib.rs
 #, fuzzy
 msgid "Collapse the Ribbon"
@@ -26468,11 +26463,6 @@ msgstr "ce compte n'est pas une archive en ligne"
 #, fuzzy
 msgid "that event doesn't repeat"
 msgstr "cet événement n'est pas périodique"
-
-#. what a command says
-#: crates/engine/src/cmd/mail.rs
-msgid "that is not a group of this list"
-msgstr ""
 
 #. what a command says
 #: crates/mobile/src/message.rs
