@@ -2617,8 +2617,8 @@ msgstr "{address} için otomatik yanıtlar gönderiliyor"
 #. what a command says
 #: crates/engine/src/cmd/auto_replies.rs
 #, fuzzy
-msgid "Automatic replies are kept on the mail server, and MailCraft can set them only for accounts that sign in with Microsoft so far: IMAP has no standard way to set them (Sieve vacation replies may come later)"
-msgstr "Otomatik yanıtlar posta sunucusunda tutulur ve MailCraft şimdilik bunları yalnızca Microsoft ile oturum açan hesaplar için ayarlayabilir: IMAP'te bunları ayarlamanın standart bir yolu yoktur (Sieve tatil yanıtları daha sonra eklenebilir)"
+msgid "Automatic replies are kept on the mail server, and MailCraft can set them only for accounts that sign in with Microsoft and for Exchange server accounts so far: IMAP has no standard way to set them (Sieve vacation replies may come later)"
+msgstr "Otomatik yanıtlar posta sunucusunda tutulur ve MailCraft şimdilik bunları yalnızca Microsoft ile oturum açan hesaplar ve Exchange sunucusu hesapları için ayarlayabilir: IMAP'in bunları ayarlamanın standart bir yolu yoktur (Sieve tatil yanıtları daha sonra gelebilir)"
 
 #. interface
 #: crates/ui-egui/src/auto_replies.rs
@@ -10961,7 +10961,7 @@ msgid "NBSP"
 msgstr "NBSP"
 
 #. interface, name
-#: crates/engine/src/session.rs crates/ui-egui/src/credits.rs crates/ui-egui/src/folder_properties.rs crates/ui-egui/src/forms.rs crates/ui-egui/src/meeting_dialogs/share.rs crates/ui-egui/src/signatures.rs
+#: crates/engine/src/session.rs crates/ui-egui/src/credits.rs crates/ui-egui/src/dialogs.rs crates/ui-egui/src/folder_properties.rs crates/ui-egui/src/forms.rs crates/ui-egui/src/meeting_dialogs/share.rs crates/ui-egui/src/signatures.rs
 #, fuzzy
 msgid "Name"
 msgstr "Ad"
@@ -14668,8 +14668,8 @@ msgstr "Takvimden Kaldır"
 msgid "Remove from Dictionary"
 msgstr "Sözlükten Kaldır"
 
-#. interface
-#: crates/ui-egui/src/nav.rs crates/ui-egui/src/people_view.rs
+#. command label, interface
+#: crates/engine/src/cmd/view.rs crates/ui-egui/src/nav.rs crates/ui-egui/src/people_view.rs
 #, fuzzy
 msgid "Remove from Favorites"
 msgstr "Favorilerden Kaldır"
@@ -15469,6 +15469,12 @@ msgstr "Gönderilen Öğeyi Şuraya Kaydet"
 #, fuzzy
 msgid "Save Signature"
 msgstr "İmzayı Kaydet"
+
+#. command label, interface
+#: crates/engine/src/cmd/view.rs crates/ui-egui/src/advanced_search.rs crates/ui-egui/src/dialogs.rs
+#, fuzzy
+msgid "Save as a favorite"
+msgstr "Sık kullanılan olarak kaydet"
 
 #. interface
 #: crates/ui-egui/src/calendar_view.rs
@@ -16495,6 +16501,12 @@ msgstr "Sunucu: {address}"
 #, fuzzy
 msgid "Set Sender Addresses"
 msgstr "Gönderen Adreslerini Ayarla"
+
+#. interface
+#: crates/ui-egui/src/advanced_search.rs
+#, fuzzy
+msgid "Set a filter first"
+msgstr "Önce bir filtre belirleyin"
 
 #. name
 #: crates/ui-egui/src/forms.rs
@@ -22107,6 +22119,12 @@ msgid "Type a name in the search box to search the organisation's address list"
 msgstr "Kuruluşun adres listesinde arama yapmak için arama kutusuna bir ad yazın"
 
 #. interface
+#: crates/ui-egui/src/auto_replies.rs
+#, fuzzy
+msgid "Type the account's password with Send/Receive first, then change your automatic replies."
+msgstr "Önce Gönder/Al ile hesabın parolasını yazın, ardından otomatik yanıtlarınızı değiştirin."
+
+#. interface
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "Type the name of the incoming mail server"
@@ -25165,6 +25183,12 @@ msgstr "bu iletiye {id} resmi eklenmemiş"
 msgid "no rule with id {id}"
 msgstr "{id} kimlikli kural yok"
 
+#. what a command says
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "no saved search has that id"
+msgstr "bu kimliğe sahip kayıtlı arama yok"
+
 #. why a command can't run
 #: crates/engine/src/cmd/calendar_opened.rs crates/engine/src/cmd/shared.rs
 #, fuzzy
@@ -25804,6 +25828,12 @@ msgstr "bu ileti burada değil"
 #, fuzzy
 msgid "that message isn't waiting in the Outbox"
 msgstr "bu ileti Giden Kutusunda beklemiyor"
+
+#. what a command says
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "that search is already in Favorites"
+msgstr "bu arama zaten Sık Kullanılanlar'da"
 
 #. what a command says
 #: crates/engine/src/cmd/calendar/selection.rs
@@ -26956,6 +26986,12 @@ msgstr "takvimleri"
 #, fuzzy
 msgid "their own calendars"
 msgstr "kendi takvimleri"
+
+#. what a command says
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "there are already 50 saved searches"
+msgstr "zaten 50 kayıtlı arama var"
 
 #. what a command says
 #: crates/engine/src/cmd/file.rs
@@ -29648,6 +29684,10 @@ msgstr "−İkili"
 #, fuzzy
 msgid "−Lines"
 msgstr "−Satır"
+
+#, fuzzy
+#~ msgid "Automatic replies are kept on the mail server, and MailCraft can set them only for accounts that sign in with Microsoft so far: IMAP has no standard way to set them (Sieve vacation replies may come later)"
+#~ msgstr "Otomatik yanıtlar posta sunucusunda tutulur ve MailCraft şimdilik bunları yalnızca Microsoft ile oturum açan hesaplar için ayarlayabilir: IMAP'te bunları ayarlamanın standart bir yolu yoktur (Sieve tatil yanıtları daha sonra eklenebilir)"
 
 #, fuzzy
 #~ msgid "{n} older message wasn't searched: its text isn't loaded yet"
