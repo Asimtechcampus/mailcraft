@@ -21,20 +21,20 @@ to its server, and sends mail through it. The command line has no way to reach a
 - **What the server changes comes down**: new mail, read marks, flags, answered and forwarded marks,
   and mail gone from a mailbox small enough to be read whole in a run (no more messages than
   Messages to download per folder, nor than the server takes in one request).
-- **New mail the moment the server has it** (#1522): while the page is open and Send/Receive runs
-  by itself, an account whose server offers push (an `eventSourceUrl` in its session, RFC 8620
+- **New mail the moment the server has it** (#1522), in the browser build: while the page is open and
+  Send/Receive runs by itself, an account whose server offers push (an `eventSourceUrl` in its session, RFC 8620
   §7.3) keeps one request to that address open, and hears there what changes: its mailboxes, mail
   delivered, its address books and contacts. When the server says something changed, the account's
   Send/Receive is queued quietly, once, as a change made here is; it brings the mail the way it
   always does. A Send/Receive follows each opening of the stream, for what came while it was closed
-  (or before it was first opened); the server may send its states as soon as the stream is open, so
-  the first change it tells of after each opening is only kept as the starting point and queues
+  (or before it was first opened); a change heard while that Send/Receive still waits its turn queues
   nothing more. The request asks for a ping every minute; one that says nothing for over two minutes
   (or twice the server's own ping interval), ends, or brings more than 16 MB is opened again after a
   wait that doubles from five seconds to five minutes (longer when the stream asks for that). More
   than twelve openings in an hour that didn't last five minutes, and the account is left alone for an
-  hour; a server that has no event source, or answers with anything but an event stream, for a day;
-  one that turns the password or token down, for ten minutes. Without push, or while it is left
+  hour; a server that has no event source, or answers with anything but an event stream, for a day
+  (both until then, or until the account's server, address or password changes); one that turns the
+  password or token down, until you press Send/Receive or change the account. Without push, or while it is left
   alone, the timer reads the account as before. It is the same rule as for an IMAP account's IDLE: only with the password
   or token in memory (or held by the page), never while Send/Receive is off or you work offline, and
   stopped when the account changes, is removed or another mailbox is opened. The desktop app has no
