@@ -77,8 +77,8 @@ fn goa_unresolved_accounts_never_connect_or_accept_an_injected_password() {
 #[test]
 fn overlapping_credentials_are_redacted_in_the_original_text() {
     for secrets in [["αβ", "αβγ", "γδ"], ["γδ", "αβγ", "αβ"]] {
-        assert_eq!(crate::scrub_secrets("before αβγδ after αβγ", &secrets), "before *** after ***");
+        assert_eq!(crate::blank_all("before αβγδ after αβγ", &secrets), "before *** after ***");
     }
-    assert_eq!(crate::scrub_secrets("ababa", &["aba", "", "b"]), "***");
-    assert_eq!(crate::scrub_secrets("abc abc", &["", "b", "abc"]), "*** ***");
+    assert_eq!(crate::blank_all("ababa", &["aba", "", "b"]), "***");
+    assert_eq!(crate::blank_all("abc abc", &["", "b", "abc"]), "*** ***");
 }

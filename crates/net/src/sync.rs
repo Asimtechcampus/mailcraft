@@ -32,7 +32,7 @@ use crate::kinds::Others;
 use crate::push::push;
 use crate::send::{dated, deliver_all, open_smtp_configured, relay_hint};
 use crate::transport::{self, Patience, Service, Stream};
-use crate::{NetError, kinds, not_signed_in, scrub_secrets};
+use crate::{NetError, blank_all, kinds, not_signed_in, scrub};
 use mailcraft_i18n::{Arg, Text, said};
 
 /// Most mailboxes read in one run (#991): as many as a listing of a Microsoft account's folders
@@ -287,11 +287,27 @@ impl Run<'_> {
     fn send(&mut self, mut piece: SyncResult) {
         // Whatever a server wrote back, the password or the token doesn't leave in an error line,
         // in English or in the texts the window says it with.
-        let secrets = [self.request.password.as_str(), self.request.access_token.as_str(), self.request.smtp_password.as_deref().unwrap_or_default()];
-        for line in &mut piece.errors {
-            *line = scrub_secrets(line, &secrets);
+        let (password, token) = (&self.request.password, &self.request.access_token);
+        match self.request.smtp_password.as_deref() {
+            // A GNOME account's outgoing password is hidden as well, all of them at once.
+            Some(outgoing) => {
+                let hidden = [password.as_str(), token.as_str(), outgoing];
+                for line in &mut piece.errors {
+                    *line = blank_all(line, &hidden);
+                }
+                piece.said =
+                    std::mem::take(&mut piece.said).into_iter().map(|said| said.map_plain(&|text: String| blank_all(&text, &hidden))).collect();
+            }
+            None => {
+                for line in &mut piece.errors {
+                    *line = scrub(&scrub(line, password), token);
+                }
+                piece.said = std::mem::take(&mut piece.said)
+                    .into_iter()
+                    .map(|said| said.map_plain(&|text: String| scrub(&scrub(&text, password), token)))
+                    .collect();
+            }
         }
-        piece.said = std::mem::take(&mut piece.said).into_iter().map(|said| said.map_plain(&|text| scrub_secrets(&text, &secrets))).collect();
         (self.emit)(piece);
         self.handed_over = Instant::now();
     }
