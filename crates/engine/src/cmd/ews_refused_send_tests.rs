@@ -154,6 +154,29 @@ fn a_copy_listed_while_the_message_is_being_sent_is_it_too() {
 }
 
 #[test]
+fn a_copy_listed_during_a_send_that_goes_is_taken_away_though_the_send_did_not_name_it() {
+    let (mut s, account, original, _) = setup();
+    let (id, message_id) = queued(&mut s, account, original);
+    // Refused once, and Drafts not listed since: the message knows no copy yet.
+    answered(&mut s, account, id, denied());
+    s.run("mail.sendAgain", &json!({"id": id})).unwrap();
+    let sends = ews_mail_request(&s, account, false).unwrap().sends;
+    assert!(sends.iter().find(|send| send.message == id).is_some_and(|send| send.draft.is_none()), "so the send names no copy");
+    // The run is under way; Drafts is listed and the copy is taken for the message.
+    s.mailbox.message_mut(id).unwrap().sending = true;
+    drafts_listing(&mut s, account, vec![copy_in_drafts(&message_id, "D1")]);
+    assert_eq!(s.mailbox.message(id).unwrap().server.as_ref().map(|server| server.id.as_str()), Some("D1"));
+    // The send goes (the administrator gave the permission meanwhile): the message is gone from the
+    // Outbox, and the copy must not stay in the server's Drafts, to come down as a draft of its own.
+    answered(&mut s, account, id, SendOutcome::Sent);
+    assert!(s.mailbox.message(id).is_none(), "the message sent is gone from the Outbox");
+    assert!(
+        s.mailbox.queued.iter().any(|q| matches!(q, mailcraft_model::Queued::DeleteMessage { id, .. } if id == "D1")),
+        "the copy the server kept is taken away"
+    );
+}
+
+#[test]
 fn a_send_that_may_have_gone_keeps_one_message_too() {
     let (mut s, account, original, _) = setup();
     let (id, message_id) = queued(&mut s, account, original);
