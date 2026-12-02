@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 
 use super::people;
 use super::tasks_remote::keeps_tasks;
-use super::{bad, done, mac_or};
+use super::{bad, done, fail, mac_or};
 use crate::session::{enum_code, parse_enum};
 use crate::{CalView, CmdResult, CommandSpec, Filter, Module, Pane, Scope, Session, SortBy, TaskFilter, ViewState, p};
 
@@ -31,6 +31,10 @@ pub fn specs() -> Vec<CommandSpec> {
             .reads()
             .when(crate::gmail::offered)
             .params(r#"{"value": "folders"|"tabs"} — Gmail's inbox categories as five folders under a Gmail account's Inbox in the folder pane, or as a row of tabs above its message list (#911)"#),
+        CommandSpec::new("view.allAccounts", "All Accounts", "Folder Pane", all_accounts)
+            .reads()
+            .when(two_mailboxes)
+            .params(r#"{"kind"?: "inbox"|"drafts"|"sent"|"deleted"|"archive" (default inbox)} — lists every account's folder of that kind together, newest first, each message in its own account (#625): what is done to one (read, flag, move, delete, reply) is done in that account, as from its own folder. Shared mailboxes are listed with the accounts. The window opens on it again at the next start when it was open at quit. Opening one account's folder (folder.select) leaves it. Answers {"kind", "folders": [id] (the accounts' folders it lists), "messages": n, "unread": n}"#),
         CommandSpec::new("view.folderPane", "Folder Pane", "View › Layout", folder_pane).reads().params(TOGGLE),
         CommandSpec::new("view.navigationBar", "Navigation Bar", "View › Layout", navigation_bar)
             .reads()
@@ -47,6 +51,11 @@ pub fn specs() -> Vec<CommandSpec> {
             .reads()
             .key("Mod+E / F3")
             .params(r#"{"query": string, "scope"?: "folder"|"subfolders"|"mailbox"|"everywhere"}"#),
+        CommandSpec::new("search.favorite", "Save as a favorite", "Search", save_favorite).params(
+            r#"{"name": string, "query": string, "scope"?: "folder"|"subfolders"|"mailbox"|"everywhere"} — keeps this search at the top of Favorites, newest first, at most 50, with the folder that is open. The same query, scope and folder is kept once. Answers {"id", "name", "query", "scope", "folder"}"#,
+        ),
+        CommandSpec::new("search.unfavorite", "Remove from Favorites", "Search", remove_favorite)
+            .params(r#"{"id": number} — takes that saved search out of Favorites"#),
         CommandSpec::new("view.clearSearch", "Close Search", "Search", clear_search).reads(),
         CommandSpec::new("view.searchSuggestions", "Search Suggestions", "Search", search_suggestions_command).reads().params(
             r#"{"query": string, "cursor"?: number (characters; default: the end)} — answers what the search box offers for the word the cursor is at the end of: keywords, categories, what is: and has: take, and after from:, to: and cc: people from the contacts and the mail on this computer. Each with "name" (what the list shows), "text" (what goes in place of characters "start" to "end"), and "email" (a person's address) or "color" (a category)"#,
@@ -71,6 +80,9 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("view.peopleAccount", "Show Contacts Of", "People", people_account)
             .reads()
             .params(r#"{"value": "all" | "here" | number} — every account's contacts, those kept on this computer (0 is the same), or one account's"#),
+        CommandSpec::new("view.peopleFolder", "Show Contacts Folder", "People", people_folder)
+            .reads()
+            .params(r#"{"value": number} — the contacts of one of an account's contacts folders alone (people.get says a contact's "folder"); view.peopleAccount shows all of them again"#),
         CommandSpec::new("view.reset", "Reset View", "View › Current View", reset).pure(),
         CommandSpec::new("view.inspect", "Inspect View", "View", inspect).reads(),
     ];
@@ -109,6 +121,41 @@ fn reading_pane(s: &mut Session, v: &Value) -> CmdResult {
         super::mail::mark_opened(s, false);
     }
     Ok(json!({"value": s.view.reading_pane}))
+}
+
+/// Why All Accounts isn't offered: one mailbox has nothing to put together (#625; a shared mailbox
+/// counts as one).
+fn two_mailboxes(s: &Session) -> Option<&'static str> {
+    if crate::unified::offered(&s.mailbox) {
+        return None;
+    }
+    Some("needs two mailboxes at least (a shared mailbox counts)")
+}
+
+/// `view.allAccounts`: every account's folder of a kind in one list (#625).
+fn all_accounts(s: &mut Session, v: &Value) -> CmdResult {
+    let kind = match p::str(v, "kind") {
+        None => mailcraft_model::FolderKind::Inbox,
+        Some(code) => mailcraft_model::FolderKind::parse(code)
+            .filter(|k| crate::unified::KINDS.contains(k))
+            .ok_or_else(|| bad("`kind` is inbox, drafts, sent, deleted or archive"))?,
+    };
+    let anchor = crate::unified::anchor(&s.mailbox, kind).ok_or_else(|| super::fail("no account has a folder of that kind"))?;
+    if crate::unified::of(s) != Some(kind) || s.view.module != Module::Mail {
+        s.view.folder = anchor;
+        s.view.unified = Some(kind);
+        s.view.module = Module::Mail;
+        s.view.gmail = None;
+        s.view.open.clear();
+        s.sel.messages.clear();
+    }
+    // A search belongs to the list it was typed in.
+    s.view.search.clear();
+    let folders = crate::unified::folders(&s.mailbox, kind);
+    let counts = s.folder_counts();
+    let (messages, unread) =
+        folders.iter().fold((0usize, 0usize), |(t, u), f| (t.saturating_add(counts.total(*f)), u.saturating_add(counts.unread(*f))));
+    Ok(json!({"kind": kind.code(), "folders": folders, "messages": messages, "unread": unread}))
 }
 
 fn gmail_categories(s: &mut Session, v: &Value) -> CmdResult {
@@ -171,6 +218,42 @@ fn search(s: &mut Session, v: &Value) -> CmdResult {
     s.view.search = query;
     s.view.module = Module::Mail;
     Ok(json!({"query": s.view.search, "scope": s.view.scope, "found": crate::list::listed(&s.rows())}))
+}
+
+/// Most searches Favorites holds ([`mailcraft_model::MAX_SEARCH_FAVORITES`]).
+const MAX_SAVED: usize = mailcraft_model::MAX_SEARCH_FAVORITES;
+
+fn save_favorite(s: &mut Session, v: &Value) -> CmdResult {
+    let name = mailcraft_model::clean_name(p::req_str(v, "name")?).ok_or_else(|| bad("a name is needed"))?;
+    let query: String = p::req_str(v, "query")?.chars().filter(|c| !c.is_control()).take(mailcraft_model::MAX_SEARCH_QUERY).collect();
+    let scope =
+        parse_enum::<Scope>(p::str(v, "scope").unwrap_or("folder")).ok_or_else(|| bad("`scope` is folder, subfolders, mailbox or everywhere"))?;
+    let scope = enum_code(&scope);
+    if query.trim().is_empty() {
+        return Err(bad("a query is needed"));
+    }
+    let folder = s.view.folder;
+    if s.mailbox.search_favorites.iter().any(|f| f.query == query && f.scope == scope && f.folder == folder) {
+        return Err(fail("that search is already in Favorites"));
+    }
+    if s.mailbox.search_favorites.len() >= MAX_SAVED {
+        return Err(fail("there are already 50 saved searches"));
+    }
+    let id = s.mailbox.alloc_id();
+    s.mailbox
+        .search_favorites
+        .insert(0, mailcraft_model::SearchFavorite { id, name: name.clone(), query: query.clone(), scope: scope.clone(), folder });
+    Ok(json!({"id": id, "name": name, "query": query, "scope": scope, "folder": folder}))
+}
+
+fn remove_favorite(s: &mut Session, v: &Value) -> CmdResult {
+    let id = p::id(v, "id").ok_or_else(|| bad("`id` (number) is required"))?;
+    let before = s.mailbox.search_favorites.len();
+    s.mailbox.search_favorites.retain(|f| f.id != id);
+    if s.mailbox.search_favorites.len() == before {
+        return Err(fail("no saved search has that id"));
+    }
+    Ok(json!({"id": id}))
 }
 
 /// What the search box offers for the word being typed in `query`, the cursor at byte `cursor`
@@ -370,13 +453,23 @@ fn people_account(s: &mut Session, v: &Value) -> CmdResult {
     if matches!(value, AccountChoice::Account(account) if !people::keeps_contacts(&s.mailbox, account)) {
         return Err(bad("that account's contacts aren't read from its server"));
     }
-    s.view.people_account = value;
+    (s.view.people_account, s.view.people_folder) = (value, None);
     // The contacts, and no longer the organisation's address list.
     s.view.people_book = None;
     // The selected contact stays selected only where it is listed.
-    let shown = people::shown_account(s);
-    s.sel.contact = s.sel.contact.filter(|id| s.mailbox.contact(*id).is_some_and(|c| shown.shows(&c.origin)));
+    s.sel.contact = s.sel.contact.filter(|id| s.mailbox.contact(*id).is_some_and(|c| people::shows(s, c)));
     Ok(json!({"value": value.code()}))
+}
+
+fn people_folder(s: &mut Session, v: &Value) -> CmdResult {
+    let id = p::u64(v, "value").filter(|id| *id != 0).ok_or_else(|| bad("`value` is a contacts folder's id"))?;
+    let account = super::contacts_remote::home(&s.mailbox, id).map(|f| f.account).ok_or_else(|| failed!("no contacts folder with id {id}", id))?;
+    if !people::keeps_contacts(&s.mailbox, account) {
+        return Err(bad("that account's contacts aren't read from its server"));
+    }
+    (s.view.people_account, s.view.people_folder, s.view.people_book) = (AccountChoice::Account(account), Some(id), None);
+    s.sel.contact = s.sel.contact.filter(|c| s.mailbox.contact(*c).is_some_and(|c| people::shows(s, c)));
+    Ok(json!({"value": id}))
 }
 
 fn reset(s: &mut Session, _: &Value) -> CmdResult {
