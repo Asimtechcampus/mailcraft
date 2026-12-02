@@ -94,12 +94,12 @@ What you write in a draft the server has stays on this computer.
 ## The password, or the access token
 
 The first Send/Receive asks for the account's password, or for its access token when the account
-says the server takes a bearer token. The desktop app keeps it in memory until it closes: it is
+says the server takes a bearer token. It is kept in memory only: until the desktop app closes, or
+in the browser build until you close the page, and in either sooner when the server turns it down,
+the account's server address changes, the account is removed or another mailbox is opened. It is
 never put in the operating system's credential store, whatever File › Options says of remembering
-sign-ins, nor in the mailbox or any other file, so it is asked for again at the next start. The
-browser build keeps it in memory until you close the page, the
-server turns it down, the account's server address changes, the account is removed or another
-mailbox is opened; it is never written to the browser's storage, the mailbox or a file. A server
+sign-ins, nor written to the browser's storage, the mailbox or any other file, so the desktop app
+asks for it again at the next start. A server
 that turns it down is not asked again by itself: its messages say so when you open them, and the
 next Send/Receive you start asks for it again.
 
