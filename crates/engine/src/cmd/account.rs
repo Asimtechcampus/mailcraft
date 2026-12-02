@@ -606,7 +606,8 @@ pub(crate) fn edited(old: &Account, v: &Value) -> Option<Account> {
 /// secret to is here: `unconfirmed_tests::every_host_an_account_sends_a_secret_to_is_shown_and_fingerprinted`.
 pub fn servers_text(a: &Account) -> String {
     let mail = mail_servers_text(a);
-    match &a.dav {
+    // (Settings an account may not have are never used, [`Account::may_have_dav`]: nothing to show.)
+    match a.dav.as_ref().filter(|_| a.may_have_dav()) {
         Some(dav) => {
             let mut parts: Vec<String> = dav.home_origins().into_iter().map(|origin| format!("dav {origin}")).collect();
             if parts.is_empty() {

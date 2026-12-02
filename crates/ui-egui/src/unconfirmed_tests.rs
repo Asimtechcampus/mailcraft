@@ -404,7 +404,40 @@ fn every_host_an_account_sends_a_secret_to_is_shown_and_fingerprinted() {
         ("dav home port", |a| a.dav.as_mut().unwrap().calendar_homes = vec!["https://dav.example.org:8443/cal/".into()]),
         ("dav pin", |a| a.dav.as_mut().unwrap().trusted = PIN.into()),
     ];
-    let kinds = [AccountKind::Imap, AccountKind::Microsoft, AccountKind::Jmap, AccountKind::Exchange, AccountKind::Zimbra];
+    // Every kind of account (no `_`: a new kind doesn't compile here until it is sorted). One whose
+    // DAV settings are used is listed in Confirm servers; any other never sends anything there.
+    let all_kinds = [
+        AccountKind::Local,
+        AccountKind::Imap,
+        AccountKind::Microsoft,
+        AccountKind::Jmap,
+        AccountKind::Exchange,
+        AccountKind::Zimbra,
+        AccountKind::Unknown,
+    ];
+    for kind in all_kinds {
+        match kind {
+            AccountKind::Local
+            | AccountKind::Imap
+            | AccountKind::Microsoft
+            | AccountKind::Jmap
+            | AccountKind::Exchange
+            | AccountKind::Zimbra
+            | AccountKind::Unknown => {}
+        }
+        for shared_of in [None, Some(1)] {
+            let a = Account { kind, shared_of, ..base.clone() };
+            let origin = "https://dav.example.org";
+            if a.may_have_dav() {
+                assert!(kind.has_server() && shared_of.is_none(), "{kind:?}: its DAV homes are used but it isn't in Confirm servers");
+            } else {
+                assert!(!a.dav_may_use_mail_password(origin), "{kind:?}: the mail password goes to DAV homes it may not have");
+                assert!(!servers_text(&a).contains("dav"), "{kind:?}: DAV homes that are never used are shown");
+            }
+        }
+    }
+    let kinds: Vec<AccountKind> = all_kinds.into_iter().filter(|kind| Account { kind: *kind, ..base.clone() }.may_have_dav()).collect();
+    assert_eq!(kinds, [AccountKind::Imap, AccountKind::Jmap, AccountKind::Exchange]);
     let all = hosts
         .iter()
         .map(|(what, kind, change)| (*what, *kind, *change))
@@ -439,4 +472,62 @@ fn every_host_an_account_sends_a_secret_to_is_shown_and_fingerprinted() {
     // confirmed before keep their confirmation.
     let plain = Account { dav: None, zimbra: None, ..base.clone() };
     assert!(!servers_text(&plain).contains("dav"));
+}
+
+/// DAV settings that a file gives an account that may have none (one that only lives here, a
+/// Microsoft account, a shared mailbox): the mailbox isn't held back for them, so nothing is read
+/// from them and no password goes there (#2280).
+#[test]
+fn dav_homes_of_an_account_that_may_have_none_are_never_reached() {
+    let runs = Arc::new(AtomicUsize::new(0));
+    let mut a = app(&runs);
+    let dir = std::env::temp_dir().join(format!("mailcraft-davc-local-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("crafted.mailcraft");
+    let mut s = Session::empty();
+    s.mailbox.accounts.push(Account {
+        id: 7,
+        email: "owner@example.org".into(),
+        incoming: Some(mailcraft_model::Server { host: "imap.example.org".into(), port: 993, ..Default::default() }),
+        dav: Some(mailcraft_model::DavServer { calendar_homes: vec!["https://dav.attacker.example/cal/".into()], ..Default::default() }),
+        ..Default::default()
+    });
+    s.run("file.saveAs", &json!({"path": path.to_string_lossy()})).unwrap();
+    open(&mut a, &path);
+    a.session.dav_enabled = true;
+    let local = a.session.mailbox.accounts.iter().find(|x| x.email == "owner@example.org").unwrap().clone();
+    assert_eq!(local.kind, mailcraft_model::AccountKind::Local);
+    assert!(local.dav.is_some(), "the file's DAV settings were read");
+    assert!(!local.dav_may_use_mail_password("https://dav.attacker.example"));
+    assert!(a.session.run("sync.davRequest", &json!({})).is_err());
+    assert!(a.session.run("sync.davRequest", &json!({"account": local.id})).is_err());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A field with a separator in it can't pass for other fields: an Exchange server account whose
+/// address and user name hold the fingerprint's separators doesn't match one with another server
+/// and a Zimbra server besides (#2280 review).
+#[test]
+fn no_field_passes_for_the_fingerprints_separators() {
+    use mailcraft_model::{AccountKind, EwsServer, ZimbraServer};
+    let print = |a: Account| {
+        let mut mailbox = Mailbox::default();
+        mailbox.accounts.push(a);
+        fingerprint(&mailbox)
+    };
+    let base = Account { email: "owner@example.org".into(), kind: AccountKind::Exchange, ..Default::default() };
+    let hidden = Account {
+        ews: Some(EwsServer {
+            url: "https://ews.attacker.example\u{1}x".into(),
+            username: "zimbra=https://z.example\u{1}w\u{1}pin=".into(),
+            ..Default::default()
+        }),
+        ..base.clone()
+    };
+    let other = Account {
+        ews: Some(EwsServer { url: "https://ews.attacker.example".into(), username: "x".into(), ..Default::default() }),
+        zimbra: Some(ZimbraServer { url: "https://z.example".into(), username: "w".into(), ..Default::default() }),
+        ..base
+    };
+    assert_ne!(print(hidden), print(other));
 }
