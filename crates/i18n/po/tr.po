@@ -17815,8 +17815,8 @@ msgstr "İmzalar"
 #. interface
 #: crates/ui-egui/src/signatures.rs
 #, fuzzy
-msgid "Signatures are kept on this computer. They can't be kept in step with Outlook: on another device set them up there, or paste one from Outlook on the web (Settings › Signatures)."
-msgstr "İmzalar bu bilgisayarda saklanır. Outlook ile eşitlenemezler: başka bir aygıtta imzaları orada ayarlayın veya web üzerinde Outlook'tan (Ayarlar › İmzalar) bir imza yapıştırın."
+msgid "Signatures are kept on this computer. They can't be kept in step with Outlook: on another device set them up there, or paste one from Outlook on the web (Settings › Signatures). An Exchange server account takes in the one saved there, under a name for the account, and only reads it."
+msgstr "İmzalar bu bilgisayarda saklanır. Outlook ile eşitlenemezler: başka bir aygıtta imzaları orada ayarlayın veya web üzerinde Outlook'tan (Ayarlar › İmzalar) bir imza yapıştırın. Bir Exchange sunucu hesabı, orada kayıtlı olan imzayı hesap için bir adla alır ve yalnızca okur."
 
 #. interface
 #: crates/ui-egui/src/ribbon.rs

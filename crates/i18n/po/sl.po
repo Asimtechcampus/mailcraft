@@ -17872,8 +17872,8 @@ msgstr "Podpisi"
 #. interface
 #: crates/ui-egui/src/signatures.rs
 #, fuzzy
-msgid "Signatures are kept on this computer. They can't be kept in step with Outlook: on another device set them up there, or paste one from Outlook on the web (Settings › Signatures)."
-msgstr "Podpisi so shranjeni na tem računalniku. Z Outlookom jih ni mogoče sinhronizirati: na drugi napravi jih nastavite tam ali prilepite enega iz Outlooka v spletu (Nastavitve › Podpisi)."
+msgid "Signatures are kept on this computer. They can't be kept in step with Outlook: on another device set them up there, or paste one from Outlook on the web (Settings › Signatures). An Exchange server account takes in the one saved there, under a name for the account, and only reads it."
+msgstr "Podpisi so shranjeni na tem računalniku. Z Outlookom jih ni mogoče sinhronizirati: na drugi napravi jih nastavite tam ali prilepite enega iz Outlooka v spletu (Nastavitve › Podpisi). Račun strežnika Exchange prevzame tam shranjeni podpis pod imenom za račun in ga le prebere."
 
 #. interface
 #: crates/ui-egui/src/ribbon.rs
@@ -31039,6 +31039,9 @@ msgid "−Lines"
 msgstr "−Vrstice"
 
 #, fuzzy
+#~ msgid "Signatures are kept on this computer. They can't be kept in step with Outlook: on another device set them up there, or paste one from Outlook on the web (Settings › Signatures)."
+#~ msgstr "Podpisi so shranjeni na tem računalniku. Z Outlookom jih ni mogoče sinhronizirati: na drugi napravi jih nastavite tam ali prilepite enega iz Outlooka v spletu (Nastavitve › Podpisi)."
+
 #~ msgid "New rule"
 #~ msgstr "Novo pravilo"
 
