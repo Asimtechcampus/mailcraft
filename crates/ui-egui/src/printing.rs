@@ -267,6 +267,8 @@ impl PrintDialog {
             let printers = h.printers.clone();
             background("printers", move || printers())
         });
+        // The paper asked for, else the region's.
+        let letter = request.paper.unwrap_or_else(|| app.session.print_paper()) == Paper::LETTER;
         Some(PrintDialog {
             request,
             month,
@@ -280,7 +282,7 @@ impl PrintDialog {
             copies: 1,
             all_pages: true,
             range: String::new(),
-            letter: app.session.print_paper() == Paper::LETTER,
+            letter,
             two_sided: false,
             color: true,
             laid: [None, None, None, None],

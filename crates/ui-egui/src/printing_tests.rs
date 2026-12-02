@@ -239,10 +239,12 @@ fn the_dialog_stays_while_a_job_is_on_its_way() {
 
 #[test]
 fn the_calendar_prints_in_the_style_chosen() {
+    use mailcraft_engine::print::{Request, What};
+    use mailcraft_engine::print_views::CalendarStyle;
     let (mut h, jobs, _) = window(true);
     h.state_mut().run("view.calendar", json!({})).unwrap();
     h.run_steps(2);
-    h.state_mut().run("file.print", json!({})).unwrap();
+    h.state_mut().run("file.print", json!({"what": "calendar", "style": "agenda"})).unwrap();
     settle(&mut h);
     assert!(h.state().hit.rect_in(0, "printMonth", 0).is_some(), "the calendar asks for its style");
     press(&mut h, "printMonth");
@@ -252,6 +254,14 @@ fn the_calendar_prints_in_the_style_chosen() {
     let jobs = jobs.lock().unwrap();
     assert_eq!(jobs.len(), 1);
     assert_eq!(jobs[0].title, "Calendar");
+    // The pages sent are the month's, not the days' the dialog was opened with.
+    let pdf = |style| {
+        let request =
+            Request { what: What::Calendar { from: None, to: None, style: Some(style) }, labels: crate::printing::labels(), ..Request::default() };
+        h.state().session.print_pdf(&request).unwrap().0
+    };
+    assert_eq!(jobs[0].pdf, pdf(CalendarStyle::Month));
+    assert_ne!(jobs[0].pdf, pdf(CalendarStyle::Agenda));
 }
 
 #[test]

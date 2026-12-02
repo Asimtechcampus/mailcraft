@@ -372,3 +372,32 @@ fn a_contact_with_endless_addresses_prints_the_first_of_them() {
     let emails = doc.blocks.iter().filter(|b| b.spans.iter().any(|sp| sp.text.contains("@example.org"))).count();
     assert_eq!(emails, 50);
 }
+
+#[test]
+fn an_overnight_appointment_is_on_the_day_it_ends_but_not_one_ending_at_midnight() {
+    let mut s = sample();
+    s.run("calendar.new", &json!({"title": "Night shift", "start": "2031-03-03T23:00", "end": "2031-03-04T01:00"})).unwrap();
+    s.run("calendar.new", &json!({"title": "Late film", "start": "2031-03-05T21:00", "end": "2031-03-06T00:00"})).unwrap();
+    let text = page_text(&s, &calendar("2031-03-03", "2031-03-06", crate::print_views::CalendarStyle::Agenda));
+    assert_eq!(text.matches("Night shift").count(), 2, "{text}");
+    assert_eq!(text.matches("Late film").count(), 1, "{text}");
+}
+
+#[test]
+fn tasks_past_the_cap_under_their_categories_are_counted_not_dropped() {
+    let mut s = sample();
+    s.view.task_filter = crate::TaskFilter::All;
+    s.view.task_sort = crate::TaskSort::Categories;
+    let mut t = s.mailbox.tasks.values().next().map(|t| (**t).clone()).unwrap();
+    t.categories = vec!["A".into(), "B".into()];
+    t.completed = None;
+    for _ in 0..2_600 {
+        t.id = 0;
+        s.mailbox.add_task(t.clone());
+    }
+    let listed = crate::cmd::tasks::sorted(&s, s.view.task_filter).len();
+    assert!(listed <= crate::print_views::MAX_ITEMS, "{listed}");
+    let doc = s.print_tasks(&[], &Labels::default()).unwrap();
+    let (_, text) = rows_and_text(&doc);
+    assert!(text.starts_with('+'), "the rows past the cap are counted: {text:?}");
+}

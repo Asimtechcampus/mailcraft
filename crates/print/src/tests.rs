@@ -601,3 +601,15 @@ fn a_missing_picture_s_long_text_breaks_across_pages() {
         }
     }
 }
+
+#[test]
+fn a_rule_in_a_narrow_share_of_the_width_stays_on_the_page() {
+    let edge = Paper::A4.width - 54.0;
+    let html = r#"<table width="100%"><tr><td>left</td><td width="1%"><hr></td></tr></table>"#;
+    let mut faces = font::FaceSet::new(&fonts()).unwrap();
+    let mut pictures = picture::Pictures::default();
+    let pages = layout::pages(&[doc(html)], &mut faces, &mut pictures, &Options::default());
+    let ends: Vec<f32> = pages[0].ops.iter().filter_map(|op| if let layout::Op::Line { x2, .. } = op { Some(*x2) } else { None }).collect();
+    assert!(!ends.is_empty());
+    assert!(ends.iter().all(|x| *x <= edge + 0.5), "a line ends past the margin: {ends:?}");
+}

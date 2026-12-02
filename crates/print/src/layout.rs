@@ -868,7 +868,16 @@ fn lay_blocks(ctx: &mut Ctx, blocks: &[Block], width: f32, depth: usize, out: &m
                 let h = w + 8.0;
                 out.push(Slab {
                     height: h,
-                    ops: vec![Op::Line { x1: 0.0, y1: h / 2.0, x2: inner, y2: h / 2.0, width: w, color, style: block.line.style }],
+                    // Never past the room it is given, however narrow (a rule in a column of 1 %).
+                    ops: vec![Op::Line {
+                        x1: 0.0,
+                        y1: h / 2.0,
+                        x2: (width - left - right).max(0.0),
+                        y2: h / 2.0,
+                        width: w,
+                        color,
+                        style: block.line.style,
+                    }],
                     ..Slab::default()
                 });
             }
@@ -1264,7 +1273,9 @@ fn percents(table: &Table, count: usize) -> Vec<Option<f32>> {
 fn with_percents(cols: &[(f32, f32, Option<f32>)], pcts: &[Option<f32>], target: f32) -> Vec<f32> {
     let asked: f32 = pcts.iter().flatten().sum();
     let scale = if asked > 1.0 { 1.0 / asked } else { 1.0 };
-    let mut widths: Vec<f32> = cols.iter().zip(pcts).map(|(c, p)| p.map_or(0.0, |p| (target * p * scale).max(c.0))).collect();
+    // A share never leaves less than the narrowest a cell is laid out at (6 points inside its
+    // padding): a rule or a picture in a column of 1 % would run past it.
+    let mut widths: Vec<f32> = cols.iter().zip(pcts).map(|(c, p)| p.map_or(0.0, |p| (target * p * scale).max(c.0 + 6.0))).collect();
     let used: f32 = widths.iter().sum();
     let rest: Vec<usize> = pcts.iter().enumerate().filter(|(_, p)| p.is_none()).map(|(i, _)| i).collect();
     if rest.is_empty() {
@@ -1275,10 +1286,11 @@ fn with_percents(cols: &[(f32, f32, Option<f32>)], pcts: &[Option<f32>], target:
         let lo: f32 = rest.iter().filter_map(|i| cols.get(*i)).map(|c| c.0).sum();
         let hi: f32 = rest.iter().filter_map(|i| cols.get(*i)).map(|c| c.2.unwrap_or(c.1)).sum();
         let room = (target - used).max(lo);
+        let unasked = rest.len().max(1) as f32;
         for i in rest {
             let (Some(c), Some(w)) = (cols.get(i), widths.get_mut(i)) else { continue };
             let want = c.2.unwrap_or(c.1);
-            *w = if hi > 0.0 { (want * room / hi).max(c.0) } else { room / pcts.len().max(1) as f32 };
+            *w = if hi > 0.0 { (want * room / hi).max(c.0) } else { room / unasked };
         }
     }
     let total: f32 = widths.iter().sum();

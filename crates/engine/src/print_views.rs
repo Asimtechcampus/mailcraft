@@ -42,6 +42,13 @@ pub enum CalendarStyle {
     Agenda,
 }
 
+/// Whether `o` is on `day`: the day it starts, and each later day it lasts into (one that ends at
+/// midnight is not on the day after).
+fn on_day(o: &mailcraft_model::Occurrence, day: Date) -> bool {
+    let into_its_end = o.end.date == day && (o.end.hour, o.end.minute, o.end.second) != (0, 0, 0);
+    o.day == day || (o.start.date <= day && (o.end.date > day || into_its_end))
+}
+
 /// `text` trimmed, at most `max` characters.
 fn capped(text: &str, max: usize) -> String {
     text.trim().chars().take(max).collect()
@@ -110,7 +117,7 @@ impl Session {
                 let mut first = true;
                 let mut written = 0usize;
                 while day <= to {
-                    let today: Vec<_> = occurrences.iter().filter(|o| o.day == day || (o.start.date <= day && o.end.date > day)).collect();
+                    let today: Vec<_> = occurrences.iter().filter(|o| on_day(o, day)).collect();
                     let heading = Block::new(BlockKind::Heading(3), vec![text(date::long(&lang, day_of(day)))]);
                     blocks.push(spaced(heading, if first { 0 } else { 2 }));
                     first = false;
@@ -169,7 +176,7 @@ impl Session {
                             let mut lines = vec![para(vec![bold(day.day.to_string())])];
                             // An item on each of its days, as day by day has it: one that began
                             // before the range (a week's holiday) too.
-                            let today: Vec<_> = occurrences.iter().filter(|o| o.day == day || (o.start.date <= day && o.end.date > day)).collect();
+                            let today: Vec<_> = occurrences.iter().filter(|o| on_day(o, day)).collect();
                             for o in today.iter().take(MAX_IN_A_DAY) {
                                 let Some(e) = self.mailbox.event(o.event) else { continue };
                                 let title = capped(&e.title, MAX_FIELD);
@@ -215,6 +222,8 @@ impl Session {
         if listed && self.view.people_sort == crate::PeopleSort::Categories {
             let (rows, names) = crate::list::items_by_category(self, contacts.iter().map(|c| (c.id, c.origin.account, c.categories.as_slice())));
             let mut heading: Option<Option<u32>> = None;
+            // One under each of its categories: past the cap the print says how many more there are.
+            let more = rows.len().saturating_sub(MAX_ITEMS);
             for (id, group) in rows.into_iter().take(MAX_ITEMS) {
                 let Some(c) = self.mailbox.contact(id) else { continue };
                 if heading != Some(group) {
@@ -223,6 +232,9 @@ impl Session {
                     heading = Some(group);
                 }
                 blocks.extend(contact_blocks(self, c, labels, false));
+            }
+            if more > 0 {
+                blocks.push(para(vec![muted(format!("+{more}"))]));
             }
         } else {
             for (n, c) in contacts.iter().enumerate() {
@@ -246,9 +258,12 @@ impl Session {
             self.mailbox.task(*id).ok_or_else(|| failed!("no task with id {id}", id = *id))?;
         }
         // Arranged by categories, the list puts each under each of its categories: so does the print.
+        let mut more = 0;
         let groups: Vec<(Id, Option<Option<String>>)> = if listed && self.view.task_sort == crate::TaskSort::Categories {
             let tasks = ids.iter().filter_map(|id| self.mailbox.task(*id));
             let (rows, names) = crate::list::items_by_category(self, tasks.map(|t| (t.id, t.origin.account, t.categories.as_slice())));
+            // One under each of its categories: past the cap the print says how many more there are.
+            more = rows.len().saturating_sub(MAX_ITEMS);
             rows.into_iter().take(MAX_ITEMS).map(|(id, g)| (id, Some(g.and_then(|i| names.get(i as usize).cloned())))).collect()
         } else {
             ids.iter().map(|id| (*id, None)).collect()
@@ -298,7 +313,11 @@ impl Session {
                 ],
             });
         }
-        Ok(Doc { title: labels.tasks.clone(), fields: Vec::new(), blocks: vec![table(rows, 5, true)], pictures: Default::default() })
+        let mut blocks = vec![table(rows, 5, true)];
+        if more > 0 {
+            blocks.push(para(vec![muted(format!("+{more}"))]));
+        }
+        Ok(Doc { title: labels.tasks.clone(), fields: Vec::new(), blocks, pictures: Default::default() })
     }
 }
 
