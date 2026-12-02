@@ -45,7 +45,8 @@ pub struct DavSettings {
     pub(crate) forced: bool,
     /// The password for [`DavSettings::password_origin`], when the servers have their own.
     pub(crate) password: String,
-    /// The origin the field named when the password was typed (`None` before an address was).
+    /// The origin the field named when the password was typed (`None` before an address was), or
+    /// the one Find filled in after the owner said yes to sending the password there.
     pub(crate) typed_for: Option<String>,
     /// The owner clicked the eye: the password is shown until the next click or the dialog's end.
     shown: bool,
@@ -67,6 +68,12 @@ pub(crate) struct Finding {
     /// The addresses and user name the search was asked with: what it found fills the fields
     /// only while they are what the owner left there.
     asked: (String, String, String),
+    /// The hosts the owner said yes to sending the password to, as the questions named them.
+    agreed: Vec<String>,
+    /// The search took the field's password, and it hasn't been typed over since: only that one
+    /// may follow to a host the owner said yes to (not the mail password, nor one typed while it
+    /// searched).
+    carried: bool,
 }
 
 /// A dialog that goes away stops its search.
@@ -136,7 +143,8 @@ impl DavSettings {
     }
 
     /// A password typed for one origin isn't kept for another: once the address names another
-    /// server, the field is emptied for that server's own.
+    /// server, the field is emptied for that server's own. (Find filling in a host the owner said
+    /// yes to sending this password to makes it that host's first: `follow_agreed`.)
     pub(crate) fn drop_password_of_another_origin(&mut self) {
         if self.typed_for.is_some() && self.typed_for != self.password_origin() {
             self.password.clear();
@@ -211,8 +219,19 @@ impl DavSettings {
         self.error.clear();
         self.found = None;
         let asked = (self.calendars.trim().to_string(), self.contacts.trim().to_string(), self.username.trim().to_string());
-        self.finding = Some(Finding { events: search(job), answers, cancel, question: None, asked });
+        // (With the box ticked, a password in the field is the one `find_password` gave.)
+        let carried = self.own_password() && !self.password.is_empty();
+        self.finding = Some(Finding { events: search(job), answers, cancel, question: None, asked, agreed: Vec::new(), carried });
         true
+    }
+
+    /// The owner typed in the password field: it is for the server the field names now, and one
+    /// typed while a search is out isn't what the search took.
+    pub(crate) fn password_typed(&mut self) {
+        self.typed_for = self.password_origin();
+        if let Some(finding) = self.finding.as_mut() {
+            finding.carried = false;
+        }
     }
 
     /// Take in what the host told since the last frame.
@@ -226,6 +245,7 @@ impl DavSettings {
                     let (calendars, contacts, username) = &finding.asked;
                     let untouched = (calendars.as_str(), contacts.as_str(), username.as_str())
                         == (self.calendars.trim(), self.contacts.trim(), self.username.trim());
+                    let (agreed, carried) = (std::mem::take(&mut finding.agreed), finding.carried);
                     if let Ok(found) = &end
                         && untouched
                     {
@@ -236,6 +256,9 @@ impl DavSettings {
                         if let Some(home) = found.contact_homes.first() {
                             self.contacts = home.clone();
                             self.contact_homes = found.contact_homes.clone();
+                        }
+                        if carried {
+                            self.follow_agreed(&agreed);
                         }
                     }
                     // (A password typed before any address is for the server it found.)
@@ -259,9 +282,27 @@ impl DavSettings {
     /// The owner's answer to the open question.
     pub(crate) fn answer(&mut self, yes: bool) {
         if let Some(finding) = self.finding.as_mut()
-            && finding.question.take().is_some()
+            && let Some((host, _)) = finding.question.take()
         {
+            if yes {
+                finding.agreed.push(host);
+            }
             let _ = finding.answers.send(yes);
+        }
+    }
+
+    /// Find filled the field in with a home on another host than the one the password was typed
+    /// for, the search took that password, and the owner said yes to sending it to that host: the
+    /// password is that host's now, as the field's label says. A host the owner said no to, or
+    /// wasn't asked about, doesn't get it: the field is emptied for that host's own password.
+    fn follow_agreed(&mut self, agreed: &[String]) {
+        let Some(now) = self.password_origin() else { return };
+        if self.typed_for.is_none() || self.typed_for.as_deref() == Some(now.as_str()) {
+            return;
+        }
+        // (A question names the host with its port when that isn't 443, as an origin does.)
+        if now.strip_prefix("https://").is_some_and(|host| agreed.iter().any(|yes| yes.eq_ignore_ascii_case(host))) {
+            self.typed_for = Some(now);
         }
     }
 
@@ -408,7 +449,7 @@ pub fn show(ctx: &egui::Context, d: &mut DavSettings, app: &mut MailApp, t: &Tok
                 None => ui.label(tl!("Password")),
             };
             if crate::secret_field::field(ui, &mut d.password, &mut d.shown, watch, room, |edit| edit).changed() {
-                d.typed_for = d.password_origin();
+                d.password_typed();
             }
             if d.contacts_elsewhere() {
                 hint(ui, t, tl!("The contacts are on another server: File › Info asks for its password."));

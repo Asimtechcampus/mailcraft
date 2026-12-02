@@ -13,6 +13,8 @@ use crate::{MailApp, Services};
 const NOW: i64 = 1_791_993_600;
 const CAL: &str = "https://dav.example.org";
 const CARD: &str = "https://cards.example.org";
+/// A host a search may lead to from `CAL`.
+const ELSEWHERE: &str = "https://dav.example.net";
 
 fn app() -> (MailApp, Id) {
     let session = Session::at(mailcraft_engine::sample::mailbox(NOW, 0), NOW, 0);
@@ -754,4 +756,84 @@ fn a_read_under_way_when_turned_off_brings_nothing() {
         std::thread::sleep(std::time::Duration::from_millis(2));
     }
     assert!(!a.secret_cache.contains_key(&key));
+}
+
+/// A search from the password typed for `CAL` (the box ticked when `own`, else the mail password
+/// goes), whose question about `asked_about` the owner answers `yes`, ending on calendars and
+/// contacts at `home`; `meanwhile` is what the owner does while it searches.
+fn found_elsewhere(own: bool, yes: bool, asked_about: &str, home: &str, meanwhile: impl FnOnce(&mut DavSettings)) -> (MailApp, Id, DavSettings) {
+    let (mut a, id, shared) = finding();
+    a.passwords.insert(id, "mail".into());
+    let mut d = DavSettings::open(&a, id).unwrap();
+    d.separate = true;
+    d.calendars = format!("{CAL}/.well-known/caldav");
+    d.password = "own".into();
+    d.password_typed();
+    d.separate = own;
+    assert!(d.find(&a));
+    let tell = shared.lock().unwrap().tell[0].clone();
+    tell.send(crate::dav_find::DavFindEvent::Question { host: asked_about.into(), why: mailcraft_model::DavFindQuestion::Elsewhere }).unwrap();
+    d.poll();
+    d.answer(yes);
+    meanwhile(&mut d);
+    let found = mailcraft_model::DavFound {
+        calendar_homes: vec![format!("{home}/calendars/ada/")],
+        contact_homes: vec![format!("{home}/addressbooks/ada/")],
+        calendars: 1,
+        address_books: 1,
+        ..Default::default()
+    };
+    tell.send(crate::dav_find::DavFindEvent::Finished(Ok(found))).unwrap();
+    d.poll();
+    // (What the window does each frame after taking in the search's end.)
+    d.separate = true;
+    d.drop_password_of_another_origin();
+    (a, id, d)
+}
+
+/// The password the search took goes along to the host the owner said yes to: Find fills that
+/// host in, and Save holds the password there, not for the address typed.
+#[test]
+fn a_password_goes_with_find_to_the_host_the_owner_said_yes_to() {
+    for (asked_about, home) in [("dav.example.net", ELSEWHERE), ("dav.example.net:8443", "https://dav.example.net:8443")] {
+        let (mut a, id, mut d) = found_elsewhere(true, true, asked_about, home, |_| {});
+        assert_eq!(d.calendars, format!("{home}/calendars/ada/"));
+        assert_eq!(d.password, "own", "kept for {asked_about}");
+        assert_eq!(d.typed_for.as_deref(), Some(home));
+        assert!(d.save(&mut a));
+        assert_eq!(a.dav_password(id, home).as_deref(), Some("own"));
+        // (Held for that host alone, not for the address typed.)
+        assert_eq!(a.dav_passwords.len(), 1, "{asked_about}");
+    }
+}
+
+/// The password never follows to a host the owner said no to, or wasn't asked about: there it is
+/// typed again.
+#[test]
+fn a_password_goes_with_find_to_no_host_the_owner_didnt_say_yes_to() {
+    for (yes, asked_about) in [(false, "dav.example.net"), (true, "other.example.net"), (true, "dav.example.net:8443")] {
+        let (mut a, _, mut d) = found_elsewhere(true, yes, asked_about, ELSEWHERE, |_| {});
+        assert!(d.password.is_empty(), "{yes} {asked_about}");
+        assert!(d.save(&mut a));
+        assert!(a.dav_passwords.is_empty(), "{yes} {asked_about}");
+    }
+}
+
+/// A yes is about the password the search took: the mail password, when the box was cleared for
+/// it and ticked again while it searched, or the field's before it was typed over. What is in the
+/// field then doesn't follow.
+#[test]
+fn only_the_password_the_search_took_follows_it() {
+    let ticked_again = |d: &mut DavSettings| d.separate = true;
+    let typed_over = |d: &mut DavSettings| {
+        d.password = "typed while it searched".into();
+        d.password_typed();
+    };
+    for (own, meanwhile) in [(false, &ticked_again as &dyn Fn(&mut DavSettings)), (true, &typed_over)] {
+        let (mut a, _, mut d) = found_elsewhere(own, true, "dav.example.net", ELSEWHERE, meanwhile);
+        assert_eq!(d.calendars, format!("{ELSEWHERE}/calendars/ada/"));
+        assert!(d.password.is_empty(), "{own}");
+        assert!(d.save(&mut a));
+        assert!(a.dav_passwords.is_empty(), "{own}");
+    }
 }
