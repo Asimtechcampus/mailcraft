@@ -401,3 +401,39 @@ fn tasks_past_the_cap_under_their_categories_are_counted_not_dropped() {
     let (_, text) = rows_and_text(&doc);
     assert!(text.starts_with('+'), "the rows past the cap are counted: {text:?}");
 }
+
+#[test]
+fn a_month_fills_the_shaded_days_of_the_months_either_side() {
+    use crate::print_views::CalendarStyle;
+    let mut s = sample();
+    // September 2026 runs Tuesday to Wednesday: its grid shows 31 August and 1–3 October whichever
+    // day the week starts on.
+    s.run("calendar.new", &json!({"title": "Leading item", "start": "2026-08-31T10:00", "end": "2026-08-31T11:00"})).unwrap();
+    s.run("calendar.new", &json!({"title": "Trailing item", "start": "2026-10-02T10:00", "end": "2026-10-02T11:00"})).unwrap();
+    for n in 0..11 {
+        s.run("calendar.new", &json!({"title": format!("Crowd {n:02}"), "start": "2026-10-01T09:00", "end": "2026-10-01T09:30"})).unwrap();
+    }
+    let request = calendar("2026-09-01", "2026-09-30", CalendarStyle::Month);
+    let text = page_text(&s, &request);
+    assert!(text.contains("Leading item") && text.contains("Trailing item"), "{text}");
+    // The cap of a day holds on a shaded day too: eight, then how many more.
+    let oct1 = mailcraft_time::Date::parse_iso("2026-10-01").unwrap();
+    let that_day = crate::cmd::calendar::occurrences(&s, oct1, oct1).len();
+    assert!(that_day >= 11 && text.matches("Crowd").count() <= 8, "{text}");
+    assert!(text.contains(&format!("+{}", that_day - 8)), "{text}");
+    // The days either side are still shaded.
+    let docs = s.print_docs(&request).unwrap();
+    let cells: Vec<_> = docs[0]
+        .blocks
+        .iter()
+        .filter_map(|b| if let mailcraft_html::BlockKind::Table(t) = &b.kind { Some(t) } else { None })
+        .flat_map(|t| t.rows.iter().flat_map(|r| r.cells.iter()))
+        .collect();
+    for title in ["Leading item", "Trailing item"] {
+        let cell = cells.iter().find(|c| format!("{:?}", c.blocks).contains(title)).unwrap();
+        assert!(cell.background.is_some(), "{title} is on a day of another month");
+    }
+    // Asked for a few days, the rest of the month around them is read too.
+    let text = page_text(&s, &calendar("2026-09-10", "2026-09-12", CalendarStyle::Month));
+    assert!(text.contains("Leading item") && text.contains("Trailing item"), "{text}");
+}

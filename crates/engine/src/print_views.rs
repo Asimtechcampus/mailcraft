@@ -20,7 +20,7 @@ pub const MAX_DAYS: i64 = 400;
 pub const MAX_ITEMS: usize = 5000;
 /// The most appointments written in one day of a month.
 const MAX_IN_A_DAY: usize = 8;
-/// The most appointments written day by day in one print; the days after say only how many.
+/// The most appointments written in one print, day by day or in a month; the days after say only how many.
 const MAX_AGENDA: usize = 5000;
 /// The most e-mail addresses, phones, addresses or web sites of one contact that are printed.
 const MAX_LINES: usize = 50;
@@ -109,7 +109,14 @@ impl Session {
         } else {
             format!("{} – {}", date::long_without_weekday(&lang, day_of(from)), date::long_without_weekday(&lang, day_of(to)))
         };
-        let occurrences = crate::cmd::calendar::occurrences(self, from, to);
+        // A month is printed as its grid of whole weeks, and the shaded days of the months either
+        // side are filled too, so what is read runs from the grid's first day to its last.
+        let week_start = self.prefs.week_start;
+        let (first_day, last_day) = match style {
+            CalendarStyle::Agenda => (from, to),
+            CalendarStyle::Month => (from.start_of_month().start_of_week(week_start), to.end_of_month().start_of_week(week_start).add_days(6)),
+        };
+        let occurrences = crate::cmd::calendar::occurrences(self, first_day, last_day);
         let mut blocks = Vec::new();
         match style {
             CalendarStyle::Agenda => {
@@ -154,7 +161,7 @@ impl Session {
                 }
             }
             CalendarStyle::Month => {
-                let week_start = self.prefs.week_start;
+                let mut written = 0usize;
                 let mut month = from.start_of_month();
                 let mut first = true;
                 while month <= to {
@@ -177,14 +184,18 @@ impl Session {
                             // An item on each of its days, as day by day has it: one that began
                             // before the range (a week's holiday) too.
                             let today: Vec<_> = occurrences.iter().filter(|o| on_day(o, day)).collect();
-                            for o in today.iter().take(MAX_IN_A_DAY) {
+                            // At most a few in a day, and no more than day by day prints in all.
+                            let room = MAX_IN_A_DAY.min(MAX_AGENDA.saturating_sub(written));
+                            for o in today.iter().take(room) {
+                                written = written.saturating_add(1);
                                 let Some(e) = self.mailbox.event(o.event) else { continue };
                                 let title = capped(&e.title, MAX_FIELD);
                                 let line = if e.all_day || o.day != day { title } else { format!("{} {}", self.time_said(o.start), title) };
                                 lines.push(para(vec![small(text(line))]));
                             }
-                            if today.len() > MAX_IN_A_DAY {
-                                lines.push(para(vec![small(muted(format!("+{}", today.len() - MAX_IN_A_DAY)))]));
+                            let more = today.len().saturating_sub(room);
+                            if more > 0 {
+                                lines.push(para(vec![small(muted(format!("+{more}")))]));
                             }
                             let mut c = cell(lines);
                             if day.month != month.month || day < from || day > to {
