@@ -514,8 +514,9 @@ fn a_conversation_in_a_group_that_collapses_leaves_the_selection() {
     assert!(!hidden.is_empty() && hidden.iter().all(|m| !s.sel.messages.contains(m)), "nothing the group hides stays selected");
 }
 
-/// Delete on the last message above a collapsed group doesn't select the group (the next Delete
-/// would take all of it): the selection is let go of there, and the group is all still here.
+/// Delete on the last message above a collapsed group lands on the group's row, as it lands on any
+/// next row, so that the keyboard carries on from there (#1318 review). That row stands for no
+/// message: the next Delete takes nothing, and the group is all still here.
 #[test]
 fn deleting_up_to_a_collapsed_group_stops_before_it() {
     let (mut s, _) = inbox();
@@ -527,7 +528,8 @@ fn deleting_up_to_a_collapsed_group_stops_before_it() {
     let head = s.rows().iter().find(|r| r.folded.is_some()).cloned().unwrap();
     run(&mut s, "mail.select", json!({"id": above}));
     run(&mut s, "mail.delete", json!({}));
-    assert!(s.sel.messages.is_empty(), "{:?}", s.sel);
+    assert_eq!(s.sel.messages, vec![head.id], "{:?}", s.sel);
+    assert!(s.on_collapsed_group() && s.sel.whole.is_empty(), "the group's row, as the switch it is");
     assert!(s.run("mail.delete", &json!({})).is_err(), "nothing is selected to delete");
     let inbox = s.view.folder;
     assert!(head.members.iter().all(|id| s.mailbox.message(*id).is_some_and(|m| m.folder == inbox)));
@@ -807,6 +809,8 @@ fn a_message_after_pinned_is_in_no_group() {
     let after = rows.iter().find(|r| r.under.is_none() && !pinned.contains(&r.id)).map(|r| r.id).expect("a row after the pinned ones");
 
     run(&mut s, "mail.select", json!({"id": after}));
+    let _ = s.rows();
+    assert!(!s.enabled("view.collapseGroup"), "Collapse This Group is off where the command refuses (#1318 review)");
     assert!(s.run("view.collapseGroup", &json!({})).is_err(), "the message selected is in no group");
     assert!(s.rows().iter().all(|r| r.folded.is_none()), "and nothing is collapsed: {:?}", s.prefs.collapsed_groups);
 }
@@ -1049,4 +1053,107 @@ fn replacing_the_mailbox_leaves_the_path_as_it_was() {
 
     s.replace_mailbox(mailcraft_model::Mailbox::with_local_account("", ""), Some(std::env::temp_dir().join("elsewhere.mailcraft")));
     assert_eq!(s.path.as_deref(), Some(kept.as_path()), "nor does one from another file");
+}
+
+/// A visible message and a collapsed group's row selected together (#1318 review): what an agent's
+/// Forward and Categorize are approved for is what they take, the visible message alone. Named
+/// in the question, the group's row would be a message the owner is told goes and that doesn't.
+#[test]
+fn an_agents_question_names_only_what_the_command_takes() {
+    let (mut s, group) = inbox();
+    run(&mut s, "view.collapseGroup", json!({"group": group}));
+    let rows = s.rows().to_vec();
+    let head = rows.iter().find(|r| r.folded.is_some()).cloned().unwrap();
+    let seen = rows.iter().find(|r| r.folded.is_none() && r.under.is_none() && !head.members.contains(&r.id)).map(|r| r.id).unwrap();
+    s.sel.messages = vec![seen, head.id];
+
+    let (taken, _) = crate::cmd::compose::forwarded(&mut s, &json!({})).unwrap();
+    assert_eq!(taken, vec![seen], "the command forwards the visible message alone");
+    for id in ["mail.forward", "mail.forwardAsAttachment"] {
+        let said = crate::agent::describe(&s, id, &json!({}));
+        assert!(said.contains("1 message ("), "{id}: {said}");
+    }
+}
+
+/// Select All with a focus a fold came over (midnight: Today's message now in a collapsed
+/// Yesterday, and no command since) leaves the group out (#1318 review): the focus is kept only
+/// when the row it resolves to is not a collapsed group's.
+#[test]
+fn select_all_keeps_no_focus_a_fold_hid() {
+    let (mut s, _) = inbox();
+    let (group, inside) = a_group_and_a_message_in_it(&mut s);
+    run(&mut s, "view.collapseGroup", json!({"group": group}));
+    let head = s.rows().iter().find(|r| r.folded.is_some()).cloned().unwrap();
+    s.sel.messages = vec![inside];
+
+    run(&mut s, "mail.selectAll", json!({}));
+    assert!(!s.sel.messages.contains(&head.id), "the group's row is not selected: {:?}", s.sel.messages);
+    assert!(!s.sel.messages.contains(&inside), "nor the message it hides");
+    assert!(!s.sel.messages.is_empty(), "the rest of the list is");
+}
+
+/// Arranged by sender, a sender who calls themselves "Pinned" is a group of their own (#1318
+/// review): the program's Pinned group is never joined to it, so its heading holds pinned mail
+/// alone.
+#[test]
+fn a_sender_named_pinned_is_not_the_pinned_group() {
+    let (mut s, _) = inbox();
+    let folder = s.view.folder;
+    let unpinned: Vec<Id> = s.mailbox.messages.values().filter(|m| m.folder == folder && !m.pinned).map(|m| m.id).collect();
+    assert!(s.mailbox.messages.values().any(|m| m.folder == folder && m.pinned), "the sample's Inbox has a pinned message");
+    for id in &unpinned {
+        let m = std::sync::Arc::make_mut(s.mailbox.messages.get_mut(id).unwrap());
+        m.from = mailcraft_model::Address::new("Pinned".to_string(), m.from.email.clone());
+    }
+    s.mailbox_changed();
+    run(&mut s, "view.sort", json!({"by": "from"}));
+    let headings = s.rows().iter().filter(|r| r.group.as_deref() == Some("Pinned")).count();
+    assert_eq!(headings, 2, "the pinned mail and the sender are two groups");
+}
+
+/// A settings file whose first folders keep only headings too long takes no place from a folder
+/// that keeps one that fits (#1318 review): what can't be kept is let go of before the folders
+/// are counted.
+#[test]
+fn headings_too_long_take_no_folders_place() {
+    let mut prefs = Prefs::default();
+    for f in 0..Prefs::COLLAPSED_FOLDERS as Id {
+        prefs.collapsed_groups.insert(f + 1, BTreeSet::from(["T".repeat(Prefs::GROUP_CHARS + 1)]));
+    }
+    let last = Prefs::COLLAPSED_FOLDERS as Id + 10;
+    prefs.collapsed_groups.insert(last, BTreeSet::from(["Today".to_string()]));
+    prefs.cap_collapsed();
+    assert_eq!(prefs.collapsed_groups.get(&last), Some(&BTreeSet::from(["Today".to_string()])), "{:?}", prefs.collapsed_groups.len());
+    assert_eq!(prefs.collapsed_groups.len(), 1);
+}
+
+/// A named heading that isn't one of the list's is refused (#1318 review): kept, it would be
+/// answered as collapsed while nothing changed, and take a place of the folder's. Expanding one
+/// kept from before still lets it go.
+#[test]
+fn naming_a_heading_the_list_does_not_have_is_refused() {
+    let (mut s, _) = inbox();
+    assert!(s.run("view.collapseGroup", &json!({"group": "Not a current heading"})).is_err());
+    assert!(s.prefs.collapsed_groups.is_empty(), "{:?}", s.prefs.collapsed_groups);
+
+    let folder = s.view.folder;
+    s.prefs.collapsed_groups.insert(folder, BTreeSet::from(["Gone".to_string()]));
+    run(&mut s, "view.expandGroup", json!({"group": "Gone"}));
+    assert!(s.prefs.collapsed_groups.is_empty(), "{:?}", s.prefs.collapsed_groups);
+}
+
+/// Reading another folder through `mail.list` leaves the message being read as it was (#1318
+/// review): the list read for it is not the one in view, and the selected message is still the
+/// one `mail.get` answers with.
+#[test]
+fn listing_another_folder_leaves_the_message_being_read() {
+    let (mut s, group) = inbox();
+    run(&mut s, "view.collapseGroup", json!({"group": group}));
+    let rows = s.rows().to_vec();
+    let seen = rows.iter().find(|r| r.folded.is_none() && r.under.is_none()).map(|r| r.id).unwrap();
+    run(&mut s, "mail.select", json!({"id": seen}));
+    run(&mut s, "mail.list", json!({"folder": "sent"}));
+    assert_eq!(s.reading(), Some(seen));
+    let got = run(&mut s, "mail.get", json!({}));
+    assert_eq!(got["id"], json!(seen), "{got}");
 }

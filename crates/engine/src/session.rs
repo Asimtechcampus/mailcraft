@@ -1177,14 +1177,17 @@ impl Prefs {
     /// memory and written back whole, and [`Prefs::is_collapsed`] would answer from more than the
     /// window can ever show.
     pub fn cap_collapsed(&mut self) {
-        // A folder that keeps nothing takes no place among the folders: left in, a settings file
-        // full of empty lists would crowd out the folders that keep something.
+        // A folder that keeps nothing it can keep takes no place among the folders: left in, a
+        // settings file full of empty lists, or of headings too long, would crowd out the folders
+        // that keep something (#1318).
+        for groups in self.collapsed_groups.values_mut() {
+            groups.retain(|g| g.chars().count() <= Self::GROUP_CHARS);
+        }
         self.collapsed_groups.retain(|_, groups| !groups.is_empty());
         let keep: std::collections::HashSet<Id> = self.collapsed_groups.keys().copied().take(Self::COLLAPSED_FOLDERS).collect();
         self.collapsed_groups.retain(|folder, _| keep.contains(folder));
         let mut total = 0usize;
         for groups in self.collapsed_groups.values_mut() {
-            groups.retain(|g| g.chars().count() <= Self::GROUP_CHARS);
             let room = Self::COLLAPSED_GROUPS.min(Self::COLLAPSED_TOTAL.saturating_sub(total));
             if groups.len() > room {
                 let over: Vec<String> = groups.iter().skip(room).cloned().collect();
@@ -4058,7 +4061,13 @@ impl Session {
         if self.sel.messages.is_empty() || !self.folds_now() {
             return self.sel.messages.clone();
         }
-        let hidden = self.hidden_in(&crate::list::rows(self));
+        // The list's own rows where they are current, so that this answers as `selected_alone`
+        // does (they hold what is listed only because it is selected, #428) and Categorize
+        // builds no second list; built afresh only where they aren't (#1318).
+        let hidden = match self.rows_in_view() {
+            Some(rows) => self.hidden_in(&rows),
+            None => self.hidden_in(&crate::list::rows(self)),
+        };
         self.sel.messages.iter().copied().filter(|id| !hidden.contains(id)).collect()
     }
 

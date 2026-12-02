@@ -352,11 +352,6 @@ fn groups(s: &mut Session, v: &Value) -> CmdResult {
     Ok(json!({"value": s.prefs.show_groups}))
 }
 
-/// The heading of the group the row at `at` is in: the nearest above it, itself included.
-fn group_at(rows: &[crate::list::Row], at: usize) -> Option<String> {
-    rows.get(..=at)?.iter().rev().find_map(|r| r.group.clone())
-}
-
 /// The list's rows as the window last had them, and where the focus is in them; nothing while
 /// the list has no groups or something is searched for (#929).
 fn grouped_focus(s: &Session) -> Option<(std::sync::Arc<Vec<crate::list::Row>>, usize)> {
@@ -408,11 +403,16 @@ fn can_expand_all(s: &Session) -> Option<&'static str> {
     if s.prefs.collapsed_in(s.view.folder).next().is_none() { Some("no group of this folder is collapsed") } else { None }
 }
 
-/// Left collapses the group the focus is in, when it is open (#929).
+/// Left collapses the group the focus is in, when it is open (#929). The group is the row's own,
+/// as the command finds it ([`named_group`]): arranged by subject or size, a row after Pinned is in
+/// none, whatever heading stands above it.
 fn can_collapse_group(s: &Session) -> Option<&'static str> {
     match grouped_focus(s) {
-        Some((rows, at)) if rows.get(at).is_some_and(|r| r.folded.is_none()) && group_at(&rows, at).is_some() => None,
-        Some(_) => Some("the group is collapsed"),
+        Some((rows, at)) => match rows.get(at) {
+            Some(r) if r.folded.is_some() => Some("the group is collapsed"),
+            Some(r) if crate::list::heading_of(s, r.under.unwrap_or(r.id)).is_some() => None,
+            _ => Some("select a message in a list arranged in groups first"),
+        },
         None if rows_not_built_yet(s) => None,
         None => Some("select a message in a list arranged in groups first"),
     }
@@ -466,6 +466,16 @@ fn collapse(s: &mut Session, groups: Vec<String>, trim: bool) -> CmdResult {
     // doesn't fold.
     if let Some(why) = can_collapse_all(s) {
         return Err(bad(why));
+    }
+    // A heading named is one of the list's, or kept already (#1318): any other would be kept,
+    // answered as collapsed while nothing changed, and take a place of the folder's.
+    if !trim {
+        let rows = s.rows();
+        let folder = s.view.folder;
+        let listed = |g: &str| rows.iter().any(|r| r.group.as_deref() == Some(g)) || s.prefs.is_collapsed(folder, g);
+        if !groups.iter().all(|g| listed(g)) {
+            return Err(bad("`group` is a heading of the list"));
+        }
     }
     let folder = s.view.folder;
     let prefs = &mut s.prefs;

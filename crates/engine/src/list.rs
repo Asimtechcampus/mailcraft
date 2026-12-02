@@ -173,8 +173,11 @@ pub fn shown_preview_within(s: &crate::Session, m: &Message, max_chars: usize, b
 /// A row's heading, compared with the last row's as it is: the words of a date's are written
 /// only for the rows a heading starts at (two date groups never have the same words).
 #[derive(PartialEq)]
+/// Pinned is the program's own group, never joined to a sender or subject that is also called
+/// "Pinned" (#1318).
 enum Heading {
     Date(DateGroup),
+    Pinned,
     Words(String),
 }
 
@@ -182,6 +185,7 @@ impl Heading {
     fn label(&self) -> String {
         match self {
             Heading::Date(d) => d.heading(),
+            Heading::Pinned => "Pinned".into(),
             Heading::Words(w) => w.clone(),
         }
     }
@@ -199,7 +203,8 @@ pub(crate) fn heading_of(s: &Session, id: Id) -> Option<String> {
 
 fn heading(s: &Session, m: &Message, today: Date) -> Option<Heading> {
     match s.view.sort {
-        SortBy::Date if !m.pinned => Some(Heading::Date(date_group(s, m, today))),
+        _ if m.pinned => Some(Heading::Pinned),
+        SortBy::Date => Some(Heading::Date(date_group(s, m, today))),
         _ => group_label(s, m).map(Heading::Words),
     }
 }

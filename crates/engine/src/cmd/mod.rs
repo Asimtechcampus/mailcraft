@@ -525,17 +525,13 @@ pub(crate) fn select_after_removal(s: &mut Session, before: &[Row], removed: &[I
             .and_then(|j| rows.get(j))
             .or_else(|| rows.last())
     });
-    // (Never a collapsed group's heading (#929): picked as the group, the next Delete would take
-    // all of it. The selection is let go of there.)
-    if next.flatten().is_some_and(|row| row.folded.is_some()) {
-        s.sel.clear_messages();
-        return;
-    }
     if let Some(row) = next.flatten() {
         s.sel.messages = vec![row.id];
         // A conversation's row stands for it, as when it is stepped to; a message's own row under
-        // its open conversation for that message alone (#503).
-        s.sel.whole = if row.conversation() { vec![row.id] } else { Vec::new() };
+        // its open conversation for that message alone (#503). A collapsed group's row is the
+        // switch that expands the group and stands for no message (#929): the focus goes there,
+        // so the keyboard carries on from it, and no command acts on it.
+        s.sel.whole = if row.conversation() && row.folded.is_none() { vec![row.id] } else { Vec::new() };
         if row.under.is_some() {
             s.sel.focus_row = Some((row.id, row.copy));
         }

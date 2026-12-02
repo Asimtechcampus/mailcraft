@@ -284,9 +284,9 @@ fn select_all(s: &mut Session, _: &Value) -> CmdResult {
         rows.iter().filter(|r| r.copy == 0 && r.under.is_none() && r.folded.is_none()).map(|r| r.id).filter(|id| Some(*id) != focus).collect();
     // The message in the reading pane stays the focus, unless the row it is on is a collapsed
     // group's: that row stands for no message, so Select All leaves it out as it does the rest
-    // of its group (#929).
-    let on_folded = |f: &Id| rows.iter().any(|r| r.id == *f && r.under.is_none() && r.folded.is_some());
-    ids.extend(focus.filter(|f| !on_folded(f) && position(&rows, *f).is_some()));
+    // of its group (#929). The row it is on, not only its own: a fold that came over it with no
+    // command since (midnight) has it among a group's members (#1318).
+    ids.extend(focus.filter(|f| position(&rows, *f).and_then(|i| rows.get(i)).is_some_and(|r| r.folded.is_none())));
     let picked: HashSet<Id> = ids.iter().copied().collect();
     s.sel.whole = rows.iter().filter(|r| r.conversation() && r.folded.is_none() && picked.contains(&r.id)).map(|r| r.id).collect();
     s.sel.messages = ids;

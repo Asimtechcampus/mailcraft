@@ -1512,7 +1512,7 @@ fn made_in_outlook_text(s: &Session, id: &str, params: &Value) -> String {
     let whose = if whose.is_empty() { String::new() } else { format!(" of {}", some(&whose, 3)) };
     let name = made.names.iter().map(|n| quoted(n)).next().unwrap_or_default();
     let on = match id {
-        "mail.categorize" => messages_text(s, &p::ids_strict(params).ok().flatten().unwrap_or_else(|| s.sel.messages.clone())),
+        "mail.categorize" => messages_text(s, &crate::cmd::targets_now(s, params).unwrap_or_default()),
         "tasks.categorize" => {
             let t = p::id_strict(params, "id").ok().and_then(|t| t.or(s.sel.task)).and_then(|t| s.mailbox.task(t));
             format!("the task {}", t.map(|t| quoted(&t.title)).unwrap_or_else(|| "(none selected)".to_string()))
@@ -3819,7 +3819,8 @@ fn starting_text(s: &Session, id: &str, params: &Value) -> Option<String> {
     // What the command will act on, which a collapsed group's row is not (`Session::reading`,
     // #929): named here, it would promise an agent a message the command then leaves alone.
     let one = || message(p::message_strict(params).ok().and_then(|m| m.or(s.reading())));
-    let several = || messages_text(s, &p::ids_strict(params).map(|m| m.unwrap_or_else(|| s.sel.messages.clone())).unwrap_or_default());
+    // (Without `ids`, the selection less a collapsed group's row, as the command takes it.)
+    let several = || messages_text(s, &crate::cmd::targets_now(s, params).unwrap_or_default());
     let contact = || {
         let c = p::id_strict(params, "id").ok().and_then(|c| c.or(s.sel.contact)).and_then(|c| s.mailbox.contact(c));
         c.map(|c| quoted(&c.name())).unwrap_or_else(|| "(none selected)".to_string())
