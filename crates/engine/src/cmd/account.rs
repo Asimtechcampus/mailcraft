@@ -598,11 +598,31 @@ pub(crate) fn edited(old: &Account, v: &Value) -> Option<Account> {
     Some(a)
 }
 
-/// Where an account's mail goes, in words: `imap host:port, smtp host:port`, or Microsoft. An
-/// Exchange server account that trusts a certificate the system doesn't says which, whole, so
-/// that a question naming its servers names that too (Confirm Servers, an agent's
-/// `account.add` and `account.edit`, AU3-02).
+/// Where an account connects, in words: its mail's servers (`imap host:port, smtp host:port`, or
+/// Microsoft), then the origin of each of its calendar and contacts homes (`dav https://…`), since
+/// its password may go there too (#2280). A server trusted by a certificate the system
+/// doesn't trust says which, whole, so that a question naming its servers names that too (Confirm
+/// Servers, an agent's `account.add` and `account.edit`, AU3-02). Every host an account sends a
+/// secret to is here: `unconfirmed_tests::every_host_an_account_sends_a_secret_to_is_shown_and_fingerprinted`.
 pub fn servers_text(a: &Account) -> String {
+    let mail = mail_servers_text(a);
+    match &a.dav {
+        Some(dav) => {
+            let mut parts: Vec<String> = dav.home_origins().into_iter().map(|origin| format!("dav {origin}")).collect();
+            if parts.is_empty() {
+                return mail;
+            }
+            if !dav.trusted.is_empty() {
+                parts.push(format!("trusting the certificate {} for dav", pin_text(&dav.trusted)));
+            }
+            format!("{mail}, {}", parts.join(", "))
+        }
+        None => mail,
+    }
+}
+
+/// Where an account's mail goes, in words ([`servers_text`]).
+fn mail_servers_text(a: &Account) -> String {
     let one = |name: &str, s: &Option<Server>| match s {
         Some(s) if s.port == 0 => Some(format!("{name} {}", s.host)),
         Some(s) => Some(format!("{name} {}:{}", s.host, s.port)),

@@ -54,8 +54,10 @@ pub(crate) struct Held {
 }
 
 /// A hash of what a mailbox's accounts connect to: each account's address, kind and servers (a JMAP
-/// account's session address too, and how its secret goes), sorted, so the order in the file does
-/// not matter. SHA-256, so that a file cannot be made to match one the owner confirmed with other
+/// account's session address too, and how its secret goes; an Exchange server or Zimbra account's
+/// server; where its calendars and contacts are), sorted, so the order in the file does not
+/// matter. Every host an account sends a secret to is here
+/// (`tests::every_host_an_account_sends_a_secret_to_is_shown_and_fingerprinted`). SHA-256, so that a file cannot be made to match one the owner confirmed with other
 /// servers.
 pub fn fingerprint(mailbox: &Mailbox) -> String {
     let server = |s: &Option<mailcraft_model::Server>| match s {
@@ -76,6 +78,33 @@ pub fn fingerprint(mailbox: &Mailbox) -> String {
             })
             .unwrap_or_default()
     };
+    // (A Zimbra account's server, the name its password goes with and the certificate it trusts,
+    // likewise.)
+    let zimbra = |a: &Account| {
+        a.zimbra
+            .as_ref()
+            .map(|z| format!("\u{1}zimbra={}\u{1}{}\u{1}pin={}", z.url.trim(), z.username.trim(), z.trusted.trim().to_ascii_lowercase()))
+            .unwrap_or_default()
+    };
+    // (Where its calendars and contacts are, for one that has them: the origins a password may go
+    // to, the name it goes with, the certificate trusted there and whether it is the mail
+    // password, #2280.)
+    let dav = |a: &Account| {
+        a.dav
+            .as_ref()
+            .map(|d| {
+                let mut origins = d.home_origins();
+                origins.sort();
+                format!(
+                    "\u{1}dav={}\u{1}{}\u{1}pin={}\u{1}own={}",
+                    origins.join("\u{2}"),
+                    d.username.trim(),
+                    d.trusted.trim().to_ascii_lowercase(),
+                    d.separate_password
+                )
+            })
+            .unwrap_or_default()
+    };
     let mut lines: Vec<String> = mailbox
         .accounts
         .iter()
@@ -86,7 +115,7 @@ pub fn fingerprint(mailbox: &Mailbox) -> String {
                 a.kind,
                 server(&a.incoming),
                 server(&a.outgoing),
-                jmap(a) + &ews(a) + &a.goa.as_ref().map(|g| format!("\u{1}goa:{}:{}", g.id, g.provider)).unwrap_or_default()
+                jmap(a) + &ews(a) + &zimbra(a) + &dav(a) + &a.goa.as_ref().map(|g| format!("\u{1}goa:{}:{}", g.id, g.provider)).unwrap_or_default()
             )
         })
         .collect();
