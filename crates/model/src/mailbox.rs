@@ -5727,6 +5727,12 @@ impl Mailbox {
         // A calendar and contacts server a file names is held to the limits and to the addresses a
         // password may go to (#209).
         for a in &mut self.accounts {
+            // (One an account may not have is dropped: kept, it would start to be used, unshown,
+            // were the account's kind changed after its file was confirmed, #2280.)
+            if a.dav.is_some() && !a.may_have_dav() {
+                a.dav = None;
+                fixed.push("calendar and contacts servers of an account that can't have any dropped".into());
+            }
             if a.dav.as_mut().is_some_and(DavServer::repair) {
                 fixed.push("an account's calendar and contacts server tidied".into());
             }

@@ -269,6 +269,8 @@ fn repair_holds_a_server_made_another_way_to_the_same_limits() {
     let mut big = server();
     big.collections = (0..500).map(|i| DavCollectionState { href: format!("https://h{i}.example.org/"), ..Default::default() }).collect();
     big.contact_homes.push("https://www.googleapis.com/x/".into());
+    // (An account that may have such servers: one that only lives here has its dropped.)
+    mb.accounts[0].kind = crate::AccountKind::Imap;
     mb.accounts[0].dav = Some(big);
     let fixed = mb.repair();
     assert!(fixed.iter().any(|f| f.contains("calendar and contacts")), "{fixed:?}");

@@ -429,10 +429,18 @@ fn every_host_an_account_sends_a_secret_to_is_shown_and_fingerprinted() {
             let a = Account { kind, shared_of, ..base.clone() };
             let origin = "https://dav.example.org";
             if a.may_have_dav() {
+                // (Confirm servers lists `Mailbox::accounts_in_order`: no shared mailbox's own line.)
                 assert!(kind.has_server() && shared_of.is_none(), "{kind:?}: its DAV homes are used but it isn't in Confirm servers");
             } else {
                 assert!(!a.dav_may_use_mail_password(origin), "{kind:?}: the mail password goes to DAV homes it may not have");
                 assert!(!servers_text(&a).contains("dav"), "{kind:?}: DAV homes that are never used are shown");
+                // And a file's are dropped as it is read: none to wake with another kind.
+                let mut mailbox = Mailbox::default();
+                mailbox.accounts.push(Account { id: 1, kind: AccountKind::Microsoft, email: "boss@example.org".into(), dav: None, ..base.clone() });
+                mailbox.accounts.push(Account { id: 2, ..a.clone() });
+                mailbox.repair();
+                let read = mailbox.account(2).map(|x| x.dav.is_some());
+                assert!(read.is_none_or(|kept| !kept), "{kind:?} {shared_of:?}: kept");
             }
         }
     }
@@ -497,10 +505,21 @@ fn dav_homes_of_an_account_that_may_have_none_are_never_reached() {
     a.session.dav_enabled = true;
     let local = a.session.mailbox.accounts.iter().find(|x| x.email == "owner@example.org").unwrap().clone();
     assert_eq!(local.kind, mailcraft_model::AccountKind::Local);
-    assert!(local.dav.is_some(), "the file's DAV settings were read");
-    assert!(!local.dav_may_use_mail_password("https://dav.attacker.example"));
+    assert!(local.dav.is_none(), "dropped as the file was read");
+    // Given such settings all the same, they aren't used.
+    let mut given = local.clone();
+    given.dav = Some(mailcraft_model::DavServer { calendar_homes: vec!["https://dav.attacker.example/cal/".into()], ..Default::default() });
+    assert!(!given.dav_may_use_mail_password("https://dav.attacker.example"));
+    if let Some(x) = a.session.mailbox.accounts.iter_mut().find(|x| x.id == local.id) {
+        *x = given;
+    }
     assert!(a.session.run("sync.davRequest", &json!({})).is_err());
     assert!(a.session.run("sync.davRequest", &json!({"account": local.id})).is_err());
+    // Given a mail server after its file was confirmed, it has no calendar server to wake: none
+    // reaches a host the owner wasn't shown.
+    a.session.run("account.edit", &json!({"id": local.id, "kind": "imap", "incoming": {"host": "imap.example.org", "port": 993}})).unwrap();
+    assert!(a.session.mailbox.account(local.id).unwrap().dav.is_none());
+    assert!(a.session.run("sync.davRequest", &json!({})).is_err());
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -530,4 +549,17 @@ fn no_field_passes_for_the_fingerprints_separators() {
         ..base
     };
     assert_ne!(print(hidden), print(other));
+}
+
+/// The fingerprint of a plain account is what it was before calendar servers and Zimbra were in it
+/// (the hash of `owner@example.org␁Imap␁imap.example.org:993:Tls␁smtp.example.org:465:Tls` behind
+/// its length): a file confirmed then isn't asked about again for nothing (#2280 review).
+#[test]
+fn a_plain_accounts_fingerprint_stays_as_it_was() {
+    let mut s = Session::empty();
+    s.run("account.add", &json!({"email": "owner@example.org", "incoming": {"host": "imap.example.org", "port": 993}, "outgoing": {"host": "smtp.example.org", "port": 465}}))
+        .unwrap();
+    let mut mailbox = Mailbox::default();
+    mailbox.accounts = s.mailbox.accounts.clone();
+    assert_eq!(fingerprint(&mailbox), "fa65b76a7c69e7394019e79dbd447a9643e06c2997465e621359449e7e71aa09");
 }
