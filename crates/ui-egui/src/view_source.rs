@@ -222,10 +222,12 @@ pub(crate) fn show(ui: &mut Ui, source: &Source, t: &Tokens) -> bool {
     if source.details {
         details_summary(ui, source, t);
     }
-    ui.label(egui::RichText::new(tl!("Shown as text: nothing in it runs, opens or is downloaded.")).color(t.text_dim).size(11.5));
-    if source.truncated {
-        ui.label(egui::RichText::new(tl!("The source is long: only its first megabyte is shown.")).color(t.text_dim).size(11.5));
-    }
+    crate::rtl::body(ui, |ui| {
+        ui.label(egui::RichText::new(tl!("Shown as text: nothing in it runs, opens or is downloaded.")).color(t.text_dim).size(11.5));
+        if source.truncated {
+            ui.label(egui::RichText::new(tl!("The source is long: only its first megabyte is shown.")).color(t.text_dim).size(11.5));
+        }
+    });
     egui::Frame::new().stroke(egui::Stroke::new(1.0, t.border)).fill(t.panel).inner_margin(6.0).show(ui, |ui| {
         egui::ScrollArea::both().max_height(if source.details { 260.0 } else { 420.0 }).auto_shrink([false, false]).show(ui, |ui| {
             // Read only, selectable, and never a link.
