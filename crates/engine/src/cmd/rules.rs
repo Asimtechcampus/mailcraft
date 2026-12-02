@@ -584,33 +584,36 @@ fn server_cannot_change(mb: &Mailbox, before: &Rule, after: &Rule) -> Option<Not
         account: after.account,
         ..Default::default()
     };
-    // The whole rule still holds together as the server keeps it, unless it came so.
-    server_cannot(mb, &probe, after.account).or_else(|| two_of_a_kind(after).filter(|_| two_of_a_kind(before).is_none()))
+    // An edit that only takes parts away changes nothing the server can't keep.
+    let nothing = probe.conditions.is_empty() && probe.exceptions.is_empty() && probe.actions.is_empty() && !probe.alert;
+    if nothing {
+        return None;
+    }
+    // The whole rule still holds together as the server keeps it, but for what it came with.
+    let had = two_of_a_kind(before);
+    server_cannot(mb, &probe, after.account).or_else(|| two_of_a_kind(after).into_iter().find(|why| !had.contains(why)))
 }
 
-/// Parts the server would take one of: two conditions of one kind, two exceptions of one kind
+/// Every way the rule has parts the server would take one of: two conditions of one kind, two exceptions of one kind
 /// that look for different things, two moves, two copies, two importances.
-fn two_of_a_kind(rule: &Rule) -> Option<NotOnServer> {
+fn two_of_a_kind(rule: &Rule) -> Vec<NotOnServer> {
     let kind = |c: &Condition| std::mem::discriminant(c);
     let list = &rule.conditions;
-    if list.iter().enumerate().any(|(i, c)| list.iter().skip(i + 1).any(|d| kind(c) == kind(d))) {
-        return Some(NotOnServer::TwoOfAKind);
-    }
+    let conditions = list.iter().enumerate().any(|(i, c)| list.iter().skip(i + 1).any(|d| kind(c) == kind(d)));
     let list = &rule.exceptions;
-    if list.iter().enumerate().any(|(i, c)| list.iter().skip(i + 1).any(|d| kind(c) == kind(d) && c.words().is_none() && c != d)) {
-        return Some(NotOnServer::TwoExceptionsOfAKind);
-    }
+    let exceptions = list.iter().enumerate().any(|(i, c)| list.iter().skip(i + 1).any(|d| kind(c) == kind(d) && c.words().is_none() && c != d));
     let count = |f: fn(&Action) -> bool| rule.actions.iter().filter(|a| f(a)).count();
     let importances = rule.actions.iter().filter_map(|a| if let Action::SetImportance(i) = a { Some(*i) } else { None });
-    if count(|a| matches!(a, Action::MoveTo(_))) > 1 {
-        Some(NotOnServer::TwoMoves)
-    } else if count(|a| matches!(a, Action::CopyTo(_))) > 1 {
-        Some(NotOnServer::TwoCopies)
-    } else if importances.clone().any(|i| importances.clone().any(|j| i != j)) {
-        Some(NotOnServer::TwoImportances)
-    } else {
-        None
-    }
+    [
+        (conditions, NotOnServer::TwoOfAKind),
+        (exceptions, NotOnServer::TwoExceptionsOfAKind),
+        (count(|a| matches!(a, Action::MoveTo(_))) > 1, NotOnServer::TwoMoves),
+        (count(|a| matches!(a, Action::CopyTo(_))) > 1, NotOnServer::TwoCopies),
+        (importances.clone().any(|i| importances.clone().any(|j| i != j)), NotOnServer::TwoImportances),
+    ]
+    .into_iter()
+    .filter_map(|(is, why)| is.then_some(why))
+    .collect()
 }
 
 /// Update rule fields from params. Used by `rule_for_edit` and `edit`.

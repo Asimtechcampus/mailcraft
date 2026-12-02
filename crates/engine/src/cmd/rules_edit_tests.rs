@@ -428,3 +428,29 @@ fn an_edit_that_keeps_what_the_server_gave_and_adds_what_it_can_do_is_kept_there
     assert!(s.run("rules.edit", &json!({"id": id, "conditions": two})).is_err());
     assert_eq!(s.mailbox.rules, before);
 }
+
+/// #1177 fourth review: what the edit keeps passes, but the whole rule still can't hold two of
+/// a kind when the edit makes them so.
+#[test]
+fn an_edit_that_adds_a_second_of_a_kind_to_a_server_rule_is_refused() {
+    let (mut s, account) = session_with_microsoft_account();
+    let inbox = s.mailbox.folder_of_kind(account, FolderKind::Inbox).unwrap();
+    mark_folder_on_server(&mut s, inbox, "in");
+    let other = s.run("folder.new", &json!({"name": "Other", "parent": inbox})).unwrap()["id"].as_u64().unwrap();
+    mark_folder_on_server(&mut s, other, "other");
+    let id = server_rule(&mut s, account);
+    s.mailbox.rules[0].conditions = vec![Condition::Importance(mailcraft_model::Importance::High)];
+    s.mailbox.rules[0].actions = vec![Action::MoveTo(inbox)];
+    let before = s.mailbox.rules.clone();
+    let high = json!({"type": "importance", "value": "high"});
+    let two = json!([high, {"type": "importance", "value": "low"}]);
+    assert!(s.run("rules.edit", &json!({"id": id, "conditions": two})).is_err());
+    let moves = json!([{"type": "moveTo", "value": inbox}, {"type": "moveTo", "value": other}]);
+    assert!(s.run("rules.edit", &json!({"id": id, "actions": moves})).is_err());
+    assert_eq!(s.mailbox.rules, before);
+    // One it came with (from a saved mailbox) doesn't let another kind through.
+    s.mailbox.rules[0].conditions.push(Condition::Importance(mailcraft_model::Importance::Low));
+    let before = s.mailbox.rules.clone();
+    assert!(s.run("rules.edit", &json!({"id": id, "actions": moves})).is_err());
+    assert_eq!(s.mailbox.rules, before);
+}

@@ -5688,12 +5688,13 @@ pub(crate) mod rules {
                 return (command, params);
             }
             if let Some(map) = params.as_object_mut() {
-                for part in ["name", "conditions", "exceptions", "actions", "stop", "alert"] {
+                // Where it is kept too: a move made meanwhile stays.
+                for part in ["name", "conditions", "exceptions", "actions", "stop", "alert", "server"] {
                     if map.get(part) == self.opened.get(part) {
                         map.remove(part);
                     }
                 }
-                if place.is_some_and(|(_, cannot)| cannot.is_some()) && map.contains_key("server") {
+                if place.is_some_and(|(_, cannot)| cannot.is_some()) && self.account != 0 {
                     map.insert("server".into(), json!(false));
                 }
             }

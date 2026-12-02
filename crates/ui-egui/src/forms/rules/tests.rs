@@ -358,3 +358,19 @@ fn a_save_says_the_rule_runs_here_when_the_builder_says_the_server_cant_keep_it(
     let cannot = ("a@example.org".to_string(), Some(NotOnServer::Flag));
     assert_eq!(f.saved(Some(&cannot)).1["server"], json!(false), "the builder says it runs on this computer");
 }
+
+#[test]
+fn a_save_keeps_where_the_rule_was_moved_while_the_editor_was_open() {
+    let mut s = session();
+    let account = s.mailbox.folder(s.view.folder).unwrap().account;
+    let archive = folder_id(&s, "Archive");
+    let made = json!({"name": "Old", "account": account, "server": false,
+        "conditions": [{"type": "subjectContains", "value": "x"}], "actions": [{"type": "moveTo", "value": archive}]});
+    let id = s.run("rules.add", &made).unwrap()["id"].as_u64().unwrap();
+    let mut f = RulesForm::new(&s, &json!({"edit": id}));
+    f.name = "New".to_string();
+    let can = ("a@example.org".to_string(), None);
+    assert!(f.saved(Some(&can)).1.get("server").is_none(), "where it is kept wasn't changed in the editor");
+    let cannot = ("a@example.org".to_string(), Some(NotOnServer::Flag));
+    assert_eq!(f.saved(Some(&cannot)).1["server"], json!(false));
+}
