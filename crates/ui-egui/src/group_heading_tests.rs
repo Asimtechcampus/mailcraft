@@ -208,3 +208,28 @@ fn collapse_all_says_how_many_groups_stayed_open() {
     assert!(said.contains('3'), "{said}");
     assert_eq!(crate::feedback("view.collapseAllGroups", &json!({"folder": 1, "collapsed": [], "left": 0})), None);
 }
+
+/// In column view (#575) a collapsed group is its heading alone (#929): none of its messages
+/// draws a cell, the heading is there to click, and the click expands the group again without
+/// selecting anything.
+#[test]
+fn a_collapsed_group_in_columns_is_its_heading_alone() {
+    let mut w = window();
+    w.state_mut().execute("view.readingPane", json!({"value": "off"})).unwrap();
+    w.state_mut().execute("view.columns", json!({"enabled": true})).unwrap();
+    w.run_steps(3);
+    let (group, id) = a_group(&mut w);
+    w.state_mut().execute("view.collapseGroup", json!({"group": group})).unwrap();
+    w.run_steps(3);
+    let members = w.state_mut().session.rows().iter().find(|r| r.folded.is_some()).unwrap().members.clone();
+    assert!(members.len() > 1);
+    let cell = |w: &Window, m: Id| (0..16u64).any(|c| w.state().hit.rect("messageColumn", m.saturating_mul(16) + c).is_some());
+    assert!(members.iter().all(|m| !cell(&w, *m)), "a folded row draws no cells");
+    let before = w.state().session.sel.messages.clone();
+    let r = heading(&w, id);
+    testing::click(&mut w, r.center(), PointerButton::Primary, 1);
+    w.run_steps(3);
+    assert!(!collapsed(&w, &group), "the group is open again");
+    assert_eq!(w.state().session.sel.messages, before, "and the click selected nothing");
+    assert!(cell(&w, id), "its first message draws its cells again");
+}

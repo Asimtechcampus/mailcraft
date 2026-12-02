@@ -1201,3 +1201,61 @@ fn commands_that_read_the_selection_themselves_skip_a_collapsed_groups_row() {
         }
     }
 }
+
+/// Arranged by flag or by files (#575), the rows have no heading of their own, so Pinned is the
+/// one group (#929): collapsing it takes the pinned messages and no other, the rows after it are
+/// in no group, and Left on one of them collapses nothing.
+#[test]
+fn by_flag_and_by_attachments_only_pinned_collapses() {
+    for by in ["flag", "attachments"] {
+        let (mut s, _) = inbox();
+        run(&mut s, "view.sort", json!({"by": by}));
+        let before = s.rows().to_vec();
+        assert_eq!(before.first().and_then(|r| r.group.as_deref()), Some("Pinned"), "{by}: the sample's Inbox has a pinned message");
+        assert_eq!(before.iter().filter(|r| r.group.is_some()).count(), 1, "{by}: Pinned is the only heading");
+        let pinned: BTreeSet<Id> = s.mailbox.messages.values().filter(|m| m.pinned && m.folder == s.view.folder).map(|m| m.id).collect();
+        let after = before.iter().find(|r| r.under.is_none() && !pinned.contains(&r.id)).map(|r| r.id).expect("a row after the pinned ones");
+
+        run(&mut s, "view.collapseGroup", json!({"group": "Pinned"}));
+        let rows = s.rows().to_vec();
+        let head = rows.iter().find(|r| r.folded.is_some()).cloned().unwrap();
+        assert_eq!(head.members.iter().copied().collect::<BTreeSet<_>>(), pinned, "{by}");
+        assert_eq!(rows.iter().filter(|r| r.folded.is_none()).count(), before.len() - pinned.len(), "{by}: every other row is listed");
+        assert_eq!(crate::list::listed(&rows), crate::list::listed(&before), "{by}");
+
+        run(&mut s, "mail.select", json!({"id": after}));
+        let _ = s.rows();
+        assert!(s.run("view.collapseGroup", &json!({})).is_err(), "{by}: the message selected is in no group");
+        // The key is the heading, whatever the arrangement: back by date, Pinned is still folded.
+        run(&mut s, "view.sort", json!({"by": "date"}));
+        assert!(s.rows().iter().any(|r| r.folded.is_some() && r.group.as_deref() == Some("Pinned")), "{by}");
+    }
+}
+
+/// In Sent Items arranged by From, the headings name who the mail went to (#575), and that name
+/// is the key a collapsed group is kept by (#929): the group folds the messages to that person,
+/// and stays folded after another arrangement and back.
+#[test]
+fn sent_items_by_from_folds_the_group_of_a_recipient() {
+    let mut s = Session::at(sample::mailbox(now(), 0), now(), 0);
+    run(&mut s, "folder.select", json!({"kind": "sent"}));
+    s.sel.clear_messages();
+    run(&mut s, "view.sort", json!({"by": "from"}));
+    let rows = s.rows().to_vec();
+    let (group, _) = groups(&rows).into_iter().find(|(g, _)| g != "Pinned").expect("a heading in Sent Items");
+    let to: BTreeSet<Id> = s
+        .mailbox
+        .messages
+        .values()
+        .filter(|m| m.folder == s.view.folder && !m.pinned && crate::columns::person(&s.mailbox, m) == group)
+        .map(|m| m.id)
+        .collect();
+    assert!(!to.is_empty(), "the heading {group:?} is who the mail went to");
+
+    run(&mut s, "view.collapseGroup", json!({"group": group}));
+    let head = s.rows().iter().find(|r| r.folded.is_some()).cloned().unwrap();
+    assert_eq!(head.members.iter().copied().collect::<BTreeSet<_>>(), to);
+    run(&mut s, "view.sort", json!({"by": "date"}));
+    run(&mut s, "view.sort", json!({"by": "from"}));
+    assert!(s.rows().iter().any(|r| r.folded.is_some() && r.group.as_deref() == Some(group.as_str())), "still folded");
+}
