@@ -151,6 +151,7 @@ pub fn labels() -> Labels {
         birthday: tl!("Birthday").into(),
         notes: tl!("Notes").into(),
         no_category: tl!("No category").into(),
+        web_pictures: tl!("Pictures from the web weren't printed.").into(),
     }
 }
 
@@ -278,6 +279,7 @@ impl PrintDialog {
         request.labels = labels();
         if request.what == What::Messages {
             request.ids = app.session.print_ids(&request.ids).ok()?;
+            shown_pictures(app, &mut request);
         }
         let month = match request.what {
             What::Calendar { style: Some(style), .. } => Some(style == CalendarStyle::Month),
@@ -628,4 +630,21 @@ fn styled(request: &Request, month: Option<bool>) -> Request {
         r.what = What::Calendar { from, to, style: Some(if month { CalendarStyle::Month } else { CalendarStyle::Agenda }) };
     }
     r
+}
+
+/// The pictures from the web the window already has, for the messages of `request` whose
+/// pictures the owner has let show: they print as the reading pane shows them (#2264). Nothing is
+/// fetched to print.
+fn shown_pictures(app: &MailApp, request: &mut Request) {
+    use crate::reading::{Access, remote};
+    request.pictures_shown = request
+        .ids
+        .iter()
+        .filter(|id| app.session.mailbox.message(**id).is_some_and(|m| remote::access(app, m) == Access::Allowed))
+        .copied()
+        .collect();
+    let Some(ctx) = app.ctx.as_ref().filter(|_| !request.pictures_shown.is_empty()) else { return };
+    let pictures = crate::reading::images::Pictures::of(ctx);
+    let pictures = pictures.lock().unwrap_or_else(|e| e.into_inner());
+    request.web_pictures = pictures.remote_ready().map(|(url, data)| (url.to_string(), data.clone())).collect();
 }

@@ -13779,6 +13779,12 @@ msgid "Pictures are not included in plain-text messages. Switch to HTML to inclu
 msgstr "A képek nem szerepelnek az egyszerű szöveges üzenetekben. Váltson HTML-re a felvételükhöz."
 
 #. interface
+#: crates/ui-egui/src/printing.rs
+#, fuzzy
+msgid "Pictures from the web weren't printed."
+msgstr "A webes képek nem lettek kinyomtatva."
+
+#. interface
 #: crates/ui-egui/src/backstage.rs
 #, fuzzy
 msgid "Pictures in mail"

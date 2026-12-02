@@ -328,3 +328,40 @@ fn a_dialog_opened_over_a_job_on_its_way_leaves_its_report_said() {
         assert_eq!(h.state().dialog.as_ref().map(|d| d.name()), Some("refused"), "the dialog on top stays");
     }
 }
+
+#[test]
+fn the_web_pictures_a_message_shows_are_handed_to_the_print_and_none_is_fetched() {
+    let (mut h, _, _) = window(true);
+    let asked: Arc<Mutex<Vec<String>>> = Default::default();
+    let app = h.state_mut();
+    let sink = asked.clone();
+    app.services.pictures = Some(Box::new(move |url: String| {
+        sink.lock().unwrap().push(url);
+        std::sync::mpsc::channel().1
+    }));
+    let inbox = app.session.mailbox.inbox().unwrap();
+    let mut m = mailcraft_model::Message { folder: inbox, subject: "Only pictures".into(), ..Default::default() };
+    m.body.html = Some(r#"<img src="https://pictures.example/a.png" alt="Spring sale" width="40" height="40"><img src="https://pictures.example/b.png" alt="Shop now" width="40" height="40">"#.into());
+    let id = app.session.mailbox.add_message(m).unwrap();
+    let ctx = h.ctx.clone();
+    crate::reading::images::Pictures::of(&ctx).lock().unwrap().set_remote(
+        Arc::from("https://pictures.example/a.png"),
+        crate::reading::images::Remote::Ready(Arc::new(vec![1, 2, 3])),
+        0,
+    );
+    let request = |h: &mut Window| {
+        h.state_mut().run("file.print", json!({"id": id})).unwrap();
+        settle(h);
+        let Some(crate::dialogs::Dialog::Print(d)) = h.state_mut().dialog.take() else { panic!("no dialog") };
+        d.request().clone()
+    };
+    // Pictures the owner hasn't let show: nothing of the window's is handed over.
+    let r = request(&mut h);
+    assert!(r.pictures_shown.is_empty() && r.web_pictures.is_empty());
+    // Let show: what has come is, and nothing more is asked for.
+    h.state_mut().ui.download_pictures = true;
+    let r = request(&mut h);
+    assert_eq!(r.pictures_shown, vec![id]);
+    assert_eq!(r.web_pictures.keys().collect::<Vec<_>>(), ["https://pictures.example/a.png"]);
+    assert!(asked.lock().unwrap().is_empty(), "printing fetches nothing");
+}

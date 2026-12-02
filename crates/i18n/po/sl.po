@@ -13848,6 +13848,12 @@ msgid "Pictures are not included in plain-text messages. Switch to HTML to inclu
 msgstr "Slike niso vključene v sporočila z navadnim besedilom. Preklopite na HTML, da jih vključite."
 
 #. interface
+#: crates/ui-egui/src/printing.rs
+#, fuzzy
+msgid "Pictures from the web weren't printed."
+msgstr "Slike s spleta niso bile natisnjene."
+
+#. interface
 #: crates/ui-egui/src/backstage.rs
 #, fuzzy
 msgid "Pictures in mail"

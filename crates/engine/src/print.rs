@@ -100,6 +100,7 @@ labels! {
     birthday "birthday" "Birthday",
     notes "notes" "Notes",
     no_category "noCategory" "No category",
+    web_pictures "webPictures" "Pictures from the web weren't printed.",
 }
 
 /// What a print takes.
@@ -139,6 +140,11 @@ pub struct Request {
     pub labels: Labels,
     /// `None`: the paper of the owner's region.
     pub paper: Option<Paper>,
+    /// Pictures from the web the window already has, by their address: they print in the
+    /// messages of `pictures_shown`, those whose pictures the owner has let show. Nothing is
+    /// fetched to print (`docs/mail-privacy-rules.md`).
+    pub web_pictures: HashMap<String, Arc<Vec<u8>>>,
+    pub pictures_shown: Vec<Id>,
 }
 
 impl Session {
@@ -230,7 +236,8 @@ impl Session {
         for id in self.print_ids(&request.ids)? {
             // The body alone: each picture it shows is read by itself, once it is known to fit.
             let m = self.loaded_message_where(id, |_| false)?;
-            let (doc, pictures) = print_doc(self, &m, &request.labels);
+            let web = request.pictures_shown.contains(&id).then_some(&request.web_pictures);
+            let (doc, pictures) = print_doc(self, &m, &request.labels, web);
             wanted.extend(pictures.into_iter().map(|p| (docs.len(), p)));
             docs.push(doc);
         }
@@ -389,10 +396,13 @@ pub fn render(docs: &[Doc], fonts: &mailcraft_print::Fonts, options: &Options) -
 
 /// Message `m` as a document to print. Each attachment a picture of its body names is taken
 /// once, by its place, however the body spells its address; and only when it is a picture the
-/// reading pane shows, within the caps for one picture, one message and the print (`room`).
-fn print_doc(s: &Session, m: &Message, labels: &Labels) -> (Doc, Vec<Wanted>) {
+/// reading pane shows, within the caps for one picture, one message and the print (`room`). A
+/// picture on the web prints when the window has it (`web`, for a message whose pictures the
+/// owner let show); the others are left out, and one line says so, not each one's alt text.
+fn print_doc(s: &Session, m: &Message, labels: &Labels, web: Option<&HashMap<String, Arc<Vec<u8>>>>) -> (Doc, Vec<Wanted>) {
     let fields = s.print_header(m, labels);
-    let blocks = body_blocks(m);
+    let mut blocks = body_blocks(m);
+    let mut left_out = std::collections::HashSet::new();
     let mut wanted: Vec<Wanted> = Vec::new();
     let mut by_place: HashMap<usize, Option<usize>> = HashMap::new();
     let mut named = std::collections::HashSet::new();
@@ -402,7 +412,18 @@ fn print_doc(s: &Session, m: &Message, labels: &Labels) -> (Doc, Vec<Wanted>) {
         if !named.insert(src.to_string()) {
             continue;
         }
-        let Some(index) = mailcraft_model::shown::part_for(&m.attachments, src).map(|(i, _)| i) else { continue };
+        let Some(index) = mailcraft_model::shown::part_for(&m.attachments, src).map(|(i, _)| i) else {
+            if !mailcraft_html::is_embedded(src) {
+                match web.and_then(|w| w.get(src)).filter(|d| d.len() <= mailcraft_print::MAX_PICTURE_BYTES) {
+                    Some(data) => {
+                        let data = data.clone();
+                        wanted.push(Wanted { srcs: vec![src.to_string()], size: data.len(), read: Box::new(move || Some(data.clone())) });
+                    }
+                    None => drop(left_out.insert(src.to_string())),
+                }
+            }
+            continue;
+        };
         let slot = by_place.entry(index).or_insert_with(|| {
             // Judged by its size and kind before a byte of it is read.
             let a = m.attachments.get(index)?;
@@ -418,7 +439,25 @@ fn print_doc(s: &Session, m: &Message, labels: &Labels) -> (Doc, Vec<Wanted>) {
             w.srcs.push(src.to_string());
         }
     }
+    if !left_out.is_empty() {
+        without_pictures(&mut blocks, &left_out);
+        let note =
+            mailcraft_html::Span { color: Some(mailcraft_html::Rgb(0x60, 0x60, 0x60)), ..mailcraft_html::Span::plain(labels.web_pictures.clone()) };
+        blocks.insert(0, mailcraft_html::Block::new(BlockKind::Paragraph, vec![note]));
+    }
     (Doc { title: m.subject.clone(), fields, blocks, pictures: HashMap::new() }, wanted)
+}
+
+/// `blocks` without the pictures at the addresses `gone`, inside tables too.
+fn without_pictures(blocks: &mut Vec<mailcraft_html::Block>, gone: &std::collections::HashSet<String>) {
+    blocks.retain(|b| !matches!(&b.kind, BlockKind::Image { src, .. } if gone.contains(src.trim())));
+    for b in blocks {
+        if let BlockKind::Table(table) = &mut b.kind {
+            for cell in table.rows.iter_mut().flat_map(|r| r.cells.iter_mut()) {
+                without_pictures(&mut cell.blocks, gone);
+            }
+        }
+    }
 }
 
 /// A picture of a message to read for a print: the addresses its body names it by, its size, and

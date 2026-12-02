@@ -437,3 +437,41 @@ fn a_month_fills_the_shaded_days_of_the_months_either_side() {
     let text = page_text(&s, &calendar("2026-09-10", "2026-09-12", CalendarStyle::Month));
     assert!(text.contains("Leading item") && text.contains("Trailing item"), "{text}");
 }
+
+/// A one-pixel PNG.
+const PNG: &[u8] = &[
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+    0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4, 0x89, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0xf8, 0xcf, 0xc0, 0xf0,
+    0x1f, 0x00, 0x05, 0x00, 0x01, 0xff, 0x89, 0x99, 0x3d, 0x1d, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+];
+
+#[test]
+fn web_pictures_print_only_as_the_reading_pane_has_them() {
+    let mut s = sample();
+    let inbox = s.mailbox.inbox().unwrap();
+    let mut m = mailcraft_model::Message { folder: inbox, subject: "Only pictures".into(), ..Default::default() };
+    m.body.html = Some(
+        r#"<table><tr><td><img src="https://pictures.example/a.png" alt="Spring sale" width="40" height="40"></td></tr></table>
+           <img src="https://pictures.example/b.png" alt="Shop now" width="40" height="40">"#
+            .into(),
+    );
+    let id = s.mailbox.add_message(m).unwrap();
+    // Nothing fetched for the print: one plain line says so, never every picture's alt text (#2264).
+    let text = page_text(&s, &Request { ids: vec![id], ..Request::default() });
+    assert!(text.contains("Pictures from the web weren't printed."), "{text}");
+    assert!(!text.contains("Spring sale") && !text.contains("Shop now"), "{text}");
+    // Those the window already has for a message whose pictures the owner let show print; the
+    // rest is said in the line.
+    let mut request = Request { ids: vec![id], pictures_shown: vec![id], ..Request::default() };
+    request.web_pictures.insert("https://pictures.example/a.png".into(), std::sync::Arc::new(PNG.to_vec()));
+    let docs = s.print_docs(&request).unwrap();
+    assert!(docs[0].pictures.contains_key("https://pictures.example/a.png"));
+    let text = page_text(&s, &request);
+    assert!(text.contains("Pictures from the web weren't printed.") && !text.contains("Shop now"), "{text}");
+    // All of them here: no line.
+    request.web_pictures.insert("https://pictures.example/b.png".into(), std::sync::Arc::new(PNG.to_vec()));
+    assert!(!page_text(&s, &request).contains("weren't printed"));
+    // Bytes the window has, for a message whose pictures were never let show, aren't used.
+    request.pictures_shown.clear();
+    assert!(s.print_docs(&request).unwrap()[0].pictures.is_empty());
+}

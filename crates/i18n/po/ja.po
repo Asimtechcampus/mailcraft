@@ -13779,6 +13779,12 @@ msgid "Pictures are not included in plain-text messages. Switch to HTML to inclu
 msgstr "テキスト形式のメッセージには画像を含められません。含めるには HTML 形式に切り替えてください。"
 
 #. interface
+#: crates/ui-egui/src/printing.rs
+#, fuzzy
+msgid "Pictures from the web weren't printed."
+msgstr "Web 上の画像は印刷されませんでした。"
+
+#. interface
 #: crates/ui-egui/src/backstage.rs
 #, fuzzy
 msgid "Pictures in mail"
