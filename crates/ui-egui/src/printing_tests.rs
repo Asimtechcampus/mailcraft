@@ -150,6 +150,9 @@ fn the_dialog_prints_what_it_counted_though_the_selection_moves_on() {
     h.state_mut().session.sel.messages = vec![other];
     let Some(crate::dialogs::Dialog::Print(d)) = &h.state().dialog else { panic!("no dialog") };
     assert_eq!(d.ids(), [INVOICE]);
+    // The window draws the new selection first, so the button is clicked where it now is.
+    settle(&mut h);
+    h.run_steps(2);
     press(&mut h, "printGo");
     until(&mut h, || !jobs.lock().unwrap().is_empty());
     assert_eq!(jobs.lock().unwrap()[0].title, "Your October invoice is ready");
