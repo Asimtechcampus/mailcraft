@@ -151,6 +151,7 @@ pub fn labels() -> Labels {
         birthday: tl!("Birthday").into(),
         notes: tl!("Notes").into(),
         no_category: tl!("No category").into(),
+        web_pictures: tl!("Pictures from the web weren't printed.").into(),
     }
 }
 
@@ -234,9 +235,45 @@ pub struct PrintDialog {
     color: bool,
     /// The print on A4 and on Letter, in each calendar style, as far as it has been laid out.
     laid: [Option<Layout>; 4],
-    /// A job on its way to the printer, and what to say when it is there.
-    sending: Option<(Receiver<Result<(), PrintError>>, String)>,
+    /// It sent the job on its way to the printer (the window keeps it), and stays to hear how it went.
+    sent: bool,
     error: String,
+}
+
+/// A job on its way to the printer, and what to say when it is there. It is the window's, not the
+/// dialog's: a dialog opened over the Print dialog meanwhile leaves its report said (#2263).
+pub(crate) struct Sending {
+    answer: Receiver<Result<(), PrintError>>,
+    said: String,
+}
+
+/// How the job on its way went, once it has answered: what to say when it printed, or why not.
+fn answered(app: &mut MailApp) -> Option<Result<String, String>> {
+    let job = app.print_job.as_ref()?;
+    let answer = match job.answer.try_recv() {
+        Ok(answer) => answer,
+        Err(TryRecvError::Empty) => return None,
+        Err(TryRecvError::Disconnected) => Err(PrintError::Refused),
+    };
+    let said = job.said.clone();
+    app.print_job = None;
+    Some(answer.map(|()| said).map_err(|e| e.said()))
+}
+
+/// Once a frame, from the window's logic (which runs while it is minimised too): a job whose
+/// Print dialog is no longer there to hear how it went (another dialog took its place) says so in
+/// the status bar. While a job is on its way the window looks again shortly, whatever is on top.
+pub fn tick(app: &mut MailApp, ctx: &egui::Context) {
+    if app.print_job.is_none() {
+        return;
+    }
+    if !matches!(&app.dialog, Some(crate::dialogs::Dialog::Print(d)) if d.sent)
+        && let Some(said) = answered(app)
+    {
+        app.status(said.unwrap_or_else(|e| e));
+        return;
+    }
+    ctx.request_repaint_after(std::time::Duration::from_millis(100));
 }
 
 impl PrintDialog {
@@ -247,6 +284,7 @@ impl PrintDialog {
         request.labels = labels();
         if request.what == What::Messages {
             request.ids = app.session.print_ids(&request.ids).ok()?;
+            shown_pictures(app, &mut request);
         }
         let month = match request.what {
             What::Calendar { style: Some(style), .. } => Some(style == CalendarStyle::Month),
@@ -286,7 +324,7 @@ impl PrintDialog {
             two_sided: false,
             color: true,
             laid: [None, None, None, None],
-            sending: None,
+            sent: false,
             error: String::new(),
         })
     }
@@ -306,15 +344,16 @@ impl PrintDialog {
         &self.ids
     }
 
-    /// Whether a job is on its way to the printer: the dialog stays open until it reports back.
-    pub fn sending(&self) -> bool {
-        self.sending.is_some()
+    /// Whether the job it sent is on its way to the printer: the dialog stays open until it
+    /// reports back.
+    pub fn sending(&self, app: &MailApp) -> bool {
+        self.sent && app.print_job.is_some()
     }
 
     /// Whether something is still being worked out: the pages, the printers, a job on its way.
-    pub fn busy(&self) -> bool {
+    pub fn busy(&self, app: &MailApp) -> bool {
         self.listing.is_some()
-            || self.sending.is_some()
+            || self.sending(app)
             || matches!(self.reads.get(usize::from(self.month.unwrap_or(false))), Some(Some(Read::Busy(_))))
             || matches!(self.laid.get(self.slot()), Some(Some(Layout::Busy(_))))
     }
@@ -394,21 +433,18 @@ impl PrintDialog {
                 Err(TryRecvError::Empty) => {}
             }
         }
-        let Some((rx, said)) = &self.sending else { return false };
-        let answer = match rx.try_recv() {
-            Ok(answer) => answer,
-            Err(TryRecvError::Empty) => return false,
-            Err(TryRecvError::Disconnected) => Err(PrintError::Refused),
-        };
-        let said = said.clone();
-        self.sending = None;
+        if !self.sent {
+            return false;
+        }
+        let Some(answer) = answered(app) else { return false };
+        self.sent = false;
         match answer {
-            Ok(()) => {
+            Ok(said) => {
                 app.status(said);
                 true
             }
             Err(e) => {
-                self.error = e.said();
+                self.error = e;
                 false
             }
         }
@@ -489,7 +525,7 @@ impl PrintDialog {
         });
         // Read after the paper is chosen: a change of it in this frame never prints the other's.
         let laid = self.current(app).cloned();
-        if self.busy() {
+        if self.busy(app) {
             ui.ctx().request_repaint_after(std::time::Duration::from_millis(50));
         }
         ui.add_space(2.0);
@@ -514,18 +550,20 @@ impl PrintDialog {
                 ui.label(RichText::new(e.as_str()).color(t.red));
             }
         }
-        if self.sending.is_some() {
+        let sending = self.sending(app);
+        if sending {
             ui.label(RichText::new(tl!("Sending to the printer…")).color(t.text_dim));
         }
         if !self.error.is_empty() {
             ui.label(RichText::new(self.error.as_str()).color(t.red));
         }
         let range_ok = self.all_pages || valid_range(&self.range);
-        let ready = matches!(laid, Some(Ok(_))) && self.sending.is_none() && self.listing.is_none();
+        // (Nor while a job an earlier Print dialog sent is still on its way.)
+        let ready = matches!(laid, Some(Ok(_))) && app.print_job.is_none() && self.listing.is_none();
         ui.add_space(4.0);
         button_row(ui, |ui| {
             // Not while a job is on its way: the dialog stays to hear how it went.
-            let b = ui.add_enabled(self.sending.is_none(), egui::Button::new(tl!("Cancel")).min_size(vec2(72.0, 26.0)));
+            let b = ui.add_enabled(!sending, egui::Button::new(tl!("Cancel")).min_size(vec2(72.0, 26.0)));
             app.hit.add("printCancel", 0, b.rect);
             done |= b.clicked();
             let b = primary_button(ui, tl!("Print"), range_ok && ready);
@@ -533,10 +571,10 @@ impl PrintDialog {
             if (b.clicked() || enter)
                 && range_ok
                 && ready
-                && let Some(Ok((pdf, pages, _))) = &laid
+                && let Some(Ok((pdf, pages, cut))) = &laid
             {
                 self.error.clear();
-                match self.print(app, pdf, *pages) {
+                match self.print(app, pdf, *pages, *cut) {
                     Ok(Some(said)) => {
                         app.status(said);
                         done = true;
@@ -551,7 +589,7 @@ impl PrintDialog {
 
     /// Send the print to the printer, on a thread of its own (`None`: what to say comes when it
     /// is there), or open it in the viewer (what to say).
-    fn print(&mut self, app: &mut MailApp, pdf: &Arc<Vec<u8>>, pages: usize) -> Result<Option<String>, String> {
+    fn print(&mut self, app: &mut MailApp, pdf: &Arc<Vec<u8>>, pages: usize, cut: bool) -> Result<Option<String>, String> {
         let name = self.name.clone();
         let printer = self.printers.get(self.printer).cloned();
         match (&app.services.print, printer) {
@@ -566,12 +604,20 @@ impl PrintDialog {
                     color: self.color,
                     paper: if self.letter { "Letter" } else { "A4" },
                 };
-                let said = crate::i18n::fmt(
-                    &tln!(pages, "Printing {n} page on {printer}", "Printing {n} pages on {printer}"),
-                    &[("printer", &printer.label)],
-                );
+                // The report outlives the dialog (#2263): a print cut at the most pages says so.
+                let said = if cut {
+                    tln!(
+                        pages,
+                        "Printing {n} page on {printer}. Only the first {n} page is printed: the rest is left out",
+                        "Printing {n} pages on {printer}. Only the first {n} pages are printed: the rest is left out"
+                    )
+                } else {
+                    tln!(pages, "Printing {n} page on {printer}", "Printing {n} pages on {printer}")
+                };
+                let said = crate::i18n::fmt(&said, &[("printer", &printer.label)]);
                 let submit = host.submit.clone();
-                self.sending = Some((background("print-job", move || submit(job)), said));
+                app.print_job = Some(Sending { answer: background("print-job", move || submit(job)), said });
+                self.sent = true;
                 Ok(None)
             }
             _ => {
@@ -596,4 +642,21 @@ fn styled(request: &Request, month: Option<bool>) -> Request {
         r.what = What::Calendar { from, to, style: Some(if month { CalendarStyle::Month } else { CalendarStyle::Agenda }) };
     }
     r
+}
+
+/// The pictures from the web the window already has, for the messages of `request` whose
+/// pictures the owner has let show: they print as the reading pane shows them (#2264). Nothing is
+/// fetched to print.
+fn shown_pictures(app: &MailApp, request: &mut Request) {
+    use crate::reading::{Access, remote};
+    request.pictures_shown = request
+        .ids
+        .iter()
+        .filter(|id| app.session.mailbox.message(**id).is_some_and(|m| remote::access(app, m) == Access::Allowed))
+        .copied()
+        .collect();
+    let Some(ctx) = app.ctx.as_ref().filter(|_| !request.pictures_shown.is_empty()) else { return };
+    let pictures = crate::reading::images::Pictures::of(ctx);
+    let pictures = pictures.lock().unwrap_or_else(|e| e.into_inner());
+    request.web_pictures = pictures.remote_ready().map(|(url, data)| (url.to_string(), data.clone())).collect();
 }

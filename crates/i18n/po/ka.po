@@ -862,6 +862,12 @@ msgid "A save of the mailbox is still running: try again in a moment"
 msgstr "საფოსტო ყუთის შენახვა ჯერ კიდევ მიმდინარეობს: სცადეთ ცოტა ხანში"
 
 #. interface
+#: crates/ui-egui/src/dav_find.rs
+#, fuzzy
+msgid "A secure connection to the server couldn't be set up. Check the address."
+msgstr "სერვერთან დაცული კავშირი ვერ დამყარდა. შეამოწმეთ მისამართი."
+
+#. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
 #, fuzzy
 msgid "A secure connection to the server couldn't be set up. Type the server's address in Server settings."
@@ -878,6 +884,12 @@ msgstr "მითითებულია როგორც სერია, �
 #, fuzzy
 msgid "A series that the account's server keeps can't be moved to another calendar from here: the server has no way of moving one, and days of it that were changed on their own could be lost in making it again."
 msgstr "სერია, რომელსაც ანგარიშის სერვერი ინახავს, აქედან სხვა კალენდარში ვერ გადავა: სერვერს მისი გადატანა არ შეუძლია, ხელახლა შექმნისას კი ცალკე შეცვლილი დღეები შეიძლება დაიკარგოს."
+
+#. interface
+#: crates/ui-egui/src/dav_find.rs
+#, fuzzy
+msgid "A server asked for a password without saying it keeps calendars or contacts, so none was sent. Type the server's address."
+msgstr "სერვერმა პაროლი მოითხოვა იმის თქმის გარეშე, რომ კალენდრებს ან კონტაქტებს ინახავს, ამიტომ არაფერი გაიგზავნა. აკრიფეთ სერვერის მისამართი."
 
 #. what a command says
 #: crates/engine/src/cmd/auto_replies.rs
@@ -1732,6 +1744,12 @@ msgstr "ყოველთვის გაშვება"
 #, fuzzy
 msgid "An Agent Is Asking"
 msgstr "აგენტი ითხოვს"
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "An Exchange server account's password never goes to these servers: they need their own."
+msgstr "Exchange სერვერის ანგარიშის პაროლი ამ სერვერებს არასოდეს მიეწოდება: მათ საკუთარი სჭირდებათ."
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -3062,6 +3080,30 @@ msgid "Calendar and contacts need your permission: File › Info › Connect cal
 msgstr "კალენდარსა და კონტაქტებს თქვენი ნებართვა სჭირდება: ფაილი › ინფორმაცია › კალენდრისა და კონტაქტების დაკავშირება"
 
 #. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "Calendars"
+msgstr "კალენდრები"
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "Calendars and Contacts"
+msgstr "კალენდრები და კონტაქტები"
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "Calendars and contacts: not set up"
+msgstr "კალენდრები და კონტაქტები: არ არის დაყენებული"
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "Calendars and contacts: {server}"
+msgstr "კალენდრები და კონტაქტები: {server}"
+
+#. interface
 #: crates/ui-egui/src/backstage.rs
 #, fuzzy
 msgid "Calendars on the web (an .ics address) kept up to date here, read-only. Calendar › Open Calendar › From Internet… subscribes to one."
@@ -3520,7 +3562,7 @@ msgid "Changes to calendars and contacts on a server are not sent yet in this ve
 msgstr "სერვერზე არსებული კალენდრებისა და კონტაქტების ცვლილებები ამ ვერსიაში ჯერ არ იგზავნება."
 
 #. interface
-#: crates/ui-egui/src/forms.rs
+#: crates/ui-egui/src/dav_settings.rs crates/ui-egui/src/forms.rs
 #, fuzzy
 msgid "Change…"
 msgstr "შეცვლა…"
@@ -4254,7 +4296,7 @@ msgid "Contact Changes to Send"
 msgstr "კონტაქტების გასაგზავნი ცვლილებები"
 
 #. interface
-#: crates/ui-egui/src/address_book.rs crates/ui-egui/src/check_names.rs crates/ui-egui/src/forms.rs crates/ui-egui/src/printing.rs
+#: crates/ui-egui/src/address_book.rs crates/ui-egui/src/check_names.rs crates/ui-egui/src/dav_settings.rs crates/ui-egui/src/forms.rs crates/ui-egui/src/printing.rs
 #, fuzzy
 msgid "Contacts"
 msgstr "კონტაქტები"
@@ -5426,7 +5468,7 @@ msgid "Don't Save"
 msgstr "არ შეინახოს"
 
 #. interface
-#: crates/ui-egui/src/agent_gate.rs
+#: crates/ui-egui/src/agent_gate.rs crates/ui-egui/src/dav_settings.rs
 #, fuzzy
 msgid "Don't Send"
 msgstr "არ გაიგზავნოს"
@@ -5897,6 +5939,12 @@ msgstr "ღონისძიების რედაქტირება"
 msgid "Edit Message"
 msgstr "წერილის რედაქტირება"
 
+#. command label, interface
+#: crates/engine/src/cmd/rules.rs crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "Edit Rule"
+msgstr "წესის რედაქტირება"
+
 #. command label
 #: crates/engine/src/cmd/signature.rs
 #, fuzzy
@@ -5938,6 +5986,12 @@ msgstr "ხელმოწერის რედაქტირება ტე�
 #, fuzzy
 msgid "Edit task"
 msgstr "დავალების რედაქტირება"
+
+#. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "Edit this rule"
+msgstr "ამ წესის რედაქტირება"
 
 #. ribbon, ribbon location
 #: crates/engine/src/cmd/edit.rs crates/ui-egui/src/ribbon.rs
@@ -6570,7 +6624,7 @@ msgid "Filter Tasks"
 msgstr "დავალებების ფილტრი"
 
 #. command label, interface, ribbon, ribbon location
-#: crates/engine/src/cmd/calendar/share.rs crates/engine/src/cmd/edit.rs crates/engine/src/cmd/mail.rs crates/engine/src/cmd/people.rs crates/engine/src/cmd/view.rs crates/ui-egui/src/dialogs.rs crates/ui-egui/src/ribbon.rs
+#: crates/engine/src/cmd/calendar/share.rs crates/engine/src/cmd/edit.rs crates/engine/src/cmd/mail.rs crates/engine/src/cmd/people.rs crates/engine/src/cmd/view.rs crates/ui-egui/src/dav_settings.rs crates/ui-egui/src/dialogs.rs crates/ui-egui/src/ribbon.rs
 #, fuzzy
 msgid "Find"
 msgstr "ძებნა"
@@ -6606,10 +6660,22 @@ msgid "Find a font"
 msgstr "შრიფტის ძებნა"
 
 #. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "Find asks the typed addresses, or else public name servers and the usual places for your address's domain. The password goes only to a server of yours that asks for it, or one you agree to."
+msgstr "„ძებნა“ ამოწმებს აკრეფილ მისამართებს, ან, თუ არ არის, საჯარო სახელთა სერვერებს და თქვენი მისამართის დომენის ჩვეულ ადგილებს. პაროლი მხოლოდ თქვენს იმ სერვერს მიეწოდება, რომელიც მას ითხოვს, ან იმას, რომელზეც დათანხმდებით."
+
+#. interface
 #: crates/ui-egui/src/spelling.rs
 #, fuzzy
 msgid "Find next spelling error"
 msgstr "მართლწერის შემდეგი შეცდომის პოვნა"
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "Find signs in to one server at a time: leave one of the two addresses empty, or save and give each server its password in File › Info."
+msgstr "ძებნა ერთდროულად მხოლოდ ერთ სერვერზე შედის: ორი მისამართიდან ერთი დატოვეთ ცარიელი, ან შეინახეთ და თითოეულ სერვერს მისი პაროლი მიეცით ფაილი › ინფორმაცია-ში."
 
 #. interface
 #: crates/ui-egui/src/find_replace.rs
@@ -6953,6 +7019,12 @@ msgstr "სანდო სერტიფიკატის დავიწყ�
 msgid "Forget the pictures that are kept; they are downloaded again when you ask."
 msgstr "შენახული სურათების დავიწყება; მოთხოვნისას ისინი ხელახლა ჩამოიტვირთება."
 
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "Forget these addresses and what was read from them. The calendars and contacts on the servers stay as they are."
+msgstr "ამ მისამართებისა და მათგან წაკითხულის დავიწყება. სერვერებზე კალენდრები და კონტაქტები უცვლელი რჩება."
+
 #. ribbon, ribbon location
 #: crates/engine/src/cmd/format.rs crates/ui-egui/src/ribbon.rs
 #, fuzzy
@@ -7048,6 +7120,12 @@ msgstr "ნაპოვნია თქვენი დომენის DNS-�
 #, fuzzy
 msgid "Found in {path}. Nothing is imported until you press Import."
 msgstr "ნაპოვნია აქ: {path}. სანამ „იმპორტს“ არ დააჭერთ, არაფერი შემოიტანება."
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "Found {calendars} and {books}. Save keeps them."
+msgstr "ნაპოვნია: {calendars} და {books}. „შენახვა“ მათ დაიტოვებს."
 
 #. what a command says
 #: crates/model/src/sync/progress.rs
@@ -7324,6 +7402,12 @@ msgstr "GitHub-ის გვერდი გახსნილია: შეა�
 #, fuzzy
 msgid "Give it a title first"
 msgstr "ჯერ სათაური მიუთითეთ"
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "Give the password first."
+msgstr "ჯერ პაროლი მიუთითეთ."
 
 #. interface
 #: crates/ui-egui/src/dav_password_ask.rs
@@ -9318,6 +9402,12 @@ msgid "Leave it empty to look for the server from your address. It must begin wi
 msgstr "დატოვეთ ცარიელი, რომ სერვერი თქვენი მისამართით მოიძებნოს. უნდა იწყებოდეს https://-ით."
 
 #. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "Leave it empty to sign in with the account's address."
+msgstr "დატოვეთ ცარიელი, რომ ანგარიშის მისამართით შეხვიდეთ."
+
+#. interface
 #: crates/ui-egui/src/security.rs
 #, fuzzy
 msgid "Leave it not verified"
@@ -9544,6 +9634,12 @@ msgstr "ნახეთ სერტიფიკატი, რომელსა
 #, fuzzy
 msgid "Look for This Meeting on the Calendar"
 msgstr "ამ შეხვედრის კალენდარში მოძებნა"
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "Look for the servers now."
+msgstr "სერვერების ძებნა ახლავე."
 
 #. interface
 #: crates/ui-egui/src/security.rs
@@ -9894,6 +9990,12 @@ msgid "MailCraft doesn't delete a JMAP account's folders yet: the next Send/Rece
 msgstr "MailCraft JMAP ანგარიშის საქაღალდეებს ჯერ არ შლის: შემდეგი გაგზავნა/მიღება მათ დააბრუნებდა"
 
 #. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "MailCraft doesn't have the account's mail password yet: Send/Receive asks for it. Or tick the box above and type it here."
+msgstr "MailCraft-ს ანგარიშის ფოსტის პაროლი ჯერ არ აქვს: მას „გაგზავნა/მიღება“ ითხოვს. ან მონიშნეთ ზემოთ არსებული ველი და აქ აკრიფეთ."
+
+#. interface
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "MailCraft doesn't know the settings for this address. The servers below are only a guess made from its domain: check them with your provider or administrator before you connect."
@@ -9910,6 +10012,12 @@ msgstr "MailCraft ჯერ ვერ შეუცვლის სახელ�
 #, fuzzy
 msgid "MailCraft doesn't support POP yet. Use your provider's IMAP server instead (usually imap.<your domain>, port 993)."
 msgstr "MailCraft ჯერ არ უჭერს მხარს POP-ს. სანაცვლოდ გამოიყენეთ თქვენი პროვაიდერის IMAP სერვერი (ჩვეულებრივ imap.<your domain>, პორტი 993)."
+
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "MailCraft hasn't read this rule from the server yet: change it after the next Send/Receive"
+msgstr "MailCraft-ს ეს წესი სერვერიდან ჯერ არ წაუკითხავს: შეცვალეთ შემდეგი გაგზავნა/მიღების შემდეგ"
 
 #. interface
 #: crates/ui-egui/src/dav_job.rs
@@ -9942,6 +10050,12 @@ msgid "MailCraft is still removing the old password for this server. Try OK agai
 msgstr "MailCraft ჯერ კიდევ შლის ამ სერვერის ძველ პაროლს. ცოტა ხანში კვლავ დააჭირეთ OK-ს."
 
 #. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "MailCraft is still removing the old password for this server. Try Save again in a moment."
+msgstr "MailCraft ჯერ კიდევ შლის ამ სერვერის ძველ პაროლს. ცოტა ხანში კვლავ დააჭირეთ შენახვას."
+
+#. interface
 #: crates/ui-egui/src/credits.rs
 #, fuzzy
 msgid "MailCraft is tested on real mail, by people who use it every day and tell us what goes wrong. Thank you."
@@ -9966,7 +10080,7 @@ msgid "MailCraft keeps at most {n} keys imported here, and has that many: remove
 msgstr "MailCraft აქ იმპორტირებულ მაქსიმუმ {n} გასაღებს ინახავს და ამდენი უკვე აქვს: წაშალეთ ერთი, რომელსაც არ იყენებთ, შემდეგ კი ეს იმპორტირეთ."
 
 #. interface
-#: crates/ui-egui/src/account_setup.rs crates/ui-egui/src/dav_password_ask.rs crates/ui-egui/src/dialogs.rs
+#: crates/ui-egui/src/account_setup.rs crates/ui-egui/src/dav_password_ask.rs crates/ui-egui/src/dav_settings.rs crates/ui-egui/src/dialogs.rs
 #, fuzzy
 msgid "MailCraft keeps it in memory until you close the app. It is never written to disk."
 msgstr "MailCraft მას მეხსიერებაში ინახავს, სანამ აპლიკაციას დახურავთ. დისკზე ის არასოდეს იწერება."
@@ -11433,6 +11547,12 @@ msgstr "ახალი საფოსტო ყუთი"
 msgid "New Meeting"
 msgstr "ახალი შეხვედრა"
 
+#. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "New Rule"
+msgstr "ახალი წესი"
+
 #. command label, interface
 #: crates/engine/src/cmd/tasks.rs crates/ui-egui/src/forms.rs
 #, fuzzy
@@ -11498,12 +11618,6 @@ msgstr "ახალი წერილები"
 #, fuzzy
 msgid "New person"
 msgstr "ახალი ადამიანი"
-
-#. interface
-#: crates/ui-egui/src/forms.rs
-#, fuzzy
-msgid "New rule"
-msgstr "ახალი წესი"
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/TasksScreen.kt
@@ -11718,6 +11832,12 @@ msgstr "შესაბამისი ჩანაწერი არ არი
 #, fuzzy
 msgid "No buttons"
 msgstr "ღილაკების გარეშე"
+
+#. interface
+#: crates/ui-egui/src/dav_find.rs
+#, fuzzy
+msgid "No calendar or contacts server was found for this address. Type the server's address."
+msgstr "ამ მისამართისთვის კალენდრების ან კონტაქტების სერვერი ვერ მოიძებნა. აკრიფეთ სერვერის მისამართი."
 
 #. interface
 #: crates/ui-egui/src/forms.rs
@@ -12012,6 +12132,12 @@ msgstr "წესები ჯერ არ არის. წესი შემ
 #, fuzzy
 msgid "No senders are remembered. \"Always download pictures from\" above a message adds its sender or its sender's domain here."
 msgstr "დამახსოვრებული გამგზავნები არ არის. წერილის ზემოთ ღილაკი „სურათების ყოველთვის ჩამოტვირთვა გამგზავნისგან“ აქ მის გამგზავნს ან გამგზავნის დომენს ამატებს."
+
+#. interface
+#: crates/ui-egui/src/dav_find.rs
+#, fuzzy
+msgid "No server answered at the usual places for this address. Check the connection, or type the server's address."
+msgstr "ამ მისამართის ჩვეულ ადგილებზე სერვერმა არ უპასუხა. შეამოწმეთ კავშირი ან აკრიფეთ სერვერის მისამართი."
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -12866,7 +12992,7 @@ msgid "Once it has worked, your system's credential store keeps it for next time
 msgstr "როგორც კი იმუშავებს, თქვენი სისტემის ავტორიზაციის მონაცემების საცავი მას შემდეგი ჯერისთვის შეინახავს. საფოსტო ყუთში ის არასოდეს იწერება."
 
 #. interface
-#: crates/ui-egui/src/dav_password_ask.rs
+#: crates/ui-egui/src/dav_password_ask.rs crates/ui-egui/src/dav_settings.rs
 #, fuzzy
 msgid "Once the server has taken it, MailCraft keeps it in your system's credential store, as File › Options lets it."
 msgstr "როცა სერვერი მას მიიღებს, MailCraft შეინახავს მას თქვენი სისტემის ავტორიზაციის მონაცემთა საცავში, როგორც ამას ფაილი › პარამეტრები დაუშვებს."
@@ -13778,7 +13904,7 @@ msgid "Part of your mailbox is damaged"
 msgstr "თქვენი საფოსტო ყუთის ნაწილი დაზიანებულია"
 
 #. interface
-#: crates/ui-egui/src/account_setup.rs
+#: crates/ui-egui/src/account_setup.rs crates/ui-egui/src/dav_settings.rs
 #, fuzzy
 msgid "Password"
 msgstr "პაროლი"
@@ -13790,7 +13916,7 @@ msgid "Password for {account}"
 msgstr "პაროლი: {account}"
 
 #. interface
-#: crates/ui-egui/src/dav_password_ask.rs
+#: crates/ui-egui/src/dav_password_ask.rs crates/ui-egui/src/dav_settings.rs
 #, fuzzy
 msgid "Password for {server}"
 msgstr "პაროლი {server}-ისთვის"
@@ -13974,6 +14100,12 @@ msgstr "სურათები ყოველთვის ჩამოიტ�
 #, fuzzy
 msgid "Pictures are not included in plain-text messages. Switch to HTML to include them."
 msgstr "უბრალო ტექსტის წერილებში სურათები არ შედის. მათ დასამატებლად გადართეთ HTML-ზე."
+
+#. interface
+#: crates/ui-egui/src/printing.rs
+#, fuzzy
+msgid "Pictures from the web weren't printed."
+msgstr "ვებიდან სურათები არ დაიბეჭდა."
 
 #. interface
 #: crates/ui-egui/src/backstage.rs
@@ -14260,6 +14392,14 @@ msgid "Printing {n} page on {printer}"
 msgid_plural "Printing {n} pages on {printer}"
 msgstr[0] "{printer}-ზე იბეჭდება {n} გვერდი"
 msgstr[1] "{printer}-ზე იბეჭდება {n} გვერდი"
+
+#. interface
+#: crates/ui-egui/src/printing.rs
+#, fuzzy
+msgid "Printing {n} page on {printer}. Only the first {n} page is printed: the rest is left out"
+msgid_plural "Printing {n} pages on {printer}. Only the first {n} pages are printed: the rest is left out"
+msgstr[0] "{printer}-ზე იბეჭდება {n} გვერდი. იბეჭდება მხოლოდ პირველი გვერდი: დანარჩენი გამოტოვებულია"
+msgstr[1] "{printer}-ზე იბეჭდება {n} გვერდი. იბეჭდება მხოლოდ პირველი {n} გვერდი: დანარჩენი გამოტოვებულია"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
@@ -15688,7 +15828,7 @@ msgid "Saturday"
 msgstr "შაბათი"
 
 #. android, interface
-#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarEditor.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PersonEditor.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/SettingsPages.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/TaskEditorScreen.kt crates/ui-egui/src/account_setup.rs crates/ui-egui/src/dialogs.rs crates/ui-egui/src/forms.rs crates/ui-egui/src/signatures.rs
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarEditor.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PersonEditor.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/SettingsPages.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/TaskEditorScreen.kt crates/ui-egui/src/account_setup.rs crates/ui-egui/src/dav_settings.rs crates/ui-egui/src/dialogs.rs crates/ui-egui/src/forms.rs crates/ui-egui/src/signatures.rs
 #, fuzzy
 msgid "Save"
 msgstr "შენახვა"
@@ -15964,6 +16104,12 @@ msgid "Saving a copy of your mailbox before the switch…"
 msgstr "გადასვლამდე თქვენი საფოსტო ყუთის ასლის შენახვა…"
 
 #. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "Saving sends nothing itself. MailCraft then reads the servers on its own."
+msgstr "შენახვა თავისთავად არაფერს აგზავნის. შემდეგ MailCraft სერვერებს თავად კითხულობს."
+
+#. interface
 #: crates/ui-egui/src/lib.rs
 #, fuzzy
 msgid "Saving the mailbox…"
@@ -16194,7 +16340,7 @@ msgid "Searching the server…"
 msgstr "სერვერზე ძიება…"
 
 #. interface
-#: crates/ui-egui/src/address_book.rs
+#: crates/ui-egui/src/address_book.rs crates/ui-egui/src/dav_settings.rs
 #, fuzzy
 msgid "Searching…"
 msgstr "ძიება…"
@@ -16360,6 +16506,12 @@ msgstr "მაინც გაგზავნა"
 #, fuzzy
 msgid "Send Cancellation"
 msgstr "გაუქმების გაგზავნა"
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "Send It There"
+msgstr "იქ გაგზავნა"
 
 #. command label, interface, name
 #: crates/engine/src/cmd/send_later.rs crates/ui-egui/src/send_later.rs
@@ -16876,6 +17028,12 @@ msgstr "სერვერი: {address}"
 #, fuzzy
 msgid "Set Sender Addresses"
 msgstr "გამგზავნის მისამართების დაყენება"
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "Set Up…"
+msgstr "დაყენება…"
 
 #. interface
 #: crates/ui-egui/src/advanced_search.rs
@@ -18143,6 +18301,12 @@ msgstr "ამ გაგზავნა/მიღების შეჩერე
 msgid "Stop trusting this certificate for this account. If the server shows it again and this computer doesn't trust it, you are asked."
 msgstr "ამ ანგარიშისთვის ამ სერტიფიკატის ნდობის შეწყვეტა. თუ სერვერი მას ისევ აჩვენებს და ეს კომპიუტერი არ ენდობა, გკითხავთ."
 
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "Stop using these servers"
+msgstr "ამ სერვერების გამოყენების შეწყვეტა"
+
 #. interface, what a command says
 #: crates/engine/src/cmd/account.rs crates/ui-egui/src/sync_panel.rs
 #, fuzzy
@@ -19014,6 +19178,12 @@ msgid "The account {address} is opened through is gone."
 msgstr "ანგარიში, რომლითაც {address} იხსნება, აღარ არსებობს."
 
 #. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "The account's mail password is used, and only for these addresses."
+msgstr "გამოიყენება ანგარიშის ფოსტის პაროლი, და მხოლოდ ამ მისამართებისთვის."
+
+#. interface
 #: crates/ui-egui/src/address_book.rs crates/ui-egui/src/check_names.rs
 #, fuzzy
 msgid "The account's password is needed first: press Send/Receive and type it"
@@ -19060,6 +19230,12 @@ msgstr "ანგარიშის სერვერს ამ შეხვე
 #, fuzzy
 msgid "The account's server makes it when the meeting is sent; the link to join by comes back with it."
 msgstr "ანგარიშის სერვერი მას შეხვედრის გაგზავნისას ქმნის; შესაერთებელი ბმული მასთან ერთად ბრუნდება."
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "The address doesn't lead to calendars or contacts. Check it in Change…."
+msgstr "მისამართი კალენდრებამდე ან კონტაქტებამდე არ მიდის. შეამოწმეთ „შეცვლა…“-ში."
 
 #. interface
 #: crates/ui-egui/src/check_names.rs
@@ -19431,6 +19607,12 @@ msgstr "კონტაქტი {id} ორჯერაა მითითე�
 msgid "The contact's form was closed: open it again to add the key"
 msgstr "კონტაქტის ფორმა დაიხურა: გასაღების დასამატებლად ისევ გახსენით"
 
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "The contacts are on another server: File › Info asks for its password."
+msgstr "კონტაქტები სხვა სერვერზეა: მის პაროლს ფაილი › ინფორმაცია ითხოვს."
+
 #. interface, what a command says
 #: crates/engine/src/sync_driver/calendar_plan.rs crates/ui-egui/src/lib.rs
 #, fuzzy
@@ -19632,6 +19814,12 @@ msgstr[0] "საქაღალდე „{name}“ არ წაიშალა
 msgstr[1] "საქაღალდე „{name}“ არ წაიშალა: სერვერზე მასში არის ახალი ელემენტები ({n}), რომლებიც არ გინახავთ. საქაღალდე მათთან ერთად ბრუნდება; ისევ წაშალეთ, თუ კვლავ გსურთ მისი მოშორება."
 
 #. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "The folder is gone: choose another"
+msgstr "საქაღალდე აღარ არსებობს: აირჩიეთ სხვა"
+
+#. interface
 #: crates/ui-egui/src/data_removal.rs
 #, fuzzy
 msgid "The folder isn't there."
@@ -19654,6 +19842,12 @@ msgstr "სრული მოხსენება აქ არის:"
 #, fuzzy
 msgid "The greys the dark theme is drawn in: neutral, or tinted blue. The light theme stays as it is."
 msgstr "ნაცრისფერი ტონები, რომლებითაც მუქი თემა იხატება: ნეიტრალური ან მოლურჯო. ღია თემა უცვლელი რჩება."
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "The https:// addresses your provider gives for calendars (CalDAV) and contacts (CardDAV). Either may be left empty."
+msgstr "https:// მისამართები, რომლებსაც თქვენი პროვაიდერი კალენდრებისთვის (CalDAV) და კონტაქტებისთვის (CardDAV) გაძლევთ. ორივე შეიძლება ცარიელი დარჩეს."
 
 #. interface
 #: crates/ui-egui/src/security.rs
@@ -19810,6 +20004,12 @@ msgstr "საფოსტო ყუთი {address} Microsoft Graph-ით მ�
 #, fuzzy
 msgid "The mailbox could not be read."
 msgstr "საფოსტო ყუთის წაკითხვა ვერ მოხერხდა."
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "The mailbox holds as much from this server as it may."
+msgstr "საფოსტო ყუთი ამ სერვერიდან იმდენს ინახავს, რამდენსაც შეუძლია."
 
 #. interface
 #: crates/ui-egui/src/opening.rs
@@ -20285,6 +20485,24 @@ msgid "The search for your Exchange server was sent on to {host}, which isn't in
 msgstr "თქვენი Exchange სერვერის ძიება გადამისამართდა სერვერზე {host}, რომელიც თქვენი მისამართის დომენში არ არის."
 
 #. interface
+#: crates/ui-egui/src/dav_find.rs
+#, fuzzy
+msgid "The search found {host} in your mail domain. It isn't your mail server, and may be a web site rather than a calendar server. Send your password there?"
+msgstr "ძიებამ თქვენს საფოსტო დომენში იპოვა {host}. ის თქვენი საფოსტო სერვერი არ არის და შეიძლება კალენდრების სერვერი კი არა, ვებსაიტი იყოს. გაიგზავნოს იქ თქვენი პაროლი?"
+
+#. interface
+#: crates/ui-egui/src/dav_find.rs
+#, fuzzy
+msgid "The search was sent to {host}, which isn't one of your servers. Send your password there?"
+msgstr "ძიება გაიგზავნა {host}-ზე, რომელიც თქვენი სერვერი არ არის. გაიგზავნოს იქ თქვენი პაროლი?"
+
+#. interface
+#: crates/ui-egui/src/dav_find.rs
+#, fuzzy
+msgid "The search went on too long without an end. Type the server's address."
+msgstr "ძიება ზედმეტად დიდხანს გაგრძელდა დასასრულის გარეშე. აკრიფეთ სერვერის მისამართი."
+
+#. interface
 #: crates/ui-egui/src/backstage.rs
 #, fuzzy
 msgid "The selected message, as .eml"
@@ -20357,6 +20575,12 @@ msgid "The series needs a day to end by"
 msgstr "სერიას დასრულების დღე სჭირდება"
 
 #. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "The server answered some requests with errors. MailCraft asks again later."
+msgstr "სერვერმა ზოგ მოთხოვნას შეცდომებით უპასუხა. MailCraft მოგვიანებით კვლავ იკითხავს."
+
+#. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
 #, fuzzy
 msgid "The server answered without the address of Exchange Web Services. Ask your administrator for it and type it in Server settings."
@@ -20367,6 +20591,12 @@ msgstr "სერვერმა უპასუხა Exchange Web Services-ი
 #, fuzzy
 msgid "The server answered, but not as an Exchange server does. Check its address in Server settings."
 msgstr "სერვერმა უპასუხა, მაგრამ არა ისე, როგორც Exchange სერვერი პასუხობს. შეამოწმეთ მისი მისამართი სერვერის პარამეტრებში."
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "The server couldn't be reached. MailCraft tries again later."
+msgstr "სერვერთან დაკავშირება ვერ მოხერხდა. MailCraft მოგვიანებით კვლავ სცდის."
 
 #. what a command says
 #: crates/mobile/src/fetch.rs
@@ -20379,6 +20609,12 @@ msgstr "სერვერზე ძიება ვერ მოხერხდ
 #, fuzzy
 msgid "The server didn't accept the user name and password. Check them, or type your user name in Server settings (DOMAIN\\user or you@example.org)."
 msgstr "სერვერმა მომხმარებლის სახელი და პაროლი არ მიიღო. შეამოწმეთ ისინი ან შეიყვანეთ მომხმარებლის სახელი სერვერის პარამეტრებში (DOMAIN\\user ან you@example.org)."
+
+#. interface
+#: crates/ui-egui/src/dav_find.rs
+#, fuzzy
+msgid "The server didn't accept the user name and password. Nothing else was tried."
+msgstr "სერვერმა მომხმარებლის სახელი და პაროლი არ მიიღო. სხვა არაფერი სცადეს."
 
 #. what a command says
 #: crates/engine/src/cmd/contacts_remote.rs
@@ -20403,6 +20639,12 @@ msgstr "სერვერმა საქაღალდიდან „{name}�
 #, fuzzy
 msgid "The server didn't say when other people are busy"
 msgstr "სერვერმა არ თქვა, როდის არიან სხვები დაკავებული"
+
+#. interface
+#: crates/ui-egui/src/dav_find.rs
+#, fuzzy
+msgid "The server didn't say where your calendars or contacts are. Type the server's address."
+msgstr "სერვერმა არ თქვა, სად არის თქვენი კალენდრები ან კონტაქტები. აკრიფეთ სერვერის მისამართი."
 
 #. interface
 #: crates/ui-egui/src/graph_fetch.rs
@@ -20477,6 +20719,12 @@ msgstr[0] "ანგარიშის {account} სერვერი მოწ
 msgstr[1] "ანგარიშის {account} სერვერი მოწვეულ ადამიანებს ({n}) ატყობინებს, რომ შეხვედრა გაუქმდა."
 
 #. interface
+#: crates/ui-egui/src/dav_find.rs
+#, fuzzy
+msgid "The server or the organisation wouldn't give its calendars or contacts. Ask your administrator."
+msgstr "სერვერმა ან ორგანიზაციამ კალენდრები ან კონტაქტები არ გასცა. მიმართეთ ადმინისტრატორს."
+
+#. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
 #, fuzzy
 msgid "The server or the organisation wouldn't give its settings. Ask your administrator for the server's address and type it in Server settings."
@@ -20513,6 +20761,18 @@ msgid "The server turned down the sign-in for {name}: sign in again"
 msgstr "სერვერმა ანგარიშით {name} შესვლა უარყო: ხელახლა შედით"
 
 #. interface
+#: crates/ui-egui/src/dav_find.rs
+#, fuzzy
+msgid "The server wants a way of signing in that MailCraft can't do yet."
+msgstr "სერვერს შესვლის ისეთი გზა სჭირდება, რომელსაც MailCraft ჯერ ვერ ასრულებს."
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "The server wouldn't sign in."
+msgstr "სერვერმა შესვლა არ დაუშვა."
+
+#. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
 #, fuzzy
 msgid "The server's address must begin with https:// and name the server (https://mail.example.org/EWS/Exchange.asmx)"
@@ -20523,6 +20783,12 @@ msgstr "სერვერის მისამართი უნდა იწ
 #, fuzzy
 msgid "The server's address or the user name can't be used. Check them in Server settings."
 msgstr "სერვერის მისამართის ან მომხმარებლის სახელის გამოყენება შეუძლებელია. შეამოწმეთ ისინი სერვერის პარამეტრებში."
+
+#. interface
+#: crates/ui-egui/src/dav_find.rs
+#, fuzzy
+msgid "The server's answer couldn't be read, or led somewhere that isn't followed. Type the server's address."
+msgstr "სერვერის პასუხის წაკითხვა ვერ მოხერხდა, ან ის იმ ადგილზე მიგვიყვანა, რომელსაც არ მივყვებით. აკრიფეთ სერვერის მისამართი."
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -20553,6 +20819,12 @@ msgstr "სერვერის სერტიფიკატს ვადა 
 #, fuzzy
 msgid "The server's certificate is for another server's name, so MailCraft won't connect to it. Check the address in Server settings."
 msgstr "სერვერის სერტიფიკატი სხვა სერვერის სახელზეა, ამიტომ MailCraft მას არ დაუკავშირდება. შეამოწმეთ მისამართი სერვერის პარამეტრებში."
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "The server's certificate isn't trusted, so nothing was sent to it."
+msgstr "სერვერის სერტიფიკატი სანდო არ არის, ამიტომ მას არაფერი გაუგზავნიათ."
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -21083,6 +21355,18 @@ msgstr "ესენი ვერ წაიშალა. წაშალეთ �
 #, fuzzy
 msgid "These recipients have no Public key, so the message can't be Encrypted for them:"
 msgstr "ამ მიმღებებს საჯარო გასაღები არ აქვთ, ამიტომ შეტყობინება მათთვის ვერ დაიშიფრება:"
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "These servers have a password of their own"
+msgstr "ამ სერვერებს საკუთარი პაროლი აქვთ"
+
+#. interface
+#: crates/ui-egui/src/dav_find.rs
+#, fuzzy
+msgid "These settings can't be used as they are: check the addresses (https://) and the user name."
+msgstr "ამ პარამეტრების ასე გამოყენება შეუძლებელია: შეამოწმეთ მისამართები (https://) და მომხმარებლის სახელი."
 
 #. interface
 #: crates/ui-egui/src/task_sync.rs
@@ -21619,6 +21903,18 @@ msgstr "ამ მოწვევას თქვენს კალენდა
 #, fuzzy
 msgid "This invitation has the ID of a meeting on your calendar but names another organizer, so it can't change that meeting."
 msgstr "ამ მოწვევას თქვენს კალენდარში არსებული შეხვედრის ID აქვს, მაგრამ სხვა ორგანიზატორს ასახელებს, ამიტომ იმ შეხვედრას ვერ შეცვლის."
+
+#. interface
+#: crates/ui-egui/src/dav_find.rs
+#, fuzzy
+msgid "This is a Google address: calendars and contacts from Google aren't read this way. Nothing was sent."
+msgstr "ეს Google-ის მისამართია: Google-ის კალენდრები და კონტაქტები ამ გზით არ იკითხება. არაფერი გაიგზავნა."
+
+#. interface
+#: crates/ui-egui/src/dav_find.rs
+#, fuzzy
+msgid "This is a Microsoft address: its calendars and contacts come with the Microsoft account. Nothing was sent."
+msgstr "ეს Microsoft-ის მისამართია: მისი კალენდრები და კონტაქტები Microsoft-ის ანგარიშს მოჰყვება. არაფერი გაიგზავნა."
 
 #. interface
 #: crates/ui-egui/src/updates.rs
@@ -23003,7 +23299,7 @@ msgid "Use {address}"
 msgstr "გამოყენება: {address}"
 
 #. interface
-#: crates/ui-egui/src/account_setup.rs crates/ui-egui/src/account_setup/exchange.rs
+#: crates/ui-egui/src/account_setup.rs crates/ui-egui/src/account_setup/exchange.rs crates/ui-egui/src/dav_settings.rs
 #, fuzzy
 msgid "User name"
 msgstr "მომხმარებლის სახელი"
@@ -23427,6 +23723,12 @@ msgid "Where"
 msgstr "სად"
 
 #. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "Where the calendars and contacts of {account} are kept"
+msgstr "სად ინახება {account}-ის კალენდრები და კონტაქტები"
+
+#. interface
 #: crates/ui-egui/src/security.rs
 #, fuzzy
 msgid "Where the card says the key is: MailCraft doesn't fetch it."
@@ -23437,6 +23739,12 @@ msgstr "სადაც ბარათის თანახმად გას
 #, fuzzy
 msgid "Where they differ, the kept contact has:"
 msgstr "სადაც ისინი განსხვავდება, დატოვებულ კონტაქტს აქვს:"
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "Where this account's calendars and contacts are kept"
+msgstr "სად ინახება ამ ანგარიშის კალენდრები და კონტაქტები"
 
 #. what a command says
 #: crates/engine/src/cmd/calendar.rs
@@ -23731,6 +24039,12 @@ msgstr "თქვენ დახურეთ კითხვა PIN-ის ა�
 #, fuzzy
 msgid "You declined this meeting."
 msgstr "თქვენ ეს შეხვედრა უარყავით."
+
+#. interface
+#: crates/ui-egui/src/dav_find.rs
+#, fuzzy
+msgid "You didn't agree to send the password to the server the search led to. Type the server's address."
+msgstr "თქვენ არ დათანხმდით პაროლის გაგზავნაზე იმ სერვერზე, რომელზეც ძიება მიგვიყვანა. აკრიფეთ სერვერის მისამართი."
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -24481,6 +24795,12 @@ msgstr "წესი ანგარიშის საკუთარი ფო
 #, fuzzy
 msgid "a rule of one account can't go to another account's server"
 msgstr "ერთი ანგარიშის წესი სხვა ანგარიშის სერვერზე ვერ გადავა"
+
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "a rule stays for the mail of its own account: make a new one for another account's"
+msgstr "წესი რჩება თავისი ანგარიშის ფოსტისთვის: სხვა ანგარიშისთვის შექმენით ახალი"
 
 #. what a command says
 #: crates/engine/src/cmd/rules.rs
@@ -27267,6 +27587,12 @@ msgstr "სერვერმა სესია დაასრულა: {reas
 msgid "the server greeted with a refusal: {reason}"
 msgstr "სერვერი უარით მოგვესალმა: {reason}"
 
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "the server hasn't said yet whether it made this rule: change it after the next Send/Receive"
+msgstr "სერვერს ჯერ არ უთქვამს, შექმნა თუ არა ეს წესი: შეცვალეთ შემდეგი გაგზავნა/მიღების შემდეგ"
+
 #. why a mail server couldn't be used
 #: crates/proto/src/imap/idle.rs
 #, fuzzy
@@ -27910,6 +28236,12 @@ msgid "this read was made under the calendar server's earlier settings"
 msgstr "ეს წაკითხვა კალენდრის სერვერის წინა პარამეტრებით მოხდა"
 
 #. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "this rule has parts the server knows but MailCraft doesn't: it can be switched on or off, moved or deleted only"
+msgstr "ამ წესს აქვს ნაწილები, რომლებიც სერვერმა იცის, MailCraft-მა კი არა: მისი მხოლოდ ჩართვა ან გამორთვა, გადატანა ან წაშლა შეიძლება"
+
+#. what a command says
 #: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar/invitation.rs crates/engine/src/cmd/calendar/selection.rs
 #, fuzzy
 msgid "this series has too many cancelled days"
@@ -27948,6 +28280,12 @@ msgstr "ადრესატები: {people}"
 #, fuzzy
 msgid "to {recipient}"
 msgstr "ადრესატი: {recipient}"
+
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "too many deleted rules wait to be deleted from the server: try again after the next Send/Receive"
+msgstr "სერვერიდან წაშლას ძალიან ბევრი წაშლილი წესი ელოდება: სცადეთ ხელახლა შემდეგი გაგზავნა/მიღების შემდეგ"
 
 #. what a command says
 #: crates/engine/src/cmd/tasks.rs
@@ -28914,6 +29252,14 @@ msgstr[0] "ხელმოწერა აქვს {n} ანგარიშს
 msgstr[1] "ხელმოწერა აქვს {n} ანგარიშს"
 
 #. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "{n} address book"
+msgid_plural "{n} address books"
+msgstr[0] "{n} მისამართების წიგნი"
+msgstr[1] "{n} მისამართების წიგნი"
+
+#. interface
 #: crates/ui-egui/src/calendar_view.rs
 #, fuzzy
 msgid "{n} appointment"
@@ -28962,6 +29308,14 @@ msgstr[0] "{n} ბაიტი"
 msgstr[1] "{n} ბაიტი"
 
 #. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "{n} calendar"
+msgid_plural "{n} calendars"
+msgstr[0] "{n} კალენდარი"
+msgstr[1] "{n} კალენდარი"
+
+#. interface
 #: crates/ui-egui/src/import_pst.rs
 #, fuzzy
 msgid "{n} calendar item"
@@ -28976,6 +29330,14 @@ msgid "{n} calendar item selected"
 msgid_plural "{n} calendar items selected"
 msgstr[0] "მონიშნულია კალენდრის ელემენტი: {n}"
 msgstr[1] "მონიშნულია კალენდრის ელემენტი: {n}"
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "{n} calendar or address book read"
+msgid_plural "{n} calendars and address books read"
+msgstr[0] "{n} კალენდარი ან მისამართების წიგნი წაკითხულია"
+msgstr[1] "{n} კალენდარი და მისამართების წიგნი წაკითხულია"
 
 #. what a command says
 #: crates/engine/src/undo.rs
@@ -29682,6 +30044,14 @@ msgstr[0] "ღია დავალება: {n}"
 msgstr[1] "ღია დავალება: {n}"
 
 #. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "{n} other item isn't read (a task list, a plain file)"
+msgid_plural "{n} other items aren't read (task lists, plain files)"
+msgstr[0] "{n} სხვა ელემენტი არ იკითხება (ამოცანების სია, უბრალო ფაილი)"
+msgstr[1] "{n} სხვა ელემენტი არ იკითხება (ამოცანების სიები, უბრალო ფაილები)"
+
+#. interface
 #: crates/ui-egui/src/printing.rs
 #, fuzzy
 msgid "{n} page"
@@ -30277,6 +30647,10 @@ msgstr "−სტრ."
 #~ msgid "Signatures are kept on this computer. They can't be kept in step with Outlook: on another device set them up there, or paste one from Outlook on the web (Settings › Signatures)."
 #~ msgstr "ხელმოწერები ინახება ამ კომპიუტერზე. მათი Outlook-თან სინქრონიზაცია შეუძლებელია: სხვა მოწყობილობაზე იქვე დააყენეთ ან ჩასვით Outlook-ის ვებვერსიიდან (Settings › Signatures)."
 
+#~ msgid "New rule"
+#~ msgstr "ახალი წესი"
+
+#, fuzzy
 #~ msgid "this account doesn't send mail from here, so its messages can't be Digitally signed: turn Sign off"
 #~ msgstr "ეს ანგარიში აქედან ფოსტას არ აგზავნის, ამიტომ მისი წერილები ციფრულად ვერ მოიწერება ხელს: გამორთეთ ხელმოწერა"
 
