@@ -274,6 +274,21 @@ fn a_gif_for_a_picture_that_was_deleted_or_a_message_that_was_closed_is_let_go_o
 }
 
 #[test]
+fn a_gif_that_comes_after_the_owner_changed_the_picture_does_not_take_its_place() {
+    let (mut h, web) = writing_with_web(Default::default());
+    paste_bitmap(&mut h);
+    // The owner puts another picture in the still frame's place while the GIF is on its way.
+    let id = h.state().session.compose.as_ref().unwrap().pictures[0].id;
+    let theirs = png(90);
+    let data = crate::files::base64_lite::encode(&theirs);
+    h.state_mut().execute("compose.picture.replace", json!({"id": id, "data": data, "file": "mine.png"})).unwrap();
+    *web.lock().unwrap() = Some(Some(animated_gif()));
+    settle(&mut h);
+    let p = &h.state().session.compose.as_ref().unwrap().pictures[0];
+    assert_eq!((p.mime.as_str(), p.name.as_str(), p.data.as_slice()), ("image/png", "mine.png", theirs.as_slice()), "the owner's picture stays");
+}
+
+#[test]
 fn no_gif_is_downloaded_unless_the_host_downloads() {
     // The default clipboard has no downloader (every system but Windows): the still frame stays.
     struct NoWeb;

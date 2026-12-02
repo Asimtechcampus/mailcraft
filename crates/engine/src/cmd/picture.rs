@@ -61,10 +61,10 @@ fn replace(s: &mut Session, v: &Value) -> CmdResult {
     if !c.body.text().pictures().contains(&id) {
         return Err(failed!("no picture {id} was put in this message", id));
     }
-    model::replace(&mut c.pictures, id, file, bytes).map_err(|e| fail(e.to_string()))?;
+    let held: HashSet<u32> = c.body.text().pictures().into_iter().collect();
+    model::replace(&mut c.pictures, &held, id, file, bytes).map_err(|e| fail(e.to_string()))?;
     c.dirty = true;
     c.note_body_edit();
-    let held: HashSet<u32> = c.body.text().pictures().into_iter().collect();
     let bytes: usize = c.pictures.iter().filter(|p| held.contains(&p.id)).map(|p| p.data.len()).sum();
     Ok(json!({"id": id, "bytes": bytes}))
 }

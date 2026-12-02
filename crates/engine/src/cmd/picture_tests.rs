@@ -583,6 +583,40 @@ fn a_replacement_that_is_no_picture_or_too_big_or_for_a_picture_not_there_change
 }
 
 #[test]
+fn pictures_deleted_from_the_text_do_not_stand_in_the_way_of_a_replacement() {
+    let mut s = message();
+    let id = run(&mut s, "insert.picture", json!({"data": b64(&png_bytes(8)), "file": "picture.png"}))["id"].as_u64().unwrap();
+    // Pictures the text no longer holds, kept for undo: together they fill the message's cap.
+    let gone = |n: u32| mailcraft_model::signature::Picture {
+        id: FIRST_ID + 100 + n,
+        name: "gone.png".into(),
+        mime: "image/png".into(),
+        data: std::sync::Arc::new(vec![7; 5 * 1024 * 1024]),
+        width: None,
+        alt: String::new(),
+    };
+    s.compose.as_mut().unwrap().pictures.extend((0..4).map(gone));
+    let mut gif = gif_bytes();
+    gif.resize(4 * 1024 * 1024, 1);
+    run(&mut s, "compose.picture.replace", json!({"id": id, "data": b64(&gif), "file": "wave.gif"}));
+    let kept = &compose(&s).pictures;
+    assert_eq!(kept.len(), 1, "the deleted pictures were let go, as adding one does");
+    assert_eq!((kept[0].id, kept[0].mime.as_str()), (u32::try_from(id).unwrap(), "image/gif"));
+    // Held ones still count: a replacement that is too much beside them is refused.
+    let mut s = message();
+    let id = run(&mut s, "insert.picture", json!({"data": b64(&png_bytes(8))}))["id"].as_u64().unwrap();
+    for size in [5 * 1024 * 1024, 5 * 1024 * 1024, 5 * 1024 * 1024, 4_900_000] {
+        let mut big = png_bytes(8);
+        big.resize(size, 7);
+        run(&mut s, "insert.picture", json!({"data": b64(&big)}));
+    }
+    let mut gif = gif_bytes();
+    gif.resize(5 * 1024 * 1024, 1);
+    let e = s.run("compose.picture.replace", &json!({"id": id, "data": b64(&gif)})).unwrap_err().to_string();
+    assert!(e.contains("together"), "{e}");
+}
+
+#[test]
 fn replacing_is_off_without_an_html_message() {
     let mut s = message();
     let id = run(&mut s, "insert.picture", json!({"data": b64(&png_bytes(8))}))["id"].as_u64().unwrap();
