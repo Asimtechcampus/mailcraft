@@ -461,7 +461,8 @@ fn item_ids(v: &Value, kind: &str) -> Result<Vec<Id>, crate::CmdError> {
 
 /// The name of a print as a file: its first message's subject, as `.pdf`.
 pub fn pdf_name(s: &Session, ids: &[Id]) -> String {
-    let first = ids.first().copied().or_else(|| s.sel.messages.first().copied()).or(s.sel.focus());
+    // (Never a collapsed group's row, which prints nothing, #929.)
+    let first = ids.first().copied().or_else(|| s.selected_alone_now().first().copied());
     let subject = first.and_then(|id| s.mailbox.message(id)).map(|m| m.subject.clone()).unwrap_or_default();
     export_name_or(&subject, "pdf", "message")
 }

@@ -637,11 +637,8 @@ pub fn confirmation(app: &MailApp, id: &str, params: &Value) -> Option<Question>
         crate::attachment_open::OPEN_DRAFT => crate::attachment_open::draft_question(app, params),
         "mail.delete" | "mail.deletePermanently" => {
             // What the selection stands for: a conversation's row, every message of it the list
-            // shows (#503).
-            let selected = || match app.session.view.conversations {
-                true => app.session.acting_on_in(&list_rows(&app.session)),
-                false => app.session.sel.messages.to_vec(),
-            };
+            // shows (#503); a collapsed group's row, nothing (#929). As the command takes it.
+            let selected = || app.session.acting_on_in(&list_rows(&app.session));
             // The messages named, read as the command reads them (`{"id": 12.0}` is message 12).
             // Named wrongly, the command refuses it without a question, and the selection is never
             // taken for it (#503).

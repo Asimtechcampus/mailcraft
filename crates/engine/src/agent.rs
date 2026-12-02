@@ -3100,7 +3100,7 @@ fn what_it_does(s: &Session, id: &str, params: &Value) -> String {
         "mail.unsubscribe" | "ui.unsubscribe" => {
             // Each by the key its command reads: what is approved is what is done.
             let key = if id == "ui.unsubscribe" { "message" } else { "id" };
-            let from = p::id(params, key).or_else(|| if id == "ui.unsubscribe" { s.sel.focus() } else { s.sel.messages.last().copied() });
+            let from = p::id(params, key).or_else(|| s.reading());
             let sender = from.and_then(|m| s.mailbox.message(m)).map_or_else(|| "the selected message".to_string(), |m| clip(&m.from.email, 80));
             // By mail, where it is written and what it says go into the question (#1207).
             match from.and_then(|m| unsubscribe_mail(s, m)) {
@@ -3110,7 +3110,7 @@ fn what_it_does(s: &Session, id: &str, params: &Value) -> String {
         }
         "mail.unsubscribeMany" | "ui.unsubscribeMany" => {
             let named = taken(params);
-            let ids = if named.is_empty() { s.sel.messages.clone() } else { named };
+            let ids = if named.is_empty() { s.selected_alone_now() } else { named };
             // Only `ui.unsubscribeMany` writes, and only to the requests by mail it names (`mail`),
             // read as it reads them: each named is shown, or the call is refused (at most 20).
             let mails: Vec<String> = taken(&json!({"ids": params.get("mail")})).into_iter().filter_map(|m| unsubscribe_mail(s, m)).collect();
