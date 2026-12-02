@@ -23,7 +23,7 @@ fn reply(s: &mut Session, account: Id, original: Id) -> Id {
 }
 
 fn went(s: &mut Session, account: Id, message: Id) {
-    let done = SendDone { message, outcome: SendOutcome::Sent, draft: None, draft_left: String::new() };
+    let done = SendDone { message, outcome: SendOutcome::Sent, ..Default::default() };
     took(s, account, EwsMailResult { sent: vec![done], partial: true, ..piece(account) });
 }
 
