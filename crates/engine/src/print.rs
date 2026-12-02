@@ -25,7 +25,7 @@ const PAGE_PX: f32 = 650.0;
 pub const MAX_MESSAGE_PICTURE_BYTES: usize = 64 * 1024 * 1024;
 pub const MAX_PRINT_PICTURE_BYTES: usize = 256 * 1024 * 1024;
 /// The most picture addresses of one message that are looked up.
-const MAX_PICTURE_ADDRESSES: usize = 4_096;
+pub(crate) const MAX_PICTURE_ADDRESSES: usize = 4_096;
 /// What a message that isn't here yet is refused with.
 pub const NOT_HERE: &str = "This message isn't on this computer yet. It will download when you're online.";
 
@@ -229,19 +229,22 @@ impl Session {
     pub fn print_prepare(&self, request: &Request) -> Result<Prepared, CmdError> {
         if request.what != What::Messages {
             let docs = self.print_views(request)?;
-            return Ok(Prepared { docs, wanted: Vec::new(), groups: self.print_font_groups() });
+            return Ok(Prepared { docs, wanted: Vec::new(), left_out: Vec::new(), note: String::new(), groups: self.print_font_groups() });
         }
         let mut docs = Vec::new();
         let mut wanted = Vec::new();
+        let mut left_out = Vec::new();
         for id in self.print_ids(&request.ids)? {
             // The body alone: each picture it shows is read by itself, once it is known to fit.
             let m = self.loaded_message_where(id, |_| false)?;
             let web = request.pictures_shown.contains(&id).then_some(&request.web_pictures);
-            let (doc, pictures) = print_doc(self, &m, &request.labels, web);
+            let (doc, pictures, web_left_out) = print_doc(self, &m, &request.labels, web);
             wanted.extend(pictures.into_iter().map(|p| (docs.len(), p)));
+            left_out.push(web_left_out);
             docs.push(doc);
         }
-        Ok(Prepared { docs, wanted, groups: self.print_font_groups() })
+        let note = request.labels.web_pictures.clone();
+        Ok(Prepared { docs, wanted, left_out, note, groups: self.print_font_groups() })
     }
 }
 
@@ -398,10 +401,16 @@ pub fn render(docs: &[Doc], fonts: &mailcraft_print::Fonts, options: &Options) -
 /// once, by its place, however the body spells its address; and only when it is a picture the
 /// reading pane shows, within the caps for one picture, one message and the print (`room`). A
 /// picture on the web prints when the window has it (`web`, for a message whose pictures the
-/// owner let show); the others are left out, and one line says so, not each one's alt text.
-fn print_doc(s: &Session, m: &Message, labels: &Labels, web: Option<&HashMap<String, Arc<Vec<u8>>>>) -> (Doc, Vec<Wanted>) {
+/// owner let show); the addresses of the others are given back, to be left out with one line
+/// saying so, not each one's alt text ([`Prepared::pictures`]).
+fn print_doc(
+    s: &Session,
+    m: &Message,
+    labels: &Labels,
+    web: Option<&HashMap<String, Arc<Vec<u8>>>>,
+) -> (Doc, Vec<Wanted>, std::collections::HashSet<String>) {
     let fields = s.print_header(m, labels);
-    let mut blocks = body_blocks(m);
+    let blocks = body_blocks(m);
     let mut left_out = std::collections::HashSet::new();
     let mut wanted: Vec<Wanted> = Vec::new();
     let mut by_place: HashMap<usize, Option<usize>> = HashMap::new();
@@ -417,7 +426,7 @@ fn print_doc(s: &Session, m: &Message, labels: &Labels, web: Option<&HashMap<Str
                 match web.and_then(|w| w.get(src)).filter(|d| d.len() <= mailcraft_print::MAX_PICTURE_BYTES) {
                     Some(data) => {
                         let data = data.clone();
-                        wanted.push(Wanted { srcs: vec![src.to_string()], size: data.len(), read: Box::new(move || Some(data.clone())) });
+                        wanted.push(Wanted { srcs: vec![src.to_string()], size: data.len(), web: true, read: Box::new(move || Some(data.clone())) });
                     }
                     None => drop(left_out.insert(src.to_string())),
                 }
@@ -432,20 +441,34 @@ fn print_doc(s: &Session, m: &Message, labels: &Labels, web: Option<&HashMap<Str
                 return None;
             }
             let read = s.attachment_reader(a).ok()?;
-            wanted.push(Wanted { srcs: Vec::new(), size, read: Box::new(move || read().ok()) });
+            wanted.push(Wanted { srcs: Vec::new(), size, web: false, read: Box::new(move || read().ok()) });
             Some(wanted.len() - 1)
         });
         if let Some(w) = slot.and_then(|i| wanted.get_mut(i)) {
             w.srcs.push(src.to_string());
         }
     }
-    if !left_out.is_empty() {
-        without_pictures(&mut blocks, &left_out);
-        let note =
-            mailcraft_html::Span { color: Some(mailcraft_html::Rgb(0x60, 0x60, 0x60)), ..mailcraft_html::Span::plain(labels.web_pictures.clone()) };
-        blocks.insert(0, mailcraft_html::Block::new(BlockKind::Paragraph, vec![note]));
+    // Past the most addresses looked up, a picture on the web is left out unlooked-at too.
+    for picture in mailcraft_html::images(&blocks).into_iter().skip(MAX_PICTURE_ADDRESSES) {
+        if let BlockKind::Image { src, data: None, .. } = &picture.kind
+            && !named.contains(src.trim())
+            && !mailcraft_html::is_embedded(src)
+        {
+            left_out.insert(src.trim().to_string());
+        }
     }
-    (Doc { title: m.subject.clone(), fields, blocks, pictures: HashMap::new() }, wanted)
+    (Doc { title: m.subject.clone(), fields, blocks, pictures: HashMap::new() }, wanted, left_out)
+}
+
+/// `doc` without the pictures from the web at the addresses `gone`, and with one line at its top
+/// saying `note` instead.
+fn leave_out(doc: &mut Doc, gone: &std::collections::HashSet<String>, note: &str) {
+    if gone.is_empty() {
+        return;
+    }
+    without_pictures(&mut doc.blocks, gone);
+    let note = mailcraft_html::Span { color: Some(mailcraft_html::Rgb(0x60, 0x60, 0x60)), ..mailcraft_html::Span::plain(note) };
+    doc.blocks.insert(0, mailcraft_html::Block::new(BlockKind::Paragraph, vec![note]));
 }
 
 /// `blocks` without the pictures at the addresses `gone`, inside tables too.
@@ -465,6 +488,8 @@ fn without_pictures(blocks: &mut Vec<mailcraft_html::Block>, gone: &std::collect
 struct Wanted {
     srcs: Vec<String>,
     size: usize,
+    /// A picture from the web: left out with the others when it doesn't fit.
+    web: bool,
     read: Box<dyn Fn() -> Option<Arc<Vec<u8>>> + Send + Sync>,
 }
 
@@ -473,6 +498,9 @@ struct Wanted {
 pub struct Prepared {
     docs: Vec<Doc>,
     wanted: Vec<(usize, Wanted)>,
+    /// For each document, the pictures from the web it leaves out, and the line that says so.
+    left_out: Vec<std::collections::HashSet<String>>,
+    note: String,
     groups: Vec<Vec<std::path::PathBuf>>,
 }
 
@@ -487,18 +515,22 @@ impl Prepared {
     /// them, within the caps for a message and for the print; one that can't be read, or isn't a
     /// picture by its bytes after all, is left out.
     pub fn pictures(self) -> Result<Vec<Doc>, String> {
-        let Prepared { mut docs, wanted, .. } = self;
+        let Prepared { mut docs, wanted, mut left_out, note, .. } = self;
         let mut room = MAX_PRINT_PICTURE_BYTES;
         let mut taken: HashMap<usize, usize> = HashMap::new();
         for (doc, w) in wanted {
             let used = taken.entry(doc).or_insert(0);
-            if used.saturating_add(w.size) > MAX_MESSAGE_PICTURE_BYTES || w.size > room {
+            let data = if used.saturating_add(w.size) > MAX_MESSAGE_PICTURE_BYTES || w.size > room { None } else { (w.read)() };
+            let Some(data) = data.filter(|d| d.len() <= w.size.max(mailcraft_print::MAX_PICTURE_BYTES) && mailcraft_model::shown::is_picture(d))
+            else {
+                // A picture from the web past the caps is left out with the others, as one line.
+                if w.web
+                    && let Some(gone) = left_out.get_mut(doc)
+                {
+                    gone.extend(w.srcs);
+                }
                 continue;
-            }
-            let Some(data) = (w.read)() else { continue };
-            if data.len() > w.size.max(mailcraft_print::MAX_PICTURE_BYTES) || !mailcraft_model::shown::is_picture(&data) {
-                continue;
-            }
+            };
             *used += data.len();
             room = room.saturating_sub(data.len());
             if let Some(d) = docs.get_mut(doc) {
@@ -506,6 +538,9 @@ impl Prepared {
                     d.pictures.insert(src, data.clone());
                 }
             }
+        }
+        for (doc, gone) in docs.iter_mut().zip(&left_out) {
+            leave_out(doc, gone, &note);
         }
         Ok(docs)
     }

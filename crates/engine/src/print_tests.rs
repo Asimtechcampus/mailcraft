@@ -471,7 +471,24 @@ fn web_pictures_print_only_as_the_reading_pane_has_them() {
     // All of them here: no line.
     request.web_pictures.insert("https://pictures.example/b.png".into(), std::sync::Arc::new(PNG.to_vec()));
     assert!(!page_text(&s, &request).contains("weren't printed"));
+    // Bytes that turn out not to be a picture are left out with the others, in the one line.
+    request.web_pictures.insert("https://pictures.example/b.png".into(), std::sync::Arc::new(vec![1, 2, 3]));
+    let text = page_text(&s, &request);
+    assert!(text.contains("weren't printed") && !text.contains("Shop now"), "{text}");
     // Bytes the window has, for a message whose pictures were never let show, aren't used.
     request.pictures_shown.clear();
     assert!(s.print_docs(&request).unwrap()[0].pictures.is_empty());
+}
+
+#[test]
+fn web_pictures_past_the_most_looked_up_are_left_out_too() {
+    let mut s = sample();
+    let inbox = s.mailbox.inbox().unwrap();
+    let mut m = mailcraft_model::Message { folder: inbox, subject: "Many pictures".into(), ..Default::default() };
+    let n = crate::print::MAX_PICTURE_ADDRESSES + 5;
+    m.body.html = Some((0..n).map(|i| format!(r#"<img src="https://pictures.example/{i}.png" alt="Alt{i}" width="40" height="40">"#)).collect());
+    let id = s.mailbox.add_message(m).unwrap();
+    let docs = s.print_docs(&Request { ids: vec![id], ..Request::default() }).unwrap();
+    assert!(mailcraft_html::images(&docs[0].blocks).is_empty(), "every picture from the web is left out");
+    assert!(format!("{:?}", docs[0].blocks).contains("weren't printed"));
 }
