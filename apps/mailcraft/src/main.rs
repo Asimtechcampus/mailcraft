@@ -69,6 +69,9 @@ mod file_dialogs;
 mod file_launcher;
 #[cfg(windows)]
 mod recent_attachments;
+
+#[cfg(target_os = "linux")]
+mod gnome_accounts;
 // OpenPGP keys kept in GnuPG, through gpg-agent (#30): signing and decrypting (parts 5 and 6) use it.
 mod encrypting;
 #[cfg(test)]
@@ -1226,6 +1229,8 @@ fn services(
     let autodiscover_ctx = ctx.clone();
     let (keys_ctx, keys_store) = (ctx.clone(), secrets::store());
     let attachment_preview = attachment_render::service(&ctx);
+    #[cfg(target_os = "linux")]
+    let goa_ctx = ctx.clone();
     let revoke_ctx = ctx.clone();
     let (sync_ctx, sign_in_ctx, graph_ctx, mx_ctx, test_ctx) = (ctx.clone(), ctx.clone(), ctx.clone(), ctx.clone(), ctx);
     let sync_cancel = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
@@ -1247,6 +1252,11 @@ fn services(
     };
     Services {
         platform_calls,
+
+        #[cfg(target_os = "linux")]
+        gnome_service_available: Some(gnome_accounts::watch_availability(goa_ctx.clone())),
+        #[cfg(target_os = "linux")]
+        gnome_accounts: Some(Box::new(move || background(&goa_ctx, "gnome account discovery", gnome_accounts::discover))),
         file_dialog: Some(file_dialog),
         spelling: Some(spelling::host()),
         #[cfg(windows)]
@@ -1273,7 +1283,14 @@ fn services(
                     request,
                     &signing::sign_now,
                     &|| cancel.load(Ordering::Relaxed),
-                    |request, deliver| mailcraft_net::sync_with_password_retry(request, &cancel, deliver),
+                    |request, deliver| {
+                        #[cfg(target_os = "linux")]
+                        if request.account.goa.is_some() {
+                            gnome_accounts::sync(request, &cancel, deliver);
+                            return;
+                        }
+                        mailcraft_net::sync_with_password_retry(request, &cancel, deliver);
+                    },
                     &mut deliver,
                 );
             });

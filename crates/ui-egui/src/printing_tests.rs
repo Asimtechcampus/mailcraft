@@ -50,7 +50,7 @@ fn window(printers: bool) -> (Window, Jobs, Arc<Mutex<Vec<String>>>) {
 
 /// The frames it takes the dialog to lay the pages out and list the printers.
 fn settle(h: &mut Window) {
-    for _ in 0..2000 {
+    for _ in 0..3000 {
         h.run_steps(1);
         let busy = matches!(&h.state().dialog, Some(crate::dialogs::Dialog::Print(d)) if d.busy());
         if !busy {
@@ -235,4 +235,50 @@ fn the_dialog_stays_while_a_job_is_on_its_way() {
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
     assert!(h.state().dialog.is_none(), "it closes once the job has reported back");
+}
+
+#[test]
+fn the_calendar_prints_in_the_style_chosen() {
+    use mailcraft_engine::print::{Request, What};
+    use mailcraft_engine::print_views::CalendarStyle;
+    let (mut h, jobs, _) = window(true);
+    h.state_mut().run("view.calendar", json!({})).unwrap();
+    h.run_steps(2);
+    h.state_mut().run("file.print", json!({"what": "calendar", "style": "agenda"})).unwrap();
+    settle(&mut h);
+    assert!(h.state().hit.rect_in(0, "printMonth", 0).is_some(), "the calendar asks for its style");
+    press(&mut h, "printMonth");
+    settle(&mut h);
+    press(&mut h, "printGo");
+    settle(&mut h);
+    let jobs = jobs.lock().unwrap();
+    assert_eq!(jobs.len(), 1);
+    assert_eq!(jobs[0].title, "Calendar");
+    // The pages sent are the month's, not the days' the dialog was opened with.
+    let pdf = |style| {
+        let request =
+            Request { what: What::Calendar { from: None, to: None, style: Some(style) }, labels: crate::printing::labels(), ..Request::default() };
+        h.state().session.print_pdf(&request).unwrap().0
+    };
+    assert_eq!(jobs[0].pdf, pdf(CalendarStyle::Month));
+    assert_ne!(jobs[0].pdf, pdf(CalendarStyle::Agenda));
+}
+
+#[test]
+fn the_dialog_keeps_the_days_and_the_style_it_was_asked_for() {
+    let (mut h, _, _) = window(true);
+    h.state_mut().run("file.print", json!({"what": "calendar", "from": "2026-10-12", "to": "2026-10-16", "style": "agenda"})).unwrap();
+    settle(&mut h);
+    let Some(crate::dialogs::Dialog::Print(d)) = &h.state().dialog else { panic!("no dialog") };
+    assert_eq!(d.month(), Some(false));
+    let what = d.request().what;
+    let day = |s: &str| mailcraft_time::Date::parse_iso(s);
+    assert_eq!(
+        what,
+        mailcraft_engine::print::What::Calendar {
+            from: day("2026-10-12"),
+            to: day("2026-10-16"),
+            style: Some(mailcraft_engine::print_views::CalendarStyle::Agenda)
+        }
+    );
 }
