@@ -14114,6 +14114,15 @@ msgstr[1] "Se imprimă {n} pagini pe {printer}"
 msgstr[2] "Se imprimă {n} de pagini pe {printer}"
 
 #. interface
+#: crates/ui-egui/src/printing.rs
+#, fuzzy
+msgid "Printing {n} page on {printer}. Only the first {n} page is printed: the rest is left out"
+msgid_plural "Printing {n} pages on {printer}. Only the first {n} pages are printed: the rest is left out"
+msgstr[0] "Se imprimă {n} pagină pe {printer}. Se tipărește doar prima pagină: restul este omis"
+msgstr[1] "Se imprimă {n} pagini pe {printer}. Se tipăresc doar primele {n} pagini: restul este omis"
+msgstr[2] "Se imprimă {n} de pagini pe {printer}. Se tipăresc doar primele {n} de pagini: restul este omis"
+
+#. interface
 #: crates/ui-egui/src/mail_view.rs
 #, fuzzy
 msgid "Print…"

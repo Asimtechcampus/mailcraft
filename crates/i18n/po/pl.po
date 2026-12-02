@@ -14118,6 +14118,15 @@ msgstr[1] "Drukowanie {n} stron na {printer}"
 msgstr[2] "Drukowanie {n} stron na {printer}"
 
 #. interface
+#: crates/ui-egui/src/printing.rs
+#, fuzzy
+msgid "Printing {n} page on {printer}. Only the first {n} page is printed: the rest is left out"
+msgid_plural "Printing {n} pages on {printer}. Only the first {n} pages are printed: the rest is left out"
+msgstr[0] "Drukowanie {n} strony na {printer}. Drukowana jest tylko pierwsza strona: reszta zostaje pominięta"
+msgstr[1] "Drukowanie {n} stron na {printer}. Drukowane są tylko pierwsze {n} strony: reszta zostaje pominięta"
+msgstr[2] "Drukowanie {n} stron na {printer}. Drukowanych jest tylko pierwszych {n} stron: reszta zostaje pominięta"
+
+#. interface
 #: crates/ui-egui/src/mail_view.rs
 #, fuzzy
 msgid "Print…"

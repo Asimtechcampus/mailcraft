@@ -571,10 +571,10 @@ impl PrintDialog {
             if (b.clicked() || enter)
                 && range_ok
                 && ready
-                && let Some(Ok((pdf, pages, _))) = &laid
+                && let Some(Ok((pdf, pages, cut))) = &laid
             {
                 self.error.clear();
-                match self.print(app, pdf, *pages) {
+                match self.print(app, pdf, *pages, *cut) {
                     Ok(Some(said)) => {
                         app.status(said);
                         done = true;
@@ -589,7 +589,7 @@ impl PrintDialog {
 
     /// Send the print to the printer, on a thread of its own (`None`: what to say comes when it
     /// is there), or open it in the viewer (what to say).
-    fn print(&mut self, app: &mut MailApp, pdf: &Arc<Vec<u8>>, pages: usize) -> Result<Option<String>, String> {
+    fn print(&mut self, app: &mut MailApp, pdf: &Arc<Vec<u8>>, pages: usize, cut: bool) -> Result<Option<String>, String> {
         let name = self.name.clone();
         let printer = self.printers.get(self.printer).cloned();
         match (&app.services.print, printer) {
@@ -604,10 +604,17 @@ impl PrintDialog {
                     color: self.color,
                     paper: if self.letter { "Letter" } else { "A4" },
                 };
-                let said = crate::i18n::fmt(
-                    &tln!(pages, "Printing {n} page on {printer}", "Printing {n} pages on {printer}"),
-                    &[("printer", &printer.label)],
-                );
+                // The report outlives the dialog (#2263): a print cut at the most pages says so.
+                let said = if cut {
+                    tln!(
+                        pages,
+                        "Printing {n} page on {printer}. Only the first {n} page is printed: the rest is left out",
+                        "Printing {n} pages on {printer}. Only the first {n} pages are printed: the rest is left out"
+                    )
+                } else {
+                    tln!(pages, "Printing {n} page on {printer}", "Printing {n} pages on {printer}")
+                };
+                let said = crate::i18n::fmt(&said, &[("printer", &printer.label)]);
                 let submit = host.submit.clone();
                 app.print_job = Some(Sending { answer: background("print-job", move || submit(job)), said });
                 self.sent = true;
