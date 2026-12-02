@@ -8,6 +8,10 @@
 //!   ([`super::drafts`]), and then sent with `POST /me/messages/{id}/send`. One that isn't whole
 //!   on the server yet (an attachment that didn't go) waits for the next run.
 //! - **A message never saved as a draft** goes with `POST /me/sendMail`, as MIME, with its Bcc.
+//!   One that asks for a delivery receipt is made from that same MIME as a draft first, the flag
+//!   set (`isDeliveryReceiptRequested` is not a header, so `sendMail` would drop it), and that
+//!   draft is sent. A draft left from an earlier attempt is removed and made again from the
+//!   message as it is now, so a corrected send is not the earlier copy.
 //!
 //! A shared mailbox's (#70) goes the same way at its own address (`/users/{address}/sendMail`,
 //! `/users/{address}/messages/{id}/send`): the copy is in **its** Sent Items, and Exchange says
@@ -23,10 +27,11 @@
 //! log line.
 
 use mailcraft_model::sync::{DraftDone, MAX_SENDS, SEND_AS_DENIED, SendDone, SendOutcome, SendUp};
-use serde_json::Value;
+use mailcraft_model::{Id, Message};
+use serde_json::{Value, json};
 
 use super::super::pace::Kind;
-use super::super::{Doing, Graph, MAX_PAGE, SEND_TIMEOUT, code_of, mime_body, text};
+use super::super::{Doing, Graph, MAX_PAGE, SEND_TIMEOUT, WRITE_TIMEOUT, code_of, mime_body, text};
 use super::id_of;
 use crate::NetError;
 use crate::http::{self, Reply};
@@ -87,6 +92,7 @@ fn one(graph: &Graph<'_>, send: &SendUp, done: &mut SendDone) -> Result<(), NetE
             let Some(id) = id_of(&id).map(|id| http::encode(&id)) else { return Ok(()) };
             graph.url(&graph.mail_path(&format!("/messages/{id}/send")))
         }
+        (None, Some(message)) if message.delivery_receipt => return send_with_receipt(graph, send.message, message, done),
         (None, Some(message)) => {
             // Each of an Encrypted message's Bcc recipients is sent a message of their own first, to
             // them alone (#30 part 7: one message for everybody would name their keys); then the
@@ -181,6 +187,153 @@ fn one(graph: &Graph<'_>, send: &SendUp, done: &mut SendDone) -> Result<(), NetE
     };
     let asked = graph.call(Kind::Once, &url, "POST", &[("Content-Type", "application/json")], Some("{}"), SEND_TIMEOUT, MAX_PAGE);
     settle(graph, asked, done)
+}
+
+fn send_with_receipt(graph: &Graph<'_>, local: Id, message: &Message, done: &mut SendDone) -> Result<(), NetError> {
+    let body = match mime_body(message) {
+        Ok(body) => body,
+        Err(e) => {
+            done.outcome = SendOutcome::Held { lost: false, why: e.to_string() };
+            return Ok(());
+        }
+    };
+    let marker = format!("mailcraft-send-{local:x}");
+    if let Some((id, _)) = super::drafts::look(graph, &marker)?
+        && !forget_draft(graph, &id, done)?
+    {
+        return Ok(());
+    }
+    let id = match make_mime_draft(graph, &body, done)? {
+        Some(id) => id,
+        None => return Ok(()),
+    };
+    let stamped = stamp_receipt(graph, &id, &marker, done);
+    if !matches!(stamped, Ok(true)) {
+        // The flag and the marker are written together. A draft that never got them would stay in
+        // Drafts, and the next run would make another. Remove this one; the message was not sent.
+        drop_unmarked(graph, &id);
+        return stamped.map(|_| ());
+    }
+    let Some(id) = id_of(&id).map(|id| http::encode(&id)) else {
+        done.outcome = SendOutcome::Held { lost: false, why: "Microsoft wouldn't take the message".to_string() };
+        return Ok(());
+    };
+    let url = graph.url(&graph.mail_path(&format!("/messages/{id}/send")));
+    let asked = graph.call(Kind::Once, &url, "POST", &[("Content-Type", "application/json")], Some("{}"), SEND_TIMEOUT, MAX_PAGE);
+    settle(graph, asked, done)
+}
+
+/// Remove the draft `id` left by an earlier attempt. True when it is gone (or already was) and the
+/// current message can be made. False when `done` says why it was not: the old copy is not sent.
+fn forget_draft(graph: &Graph<'_>, id: &str, done: &mut SendDone) -> Result<bool, NetError> {
+    let Some(id) = id_of(id).map(|id| http::encode(&id)) else {
+        done.outcome = SendOutcome::Held { lost: false, why: "Microsoft wouldn't take the message".to_string() };
+        return Ok(false);
+    };
+    // Nothing has been sent yet. A server that can't be reached leaves the message in the Outbox
+    // for the next run: it is not held as one that may have gone.
+    let reply = graph.call(Kind::Once, &graph.url(&graph.mail_path(&format!("/messages/{id}"))), "DELETE", &[], None, WRITE_TIMEOUT, MAX_PAGE)?;
+    super::refusing(graph, &reply)?;
+    match reply.status {
+        200..=299 | 404 => Ok(true),
+        401 | 429 | 503 => Err(graph.refusal(Doing::Sending, &reply, "")),
+        400 | 403 | 413 | 415 => {
+            hold_refused_reply(graph, &reply, done, "an earlier draft could not be removed");
+            Ok(false)
+        }
+        // The delete's answer doesn't say, and no send was asked. Tried again, not reported as sent.
+        _ => Err(graph.refusal(Doing::Sending, &reply, "")),
+    }
+}
+
+/// Make a draft from the MIME `body`. `Some` is its id. `None` when `done` already says what
+/// became of it (refused, or the answer was lost).
+fn make_mime_draft(graph: &Graph<'_>, body: &str, done: &mut SendDone) -> Result<Option<String>, NetError> {
+    let asked = graph.call(
+        Kind::Once,
+        &graph.url(&graph.mail_path("/messages")),
+        "POST",
+        &[("Content-Type", "text/plain")],
+        Some(body),
+        WRITE_TIMEOUT,
+        MAX_PAGE,
+    );
+    let reply = match asked {
+        Ok(reply) => reply,
+        Err(e) if e.is_unreachable() => {
+            done.outcome = SendOutcome::Held { lost: true, why: String::new() };
+            return Ok(None);
+        }
+        Err(e) => return Err(e),
+    };
+    super::refusing(graph, &reply)?;
+    match reply.status {
+        200 | 201 => {
+            let json = serde_json::from_slice::<Value>(&reply.body).unwrap_or(Value::Null);
+            match id_of(text(&json, "id")) {
+                Some(id) => Ok(Some(id)),
+                None => {
+                    done.outcome = SendOutcome::Held { lost: true, why: String::new() };
+                    Ok(None)
+                }
+            }
+        }
+        401 | 429 | 503 => Err(graph.refusal(Doing::Sending, &reply, "")),
+        400 | 403 | 404 | 413 | 415 => {
+            hold_refused_reply(graph, &reply, done, "a draft for a delivery receipt was refused");
+            Ok(None)
+        }
+        _ => {
+            done.outcome = SendOutcome::Held { lost: true, why: String::new() };
+            Ok(None)
+        }
+    }
+}
+
+/// Set the delivery-receipt flag and the marker on the draft `id`. False when that was refused
+/// and `done` says so: the message is not sent without the flag.
+fn stamp_receipt(graph: &Graph<'_>, id: &str, marker: &str, done: &mut SendDone) -> Result<bool, NetError> {
+    let Some(id) = id_of(id).map(|id| http::encode(&id)) else {
+        done.outcome = SendOutcome::Held { lost: false, why: "Microsoft wouldn't take the message".to_string() };
+        return Ok(false);
+    };
+    let body = json!({
+        "isDeliveryReceiptRequested": true,
+        "singleValueExtendedProperties": [{"id": super::up::MARKER, "value": marker}],
+    })
+    .to_string();
+    let reply = graph.call(
+        Kind::Same,
+        &graph.url(&graph.mail_path(&format!("/messages/{id}"))),
+        "PATCH",
+        &[("Content-Type", "application/json")],
+        Some(&body),
+        WRITE_TIMEOUT,
+        MAX_PAGE,
+    )?;
+    super::refusing(graph, &reply)?;
+    match reply.status {
+        200..=299 => Ok(true),
+        401 | 429 | 503 => Err(graph.refusal(Doing::Sending, &reply, "")),
+        400 | 403 | 404 | 413 | 415 => {
+            hold_refused_reply(graph, &reply, done, "a delivery receipt could not be set");
+            Ok(false)
+        }
+        // Not a send. An answer that doesn't say the flag was set leaves the message in the
+        // Outbox, rather than telling the owner it may have gone.
+        _ => Err(graph.refusal(Doing::Sending, &reply, "")),
+    }
+}
+
+/// Remove a draft made for the flag that never received it. Best effort: the message is already
+/// not going out, and a draft that cannot be removed is left.
+fn drop_unmarked(graph: &Graph<'_>, id: &str) {
+    let Some(id) = id_of(id).map(|id| http::encode(&id)) else { return };
+    match graph.call(Kind::Once, &graph.url(&graph.mail_path(&format!("/messages/{id}"))), "DELETE", &[], None, WRITE_TIMEOUT, MAX_PAGE) {
+        Ok(reply) if (200..300).contains(&reply.status) || reply.status == 404 => {}
+        Ok(reply) => log::info!("graph sending: a draft made for a delivery receipt was left (status {})", reply.status),
+        Err(_) => log::info!("graph sending: a draft made for a delivery receipt could not be removed"),
+    }
 }
 
 /// The property that has the server take a message away once it is sent, so that no copy is filed in
@@ -290,12 +443,7 @@ fn settle(graph: &Graph<'_>, asked: Result<Reply, NetError>, done: &mut SendDone
         200..=299 => done.outcome = SendOutcome::Sent,
         // Not taken: it goes next run.
         401 | 429 | 503 => return Err(graph.refusal(Doing::Sending, &reply, "")),
-        400 | 403 | 404 | 413 | 415 => {
-            let code = code_of(&reply.body, &[graph.token]);
-            log::info!("graph sending: a message was refused (status {}{code})", reply.status);
-            let json = serde_json::from_slice::<Value>(&reply.body).unwrap_or(Value::Null);
-            done.outcome = held_refused(reply.status, text(json.get("error").unwrap_or(&Value::Null), "code"), graph.shared());
-        }
+        400 | 403 | 404 | 413 | 415 => hold_refused_reply(graph, &reply, done, "a message was refused"),
         // An answer that doesn't say whether it went.
         status => {
             log::info!("graph sending: a send was answered with status {status}; the message is held");
@@ -303,6 +451,14 @@ fn settle(graph: &Graph<'_>, asked: Result<Reply, NetError>, done: &mut SendDone
         }
     }
     Ok(())
+}
+
+/// The server refused `reply`. The message is held, with why in plain words.
+fn hold_refused_reply(graph: &Graph<'_>, reply: &Reply, done: &mut SendDone, refused: &str) {
+    let code = code_of(&reply.body, &[graph.token]);
+    log::info!("graph sending: {refused} (status {}{code})", reply.status);
+    let json = serde_json::from_slice::<Value>(&reply.body).unwrap_or(Value::Null);
+    done.outcome = held_refused(reply.status, text(json.get("error").unwrap_or(&Value::Null), "code"), graph.shared());
 }
 
 /// Held for a refusal: why, in plain words. `shared`: it was to go from a shared mailbox (#70).
