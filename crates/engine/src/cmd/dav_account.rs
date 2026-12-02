@@ -89,8 +89,8 @@ fn set(s: &mut Session, v: &Value) -> CmdResult {
         Some(_) => return Err(bad("`separatePassword` is true or false")),
     }
     // (An Exchange server account's mail password never goes to these servers: they always have
-    // their own, whatever was asked, #1971.)
-    if account.kind == AccountKind::Exchange {
+    // their own, whatever was asked, #1971; nor does a JMAP account's bearer token, #1014.)
+    if account.kind == AccountKind::Exchange || (account.kind == AccountKind::Jmap && account.jmap.as_ref().is_some_and(|j| j.bearer)) {
         server.separate_password = true;
     }
     if let Some((setting, why)) = server.problem() {
