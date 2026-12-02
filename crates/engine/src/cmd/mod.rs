@@ -56,6 +56,9 @@ mod device_limits_relist_tests;
 #[cfg(test)]
 mod device_limits_tests;
 pub mod edit;
+pub mod encrypting;
+#[cfg(test)]
+mod encrypting_tests;
 mod ews_down;
 pub mod ews_mail;
 mod ews_signature;
@@ -182,6 +185,8 @@ mod rules_remote_tests;
 #[cfg(test)]
 mod rules_waiting_tests;
 #[cfg(test)]
+mod search_favorite_tests;
+#[cfg(test)]
 mod search_scope_tests;
 pub mod search_server;
 #[cfg(test)]
@@ -226,6 +231,7 @@ pub mod writing_tools;
 mod writing_tools_tests;
 #[cfg(test)]
 mod written_quote_tests;
+pub mod zimbra_mail;
 #[cfg(test)]
 mod zone_tests;
 pub mod zones;
@@ -282,12 +288,14 @@ pub fn registry() -> Registry {
     v.extend(react::specs());
     v.extend(signature::specs());
     v.extend(signing::specs());
+    v.extend(encrypting::specs());
     v.extend(senders::specs());
     v.extend(graph_mail::specs());
     v.extend(jmap_mail::specs());
     v.extend(ews_mail::specs());
     v.extend(dav_account::specs());
     v.extend(dav_sync::specs());
+    v.extend(zimbra_mail::specs());
     v.extend(shared::specs());
     v.extend(graph_switch::specs());
     v.extend(graph_send::specs());
