@@ -611,15 +611,18 @@ impl State {
         if parent.is_none() {
             return Err(invalid("FindFolder names a folder this mailbox has not"));
         }
-        let mut folders: Vec<&Folder> = self
+        let matching: Vec<&Folder> = self
             .folders
             .iter()
             .filter(|folder| folder.distinguished != "root" && folder.distinguished != "msgfolderroot")
             .filter(|folder| traversal == "Deep" || parent.as_deref() == Some(folder.parent.as_str()))
-            .skip(offset)
-            .take(max)
             .collect();
-        let total = folders.len();
+        // (A page, as a server gives it: how many there are in all, where the next page starts,
+        // and whether this one reaches the end.)
+        let total = matching.len();
+        let mut folders: Vec<&Folder> = matching.into_iter().skip(offset).take(max).collect();
+        let next = offset.saturating_add(folders.len()).min(total);
+        let last = next >= total;
         let mut xml = String::new();
         for folder in folders.drain(..) {
             xml.push_str(&format!(
@@ -633,7 +636,7 @@ impl State {
         }
         let message = format!(
             "<m:FindFolderResponseMessage ResponseClass=\"Success\"><m:ResponseCode>NoError</m:ResponseCode>\
-             <m:RootFolder IndexedPagingOffset=\"0\" TotalItemsInView=\"{total}\" IncludesLastItemInRange=\"true\"><t:Folders>{xml}</t:Folders></m:RootFolder>\
+             <m:RootFolder IndexedPagingOffset=\"{next}\" TotalItemsInView=\"{total}\" IncludesLastItemInRange=\"{last}\"><t:Folders>{xml}</t:Folders></m:RootFolder>\
              </m:FindFolderResponseMessage>"
         );
         Ok((200, "NoError".into(), response("FindFolder", &message)))
@@ -682,13 +685,19 @@ impl State {
                 Check::is(page, MESSAGES, "IndexedPageItemView", &["MaxEntriesReturned", "Offset", "BasePoint"])?;
             }
         }
-        let parents = parts
-            .get(9)
-            .copied()
-            .flatten()
-            .or_else(|| parts.iter().skip(1).find_map(|part| *part))
-            .ok_or_else(|| invalid("FindItem needs a ParentFolderIds"))?;
-        let _ = parents;
+        // The folder it is about, where the schema has it, and nothing else in its place.
+        let parents = Check::required(operation, parts.get(9).copied().flatten(), "ParentFolderIds")?;
+        Check::is(parents, MESSAGES, "ParentFolderIds", &[])?;
+        Check::no_text(parents)?;
+        if parents.children.is_empty() {
+            return Err(invalid("ParentFolderIds names no folder"));
+        }
+        for one in &parents.children {
+            if !one.is(TYPES, "FolderId") && !one.is(TYPES, "DistinguishedFolderId") {
+                return Err(invalid(format!("ParentFolderIds has no place for {}", one.name)));
+            }
+            Check::attribute(one, "Id")?;
+        }
         let message = "<m:FindItemResponseMessage ResponseClass=\"Success\"><m:ResponseCode>NoError</m:ResponseCode>\
                        <m:RootFolder IndexedPagingOffset=\"0\" TotalItemsInView=\"0\" IncludesLastItemInRange=\"true\"><t:Items/></m:RootFolder>\
                        </m:FindItemResponseMessage>";

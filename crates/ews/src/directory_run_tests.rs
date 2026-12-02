@@ -215,3 +215,31 @@ fn a_calendar_part_that_fails_leaves_the_mail_run_whole() {
     let mail = pieces.last().unwrap();
     assert!(mail.whole && mail.errors.is_empty(), "{:?}", mail.errors);
 }
+
+/// Ask the stand-in `operation`: its answer, as text.
+fn ask_standin(operation: &Element) -> String {
+    let client = crate::Client::new("http://127.0.0.1/EWS/Exchange.asmx", crate::Secret::new(crate::standin::AUTHORIZATION)).unwrap();
+    let request = client.request(operation).unwrap();
+    let answer = crate::standin::block_on(crate::http::HttpExchange::exchange(&crate::standin::StandIn::new(), &request)).unwrap().unwrap();
+    String::from_utf8_lossy(answer.body()).into_owned()
+}
+
+/// The stand-in pages a folder listing as a server does (CodeRabbit on #962): a page that
+/// doesn't reach the end says so, and where the next one starts.
+#[test]
+fn the_stand_in_says_when_a_folder_listing_goes_on() {
+    let first = ask_standin(&FindFolder::new(DistinguishedFolder::MessageRoot, true, 0, 1).element());
+    assert!(first.contains(r#"IndexedPagingOffset="1""#) && first.contains(r#"IncludesLastItemInRange="false""#), "{first}");
+    let all = ask_standin(&FindFolder::new(DistinguishedFolder::MessageRoot, true, 0, 1000).element());
+    assert!(all.contains(r#"IncludesLastItemInRange="true""#), "{all}");
+}
+
+/// The stand-in refuses a `FindItem` that names no folder (CodeRabbit on #962), as a server would.
+#[test]
+fn the_stand_in_refuses_a_find_without_its_folder() {
+    let shape = Element::new("m:ItemShape").child(Element::new("t:BaseShape").text("IdOnly"));
+    let view = Element::new("m:IndexedPageItemView").attr("MaxEntriesReturned", "10").attr("Offset", "0").attr("BasePoint", "Beginning");
+    let answer = ask_standin(&Element::new("m:FindItem").attr("Traversal", "Shallow").child(shape).child(view));
+    assert!(answer.contains("ErrorInvalidRequest") || answer.contains("ErrorSchemaValidation"), "{answer}");
+    assert!(!answer.contains("NoError"), "{answer}");
+}
