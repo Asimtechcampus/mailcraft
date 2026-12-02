@@ -2228,6 +2228,8 @@ pub struct MailApp {
     pub(crate) windows: windows::Windows,
     /// Pictures from the web: which messages may show them, and the ones on their way.
     pub(crate) remote_pictures: reading::RemotePictures,
+    /// A print job on its way to the printer (`printing::tick` says how it went).
+    pub(crate) print_job: Option<printing::Sending>,
     /// The one-click unsubscribe on its way, and what came of the last one (#1207).
     pub(crate) unsubscribing: reading::unsubscribe::Unsubscribing,
     /// The pictures of the senders in the message list, as far as they have come.
@@ -2461,6 +2463,7 @@ impl MailApp {
             refused: None,
             windows: Default::default(),
             remote_pictures: Default::default(),
+            print_job: None,
             unsubscribing: Default::default(),
             sender_images: Default::default(),
             out_of_sight: Default::default(),
@@ -3322,7 +3325,7 @@ impl MailApp {
                 }
             }
             // A print job on its way keeps its dialog, which says how the job went.
-            "ui.closeDialog" if matches!(&self.dialog, Some(dialogs::Dialog::Print(d)) if d.sending()) => {
+            "ui.closeDialog" if matches!(&self.dialog, Some(dialogs::Dialog::Print(d)) if d.sending(self)) => {
                 Err("a print job is on its way: the Print dialog closes when it reports back".into())
             }
             "ui.closeDialog" => {

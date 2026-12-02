@@ -234,9 +234,40 @@ pub struct PrintDialog {
     color: bool,
     /// The print on A4 and on Letter, in each calendar style, as far as it has been laid out.
     laid: [Option<Layout>; 4],
-    /// A job on its way to the printer, and what to say when it is there.
-    sending: Option<(Receiver<Result<(), PrintError>>, String)>,
+    /// It sent the job on its way to the printer (the window keeps it), and stays to hear how it went.
+    sent: bool,
     error: String,
+}
+
+/// A job on its way to the printer, and what to say when it is there. It is the window's, not the
+/// dialog's: a dialog opened over the Print dialog meanwhile leaves its report said (#2263).
+pub(crate) struct Sending {
+    answer: Receiver<Result<(), PrintError>>,
+    said: String,
+}
+
+/// How the job on its way went, once it has answered: what to say when it printed, or why not.
+fn answered(app: &mut MailApp) -> Option<Result<String, String>> {
+    let job = app.print_job.as_ref()?;
+    let answer = match job.answer.try_recv() {
+        Ok(answer) => answer,
+        Err(TryRecvError::Empty) => return None,
+        Err(TryRecvError::Disconnected) => Err(PrintError::Refused),
+    };
+    let said = job.said.clone();
+    app.print_job = None;
+    Some(answer.map(|()| said).map_err(|e| e.said()))
+}
+
+/// Once a frame: a job whose Print dialog is no longer there to hear how it went (another dialog
+/// took its place) says so in the status bar.
+pub fn tick(app: &mut MailApp) {
+    if matches!(&app.dialog, Some(crate::dialogs::Dialog::Print(d)) if d.sent) {
+        return;
+    }
+    if let Some(said) = answered(app) {
+        app.status(said.unwrap_or_else(|e| e));
+    }
 }
 
 impl PrintDialog {
@@ -286,7 +317,7 @@ impl PrintDialog {
             two_sided: false,
             color: true,
             laid: [None, None, None, None],
-            sending: None,
+            sent: false,
             error: String::new(),
         })
     }
@@ -306,15 +337,16 @@ impl PrintDialog {
         &self.ids
     }
 
-    /// Whether a job is on its way to the printer: the dialog stays open until it reports back.
-    pub fn sending(&self) -> bool {
-        self.sending.is_some()
+    /// Whether the job it sent is on its way to the printer: the dialog stays open until it
+    /// reports back.
+    pub fn sending(&self, app: &MailApp) -> bool {
+        self.sent && app.print_job.is_some()
     }
 
     /// Whether something is still being worked out: the pages, the printers, a job on its way.
-    pub fn busy(&self) -> bool {
+    pub fn busy(&self, app: &MailApp) -> bool {
         self.listing.is_some()
-            || self.sending.is_some()
+            || self.sending(app)
             || matches!(self.reads.get(usize::from(self.month.unwrap_or(false))), Some(Some(Read::Busy(_))))
             || matches!(self.laid.get(self.slot()), Some(Some(Layout::Busy(_))))
     }
@@ -394,21 +426,18 @@ impl PrintDialog {
                 Err(TryRecvError::Empty) => {}
             }
         }
-        let Some((rx, said)) = &self.sending else { return false };
-        let answer = match rx.try_recv() {
-            Ok(answer) => answer,
-            Err(TryRecvError::Empty) => return false,
-            Err(TryRecvError::Disconnected) => Err(PrintError::Refused),
-        };
-        let said = said.clone();
-        self.sending = None;
+        if !self.sent {
+            return false;
+        }
+        let Some(answer) = answered(app) else { return false };
+        self.sent = false;
         match answer {
-            Ok(()) => {
+            Ok(said) => {
                 app.status(said);
                 true
             }
             Err(e) => {
-                self.error = e.said();
+                self.error = e;
                 false
             }
         }
@@ -489,7 +518,7 @@ impl PrintDialog {
         });
         // Read after the paper is chosen: a change of it in this frame never prints the other's.
         let laid = self.current(app).cloned();
-        if self.busy() {
+        if self.busy(app) {
             ui.ctx().request_repaint_after(std::time::Duration::from_millis(50));
         }
         ui.add_space(2.0);
@@ -514,18 +543,20 @@ impl PrintDialog {
                 ui.label(RichText::new(e.as_str()).color(t.red));
             }
         }
-        if self.sending.is_some() {
+        let sending = self.sending(app);
+        if sending {
             ui.label(RichText::new(tl!("Sending to the printer…")).color(t.text_dim));
         }
         if !self.error.is_empty() {
             ui.label(RichText::new(self.error.as_str()).color(t.red));
         }
         let range_ok = self.all_pages || valid_range(&self.range);
-        let ready = matches!(laid, Some(Ok(_))) && self.sending.is_none() && self.listing.is_none();
+        // (Nor while a job an earlier Print dialog sent is still on its way.)
+        let ready = matches!(laid, Some(Ok(_))) && app.print_job.is_none() && self.listing.is_none();
         ui.add_space(4.0);
         button_row(ui, |ui| {
             // Not while a job is on its way: the dialog stays to hear how it went.
-            let b = ui.add_enabled(self.sending.is_none(), egui::Button::new(tl!("Cancel")).min_size(vec2(72.0, 26.0)));
+            let b = ui.add_enabled(!sending, egui::Button::new(tl!("Cancel")).min_size(vec2(72.0, 26.0)));
             app.hit.add("printCancel", 0, b.rect);
             done |= b.clicked();
             let b = primary_button(ui, tl!("Print"), range_ok && ready);
@@ -571,7 +602,8 @@ impl PrintDialog {
                     &[("printer", &printer.label)],
                 );
                 let submit = host.submit.clone();
-                self.sending = Some((background("print-job", move || submit(job)), said));
+                app.print_job = Some(Sending { answer: background("print-job", move || submit(job)), said });
+                self.sent = true;
                 Ok(None)
             }
             _ => {

@@ -52,7 +52,7 @@ fn window(printers: bool) -> (Window, Jobs, Arc<Mutex<Vec<String>>>) {
 fn settle(h: &mut Window) {
     for _ in 0..3000 {
         h.run_steps(1);
-        let busy = matches!(&h.state().dialog, Some(crate::dialogs::Dialog::Print(d)) if d.busy());
+        let busy = matches!(&h.state().dialog, Some(crate::dialogs::Dialog::Print(d)) if d.busy(h.state()));
         if !busy {
             return;
         }
@@ -216,7 +216,7 @@ fn the_dialog_stays_while_a_job_is_on_its_way() {
     settle(&mut h);
     press(&mut h, "printGo");
     h.run_steps(3);
-    let sending = |h: &Window| matches!(&h.state().dialog, Some(crate::dialogs::Dialog::Print(d)) if d.sending());
+    let sending = |h: &Window| matches!(&h.state().dialog, Some(crate::dialogs::Dialog::Print(d)) if d.sending(h.state()));
     assert!(sending(&h), "the job is out");
     testing::key(&mut h, egui::Key::Escape);
     h.run_steps(3);
@@ -281,4 +281,50 @@ fn the_dialog_keeps_the_days_and_the_style_it_was_asked_for() {
             style: Some(mailcraft_engine::print_views::CalendarStyle::Agenda)
         }
     );
+}
+
+/// A printer that answers what `answer` says when the test lets it.
+fn held_printer(h: &mut Window, answer: Result<(), crate::printing::PrintError>) -> std::sync::mpsc::Sender<()> {
+    let (release, held) = std::sync::mpsc::channel::<()>();
+    let held = Mutex::new(held);
+    let answer = Mutex::new(Some(answer));
+    if let Some(host) = h.state_mut().services.print.as_mut() {
+        host.submit = Arc::new(move |_| {
+            let _ = held.lock().map(|rx| rx.recv());
+            answer.lock().ok().and_then(|mut a| a.take()).unwrap_or(Ok(()))
+        });
+    }
+    release
+}
+
+fn status(h: &Window) -> String {
+    h.state().status_msg.as_ref().map(|(s, _)| s.clone()).unwrap_or_default()
+}
+
+#[test]
+fn a_dialog_opened_over_a_job_on_its_way_leaves_its_report_said() {
+    for (answer, want) in
+        [(Ok(()), "Printing 1 page on Inkjet".to_string()), (Err(crate::printing::PrintError::Refused), crate::printing::PrintError::Refused.said())]
+    {
+        let (mut h, _, _) = window(true);
+        let release = held_printer(&mut h, answer);
+        h.state_mut().run("file.print", json!({})).unwrap();
+        settle(&mut h);
+        press(&mut h, "printGo");
+        h.run_steps(3);
+        // Another dialog takes the Print dialog's place while the job is out (#2263).
+        h.state_mut().dialog = Some(crate::dialogs::Dialog::Refused { text: "Not now".into() });
+        h.run_steps(2);
+        h.state_mut().status_msg = None;
+        release.send(()).unwrap();
+        for _ in 0..400 {
+            if !status(&h).is_empty() {
+                break;
+            }
+            h.run_steps(1);
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert_eq!(status(&h), want);
+        assert_eq!(h.state().dialog.as_ref().map(|d| d.name()), Some("refused"), "the dialog on top stays");
+    }
 }
