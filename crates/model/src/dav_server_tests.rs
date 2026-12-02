@@ -336,3 +336,24 @@ fn repair_keeps_what_dropped_settings_gave_as_the_mailboxs_own() {
     assert!(mb.event(event).unwrap().origin.is_local());
     assert_eq!(mb.calendars.iter().find(|c| c.id == graph).unwrap().origin.id, "AAMkGraph");
 }
+
+/// A JMAP account that signs in with a bearer token has no mail password to lend: the token is
+/// never sent to a calendar or contacts server as one, whatever its settings (a file's, say) say.
+#[test]
+fn a_jmap_accounts_bearer_token_never_goes_to_its_calendar_servers() {
+    let origin = "https://dav.example.org";
+    let mail_password = DavServer { separate_password: false, ..server() };
+    let jmap = |bearer| Account {
+        id: 5,
+        email: "ada@example.org".into(),
+        kind: AccountKind::Jmap,
+        jmap: Some(crate::JmapServer { session: "https://jmap.example.org/session".into(), bearer }),
+        dav: Some(mail_password.clone()),
+        ..Default::default()
+    };
+    // (A password the owner chose to share with the servers goes, as an IMAP account's does.)
+    assert!(jmap(false).dav_may_use_mail_password(origin));
+    assert!(!jmap(false).dav_own_password());
+    assert!(!jmap(true).dav_may_use_mail_password(origin));
+    assert!(jmap(true).dav_own_password(), "a bearer token is no password for other servers");
+}
