@@ -492,6 +492,22 @@ fn mail_list_says_what_a_collapsed_group_holds() {
     assert!(item.get("conversation").is_none());
 }
 
+/// A folded row lists at most `limit` ids and says how many it holds, so a huge group is no huge answer.
+#[test]
+fn a_folded_row_lists_at_most_limit_ids() {
+    let (mut s, group) = inbox();
+    run(&mut s, "view.collapseGroup", json!({"group": group}));
+    let at = s.rows().iter().position(|r| r.folded.is_some()).unwrap();
+    let head = s.rows()[at].clone();
+    // The row is listed at `at`, so `limit` must reach it, and the group must hold more than that.
+    let limit = at + 1;
+    assert!(head.members.len() > limit, "a group of more members than the limit");
+    let listed = run(&mut s, "mail.list", json!({"limit": limit}));
+    let item = listed["messages"].as_array().or(listed.as_array()).unwrap().iter().find(|m| m["id"] == json!(head.id)).unwrap().clone();
+    assert_eq!(item["collapsed"], json!(&head.members[..limit]));
+    assert_eq!(item["collapsedCount"], json!(head.members.len()));
+}
+
 /// In conversation view, a conversation picked by its row in a group that collapses leaves the
 /// selection with the rest of the group, the focus being elsewhere: Delete takes what stayed
 /// selected outside the group and nothing that the group now hides.
