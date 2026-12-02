@@ -408,3 +408,23 @@ fn a_server_rule_with_no_baseline_yet_is_edited_after_the_next_look() {
     // Taken off the server, it needs none of it.
     s.run("rules.edit", &json!({"id": id, "server": false})).unwrap();
 }
+
+/// #1177 fourth review: a part the server gave and the edit keeps is not counted as one it adds.
+#[test]
+fn an_edit_that_keeps_what_the_server_gave_and_adds_what_it_can_do_is_kept_there() {
+    let (mut s, account) = session_with_microsoft_account();
+    let id = server_rule(&mut s, account);
+    s.mailbox.rules[0].conditions = vec![Condition::FromContains(vec!["Ada Lovelace".to_string()])];
+    let ada = json!({"type": "fromContains", "value": "Ada Lovelace"});
+    s.run("rules.edit", &json!({"id": id, "conditions": [ada, {"type": "hasAttachment"}]})).unwrap();
+    let r = s.mailbox.rules.iter().find(|r| r.id == id).unwrap();
+    assert_eq!((r.conditions.len(), r.keep, r.on_server()), (2, Keep::Server, true));
+    let before = s.mailbox.rules.clone();
+    // A name it adds is still one the server can't look for, and the whole rule still can't hold
+    // two conditions of one kind.
+    let grace = json!({"type": "fromContains", "value": ["Ada Lovelace", "Grace Hopper"]});
+    assert!(s.run("rules.edit", &json!({"id": id, "conditions": [grace, {"type": "hasAttachment"}]})).is_err());
+    let two = json!([ada, {"type": "hasAttachment"}, {"type": "importance", "value": "high"}, {"type": "importance", "value": "low"}]);
+    assert!(s.run("rules.edit", &json!({"id": id, "conditions": two})).is_err());
+    assert_eq!(s.mailbox.rules, before);
+}

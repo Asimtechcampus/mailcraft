@@ -554,17 +554,63 @@ fn place_edited(s: &Session, existing: &Rule, rule: &mut Rule, v: &Value) -> Res
 /// Why the server of `after`'s account can't keep what an edit changed of `before`, or `None`
 /// when it can: only the parts the edit changed are looked at.
 fn server_cannot_change(mb: &Mailbox, before: &Rule, after: &Rule) -> Option<NotOnServer> {
-    let changed = |here: &[Condition], there: &[Condition]| if mailcraft_model::same_conditions(here, there) { Vec::new() } else { here.to_vec() };
+    // What the edit adds: a part the server gave and the edit keeps was the server's already.
+    let added = |here: &[Condition], there: &[Condition]| -> Vec<Condition> {
+        here.iter()
+            .filter_map(|c| match c.words() {
+                Some(words) => {
+                    let had = there.iter().filter(|d| std::mem::discriminant(*d) == std::mem::discriminant(c)).filter_map(Condition::words);
+                    let had: Vec<&String> = had.flatten().collect();
+                    let new: Vec<String> =
+                        words.iter().filter(|w| !had.iter().any(|h| mailcraft_model::same_word(c.word_kind(), w, h))).cloned().collect();
+                    (!new.is_empty()).then(|| c.with_words(new))
+                }
+                None => (!there.contains(c)).then(|| c.clone()),
+            })
+            .collect()
+    };
+    let unchanged = mailcraft_model::same_conditions(&after.conditions, &before.conditions)
+        && mailcraft_model::same_conditions(&after.exceptions, &before.exceptions)
+        && after.actions == before.actions
+        && after.alert == before.alert;
+    if unchanged {
+        return None;
+    }
     let probe = Rule {
-        conditions: changed(&after.conditions, &before.conditions),
-        exceptions: changed(&after.exceptions, &before.exceptions),
-        actions: if after.actions == before.actions { Vec::new() } else { after.actions.clone() },
+        conditions: added(&after.conditions, &before.conditions),
+        exceptions: added(&after.exceptions, &before.exceptions),
+        actions: after.actions.iter().filter(|a| !before.actions.contains(a)).cloned().collect(),
         alert: after.alert && !before.alert,
         account: after.account,
         ..Default::default()
     };
-    let nothing = probe.conditions.is_empty() && probe.exceptions.is_empty() && probe.actions.is_empty() && !probe.alert;
-    if nothing { None } else { server_cannot(mb, &probe, after.account) }
+    // The whole rule still holds together as the server keeps it, unless it came so.
+    server_cannot(mb, &probe, after.account).or_else(|| two_of_a_kind(after).filter(|_| two_of_a_kind(before).is_none()))
+}
+
+/// Parts the server would take one of: two conditions of one kind, two exceptions of one kind
+/// that look for different things, two moves, two copies, two importances.
+fn two_of_a_kind(rule: &Rule) -> Option<NotOnServer> {
+    let kind = |c: &Condition| std::mem::discriminant(c);
+    let list = &rule.conditions;
+    if list.iter().enumerate().any(|(i, c)| list.iter().skip(i + 1).any(|d| kind(c) == kind(d))) {
+        return Some(NotOnServer::TwoOfAKind);
+    }
+    let list = &rule.exceptions;
+    if list.iter().enumerate().any(|(i, c)| list.iter().skip(i + 1).any(|d| kind(c) == kind(d) && c.words().is_none() && c != d)) {
+        return Some(NotOnServer::TwoExceptionsOfAKind);
+    }
+    let count = |f: fn(&Action) -> bool| rule.actions.iter().filter(|a| f(a)).count();
+    let importances = rule.actions.iter().filter_map(|a| if let Action::SetImportance(i) = a { Some(*i) } else { None });
+    if count(|a| matches!(a, Action::MoveTo(_))) > 1 {
+        Some(NotOnServer::TwoMoves)
+    } else if count(|a| matches!(a, Action::CopyTo(_))) > 1 {
+        Some(NotOnServer::TwoCopies)
+    } else if importances.clone().any(|i| importances.clone().any(|j| i != j)) {
+        Some(NotOnServer::TwoImportances)
+    } else {
+        None
+    }
 }
 
 /// Update rule fields from params. Used by `rule_for_edit` and `edit`.
