@@ -5500,6 +5500,9 @@ pub(crate) mod rules {
         ran: Option<u64>,
         error: String,
         focus: bool,
+        /// The edit's params as the editor opened: Save sends only the parts that differ, so a
+        /// part changed elsewhere meanwhile is kept.
+        opened: Value,
     }
 
     impl RulesForm {
@@ -5533,6 +5536,7 @@ pub(crate) mod rules {
                         f.server = rule.keep == Keep::Server;
                         f.open = true;
                         f.focus = true;
+                        f.opened = f.command().1;
                     }
                 }
             }
@@ -5639,6 +5643,7 @@ pub(crate) mod rules {
             self.conds = vec![Cond::default()];
             self.acts = vec![self.fresh_action()];
             self.editing = 0;
+            self.opened = Value::Null;
             self.open = false; // Collapse builder after reset
         }
 
@@ -5673,6 +5678,26 @@ pub(crate) mod rules {
             } else {
                 ("rules.add", params)
             }
+        }
+
+        /// The command Save runs: for an edit, only the parts the owner changed since the editor
+        /// opened, and the rule kept where `place` (the builder's) says it will be.
+        pub fn saved(&self, place: Option<&(String, Option<NotOnServer>)>) -> (&'static str, Value) {
+            let (command, mut params) = self.command();
+            if self.editing == 0 {
+                return (command, params);
+            }
+            if let Some(map) = params.as_object_mut() {
+                for part in ["name", "conditions", "exceptions", "actions", "stop", "alert"] {
+                    if map.get(part) == self.opened.get(part) {
+                        map.remove(part);
+                    }
+                }
+                if place.is_some_and(|(_, cannot)| cannot.is_some()) && map.contains_key("server") {
+                    map.insert("server".into(), json!(false));
+                }
+            }
+            (command, params)
         }
 
         /// Whether editing an existing rule.
@@ -5849,7 +5874,7 @@ pub(crate) mod rules {
                 self.error.clear();
             }
             if add {
-                run = Some(self.command());
+                run = Some(self.saved(place.as_ref()));
             }
             if let Some((command, params)) = run {
                 let opened_dialog = command == "ui.dialog";

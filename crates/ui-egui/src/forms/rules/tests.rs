@@ -317,3 +317,44 @@ fn a_server_rule_with_no_baseline_yet_is_not_opened_to_edit() {
     rule.server.as_mut().unwrap().synced_conditions = rule.conditions.clone();
     assert!(RulesForm::can_edit(&rule));
 }
+
+// #1177 fourth review. Invariant: a save changes only the parts the owner changed in the editor,
+// and keeps the rule where the builder says it will be.
+
+#[test]
+fn a_save_keeps_what_changed_in_the_rule_while_the_editor_was_open() {
+    let mut s = session();
+    let account = s.mailbox.folder(s.view.folder).unwrap().account;
+    let (archive, inbox) = (folder_id(&s, "Archive"), s.mailbox.folder_of_kind(account, FolderKind::Inbox).unwrap());
+    let made = json!({"name": "Old", "account": account, "server": false,
+        "conditions": [{"type": "subjectContains", "value": "x"}], "actions": [{"type": "moveTo", "value": archive}]});
+    let id = s.run("rules.add", &made).unwrap()["id"].as_u64().unwrap();
+    let mut f = RulesForm::new(&s, &json!({"edit": id}));
+    // Meanwhile another command sends its mail elsewhere.
+    s.run("rules.edit", &json!({"id": id, "actions": [{"type": "moveTo", "value": inbox}]})).unwrap();
+    f.name = "New".to_string();
+    let (command, params) = f.saved(None);
+    assert_eq!(command, "rules.edit");
+    for part in ["conditions", "exceptions", "actions", "stop", "alert"] {
+        assert!(params.get(part).is_none(), "{part} wasn't changed in the editor: {params}");
+    }
+    s.run(command, &params).unwrap();
+    let r = s.mailbox.rules.iter().find(|r| r.id == id).unwrap();
+    assert_eq!((r.name.as_str(), &r.actions), ("New", &vec![mailcraft_model::Action::MoveTo(inbox)]));
+}
+
+#[test]
+fn a_save_says_the_rule_runs_here_when_the_builder_says_the_server_cant_keep_it() {
+    let mut s = session();
+    let account = s.mailbox.folder(s.view.folder).unwrap().account;
+    let archive = folder_id(&s, "Archive");
+    let made = json!({"name": "R", "account": account,
+        "conditions": [{"type": "subjectContains", "value": "x"}], "actions": [{"type": "moveTo", "value": archive}]});
+    let id = s.run("rules.add", &made).unwrap()["id"].as_u64().unwrap();
+    let mut f = RulesForm::new(&s, &json!({"edit": id}));
+    f.server = true;
+    let can = ("a@example.org".to_string(), None);
+    assert_eq!(f.saved(Some(&can)).1["server"], json!(true));
+    let cannot = ("a@example.org".to_string(), Some(NotOnServer::Flag));
+    assert_eq!(f.saved(Some(&cannot)).1["server"], json!(false), "the builder says it runs on this computer");
+}
