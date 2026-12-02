@@ -1363,6 +1363,11 @@ fn services(
         decrypting: Some(signing::host()),
         // Names looked up in its address list, on the owner's Check Names (#1262).
         ews_resolve: Some(Box::new(move |job| ews_runner::run_resolve(job, &ews_resolve_ctx))),
+        // Renewal alone; no mailbox download or second Send/Receive is started.
+        graph_mail_access: Some(Box::new({
+            let ctx = search_ctx.clone();
+            move |access| background(&ctx, "mail search authorization", move || mailcraft_host::fetch::with_access(access, |_| ()).1)
+        })),
         // A Microsoft mailbox searched on its server, a page at a time, on the owner's click (R6.2).
         graph_search: Some(Box::new(move |job: mailcraft_ui_egui::server_search::GraphSearchJob| {
             background(&search_ctx, "server search", move || mailcraft_net::graph::search_messages(&job.access, &job.request))

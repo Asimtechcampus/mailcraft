@@ -3,16 +3,16 @@
 //! More results on the server (R6.2): below the local results of a search that involves a
 //! Microsoft account, a link that asks its server, and its mailbox's shared mailboxes', for more;
 //! the results come in a section of their own, On the server, 50 at a time. Nothing goes to the
-//! server until the owner clicks. Asked only with a Graph token of this session that is still
-//! good: without one (and when the last try couldn't reach the server) the link is greyed and
-//! says Not connected. Opening a result fetches it into its folder, as any message not fetched
+//! server until the owner clicks. A fresh Graph token is reused, or renewed from the owner's existing
+//! sign-in when the search is asked for. No mailbox download is needed. Opening a result fetches it into its folder, as any message not fetched
 //! yet is when it is opened ([`crate::graph_fetch`]).
 
-use std::sync::mpsc::Receiver;
+use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
 
 use mailcraft_engine::cmd::search_server;
-use mailcraft_model::Id;
+use mailcraft_host::fetch::{Access, Renewal};
 use mailcraft_model::sync::{GraphSearchRequest, GraphSearchResult};
+use mailcraft_model::{Account, AccountKind, Id};
 use serde_json::json;
 
 use crate::MailApp;
@@ -28,12 +28,50 @@ pub struct GraphSearchJob {
 #[derive(Default)]
 pub struct ServerSearching {
     pending: Vec<(GraphSearchResult, Receiver<GraphSearchResult>)>,
+    awaiting: Vec<(GraphSearchRequest, GraphSearchResult, Receiver<Result<String, String>>, u64)>,
+    access: Vec<AccessWaiter>,
+    renewal: Option<Renewing>,
 }
 
 impl ServerSearching {
     pub fn busy(&self) -> bool {
-        !self.pending.is_empty()
+        !self.pending.is_empty() || !self.awaiting.is_empty() || !self.access.is_empty() || self.renewal.is_some()
     }
+
+    pub(crate) fn renewing_account(&self) -> Option<Id> {
+        self.renewal.as_ref().map(|job| job.account.id)
+    }
+}
+
+/// A request belongs to one opening and one account identity, even if its answer is late.
+struct AccessWaiter {
+    account: Account,
+    opening: u64,
+    deadline: f64,
+    reply: Sender<Result<String, String>>,
+}
+
+struct Renewing {
+    account: Account,
+    opening: u64,
+    from: String,
+    rx: Receiver<Renewal>,
+}
+
+const MAX_ACCESS_WAITERS: usize = 64;
+const ACCESS_WAIT_MS: f64 = 20_000.0;
+
+fn mail_scope(scope: &str, shared: bool) -> bool {
+    // When the provider omits scope it has granted the requested scopes (RFC 6749).
+    scope.is_empty()
+        || scope.split_whitespace().any(|s| {
+            let s = s.rsplit('/').next().unwrap_or("");
+            if shared {
+                s.eq_ignore_ascii_case("Mail.Read.Shared") || s.eq_ignore_ascii_case("Mail.ReadWrite.Shared")
+            } else {
+                s.eq_ignore_ascii_case("Mail.Read") || s.eq_ignore_ascii_case("Mail.ReadWrite")
+            }
+        })
 }
 
 /// What the link below the local results is.
@@ -55,7 +93,173 @@ pub enum Link {
 impl MailApp {
     /// A Graph token of this session for `account` that is still good.
     fn search_token(&self, account: Id) -> Option<String> {
-        self.graph_tokens.get(&account).filter(|t| t.fresh(mailcraft_time::now())).map(|t| t.access.clone())
+        if self.offline() || self.data_removed || self.unconfirmed {
+            return None;
+        }
+        let a = self.session.mailbox.account(account)?;
+        if a.kind != AccountKind::Microsoft {
+            return None;
+        }
+        let owner = self.session.mailbox.owner_of(account).unwrap_or(a);
+        self.graph_tokens
+            .get(&account)
+            .filter(|t| t.fresh(mailcraft_time::now()) && !t.someone_else(&owner.email, owner.login()) && mail_scope(&t.granted_scope, a.is_shared()))
+            .map(|t| t.access.clone())
+    }
+
+    fn search_refresh(&self, account: Id) -> Option<String> {
+        if self.offline() || self.data_removed || self.unconfirmed {
+            return None;
+        }
+        let a = self.session.mailbox.account(account)?;
+        if a.kind != AccountKind::Microsoft || a.is_shared() || a.oauth.is_none() {
+            return None;
+        }
+        let kept = self.tokens.get(&account).or(self.graph_tokens.get(&account)).map(|t| t.refresh.as_str());
+        let refresh = mailcraft_engine::sync_driver::refresh_token(kept, self.remembered("refresh", account));
+        (!refresh.is_empty()).then_some(refresh)
+    }
+
+    fn search_identity(&self, account: &Account, opening: u64) -> bool {
+        !self.offline()
+            && !self.data_removed
+            && !self.unconfirmed
+            && self.session.openings() == opening
+            && self.session.mailbox.account(account.id).is_some_and(|a| Self::same_sign_in_identity(account, a))
+    }
+
+    fn search_can_renew(&self, account: Id) -> bool {
+        self.services.graph_mail_access.is_some() && self.search_refresh(account).is_some()
+    }
+
+    /// The caller has explicitly asked to read the server. Reuse an access token,
+    /// or queue a silent renewal on the native owner, never a mailbox download.
+    /// A reply is private to the host; it is not a control command or MCP tool.
+    pub fn request_graph_mail_access(&mut self, account: Id, reply: Sender<Result<String, String>>) {
+        if let Some(token) = self.search_token(account) {
+            let _ = reply.send(Ok(token));
+            return;
+        }
+        let Some(a) = self.session.mailbox.account(account).cloned().filter(|_| self.search_can_renew(account)) else {
+            let _ = reply.send(Err("Microsoft mail authorization unavailable; check the owner's sign-in".into()));
+            return;
+        };
+        if self.server_searching.access.len() >= MAX_ACCESS_WAITERS {
+            let _ = reply.send(Err("Microsoft mail authorization is busy; retry shortly".into()));
+            return;
+        }
+        self.server_searching.access.push(AccessWaiter {
+            account: a,
+            opening: self.session.openings(),
+            deadline: crate::now_ms() + ACCESS_WAIT_MS,
+            reply,
+        });
+        self.drive_search_access();
+    }
+
+    /// One renewal at a time. IMAP history is not a Graph authorization job.
+    /// Other jobs that can rotate the same sign-in keep their native precedence.
+    fn search_renewal_busy(&self, account: Id) -> bool {
+        let busy = self.job_busy();
+        busy.graph
+            || busy.calendar
+            || busy.tasks
+            || busy.rules
+            || busy.categories
+            || busy.auto_replies
+            || busy.free_busy
+            || busy.approving
+            || busy.switching
+            || busy.signing_in == Some(account)
+            || self.inbox_check.gave_way_waiting()
+            || self.checking_calendar()
+            || !self.shared_checking.is_empty()
+    }
+
+    fn finish_search_renewal(&mut self, job: &Renewing, renewal: Renewal) -> Result<(), String> {
+        if !self.search_identity(&job.account, job.opening) || self.search_refresh(job.account.id).as_deref() != Some(job.from.as_str()) {
+            return Err("Microsoft sign-in changed during authorization; retry".into());
+        }
+        let Some(mut tokens) = renewal.tokens else {
+            return Err(if renewal.sign_in_refused || renewal.consent_needed {
+                "Microsoft sign-in or consent required"
+            } else {
+                "Microsoft mail authorization temporarily unavailable"
+            }
+            .into());
+        };
+        if tokens.someone_else(&job.account.email, job.account.login())
+            || !tokens.fresh(mailcraft_time::now())
+            || !mail_scope(&tokens.granted_scope, false)
+        {
+            return Err("Microsoft did not return valid mail authorization for this account".into());
+        }
+        if tokens.refresh.is_empty() {
+            tokens.refresh.clone_from(&job.from);
+        }
+        let refresh = tokens.refresh.clone();
+        let account = job.account.id;
+        self.keep_graph_tokens(account, tokens);
+        // A remembered sign-in must not silently lose its rotated credential.
+        if self.ui.remember_sign_in && self.services.secrets.is_some() && self.remembered("refresh", account).as_deref() != Some(refresh.as_str()) {
+            self.graph_tokens.remove(&account);
+            return Err("Microsoft renewed authorization could not be kept".into());
+        }
+        Ok(())
+    }
+
+    fn drive_search_access(&mut self) {
+        let answer = self.server_searching.renewal.as_ref().and_then(|job| match job.rx.try_recv() {
+            Ok(answer) => Some(answer),
+            Err(TryRecvError::Disconnected) => Some(Renewal::default()),
+            Err(TryRecvError::Empty) => None,
+        });
+        let mut failure = None;
+        if let Some(answer) = answer
+            && let Some(job) = self.server_searching.renewal.take()
+            && let Err(why) = self.finish_search_renewal(&job, answer)
+        {
+            failure = Some((job.account.id, job.opening, why));
+        }
+        let now = crate::now_ms();
+        let mut waiting = Vec::new();
+        for ask in std::mem::take(&mut self.server_searching.access) {
+            let result = if !self.search_identity(&ask.account, ask.opening) {
+                Some(Err("Microsoft sign-in or mailbox changed".into()))
+            } else if let Some((_, _, why)) = failure.as_ref().filter(|(id, opening, _)| *id == ask.account.id && *opening == ask.opening) {
+                Some(Err(why.clone()))
+            } else if let Some(token) = self.search_token(ask.account.id) {
+                Some(Ok(token))
+            } else if now >= ask.deadline {
+                Some(Err("Microsoft mail authorization is busy; retry shortly".into()))
+            } else if !self.search_can_renew(ask.account.id) {
+                Some(Err("Microsoft mail authorization unavailable; check the owner's sign-in".into()))
+            } else {
+                None
+            };
+            if let Some(result) = result {
+                let _ = ask.reply.send(result);
+            } else {
+                waiting.push(ask);
+            }
+        }
+        self.server_searching.access = waiting;
+        if self.server_searching.renewal.is_some() {
+            return;
+        }
+        let Some(ask) = self.server_searching.access.first() else { return };
+        let account = ask.account.clone();
+        let opening = ask.opening;
+        if self.search_renewal_busy(account.id) {
+            return;
+        }
+        let (Some(oauth), Some(from), Some(renew)) =
+            (account.oauth.clone(), self.search_refresh(account.id), self.services.graph_mail_access.as_ref())
+        else {
+            return;
+        };
+        let rx = renew(Access::Renew { oauth: self.effective_oauth(oauth), refresh: from.clone() });
+        self.server_searching.renewal = Some(Renewing { account, opening, from, rx });
     }
 
     /// What the link below the local results is now.
@@ -73,7 +277,9 @@ impl MailApp {
             return Link::End;
         }
         let reachable = self.services.graph_search.is_some()
-            && search_server::mailboxes_for(&self.session).iter().any(|(account, _)| self.search_token(*account).is_some());
+            && search_server::mailboxes_for(&self.session)
+                .iter()
+                .any(|(account, _)| self.search_token(*account).is_some() || self.search_can_renew(*account));
         match (reachable, held && search.offline) {
             (false, _) => Link::NotConnected { retry: false },
             (true, true) => Link::NotConnected { retry: true },
@@ -98,18 +304,47 @@ impl MailApp {
                 errors: vec![tl!("Not connected").to_string()],
                 ..Default::default()
             };
-            let (Some(search), Some(access)) = (self.services.graph_search.as_ref().filter(|_| !self.offline()), self.search_token(request.account))
-            else {
-                let _ = search_server::apply(&mut self.session, unreached);
-                continue;
-            };
-            let rx = search(GraphSearchJob { request, access });
-            self.server_searching.pending.push((unreached, rx));
+            let (tx, rx) = mpsc::channel();
+            self.request_graph_mail_access(request.account, tx);
+            let opening = self.session.openings();
+            match rx.try_recv() {
+                Ok(Ok(access)) => self.start_server_search(request, unreached, access, opening),
+                Err(TryRecvError::Empty) => self.server_searching.awaiting.push((request, unreached, rx, opening)),
+                _ => {
+                    let _ = search_server::apply(&mut self.session, unreached);
+                }
+            }
         }
     }
 
-    /// Each frame: take in the pages that came. (Public for a host's tests, which have no window.)
+    fn start_server_search(&mut self, request: GraphSearchRequest, unreached: GraphSearchResult, access: String, opening: u64) {
+        if opening != self.session.openings() || request.ticket != self.session.server_search.ticket || !search_server::is_current(&self.session) {
+            return;
+        }
+        // Recheck identity and the gate at the point that the host is asked.
+        if self.search_token(request.account).as_deref() == Some(access.as_str())
+            && let Some(search) = self.services.graph_search.as_ref()
+        {
+            self.server_searching.pending.push((unreached, search(GraphSearchJob { request, access })));
+        } else {
+            let _ = search_server::apply(&mut self.session, unreached);
+        }
+    }
+
+    /// Each frame: take in authorizations and the pages that came.
     pub fn drive_server_search(&mut self) {
+        self.drive_search_access();
+        for (request, unreached, rx, opening) in std::mem::take(&mut self.server_searching.awaiting) {
+            match rx.try_recv() {
+                Ok(Ok(access)) => self.start_server_search(request, unreached, access, opening),
+                Err(TryRecvError::Empty) => self.server_searching.awaiting.push((request, unreached, rx, opening)),
+                _ => {
+                    if opening == self.session.openings() {
+                        let _ = search_server::apply(&mut self.session, unreached);
+                    }
+                }
+            }
+        }
         let mut came = Vec::new();
         self.server_searching.pending.retain(|(unreached, rx)| match rx.try_recv() {
             Ok(result) => {
@@ -340,3 +575,7 @@ mod tests {
         assert_eq!(app.server_link(), Link::None);
     }
 }
+
+#[cfg(test)]
+#[path = "search_access_tests.rs"]
+mod access_tests;
