@@ -127,6 +127,9 @@ pub struct EwsDirectoryRequest {
     pub account: Id,
     /// The account's address, as a run's is.
     pub email: String,
+    /// The name the account's owner goes by: the organizer's name on an appointment made there.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub name: String,
     /// The address of the Exchange Web Services endpoint. Never logged.
     pub url: String,
     /// The name the password is sent with; empty means `email`.
@@ -139,6 +142,10 @@ pub struct EwsDirectoryRequest {
     /// The fingerprint of the one certificate the owner trusts; empty when none.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub trusted: String,
+    /// The series the mailbox has in each calendar and expects in the stretch: one the read
+    /// doesn't bring is asked about by name, and goes here when the server has no such item.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub series: Vec<crate::remote::CalendarAsk>,
     /// Read the account's calendars (their list, and what is in them).
     #[serde(skip_serializing_if = "is_false")]
     pub calendars: bool,
@@ -213,11 +220,8 @@ impl EwsDirectoryResult {
         if self.events.len() > crate::remote::MAX_REMOTE_CALENDARS {
             return Err(TOO_MANY);
         }
-        for download in &self.events {
-            if download.events.len() > crate::remote::MAX_EVENTS {
-                return Err(TOO_MANY);
-            }
-        }
+        // (A calendar with more events than are taken is taken as far as they go, and not as
+        // whole, by the merge: never refused here with what became of the changes sent.)
         Ok(())
     }
 

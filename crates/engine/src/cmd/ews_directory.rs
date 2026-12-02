@@ -115,10 +115,30 @@ pub fn ews_directory_request(
     // (Never longer than a server is asked for at once.)
     let to = to.min(from.saturating_add(MAX_SPAN));
     let whole = part == Part::Whole;
-    let changes = super::remote::event_upload(s, account).ok().filter(|upload| whole && !upload.ops.is_empty());
+    let changes = super::remote::event_upload(s, account).ok().filter(|upload| whole && !upload.ops.is_empty()).map(|upload| {
+        // lean: a category renamed here is not carried to the events of an Exchange server that
+        // aren't kept here (#851 is Graph's); they keep the old name there. Upgrade: FindItem by
+        // category and UpdateItem each, as Graph's sweep does.
+        mailcraft_model::remote::EventsUpload { rename: None, ..upload }
+    });
+    // The series expected in the stretch, by calendar: one the read doesn't bring is asked about.
+    let series = s
+        .mailbox
+        .calendars
+        .iter()
+        .filter(|calendar| calendar.origin.account == account)
+        .map(|calendar| mailcraft_model::remote::CalendarAsk {
+            calendar: calendar.origin.id.clone(),
+            series: super::remote::expected_series(s, account, &calendar.origin.id, from, to),
+        })
+        .filter(|ask| !ask.series.is_empty())
+        .take(mailcraft_model::remote::MAX_REMOTE_CALENDARS)
+        .collect();
     Ok(EwsDirectoryRequest {
         account,
         email: a.email.clone(),
+        name: a.name.clone(),
+        series,
         url: server.url.clone(),
         username: server.username.clone(),
         mailbox: if a.is_shared() { a.email.clone() } else { String::new() },

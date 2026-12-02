@@ -641,7 +641,7 @@ fn take_in(s: &mut Session, result: EwsMailResult) -> CmdResult {
     }
     s.graph_index = index;
     down.end_piece(s, account, result.partial);
-    // The calendar, contacts and to-dos the run brought after its mail. A part that goes wrong is
+    // The calendars the run brought after its mail. A part that goes wrong is
     // said and leaves the mail it brought as it is.
     let mut directory_auth = false;
     if let Some(directory) = &result.directory {

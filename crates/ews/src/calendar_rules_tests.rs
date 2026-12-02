@@ -19,11 +19,13 @@ use crate::standin::response;
 struct Script {
     answers: Mutex<VecDeque<String>>,
     asked: Mutex<Vec<String>>,
+    /// Whether each request may be sent again after a lost connection.
+    repeatable: Mutex<Vec<bool>>,
 }
 
 impl Script {
     fn new(answers: &[String]) -> Self {
-        Self { answers: Mutex::new(answers.iter().cloned().collect()), asked: Mutex::new(Vec::new()) }
+        Self { answers: Mutex::new(answers.iter().cloned().collect()), asked: Mutex::new(Vec::new()), repeatable: Mutex::new(Vec::new()) }
     }
 
     fn asked(&self) -> Vec<String> {
@@ -34,6 +36,7 @@ impl Script {
 impl crate::http::HttpExchange for Script {
     fn exchange(&self, request: &crate::http::HttpRequest) -> impl Future<Output = Result<crate::http::HttpResponse, crate::http::TransportError>> {
         self.asked.lock().unwrap().push(String::from_utf8_lossy(request.body()).into_owned());
+        self.repeatable.lock().unwrap().push(request.is_repeatable());
         let body = self.answers.lock().unwrap().pop_front().unwrap_or_else(|| response("Nothing", ""));
         ready(Ok(crate::http::HttpResponse::new(200, body.into_bytes())))
     }
@@ -88,7 +91,8 @@ fn a_change_names_the_version_it_was_made_to_and_only_what_changed() {
     let asked = server.asked();
     let [sent] = asked.as_slice() else { panic!("{asked:?}") };
     assert!(sent.contains(r#"Id="e-1" ChangeKey="ck-1""#), "{sent}");
-    assert!(sent.contains(r#"ConflictResolution="AutoResolve""#) && !sent.contains("AlwaysOverwrite"), "{sent}");
+    // (Never `AutoResolve`, which overwrites most of what changed there.)
+    assert!(sent.contains(r#"ConflictResolution="NeverOverwrite""#), "{sent}");
     assert!(sent.contains("item:Subject"), "{sent}");
     // Nothing else is set, and nothing is cleared.
     assert_eq!(sent.matches("<t:SetItemField>").count(), 1, "{sent}");
@@ -191,6 +195,11 @@ fn a_meeting_forwarded_without_the_owner_s_yes_writes_to_nobody() {
     assert!(server.asked().is_empty());
 }
 
+/// The series' master, as `GetItem` of its UID gives it, at the version `key`.
+fn master(key: &str) -> String {
+    ok("GetItem", &format!(r#"<t:CalendarItem><t:ItemId Id="s-1" ChangeKey="{key}"/><t:UID>uid-1</t:UID></t:CalendarItem>"#))
+}
+
 /// One occurrence of a series, as a calendar view gives it.
 fn occurrence(id: &str, key: &str, uid: &str, start: &str) -> String {
     format!(
@@ -235,9 +244,8 @@ fn one_occurrence_of_a_series_is_found_by_its_time_and_deleted_alone() {
         Some(occurrence("o-13", "k-13", "uid-1", "2026-10-13T09:00:00Z")),
         Some(occurrence("o-14", "k-14", "uid-1", "2026-10-14T09:00:00Z")),
     ]);
-    let server =
-        Script::new(&[ok("GetItem", r#"<t:CalendarItem><t:ItemId Id="s-1"/><t:UID>uid-1</t:UID></t:CalendarItem>"#), view(&items), read, deleted()]);
-    let op = EventOp { kind: EventChangeKind::Delete, series: "s-1".into(), occurrence: at, ..Default::default() };
+    let server = Script::new(&[master("sk-1"), view(&items), read, deleted()]);
+    let op = EventOp { kind: EventChangeKind::Delete, series: "s-1".into(), change_key: "sk-1".into(), occurrence: at, ..Default::default() };
     assert_eq!(push(&server, op).result, EventResult::Done);
     let asked = server.asked();
     let [uid, listed, read, gone] = asked.as_slice() else { panic!("{asked:?}") };
@@ -248,8 +256,8 @@ fn one_occurrence_of_a_series_is_found_by_its_time_and_deleted_alone() {
     assert!(gone.contains(r#"Id="o-14" ChangeKey="k-14""#), "{gone}");
 
     // The day is no longer there: gone, and nothing is deleted.
-    let server = Script::new(&[ok("GetItem", r#"<t:CalendarItem><t:ItemId Id="s-1"/><t:UID>uid-1</t:UID></t:CalendarItem>"#), view("")]);
-    let op = EventOp { kind: EventChangeKind::Delete, series: "s-1".into(), occurrence: at, ..Default::default() };
+    let server = Script::new(&[master("sk-1"), view("")]);
+    let op = EventOp { kind: EventChangeKind::Delete, series: "s-1".into(), change_key: "sk-1".into(), occurrence: at, ..Default::default() };
     assert_eq!(push(&server, op).result, EventResult::Gone);
     assert!(server.asked().iter().all(|sent| !sent.contains("<m:DeleteItem")));
 }
@@ -258,7 +266,7 @@ fn one_occurrence_of_a_series_is_found_by_its_time_and_deleted_alone() {
 fn one_occurrence_changed_becomes_the_series_exception_under_its_own_name() {
     let at = mailcraft_time::iso_to_timestamp("2026-10-14T09:00:00Z", 0).unwrap();
     let server = Script::new(&[
-        ok("GetItem", r#"<t:CalendarItem><t:ItemId Id="s-1"/><t:UID>uid-1</t:UID></t:CalendarItem>"#),
+        master("sk-1"),
         view(&occurrence("o-14", "k-14", "uid-1", "2026-10-14T09:00:00Z")),
         whole(&[Some(occurrence("o-14", "k-14", "uid-1", "2026-10-14T09:00:00Z"))]),
         ok("UpdateItem", r#"<t:CalendarItem><t:ItemId Id="o-14" ChangeKey="k-15"/></t:CalendarItem>"#),
@@ -266,6 +274,7 @@ fn one_occurrence_changed_becomes_the_series_exception_under_its_own_name() {
     let op = EventOp {
         kind: EventChangeKind::Update,
         series: "s-1".into(),
+        change_key: "sk-1".into(),
         occurrence: at,
         fields: EventFields { location: Some("Room 2".into()), ..Default::default() },
         ..Default::default()
@@ -277,8 +286,9 @@ fn one_occurrence_changed_becomes_the_series_exception_under_its_own_name() {
 }
 
 #[test]
-fn a_new_event_carries_its_mark_so_that_a_lost_answer_is_not_made_twice() {
-    let server = Script::new(&[ok("CreateItem", r#"<t:CalendarItem><t:ItemId Id="e-9" ChangeKey="ck-9"/></t:CalendarItem>"#), ok("UpdateItem", "")]);
+fn a_new_event_carries_its_mark_and_a_read_brings_it_back() {
+    let server =
+        Script::new(&[view(""), ok("CreateItem", r#"<t:CalendarItem><t:ItemId Id="e-9" ChangeKey="ck-9"/></t:CalendarItem>"#), ok("UpdateItem", "")]);
     let op = EventOp {
         kind: EventChangeKind::Create,
         token: "mc-token-1".into(),
@@ -286,7 +296,7 @@ fn a_new_event_carries_its_mark_so_that_a_lost_answer_is_not_made_twice() {
         ..Default::default()
     };
     assert_eq!(push(&server, op).result, EventResult::Done);
-    let made = server.asked().into_iter().next().unwrap();
+    let made = server.asked().into_iter().nth(1).unwrap();
     assert!(made.contains(r#"PropertyName="MailCraftToken""#) && made.contains("<t:Value>mc-token-1</t:Value>"), "{made}");
     // And a read brings it back.
     let read = format!(
@@ -314,7 +324,208 @@ fn a_calendar_is_listed_then_read_whole_and_an_item_that_fails_fails_alone() {
     let listed = format!("{}{}", single("a-1"), single("a-2"));
     let server = Script::new(&[view(""), view(&listed), whole(&[Some(single("a-1")), None])]);
     let client = crate::Client::new("http://127.0.0.1/EWS/Exchange.asmx", crate::Secret::new("test")).unwrap();
-    let folder = crate::folder::FolderInfo {
+    let mut run = test_run(&client, &server);
+    let Some(Ok(read)) = crate::standin::block_on(run.read_events(&calendar_folder(), "", 0, 2_000_000_000, false, &[])) else { panic!("not read") };
+    assert_eq!(read.events.iter().map(|e| (e.id.as_str(), e.description.as_str())).collect::<Vec<_>>(), [("a-1", "Notes")]);
+    assert!(!read.complete);
+    let asked = server.asked();
+    assert!(asked.iter().take(2).all(|sent| sent.contains("<t:BaseShape>IdOnly</t:BaseShape>") && !sent.contains("item:Body")), "{asked:?}");
+    assert!(asked.get(2).is_some_and(|sent| sent.contains("<m:GetItem") && sent.contains("item:Body") && sent.contains(r#"Id="a-2""#)), "{asked:?}");
+}
+
+/// Send `ops` up through `server`, in one run: their outcomes.
+fn push_all(server: &Script, ops: Vec<EventOp>) -> Vec<EventOutcome> {
+    let client = crate::Client::new("http://127.0.0.1/EWS/Exchange.asmx", crate::Secret::new("test")).unwrap();
+    let request = mailcraft_model::sync::EwsDirectoryRequest {
+        account: 1,
+        email: "ada@example.org".into(),
+        changes: Some(EventsUpload { ops, ..Default::default() }),
+        ..Default::default()
+    };
+    let cancel = std::sync::atomic::AtomicBool::new(false);
+    let result = crate::standin::block_on(sync_directory(&client, server, &request, &cancel, &mut |_| true)).unwrap();
+    result.uploaded.unwrap().outcomes
+}
+
+fn at_14() -> i64 {
+    mailcraft_time::iso_to_timestamp("2026-10-14T09:00:00Z", 0).unwrap()
+}
+
+/// A change to one occurrence is made to the version of the series the owner saw: a series that
+/// was changed on the server since (its master's version is another) keeps the server's, and the
+/// owner is told; nothing is changed, deleted or answered.
+#[test]
+fn a_change_to_one_occurrence_of_a_series_changed_there_since_leaves_the_server_s() {
+    for kind in [EventChangeKind::Update, EventChangeKind::Delete, EventChangeKind::Respond] {
+        let server = Script::new(&[
+            master("sk-2"),
+            view(&occurrence("o-14", "k-14", "uid-1", "2026-10-14T09:00:00Z")),
+            whole(&[Some(occurrence("o-14", "k-14", "uid-1", "2026-10-14T09:00:00Z"))]),
+            ok("UpdateItem", r#"<t:CalendarItem><t:ItemId Id="o-14" ChangeKey="k-15"/></t:CalendarItem>"#),
+            deleted(),
+            ok("CreateItem", ""),
+        ]);
+        let op = EventOp {
+            kind,
+            series: "s-1".into(),
+            change_key: "sk-1".into(),
+            occurrence: at_14(),
+            response: if kind == EventChangeKind::Respond { Response::Accepted } else { Response::None },
+            fields: EventFields { location: Some("Room 2".into()), ..Default::default() },
+            ..Default::default()
+        };
+        let outcome = push(&server, op);
+        assert_eq!((outcome.result, outcome.error.as_str()), (EventResult::Refused, "it was changed on the server meanwhile"), "{kind:?}");
+        let asked = server.asked();
+        assert!(
+            asked.iter().all(|sent| !sent.contains("<m:UpdateItem") && !sent.contains("<m:DeleteItem") && !sent.contains("<m:CreateItem")),
+            "{asked:?}"
+        );
+        // Nor without a version of the series to name.
+        let server = Script::new(&[master("sk-1")]);
+        let op = EventOp { kind, series: "s-1".into(), occurrence: at_14(), response: Response::Accepted, ..Default::default() };
+        assert_eq!(push(&server, op).result, EventResult::Refused, "{kind:?}");
+    }
+}
+
+/// Two occurrences of one series changed here go up in one run: the second is not refused for
+/// the change the first made to the series there.
+#[test]
+fn two_occurrences_of_one_series_go_up_in_one_run() {
+    let server = Script::new(&[
+        master("sk-1"),
+        view(&occurrence("o-14", "k-14", "uid-1", "2026-10-14T09:00:00Z")),
+        whole(&[Some(occurrence("o-14", "k-14", "uid-1", "2026-10-14T09:00:00Z"))]),
+        deleted(),
+        master("sk-2"),
+        view(&occurrence("o-15", "k-15", "uid-1", "2026-10-15T09:00:00Z")),
+        whole(&[Some(occurrence("o-15", "k-15", "uid-1", "2026-10-15T09:00:00Z"))]),
+        deleted(),
+    ]);
+    let one =
+        |at: i64| EventOp { kind: EventChangeKind::Delete, series: "s-1".into(), change_key: "sk-1".into(), occurrence: at, ..Default::default() };
+    let outcomes = push_all(&server, vec![one(at_14()), one(at_14().saturating_add(86_400))]);
+    assert_eq!(outcomes.iter().map(|o| o.result).collect::<Vec<_>>(), [EventResult::Done, EventResult::Done], "{outcomes:?}");
+}
+
+/// A change or a deletion that writes to the people invited is sent once: should its answer be
+/// lost, it is not sent again by itself (the people would have it twice).
+#[test]
+fn a_change_that_writes_to_people_is_never_sent_twice() {
+    let server = Script::new(&[ok("UpdateItem", r#"<t:CalendarItem><t:ItemId Id="e-1" ChangeKey="ck-2"/></t:CalendarItem>"#)]);
+    let op = EventOp { send: true, ..update(EventFields { title: Some("Board".into()), ..Default::default() }) };
+    assert_eq!(push(&server, op).result, EventResult::Done);
+    assert_eq!(*server.repeatable.lock().unwrap(), [false]);
+    let server = Script::new(&[deleted()]);
+    let op =
+        EventOp { kind: EventChangeKind::Delete, remote: "e-1".into(), change_key: "ck-1".into(), cancel: true, send: true, ..Default::default() };
+    assert_eq!(push(&server, op).result, EventResult::Done);
+    assert_eq!(*server.repeatable.lock().unwrap(), [false]);
+}
+
+fn lunch(token: &str) -> EventOp {
+    EventOp {
+        kind: EventChangeKind::Create,
+        token: token.into(),
+        fields: EventFields { title: Some("Lunch".into()), ..Default::default() },
+        ..Default::default()
+    }
+}
+
+/// A new event whose making may have reached the server (an answer lost) is looked for by its
+/// mark first, in the whole calendar: found, it is not made again.
+#[test]
+fn a_new_event_already_on_the_server_is_not_made_twice() {
+    let found = r#"<t:CalendarItem><t:ItemId Id="e-9" ChangeKey="ck-9"/></t:CalendarItem>"#;
+    let server = Script::new(&[view(found)]);
+    let outcome = push(&server, lunch("mc-token-1"));
+    assert_eq!((outcome.result, outcome.remote.as_str(), outcome.change_key.as_str()), (EventResult::Done, "e-9", "ck-9"));
+    let asked = server.asked();
+    let [looked] = asked.as_slice() else { panic!("{asked:?}") };
+    assert!(looked.contains("<m:Restriction>") && looked.contains("mc-token-1") && !looked.contains("CalendarView"), "{looked}");
+
+    // Not there: made.
+    let server =
+        Script::new(&[view(""), ok("CreateItem", r#"<t:CalendarItem><t:ItemId Id="e-9" ChangeKey="ck-9"/></t:CalendarItem>"#), ok("UpdateItem", "")]);
+    assert_eq!(push(&server, lunch("mc-token-1")).result, EventResult::Done);
+    assert!(server.asked().get(1).is_some_and(|sent| sent.contains("<m:CreateItem")));
+
+    // Tried before, and the server can't be asked for it by its mark: not made again blind.
+    let server = Script::new(&[refused("FindItem", "ErrorInvalidRestriction")]);
+    let outcome = push(&server, EventOp { retry: true, ..lunch("mc-token-1") });
+    assert_ne!(outcome.result, EventResult::Done);
+    assert!(server.asked().iter().all(|sent| !sent.contains("<m:CreateItem")));
+}
+
+fn single_with(id: &str, extra: &str) -> String {
+    format!(
+        r#"<t:CalendarItem><t:ItemId Id="{id}" ChangeKey="ck-1"/><t:Subject>{id}</t:Subject>{extra}<t:Start>2026-10-14T09:00:00Z</t:Start><t:End>2026-10-14T10:00:00Z</t:End><t:CalendarItemType>Single</t:CalendarItemType></t:CalendarItem>"#
+    )
+}
+
+/// Notes longer than a line of XML text are read whole, up to what the mailbox keeps.
+#[test]
+fn long_notes_are_read_whole() {
+    let notes = "Agenda. ".repeat(2_500);
+    let item = single_with("a-1", &format!(r#"<t:Body BodyType="Text">{notes}</t:Body>"#));
+    let reply = crate::reply::Reply::parse(whole(&[Some(item)]).as_bytes()).unwrap();
+    let got = crate::directory::GetCalendarItems::new(&["a-1".to_owned()]).answer(&reply).unwrap();
+    let Some(Some(event)) = got.first().map(|g| g.clone().event()) else { panic!("{got:?}") };
+    assert_eq!(event.description, notes);
+}
+
+/// The notes or the people of an event that the mailbox couldn't keep whole (notes longer than
+/// it keeps, somebody with no address it can write, more people than it keeps) are never
+/// written back: what is here is less than the server has.
+#[test]
+fn notes_or_people_not_kept_whole_are_never_written_back() {
+    let long = single_with("e-1", &format!(r#"<t:Body BodyType="Text">{}</t:Body>"#, "x".repeat(120_000)));
+    let directory_person = single_with(
+        "e-1",
+        r#"<t:RequiredAttendees><t:Attendee><t:Mailbox><t:Name>Bo</t:Name><t:EmailAddress>/o=Example/ou=Admin/cn=Recipients/cn=bo</t:EmailAddress><t:RoutingType>EX</t:RoutingType></t:Mailbox></t:Attendee></t:RequiredAttendees>"#,
+    );
+    let many: String = (0..501).map(|n| format!(r#"<t:Attendee><t:Mailbox><t:EmailAddress>p{n}@example.org</t:EmailAddress><t:RoutingType>SMTP</t:RoutingType></t:Mailbox></t:Attendee>"#)).collect();
+    let crowd = single_with("e-1", &format!("<t:OptionalAttendees>{many}</t:OptionalAttendees>"));
+    let people =
+        vec![mailcraft_model::Attendee { address: mailcraft_model::Address::new("Cy", "cy@example.org"), optional: false, response: Response::None }];
+    for (server_has, fields) in [
+        (long, EventFields { description: Some("Shorter".into()), ..Default::default() }),
+        (directory_person, EventFields { attendees: Some(people.clone()), ..Default::default() }),
+        (crowd, EventFields { attendees: Some(people.clone()), ..Default::default() }),
+    ] {
+        let server = Script::new(&[whole(&[Some(server_has)]), ok("UpdateItem", "")]);
+        let outcome = push(&server, update(fields));
+        assert_eq!(outcome.result, EventResult::Refused, "{outcome:?}");
+        assert!(server.asked().iter().all(|sent| !sent.contains("<m:UpdateItem")));
+    }
+    // What can be kept whole goes.
+    let server = Script::new(&[
+        whole(&[Some(single_with("e-1", r#"<t:Body BodyType="Text">Short</t:Body>"#))]),
+        ok("UpdateItem", r#"<t:CalendarItem><t:ItemId Id="e-1" ChangeKey="ck-2"/></t:CalendarItem>"#),
+    ]);
+    assert_eq!(push(&server, update(EventFields { description: Some("Shorter".into()), ..Default::default() })).result, EventResult::Done);
+}
+
+/// A series the mailbox has that the server no longer has goes: asked for by name, and gone only
+/// when the server says there is no such item, never for any other answer.
+#[test]
+fn a_series_deleted_on_the_server_goes_here() {
+    let refused_one = response(
+        "GetItem",
+        r#"<m:GetItemResponseMessage ResponseClass="Error"><m:ResponseCode>ErrorItemNotFound</m:ResponseCode><m:Items/></m:GetItemResponseMessage><m:GetItemResponseMessage ResponseClass="Error"><m:ResponseCode>ErrorAccessDenied</m:ResponseCode><m:Items/></m:GetItemResponseMessage>"#,
+    );
+    let server = Script::new(&[view(""), refused_one, view("")]);
+    let client = crate::Client::new("http://127.0.0.1/EWS/Exchange.asmx", crate::Secret::new("test")).unwrap();
+    let mut run = test_run(&client, &server);
+    let known = ["s-gone".to_owned(), "s-unsure".to_owned()];
+    let Some(Ok(read)) = crate::standin::block_on(run.read_events(&calendar_folder(), "", 0, 2_000_000_000, false, &known)) else {
+        panic!("not read")
+    };
+    assert_eq!(read.gone, ["s-gone"]);
+}
+
+fn calendar_folder() -> crate::folder::FolderInfo {
+    crate::folder::FolderInfo {
         id: crate::folder::FolderId::new("f-1").unwrap(),
         change_key: None,
         display_name: "Calendar".into(),
@@ -323,14 +534,17 @@ fn a_calendar_is_listed_then_read_whole_and_an_item_that_fails_fails_alone() {
         child_folder_count: None,
         class: "IPF.Appointment".into(),
         rights: mailcraft_model::Rights::Edit,
-    };
-    let cancel = std::sync::atomic::AtomicBool::new(false);
-    let mut wait = |_| true;
-    let mut run = crate::run::Run {
-        client: &client,
-        exchange: &server,
-        cancel: &cancel,
-        wait: &mut wait,
+    }
+}
+
+/// A run over `server`, for reading one calendar.
+fn test_run<'a>(client: &'a crate::Client, server: &'a Script) -> crate::run::Run<'a, Script> {
+    static CANCEL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    crate::run::Run {
+        client,
+        exchange: server,
+        cancel: &CANCEL,
+        wait: Box::leak(Box::new(|_| true)),
         shape: crate::items::Shape::Full,
         flag_lacking: false,
         read_unsaid: false,
@@ -339,11 +553,5 @@ fn a_calendar_is_listed_then_read_whole_and_an_item_that_fails_fails_alone() {
         needs_change_key: false,
         recipients_unsaid: false,
         store: crate::folder::Store::Primary,
-    };
-    let Some(Ok(read)) = crate::standin::block_on(run.read_events(&folder, "", 0, 2_000_000_000, false)) else { panic!("not read") };
-    assert_eq!(read.events.iter().map(|e| (e.id.as_str(), e.description.as_str())).collect::<Vec<_>>(), [("a-1", "Notes")]);
-    assert!(!read.complete);
-    let asked = server.asked();
-    assert!(asked.iter().take(2).all(|sent| sent.contains("<t:BaseShape>IdOnly</t:BaseShape>") && !sent.contains("item:Body")), "{asked:?}");
-    assert!(asked.get(2).is_some_and(|sent| sent.contains("<m:GetItem") && sent.contains("item:Body") && sent.contains(r#"Id="a-2""#)), "{asked:?}");
+    }
 }

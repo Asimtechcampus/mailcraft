@@ -93,6 +93,7 @@ pub(crate) enum Asked {
 }
 
 /// What ends a run.
+#[derive(Clone)]
 pub(crate) enum Stop {
     Cancelled,
     Auth,

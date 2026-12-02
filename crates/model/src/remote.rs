@@ -576,6 +576,10 @@ pub struct EventChange {
     pub series: String,
     #[serde(skip_serializing_if = "is_zero_time")]
     pub occurrence: Timestamp,
+    /// For such a change to one occurrence: the server's mark of the version of the series it was
+    /// made to ([`Origin::change_key`] of the series), which a server that keeps one checks.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub change_key: String,
     /// The owner said yes to the mail this makes the server send: invitations to a new meeting,
     /// an update or a cancellation to the people invited, an answer to the organizer. A change
     /// that would make the server write to anybody is not sent without it.
@@ -884,6 +888,10 @@ pub struct EventOp {
     /// organizes it. A server may write to them for any change of it.
     #[serde(skip_serializing_if = "is_false")]
     pub meeting: bool,
+    /// It was tried before and didn't come back done: a new event may be on the server already
+    /// (the answer to its making lost), and is looked for before it is made again.
+    #[serde(skip_serializing_if = "is_false")]
+    pub retry: bool,
 }
 
 impl EventOp {

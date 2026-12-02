@@ -107,10 +107,23 @@ impl<E: HttpExchange> Run<'_, E> {
         // What was changed here goes first, as mail does.
         if let Some(upload) = &request.changes {
             let mut uploaded = EventsUploaded { account: request.account, email: request.email.clone(), ..Default::default() };
+            let owner = mailcraft_model::Address::new(&request.name, &request.email);
+            let mut pushing = Pushing { zone: &upload.zone, owner: &owner, mailbox: mailbox.unwrap_or(""), before: Default::default() };
+            let mut stopped: Option<Stop> = None;
             for op in upload.ops.iter().take(MAX_CHANGES) {
-                uploaded.outcomes.push(self.push_event(op, &upload.zone, &request.email).await);
+                if let Some(stop) = &stopped {
+                    // (The run stopped: the rest are not tried, and wait for the next.)
+                    uploaded.outcomes.push(refusal(EventOutcome { op: op.clone(), ..Default::default() }, Asked::Stop(stop.clone())));
+                    continue;
+                }
+                let (outcome, stop) = self.push_event(op, &mut pushing).await;
+                uploaded.outcomes.push(outcome);
+                stopped = stop;
             }
             out.uploaded = Some(uploaded);
+            if let Some(stop) = stopped {
+                return Err(Asked::Stop(stop));
+            }
         }
         // The account's calendars: a refused or changed item is then read as the server has it.
         if request.calendars {
@@ -216,7 +229,8 @@ impl<E: HttpExchange> Run<'_, E> {
                 main,
                 ..Default::default()
             });
-            match self.read_events(folder, &remote_id, from, to, mailbox.is_some()).await {
+            let known: &[String] = request.series.iter().find(|ask| ask.calendar == remote_id).map(|ask| ask.series.as_slice()).unwrap_or_default();
+            match self.read_events(folder, &remote_id, from, to, mailbox.is_some(), known).await {
                 Ok(mut download) => {
                     download.account = request.account;
                     download.email = request.email.clone();
@@ -238,14 +252,24 @@ impl<E: HttpExchange> Run<'_, E> {
     }
 
     /// One calendar's events in `from..to`: the series themselves (their rules, and the days
-    /// changed or left out of them), then a `CalendarView` of the stretch.
-    async fn read_events(&mut self, folder: &FolderInfo, remote_id: &str, from: i64, to: i64, plain: bool) -> Result<EventsDownload, Asked> {
+    /// changed or left out of them), then a `CalendarView` of the stretch. `known`: the series
+    /// the mailbox expects in it, which are asked about by name when the read doesn't bring them.
+    pub(crate) async fn read_events(
+        &mut self,
+        folder: &FolderInfo,
+        remote_id: &str,
+        from: i64,
+        to: i64,
+        plain: bool,
+        known: &[String],
+    ) -> Result<EventsDownload, Asked> {
         // The series themselves: `FindItem` without a view lists them (and the single items),
         // and their occurrences are the `CalendarView` below. A list says only which they are;
         // each is then read whole ([`Run::read_whole`]).
         let mut series_ids: Vec<String> = Vec::new();
         let mut offset = 0u32;
         let mut masters_complete = false;
+        let mut capped = false;
         for _ in 0..MAX_PAGES {
             let find = directory::FindItems::new(folder.id.as_str(), offset, directory::MAX_PAGE);
             let find = if plain { find.plain() } else { find };
@@ -253,19 +277,29 @@ impl<E: HttpExchange> Run<'_, E> {
             for item in page.items {
                 // (A list that said nothing of the kind: read whole to know.)
                 let maybe = item.kind == RemoteEventKind::SeriesMaster || (plain && item.start == 0);
-                if maybe && series_ids.len() < MAX_SERIES {
+                if !maybe {
+                    continue;
+                }
+                if series_ids.len() < MAX_SERIES {
                     series_ids.push(item.id);
+                } else {
+                    // (More than are read: the read is not whole.)
+                    capped = true;
                 }
             }
             // (By what the server listed, read or not: an item that can't be read is neither
             // asked for twice nor the end of the listing, CodeRabbit on #962.)
             if page.last || page.listed == 0 {
-                masters_complete = page.last;
+                masters_complete = page.last && !capped;
                 break;
             }
             offset = offset.saturating_add(u32::try_from(page.listed).unwrap_or(u32::MAX));
         }
-        let (masters, all_read) = self.read_whole(&series_ids).await?;
+        // The series expected here that the listing didn't bring: asked about by name.
+        let unlisted: Vec<String> = known.iter().filter(|id| !series_ids.contains(id)).take(MAX_SERIES).cloned().collect();
+        let asked_by_name = unlisted.len();
+        series_ids.extend(unlisted);
+        let (masters, all_read, gone) = self.read_whole(&series_ids).await?;
         let masters: Vec<RemoteEvent> = masters.into_iter().filter(|event| event.kind == RemoteEventKind::SeriesMaster).collect();
         let by_uid: std::collections::HashMap<String, String> =
             masters.iter().filter(|event| !event.uid.is_empty()).map(|event| (event.uid.clone(), event.id.clone())).collect();
@@ -281,13 +315,20 @@ impl<E: HttpExchange> Run<'_, E> {
             has_options: true,
             ..Default::default()
         };
+        // (Only those asked about by name: an item that was listed and is gone a moment later is
+        // left for the next read.)
+        let by_name = series_ids.get(series_ids.len().saturating_sub(asked_by_name)..).unwrap_or_default();
+        download.gone = gone.into_iter().filter(|id| by_name.contains(id)).collect();
         download.events.extend(masters.into_iter().filter(|event| event.recurrence.is_some()));
+        // What the stretch may hold besides the series, so that all of it is within what a
+        // download is taken with.
+        let room = mailcraft_model::remote::MAX_EVENTS.saturating_sub(download.events.len());
         // CalendarView has no offset. A long appointment can overlap both halves of a
         // truncated view, so cover both time ranges and keep each returned item only once.
         let mut windows = vec![(from, to)];
         let mut seen = std::collections::HashSet::new();
         let mut listed: Vec<String> = Vec::new();
-        for _ in 0..MAX_PAGES {
+        'pages: for _ in 0..MAX_PAGES {
             let Some((start, end)) = windows.pop() else { break };
             let find = directory::FindItems::new(folder.id.as_str(), 0, directory::MAX_PAGE).view(start, end);
             let find = if plain { find.plain() } else { find };
@@ -302,17 +343,19 @@ impl<E: HttpExchange> Run<'_, E> {
                 }
             }
             for item in page.items {
-                if listed.len() >= mailcraft_model::remote::MAX_EVENTS {
+                if !seen.insert(item.id.clone()) {
+                    continue;
+                }
+                if listed.len() >= room {
+                    // (No more is taken: the rest of the stretch isn't read, and isn't whole.)
                     download.complete = false;
-                    break;
+                    break 'pages;
                 }
-                if seen.insert(item.id.clone()) {
-                    listed.push(item.id);
-                }
+                listed.push(item.id);
             }
         }
         download.complete &= windows.is_empty();
-        let (events, all_read) = self.read_whole(&listed).await?;
+        let (events, all_read, _) = self.read_whole(&listed).await?;
         // (An item that couldn't be read whole is not here: the list isn't whole, so nothing
         // missing from it is taken for gone.)
         download.complete &= all_read;
@@ -331,15 +374,18 @@ impl<E: HttpExchange> Run<'_, E> {
                 download.events.push(event);
             }
         }
+        download.events.truncate(mailcraft_model::remote::MAX_EVENTS);
         Ok(download)
     }
 
     /// The items `ids` names, read whole, [`directory::GET_BATCH`] to a request and at most
-    /// [`MAX_GET_BATCHES`] requests, and whether every one was. An item the server answers with an
-    /// error for, or a request it refuses, leaves those items out and the read not whole: never the
-    /// end of the read (only what ends the run does).
-    async fn read_whole(&mut self, ids: &[String]) -> Result<(Vec<RemoteEvent>, bool), Asked> {
+    /// [`MAX_GET_BATCHES`] requests; whether every one was; and those the server says it has no
+    /// such item for. An item the server answers with an error for, or a request it refuses,
+    /// leaves those items out and the read not whole: never the end of the read (only what ends
+    /// the run does).
+    async fn read_whole(&mut self, ids: &[String]) -> Result<(Vec<RemoteEvent>, bool, Vec<String>), Asked> {
         let mut out = Vec::new();
+        let mut gone = Vec::new();
         let mut whole = true;
         let mut batches = ids.chunks(directory::GET_BATCH);
         for batch in batches.by_ref().take(MAX_GET_BATCHES) {
@@ -350,10 +396,14 @@ impl<E: HttpExchange> Run<'_, E> {
             }
             match self.ask(&get.element(), &|reply| get.answer(reply)).await {
                 Ok(items) => {
-                    for item in items {
+                    for (id, item) in get.ids().iter().zip(items) {
                         match item {
-                            Some(event) => out.push(event),
-                            None => whole = false,
+                            directory::Got::Item(event) => out.push(*event),
+                            directory::Got::Gone => {
+                                whole = false;
+                                gone.push(id.clone());
+                            }
+                            directory::Got::Failed => whole = false,
                         }
                     }
                 }
@@ -366,62 +416,15 @@ impl<E: HttpExchange> Run<'_, E> {
         }
         // (More than are read in one run: the rest wait for the next.)
         whole &= batches.next().is_none();
-        Ok((out, whole))
+        Ok((out, whole, gone))
     }
 
-    async fn push_event(&mut self, op: &EventOp, zone: &str, email: &str) -> EventOutcome {
-        let zone = op.fields.zones.as_ref().map(|zones| zones.start.as_str()).filter(|zone| !zone.trim().is_empty()).unwrap_or(zone);
-        let mut outcome = EventOutcome { op: op.clone(), ..Default::default() };
-        // Which item it is about, and the version of it the change was made to: one occurrence
-        // of a series is found by its time first.
-        let (target, key) = if op.kind == EventChangeKind::Create {
-            (String::new(), String::new())
-        } else if op.of_occurrence() {
-            match self.find_occurrence(op).await {
-                Ok(Some(found)) => found,
-                Ok(None) => {
-                    outcome.result = EventResult::Gone;
-                    outcome.error = "the series no longer has that occurrence".to_owned();
-                    return outcome;
-                }
-                Err(asked) => return refusal(outcome, asked),
-            }
-        } else {
-            (op.remote.clone(), op.change_key.clone())
-        };
-        if op.kind != EventChangeKind::Create && target.is_empty() {
-            outcome.result = EventResult::Refused;
-            outcome.error = "the server's copy of this event is not known here".to_owned();
-            return outcome;
-        }
-        // Nothing is changed, deleted or answered but the version the change was made to: one
-        // without a version to name would overwrite whatever the server has now.
-        if matches!(op.kind, EventChangeKind::Update | EventChangeKind::Delete | EventChangeKind::Respond) && key.is_empty() {
-            outcome.result = EventResult::Refused;
-            outcome.error = CHANGED_THERE.to_owned();
-            return outcome;
-        }
-        let result = match op.kind {
-            EventChangeKind::Respond => self.answer(op, &target, &key).await.map(|()| (target.clone(), String::new())),
-            EventChangeKind::Forward if op.send && !op.to.is_empty() => {
-                let element = forward_item(&target, &op.to, &op.comment);
-                self.ask_once(&element, &|reply| directory::answered(reply)).await.map(|_| (target.clone(), String::new()))
-            }
-            // (Forwarding is mail, and mail goes only with the owner's yes.)
-            EventChangeKind::Forward => Err(Asked::Bad),
-            EventChangeKind::Delete => {
-                let element = directory::delete_item(&target, &key, op.cancel, false);
-                self.ask(&element, &|reply| directory::deleted(reply)).await.map(|()| (String::new(), String::new()))
-            }
-            EventChangeKind::Update => match directory::update_event(&op.fields, &target, &key, op.send, zone) {
-                Some(element) => self.ask(&element, &|reply| directory::saved(reply, "UpdateItem")).await,
-                None => Err(Asked::Code(ResponseCode::ChangeKeyRequired)),
-            },
-            EventChangeKind::Create => self.create(op, zone, email).await,
-        };
-        match result {
+    /// Carry out `op`: what became of it, and what stopped the run, if something did.
+    async fn push_event(&mut self, op: &EventOp, pushing: &mut Pushing<'_>) -> (EventOutcome, Option<Stop>) {
+        let outcome = EventOutcome { op: op.clone(), ..Default::default() };
+        match self.push_one(op, pushing).await {
             Ok((id, key)) => {
-                outcome.result = EventResult::Done;
+                let mut outcome = EventOutcome { result: EventResult::Done, ..outcome };
                 if !id.is_empty() {
                     outcome.remote = id;
                 } else if op.kind == EventChangeKind::Create {
@@ -430,25 +433,110 @@ impl<E: HttpExchange> Run<'_, E> {
                     outcome.error = "the server didn't say which event it made".to_owned();
                 }
                 outcome.change_key = key;
-                outcome
+                (outcome, None)
             }
-            Err(asked) => refusal(outcome, asked),
+            Err(Asked::Stop(stop)) => (refusal(outcome, Asked::Stop(stop.clone())), Some(stop)),
+            Err(asked) => (refusal(outcome, asked), None),
         }
     }
 
-    /// Make a new event. The organizer is the account's owner, which a server doesn't always fill
-    /// in by itself (see `calendar_item`). It carries its mark ([`EventOp::token`]): should the
-    /// answer be lost, the next read finds it, and it is not made twice.
-    async fn create(&mut self, op: &EventOp, zone: &str, email: &str) -> Result<(String, String), Asked> {
+    /// [`Run::push_event`]'s work: the server's id and version of the item, when there is one.
+    async fn push_one(&mut self, op: &EventOp, pushing: &mut Pushing<'_>) -> Result<(String, String), Asked> {
+        let zone = op.fields.zones.as_ref().map(|zones| zones.start.as_str()).filter(|zone| !zone.trim().is_empty()).unwrap_or(pushing.zone);
+        // Which item it is about, and the version of it the change was made to: one occurrence
+        // of a series is found by its time first, once the series is the version it was made to.
+        let (target, key) = if op.kind == EventChangeKind::Create {
+            (String::new(), String::new())
+        } else if op.of_occurrence() {
+            match self.find_occurrence(op, pushing).await? {
+                Some(found) => found,
+                None => return Err(Asked::Code(ResponseCode::ItemNotFound)),
+            }
+        } else {
+            (op.remote.clone(), op.change_key.clone())
+        };
+        if op.kind != EventChangeKind::Create && target.is_empty() {
+            return Err(Asked::Code(ResponseCode::Other(NOT_KNOWN.to_owned())));
+        }
+        // Nothing is changed, deleted or answered but the version the change was made to: one
+        // without a version to name would overwrite whatever the server has now.
+        if matches!(op.kind, EventChangeKind::Update | EventChangeKind::Delete | EventChangeKind::Respond) && key.is_empty() {
+            return Err(Asked::Code(ResponseCode::ChangeKeyRequired));
+        }
+        // (What writes to the people invited goes once: an answer lost on the way is not sent
+        // again by itself, or they would have it twice.)
+        let writes = op.send || op.cancel;
+        let done = match op.kind {
+            EventChangeKind::Respond => self.answer(op, &target, &key).await.map(|()| (target.clone(), String::new()))?,
+            EventChangeKind::Forward if op.send && !op.to.is_empty() => {
+                let element = forward_item(&target, &op.to, &op.comment);
+                self.ask_once(&element, &|reply| directory::answered(reply)).await.map(|_| (target.clone(), String::new()))?
+            }
+            // (Forwarding is mail, and mail goes only with the owner's yes.)
+            EventChangeKind::Forward => return Err(Asked::Bad),
+            EventChangeKind::Delete => {
+                let element = directory::delete_item(&target, &key, op.cancel, false).ok_or(Asked::Code(ResponseCode::ChangeKeyRequired))?;
+                let read = |reply: &crate::reply::Reply| directory::deleted(reply);
+                if writes {
+                    self.ask_once(&element, &read).await?
+                } else {
+                    self.ask(&element, &read).await?
+                };
+                (String::new(), String::new())
+            }
+            EventChangeKind::Update => {
+                // Notes or people that are kept here only in part are never written back over
+                // what the server has whole.
+                let (notes, people) = (op.fields.description.is_some(), op.fields.attendees.is_some());
+                if notes || people {
+                    let get = directory::get_kept(&target);
+                    if let Some(why) = self.ask(&get, &|reply| directory::read_kept(reply, notes, people)).await? {
+                        return Err(Asked::Code(ResponseCode::Other(why.to_owned())));
+                    }
+                }
+                let element =
+                    directory::update_event(&op.fields, &target, &key, op.send, zone).ok_or(Asked::Code(ResponseCode::ChangeKeyRequired))?;
+                let read = |reply: &crate::reply::Reply| directory::saved(reply, "UpdateItem");
+                if writes { self.ask_once(&element, &read).await? } else { self.ask(&element, &read).await? }
+            }
+            EventChangeKind::Create => self.create(op, zone, pushing).await?,
+        };
+        // (The series is another version on the server now, by this run's own doing: a later
+        // change made here to the version before is not refused for it.)
+        let series = if op.of_occurrence() { op.series.as_str() } else { op.remote.as_str() };
+        if !series.is_empty() && !op.change_key.is_empty() {
+            pushing.before.entry(series.to_owned()).or_insert_with(|| op.change_key.clone());
+        }
+        Ok(done)
+    }
+
+    /// Make a new event, unless it is on the server already: one that was tried before (its
+    /// answer may have been lost) is looked for by its mark first, in the whole calendar. The
+    /// organizer is the account's owner, which a server doesn't always fill in by itself (see
+    /// `calendar_item`).
+    async fn create(&mut self, op: &EventOp, zone: &str, pushing: &Pushing<'_>) -> Result<(String, String), Asked> {
+        if !op.token.is_empty() {
+            let find = directory::FindItems::new(&op.calendar, 0, 2).in_mailbox(pushing.mailbox).marked(&op.token);
+            match self.ask(&find.element(), &|reply| find.answer(reply)).await {
+                Ok(page) => {
+                    if let Some(made) = page.items.into_iter().next() {
+                        return Ok((made.id, made.change_key));
+                    }
+                }
+                Err(Asked::Stop(stop)) => return Err(Asked::Stop(stop)),
+                // (A server that can't be asked so: made, unless it may be there already.)
+                Err(asked) if op.retry => return Err(asked),
+                Err(_) => log::info!("ews calendar: the server couldn't be asked for a new event by its mark"),
+            }
+        }
         let event = event_from_fields(op);
-        let folder = (!op.calendar.is_empty()).then_some(op.calendar.as_str());
-        let sender = mailcraft_model::Address::new(email, email);
-        let element = directory::create_item(folder, directory::calendar_item(&event, zone, Some(&sender)), op.send);
+        let sender = pushing.owner;
+        let element = directory::create_item(&op.calendar, pushing.mailbox, directory::calendar_item(&event, zone, Some(sender)), op.send);
         let made = match self.ask_once(&element, &|reply| directory::saved(reply, "CreateItem")).await {
             // A server that doesn't take those properties still takes the appointment.
             Err(Asked::Code(ResponseCode::InvalidPropertyRequest | ResponseCode::InvalidPropertyForOperation | ResponseCode::SchemaValidation)) => {
                 log::info!("ews calendar: the server refused an appointment's sender properties; it is made without them");
-                let element = directory::create_item(folder, directory::calendar_item(&event, zone, None), op.send);
+                let element = directory::create_item(&op.calendar, pushing.mailbox, directory::calendar_item(&event, zone, None), op.send);
                 self.ask_once(&element, &|reply| directory::saved(reply, "CreateItem")).await
             }
             other => other,
@@ -457,7 +545,7 @@ impl<E: HttpExchange> Run<'_, E> {
             // Once more as a change: a server that ignored them in the create (some Grommunio
             // versions do) then keeps the organizer, and the appointment is not left without one.
             Ok((id, key)) if !id.is_empty() => {
-                let change = directory::sender_change(&id, &key, &sender);
+                let Some(change) = directory::sender_change(&id, &key, sender) else { return Ok((id, key)) };
                 match self.ask_once(&change, &|reply| directory::saved(reply, "UpdateItem")).await {
                     Ok((_, newer)) if !newer.is_empty() => Ok((id, newer)),
                     _ => Ok((id, key)),
@@ -479,10 +567,13 @@ impl<E: HttpExchange> Run<'_, E> {
         let element = directory::meeting_answer(answer, target, key, &op.comment, op.send);
         let saved = self.ask_once(&element, &|reply| directory::answered(reply)).await?;
         if let Some((draft, draft_key)) = saved.filter(|_| !op.send) {
-            // (Not sent: the reply the server kept as a draft goes. Should that fail, an unsent
-            // draft is left, never a message.)
-            let element = directory::delete_item(&draft, &draft_key, false, true);
-            if self.ask_once(&element, &|reply| directory::deleted(reply)).await.is_err() {
+            // (Not sent: the reply the server kept as a draft goes. Should that fail, or the
+            // server not say its version, an unsent draft is left, never a message.)
+            let gone = match directory::delete_item(&draft, &draft_key, false, true) {
+                Some(element) => self.ask_once(&element, &|reply| directory::deleted(reply)).await.is_ok(),
+                None => false,
+            };
+            if !gone {
                 log::info!("ews calendar: an unsent meeting answer stayed in Drafts");
             }
         }
@@ -491,35 +582,61 @@ impl<E: HttpExchange> Run<'_, E> {
 
     /// The occurrence of `op`'s series that falls when `op` says, and its version: the
     /// occurrences of the series' calendar around then that share the series' `UID`, the one
-    /// whose time (as the series has it) is nearest. `None` when there is none.
-    async fn find_occurrence(&mut self, op: &EventOp) -> Result<Option<(String, String)>, Asked> {
+    /// whose time (as the series has it) is nearest. `None` when there is none. The series must
+    /// still be the version the change was made to (or one this run made of it).
+    async fn find_occurrence(&mut self, op: &EventOp, pushing: &Pushing<'_>) -> Result<Option<(String, String)>, Asked> {
         if op.occurrence == 0 {
             return Ok(None);
         }
         let get = directory::get_uid(&op.series);
-        let uid = match self.ask(&get, &|reply| directory::read_uid(reply)).await {
-            Ok(uid) => uid,
+        let (uid, series_key) = match self.ask(&get, &|reply| directory::read_uid(reply)).await {
+            Ok(found) => found,
             Err(Asked::Code(ResponseCode::ItemNotFound)) => return Ok(None),
             Err(other) => return Err(other),
         };
+        let ours = pushing.before.get(&op.series).is_some_and(|before| *before == op.change_key);
+        if op.change_key.is_empty() || (series_key != op.change_key && !ours) {
+            return Err(Asked::Code(ResponseCode::ChangeKeyRequired));
+        }
         if uid.is_empty() {
             return Ok(None);
         }
         let (from, to) = (op.occurrence.saturating_sub(mailcraft_time::DAY), op.occurrence.saturating_add(mailcraft_time::DAY));
-        let find = directory::FindItems::new(&op.calendar, 0, directory::MAX_PAGE).view(from, to);
+        let find = directory::FindItems::new(&op.calendar, 0, directory::MAX_PAGE).in_mailbox(pushing.mailbox).view(from, to);
         let page = self.ask(&find.element(), &|reply| find.answer(reply)).await?;
         // The occurrences of the series there, read whole: one that was moved is known by its
         // original time, which only `GetItem` gives.
         let ids: Vec<String> = page.items.into_iter().filter(|item| item.uid == uid || item.uid.is_empty()).map(|item| item.id).collect();
-        let (items, _) = self.read_whole(&ids).await?;
+        let (items, _, _) = self.read_whole(&ids).await?;
         Ok(nearest_occurrence(&items, &uid, op.occurrence))
     }
 }
+
+/// What the changes of one run share: the zone, whose the appointments are, the mailbox they are
+/// in, and the version each series had before this run changed it.
+struct Pushing<'a> {
+    zone: &'a str,
+    owner: &'a mailcraft_model::Address,
+    mailbox: &'a str,
+    /// The version a series had before this run's own change to it, by the series' id.
+    before: std::collections::HashMap<String, String>,
+}
+
+/// What a change to an item the server's id of isn't known here says.
+const NOT_KNOWN: &str = "the server's copy of this event is not known here";
 
 /// How near to the time it is asked for by an occurrence has to be to be the one (seconds): a
 /// timed one to the minute and a half, a whole-day one within half a day (it is named by its day).
 const NEAR: i64 = 90;
 const NEAR_DAY: i64 = 12 * 3_600 - 1;
+
+/// The reasons this program gives itself for not making a change ([`refusal`]).
+const OWN_REASONS: [&str; 4] = [
+    NOT_KNOWN,
+    "its notes on the server are longer than are kept here",
+    "it has more people invited than are kept here",
+    "somebody invited has no address that can be written back from here",
+];
 
 /// What a change to an item that was changed on the server since it was read says.
 const CHANGED_THERE: &str = "it was changed on the server meanwhile";
@@ -551,6 +668,12 @@ fn refusal(mut outcome: EventOutcome, asked: Asked) -> EventOutcome {
         Asked::Code(ResponseCode::ChangeKeyRequired) => (EventResult::Refused, CHANGED_THERE),
         Asked::Code(ResponseCode::Other(code)) if code == "ErrorIrresolvableConflict" || code == "ErrorStaleObject" => {
             (EventResult::Refused, CHANGED_THERE)
+        }
+        // (A reason of this program's own, said as it is.)
+        Asked::Code(ResponseCode::Other(why)) if OWN_REASONS.contains(&why.as_str()) => {
+            outcome.result = EventResult::Refused;
+            outcome.error = why;
+            return outcome;
         }
         Asked::Code(_) => (EventResult::Refused, "the server won't do it"),
         Asked::Stop(Stop::Busy(seconds)) => {

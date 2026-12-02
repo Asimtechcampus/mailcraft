@@ -28,8 +28,8 @@ use crate::xml::Node;
 pub const MAX_PAGE: u32 = 512;
 /// The longest text kept in a field that is one line, in characters.
 const MAX_LINE: usize = 500;
-/// The longest description or note kept.
-const MAX_TEXT: usize = 8_000;
+/// The longest description or note kept: as much as the mailbox keeps.
+const MAX_TEXT: usize = 100_000;
 const MAX_PEOPLE: usize = 500;
 /// Most people a meeting is forwarded to at once.
 pub(crate) const MAX_FORWARD: usize = 100;
@@ -69,6 +69,10 @@ pub struct FindItems {
     /// another mailbox's folder with nothing when it is asked for added properties (Grommunio
     /// does) still gives the items.
     plain: bool,
+    /// The mailbox whose default calendar an empty `folder` is (a shared mailbox's address).
+    mailbox: String,
+    /// Only the item that carries this mark ([`RemoteEvent::token`]), anywhere in the folder.
+    marked: Option<String>,
 }
 
 impl std::fmt::Debug for FindItems {
@@ -81,7 +85,24 @@ impl FindItems {
     /// Reads `max` items of `folder` (its server id; empty: the account's default calendar) from
     /// `offset`.
     pub fn new(folder: &str, offset: u32, max: u32) -> Self {
-        Self { folder: folder.to_owned(), view: None, offset, max: max.clamp(1, MAX_PAGE), plain: false }
+        Self { folder: folder.to_owned(), view: None, offset, max: max.clamp(1, MAX_PAGE), plain: false, mailbox: String::new(), marked: None }
+    }
+
+    /// An empty folder is the default calendar of `mailbox` (a shared mailbox's address).
+    #[must_use]
+    pub fn in_mailbox(mut self, mailbox: &str) -> Self {
+        mailbox.trim().clone_into(&mut self.mailbox);
+        self
+    }
+
+    /// Only the item that carries `token`, wherever in the folder it is: a new event whose
+    /// making may have reached the server is looked for so, and not made twice.
+    #[must_use]
+    pub fn marked(mut self, token: &str) -> Self {
+        self.marked = Some(token.to_owned());
+        self.view = None;
+        self.offset = 0;
+        self
     }
 
     /// Asks for nothing beyond `BaseShape` (for a folder of another mailbox, where a server may
@@ -124,12 +145,13 @@ impl FindItems {
                 .attr("Offset", &self.offset.to_string())
                 .attr("BasePoint", "Beginning"),
         };
-        let folder = if self.folder.is_empty() {
-            Element::new("t:DistinguishedFolderId").attr("Id", "calendar")
-        } else {
-            Element::new("t:FolderId").attr("Id", &self.folder)
-        };
-        Element::new("m:FindItem").attr("Traversal", "Shallow").child(shape).child(page).child(Element::new("m:ParentFolderIds").child(folder))
+        let folder = folder_element(&self.folder, &self.mailbox);
+        let mut find = Element::new("m:FindItem").attr("Traversal", "Shallow").child(shape).child(page);
+        if let Some(token) = &self.marked {
+            let constant = Element::new("t:FieldURIOrConstant").child(Element::new("t:Constant").attr("Value", token));
+            find = find.child(Element::new("m:Restriction").child(Element::new("t:IsEqualTo").child(token_uri()).child(constant)));
+        }
+        find.child(Element::new("m:ParentFolderIds").child(folder))
     }
 
     /// The server's answer.
@@ -182,8 +204,30 @@ const ITEM_FIELDS: [&str; 18] = [
     "calendar:IsCancelled",
 ];
 
-/// Most items one `GetItem` asks for.
-pub const GET_BATCH: usize = 50;
+/// Most items one `GetItem` asks for: with notes of up to [`MAX_TEXT`] characters each, an
+/// answer stays well within what one answer may weigh.
+pub const GET_BATCH: usize = 25;
+
+/// What a server gave of one item asked for whole.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Got {
+    /// The item.
+    Item(Box<RemoteEvent>),
+    /// There is no such item (`ErrorItemNotFound`).
+    Gone,
+    /// It couldn't be read: any other answer.
+    Failed,
+}
+
+impl Got {
+    /// The item, when it was read.
+    pub fn event(self) -> Option<RemoteEvent> {
+        match self {
+            Got::Item(event) => Some(*event),
+            Got::Gone | Got::Failed => None,
+        }
+    }
+}
 
 /// `GetItem` of calendar items, whole: at most [`GET_BATCH`] to a request.
 #[derive(Clone, PartialEq, Eq)]
@@ -220,21 +264,24 @@ impl GetCalendarItems {
         Element::new("m:GetItem").child(shape).child(ids)
     }
 
-    /// Each item asked for, in order: `None` for one the server answered with an error for (it
-    /// is gone, or can't be read), which fails that item alone.
-    pub fn answer(&self, reply: &Reply) -> Result<Vec<Option<RemoteEvent>>, Error> {
+    /// Each item asked for, in order: one the server answered with an error for fails alone.
+    pub fn answer(&self, reply: &Reply) -> Result<Vec<Got>, Error> {
         let messages = reply.messages("GetItem")?;
-        let mut out: Vec<Option<RemoteEvent>> = messages
+        let mut out: Vec<Got> = messages
             .iter()
             .take(self.ids.len())
-            .map(|message| {
-                let node = message.ok().ok()?;
-                let items = node.child_in(MESSAGES, "Items")?;
-                items.children.iter().find(|c| *c.namespace == *TYPES).and_then(read_calendar)
+            .map(|message| match message.ok() {
+                Ok(node) => node
+                    .child_in(MESSAGES, "Items")
+                    .and_then(|items| items.children.iter().find(|c| *c.namespace == *TYPES))
+                    .and_then(read_calendar)
+                    .map_or(Got::Failed, |event| Got::Item(Box::new(event))),
+                Err(Error::Server(crate::error::ResponseCode::ItemNotFound)) => Got::Gone,
+                Err(_) => Got::Failed,
             })
             .collect();
         // (A server that answers for fewer than were asked: the rest are unread.)
-        out.resize(self.ids.len(), None);
+        out.resize(self.ids.len(), Got::Failed);
         Ok(out)
     }
 }
@@ -385,6 +432,35 @@ fn body_text(node: &Node) -> String {
     }
 }
 
+/// Why an item's notes or people, as the server has them, can't be written back from what is
+/// kept here (it keeps less than the server has): notes longer than are kept, or not in plain
+/// text; somebody invited with no address that can be written back; more people than are kept.
+/// `None` when they can.
+pub fn not_kept_whole(node: &Node, notes: bool, people: bool) -> Option<&'static str> {
+    if notes && let Some(body) = node.child_in(TYPES, "Body") {
+        let html = body.attribute("BodyType").is_some_and(|kind| kind.eq_ignore_ascii_case("HTML"));
+        if body.text_cut || body.text.chars().count() > MAX_TEXT || (html && !body.text.trim().is_empty()) {
+            return Some("its notes on the server are longer than are kept here");
+        }
+    }
+    if people {
+        for name in ["RequiredAttendees", "OptionalAttendees"] {
+            let Some(list) = node.child_in(TYPES, name) else { continue };
+            if list.children.len() > MAX_PEOPLE {
+                return Some("it has more people invited than are kept here");
+            }
+            let unwritable = |holder: &Node| {
+                let mailbox = if holder.is(TYPES, "Mailbox") { Some(holder) } else { holder.child_in(TYPES, "Mailbox") };
+                mailbox.and_then(mailbox_of).is_none_or(|address| routing(&address).is_none())
+            };
+            if list.children.iter().any(unwritable) {
+                return Some("somebody invited has no address that can be written back from here");
+            }
+        }
+    }
+    None
+}
+
 /// The importance an item says.
 fn importance(node: &Node) -> Importance {
     match child_text(node, "Importance") {
@@ -489,7 +565,8 @@ fn read_calendar(node: &Node) -> Option<RemoteEvent> {
         importance: importance(node),
         options: ResponseOptions {
             request_responses: node.child_in(TYPES, "IsResponseRequested").is_none_or(|n| n.text.trim() != "false"),
-            allow_proposals: child_true(node, "AllowNewTimeProposal"),
+            // (Not said: the schema's default, which lets them.)
+            allow_proposals: node.child_in(TYPES, "AllowNewTimeProposal").is_none_or(|n| n.text.trim() != "false"),
         },
         attachments: child_true(node, "HasAttachments"),
         token: read_token(node),
@@ -584,7 +661,7 @@ fn days_of_week(text: &str) -> Vec<Weekday> {
 
 /// The property set of the mark a new event is made with ([`RemoteEvent::token`]): a name of
 /// MailCraft's own, so that an event whose making was not answered is found again rather than
-/// made twice ([`find_by_token`]).
+/// made twice ([`FindItems::marked`]).
 const TOKEN_SET: &str = "6f1c3d2e-8a4b-4c5d-9e7f-1a2b3c4d5e6f";
 const TOKEN_NAME: &str = "MailCraftToken";
 
@@ -765,7 +842,6 @@ fn sender_properties(sender: &Address) -> Vec<Element> {
 fn sender_values(sender: &Address) -> [(&'static str, &str); 8] {
     let email = sender.email.trim();
     let name = if sender.name.trim().is_empty() { email } else { sender.name.trim() };
-    let _ = name;
     // Who sent it and whom it represents: the same account. A server that keeps no organizer of
     // its own for a plain appointment over EWS (Grommunio) then has both, as one made in its
     // window has.
@@ -783,7 +859,10 @@ fn sender_values(sender: &Address) -> [(&'static str, &str); 8] {
 
 /// `UpdateItem` setting only the sender's properties on the item the server just made: a server
 /// that ignored them in the create (some Grommunio versions do) still takes them here.
-pub fn sender_change(id: &str, change_key: &str, sender: &Address) -> Element {
+pub fn sender_change(id: &str, change_key: &str, sender: &Address) -> Option<Element> {
+    if change_key.trim().is_empty() {
+        return None;
+    }
     let mut updates = Element::new("t:Updates");
     for (tag, value) in sender_values(sender) {
         let property = Element::new("t:ExtendedProperty")
@@ -795,13 +874,13 @@ pub fn sender_change(id: &str, change_key: &str, sender: &Address) -> Element {
                 .child(Element::new("t:CalendarItem").child(property)),
         );
     }
-    let id = match change_key.trim().is_empty() {
-        true => Element::new("t:ItemId").attr("Id", id),
-        false => Element::new("t:ItemId").attr("Id", id).attr("ChangeKey", change_key),
-    };
-    Element::new("m:UpdateItem")
-        .attr("SendMeetingInvitationsOrCancellations", "SendToNone")
-        .child(Element::new("m:ItemChanges").child(Element::new("t:ItemChange").child(id).child(updates)))
+    let id = Element::new("t:ItemId").attr("Id", id).attr("ChangeKey", change_key.trim());
+    Some(
+        Element::new("m:UpdateItem")
+            .attr("ConflictResolution", "NeverOverwrite")
+            .attr("SendMeetingInvitationsOrCancellations", "SendToNone")
+            .child(Element::new("m:ItemChanges").child(Element::new("t:ItemChange").child(id).child(updates))),
+    )
 }
 
 /// `PidLidAppointmentStateFlags` (0x8217 in `PSETID_Appointment`), an appointment that is not a
@@ -904,14 +983,25 @@ fn month_name(month: u8) -> &'static str {
     }
 }
 
-/// `CreateItem` with one calendar item in `folder` (`None`: the account's default calendar).
-pub fn create_item(folder: Option<&str>, item: Element, send: bool) -> Element {
+/// `CreateItem` with one calendar item in `folder` (empty: the default calendar of `mailbox`, the
+/// account's own when that is empty).
+pub fn create_item(folder: &str, mailbox: &str, item: Element, send: bool) -> Element {
     let operation = Element::new("m:CreateItem").attr("SendMeetingInvitations", if send { "SendToAllAndSaveCopy" } else { "SendToNone" });
-    let folder = folder.map_or_else(
-        || Element::new("m:SavedItemFolderId").child(Element::new("t:DistinguishedFolderId").attr("Id", "calendar")),
-        |id| Element::new("m:SavedItemFolderId").child(Element::new("t:FolderId").attr("Id", id)),
-    );
+    let folder = Element::new("m:SavedItemFolderId").child(folder_element(folder, mailbox));
     operation.child(folder).child(Element::new("m:Items").child(item))
+}
+
+/// A calendar folder by its id; empty: the default calendar of `mailbox` (a shared mailbox's,
+/// named by its address), or of the account's own when that is empty.
+fn folder_element(folder: &str, mailbox: &str) -> Element {
+    if !folder.is_empty() {
+        return Element::new("t:FolderId").attr("Id", folder);
+    }
+    let calendar = Element::new("t:DistinguishedFolderId").attr("Id", "calendar");
+    match mailbox.trim() {
+        "" => calendar,
+        address => calendar.child(Element::new("t:Mailbox").child(Element::new("t:EmailAddress").text(address))),
+    }
 }
 
 /// A `SetItemField` of the item's own type.
@@ -926,7 +1016,7 @@ fn delete_field(uri: &str) -> Element {
 
 /// `UpdateItem` of an event, with only the fields the upload says (`None` leaves a field as the
 /// server has it), made to the version `change_key` names: a server that has a newer one refuses
-/// it (`ErrorIrresolvableConflict`) rather than lose what was changed there. `None` when there is
+/// it (`ErrorIrresolvableConflict`, `NeverOverwrite`) rather than lose what was changed there. `None` when there is
 /// no such version to name: nothing is overwritten blind.
 pub fn update_event(fields: &mailcraft_model::remote::EventFields, id: &str, change_key: &str, send: bool, zone: &str) -> Option<Element> {
     if change_key.trim().is_empty() {
@@ -1001,23 +1091,24 @@ pub fn update_event(fields: &mailcraft_model::remote::EventFields, id: &str, cha
     let item_id = Element::new("t:ItemId").attr("Id", id).attr("ChangeKey", change_key.trim());
     Some(
         Element::new("m:UpdateItem")
-            .attr("ConflictResolution", "AutoResolve")
+            .attr("ConflictResolution", "NeverOverwrite")
             .attr("SendMeetingInvitationsOrCancellations", if send { "SendToAllAndSaveCopy" } else { "SendToNone" })
             .child(Element::new("m:ItemChanges").child(Element::new("t:ItemChange").child(item_id).child(updates))),
     )
 }
 
-/// `DeleteItem` of an item: to Deleted Items, or (a calendar item) with a cancellation.
-pub fn delete_item(id: &str, change_key: &str, send: bool, soft: bool) -> Element {
+/// `DeleteItem` of an item, as the version `change_key` names: to Deleted Items, or (a calendar
+/// item) with a cancellation. `None` without a version to name: nothing is deleted blind.
+pub fn delete_item(id: &str, change_key: &str, send: bool, soft: bool) -> Option<Element> {
+    if change_key.trim().is_empty() {
+        return None;
+    }
     let delete_type = if soft { "SoftDelete" } else { "MoveToDeletedItems" };
     let operation = Element::new("m:DeleteItem")
         .attr("DeleteType", delete_type)
         .attr("SendMeetingCancellations", if send { "SendToAllAndSaveCopy" } else { "SendToNone" });
-    let item_id = match change_key.trim().is_empty() {
-        true => Element::new("t:ItemId").attr("Id", id),
-        false => Element::new("t:ItemId").attr("Id", id).attr("ChangeKey", change_key),
-    };
-    operation.child(Element::new("m:ItemIds").child(item_id))
+    let item_id = Element::new("t:ItemId").attr("Id", id).attr("ChangeKey", change_key.trim());
+    Some(operation.child(Element::new("m:ItemIds").child(item_id)))
 }
 
 /// The id a `CreateItem`/`UpdateItem` answer gives the item.
@@ -1088,14 +1179,41 @@ pub fn get_uid(id: &str) -> Element {
         .child(Element::new("m:ItemIds").child(Element::new("t:ItemId").attr("Id", id)))
 }
 
-/// The `UID` a [`get_uid`] answer gives (empty when it gives none).
-pub fn read_uid(reply: &Reply) -> Result<String, Error> {
+/// The `UID` a [`get_uid`] answer gives (empty when it gives none), and the item's version.
+pub fn read_uid(reply: &Reply) -> Result<(String, String), Error> {
     let messages = reply.messages("GetItem")?;
     let [message] = messages.as_slice() else { return Err(Error::Unexpected) };
     let node = message.ok()?;
     let items = node.child_in(MESSAGES, "Items").ok_or(Error::Unexpected)?;
     let item = items.children.iter().find(|c| *c.namespace == *TYPES).ok_or(Error::Unexpected)?;
-    Ok(line(child_text(item, "UID"), 1_024))
+    let key = item_id(item).map(|(_, key)| key).unwrap_or_default();
+    Ok((line(child_text(item, "UID"), 1_024), key))
+}
+
+/// `GetItem` of an item's notes and people, as plain text: whether they can be written back
+/// ([`not_kept_whole`]).
+pub fn get_kept(id: &str) -> Element {
+    let fields = ["item:Body", "calendar:RequiredAttendees", "calendar:OptionalAttendees"]
+        .iter()
+        .fold(Element::new("t:AdditionalProperties"), |list, uri| list.child(Element::new("t:FieldURI").attr("FieldURI", uri)));
+    Element::new("m:GetItem")
+        .child(
+            Element::new("m:ItemShape")
+                .child(Element::new("t:BaseShape").text("IdOnly"))
+                .child(Element::new("t:BodyType").text("Text"))
+                .child(fields),
+        )
+        .child(Element::new("m:ItemIds").child(Element::new("t:ItemId").attr("Id", id)))
+}
+
+/// What a [`get_kept`] answer says: why the notes or the people can't be written back, if so.
+pub fn read_kept(reply: &Reply, notes: bool, people: bool) -> Result<Option<&'static str>, Error> {
+    let messages = reply.messages("GetItem")?;
+    let [message] = messages.as_slice() else { return Err(Error::Unexpected) };
+    let node = message.ok()?;
+    let items = node.child_in(MESSAGES, "Items").ok_or(Error::Unexpected)?;
+    let item = items.children.iter().find(|c| *c.namespace == *TYPES).ok_or(Error::Unexpected)?;
+    Ok(not_kept_whole(item, notes, people))
 }
 
 /// What a server saved of an answer that was not sent (some answer with none).

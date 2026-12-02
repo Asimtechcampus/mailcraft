@@ -203,3 +203,55 @@ fn a_meeting_goes_up_with_the_owner_s_yes_to_its_invitations() {
     let sends: Vec<(String, bool)> = ops.iter().map(|op| (op.fields.title.clone().unwrap_or_default(), op.send)).collect();
     assert!(sends.contains(&("Review".to_owned(), true)) && sends.contains(&("Planning".to_owned(), false)), "{sends:?}");
 }
+
+/// A change, deletion or answer of one occurrence of a series goes up naming the version of the
+/// series it was made to: a server whose series is another by then refuses it (#962 review).
+#[test]
+fn a_change_to_one_occurrence_goes_up_with_the_series_version_it_was_made_to() {
+    let (mut s, account) = session();
+    let calendars = CalendarsDownload {
+        account,
+        email: ME.into(),
+        complete: true,
+        calendars: vec![RemoteCalendar { id: "cal-main".into(), main: true, rights: Rights::Edit, ..Default::default() }],
+        ..Default::default()
+    };
+    // Daily from Monday 2026-10-12 09:00 UTC.
+    let start = 1_791_795_600;
+    let series = RemoteEvent {
+        id: "series-1".into(),
+        change_key: "sk-1".into(),
+        uid: "uid-1".into(),
+        title: "Stand-up".into(),
+        start,
+        end: start + 900,
+        kind: RemoteEventKind::SeriesMaster,
+        recurrence: Some(mailcraft_model::Recurrence { freq: mailcraft_model::Freq::Daily, interval: 1, ..Default::default() }),
+        ..Default::default()
+    };
+    let events = EventsDownload {
+        account,
+        email: ME.into(),
+        from: start - DAY,
+        to: start + 10 * DAY,
+        // (Not whole: the days of the series aren't here, and none is taken for skipped.)
+        complete: false,
+        events: vec![series],
+        ..Default::default()
+    };
+    apply_ews_directory(
+        &mut s,
+        &EwsDirectoryResult { account, email: ME.into(), calendars: Some(calendars), events: vec![events], ..Default::default() },
+    )
+    .unwrap();
+    let id = s.mailbox.events.values().find(|e| e.recurrence.is_some()).unwrap().id;
+    s.run("calendar.edit", &json!({"id": id, "scope": "occurrence", "occurrence": "2026-10-13", "title": "Stand-up, later"})).unwrap();
+    s.run("calendar.delete", &json!({"id": id, "scope": "occurrence", "occurrence": "2026-10-14"})).unwrap();
+    let request = ews_directory_request(&s, account, Some(start - DAY), Some(start + 10 * DAY), Part::Whole, false).unwrap();
+    let ops = request.changes.unwrap().ops;
+    let keys: Vec<(&str, &str)> = ops.iter().map(|op| (op.series.as_str(), op.change_key.as_str())).collect();
+    assert_eq!(keys, [("series-1", "sk-1"), ("series-1", "sk-1")], "{ops:?}");
+    // And the series it expects in the stretch are asked about by name, so that one deleted
+    // there goes here too.
+    assert!(request.series.iter().any(|ask| ask.series.contains(&"series-1".to_owned())), "{:?}", request.series);
+}

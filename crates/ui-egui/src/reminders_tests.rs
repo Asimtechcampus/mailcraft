@@ -175,3 +175,38 @@ fn a_message_opened_after_a_reminder_opens_without_asking_about_the_series() {
     // The appointment itself is still asked about, as it is from the calendar.
     assert!(crate::dialogs::confirmation(&app, "ui.openWindow", &json!({"event": daily})).is_some());
 }
+
+#[test]
+fn a_dismissed_server_reminder_stays_dismissed_when_a_read_gives_it_a_new_id_here() {
+    use mailcraft_model::{Event, Origin};
+    use mailcraft_time::DateTime;
+    let s = Session::at(mailcraft_engine::sample::mailbox(NOW, 0), NOW, 0);
+    let start = DateTime::from_timestamp(NOW, 0);
+    let event = Event {
+        title: "Exchange reminder".into(),
+        start,
+        end: start.add_minutes(30),
+        reminder_minutes: Some(15),
+        uid: "server-uid".into(),
+        origin: Origin { account: 1, id: "remote-1".into(), ..Default::default() },
+        ..Default::default()
+    };
+    let mut app = MailApp::new(s, crate::Services::default());
+    app.autosave = false;
+    let old: Vec<u64> = app.session.mailbox.events.keys().copied().collect();
+    for id in old {
+        app.session.mailbox.remove_event(id).unwrap();
+    }
+    let id = app.session.mailbox.add_event(event.clone()).unwrap();
+    refresh(&mut app);
+    assert!(app.reminders.showing.iter().any(|r| r.event == id));
+    assert_eq!(dismiss(&mut app, Some((id, &start.iso()))), 1);
+    assert!(app.reminders.showing.is_empty());
+
+    // The same Exchange item read again, now with another local id.
+    app.session.mailbox.remove_event(id).unwrap();
+    let again = app.session.mailbox.add_event(event).unwrap();
+    assert_ne!(again, id);
+    refresh(&mut app);
+    assert!(app.reminders.showing.is_empty(), "the dismissal follows the server's item, not the local id");
+}

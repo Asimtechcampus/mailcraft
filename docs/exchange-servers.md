@@ -53,18 +53,21 @@ again by a second, fresh copy of the account; the window was not used.
 
 | What | Result | Notes |
 |---|---|---|
-| A new appointment | Works | Made once; a second read finds it, not a copy |
-| A change | Works | Only the changed fields go, with the version they were made to |
-| A change to an item changed elsewhere meanwhile | Refused, as meant | The server refuses it (its version is newer); the server's version is kept here and the owner told "it was changed on the server meanwhile" |
+| A new appointment | Works | Made once; a second read finds it, not a copy. One whose first try may have reached the server is looked for by its mark before it is made again |
+| A change | Works | Only the changed fields go, with the version they were made to; the server is told never to overwrite a newer version |
+| A change to an item changed elsewhere meanwhile | Refused, as meant | The server refused it (its version was newer); the server's version is kept here and the owner told "it was changed on the server meanwhile" |
 | A deletion | Works | |
 | A series (Tuesday and Thursday, six times) | Works | Both days kept |
-| One day of it changed, another deleted | Works | A fresh read shows five days, one with the changed room |
+| One day of it changed, another deleted | Works | Both in one run; a fresh read shows five days, one with the changed room |
 | A whole-day event | Works | The same days as here |
 | A meeting, with the owner's yes | Sent by the server | The server sent the invitation; this container's delivery couldn't store it in the other mailbox (a local setup fault, for any mail), so answering it was not tried here |
 | Crashes | None | |
 
 **Not tried:** answering an invitation, an update or a cancellation reaching the people invited,
-a calendar other than the main one, and any of it against Exchange Server.
+a calendar other than the main one, a series deleted on the server, and any of it against
+Exchange Server. Notes or people that MailCraft keeps only in part (notes longer than it keeps,
+somebody with no address it can write back) are never written back; that was tried only against
+made-up answers.
 
 ## Exchange Server 2019
 

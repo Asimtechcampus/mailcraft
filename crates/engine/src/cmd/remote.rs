@@ -1432,8 +1432,13 @@ pub fn event_upload(s: &Session, account: Id) -> Result<EventsUpload, CmdError> 
             kind: change.kind,
             event: change.event,
             remote: change.remote.clone(),
-            // (The version the change was made to: the base's, the server's as it was last read.)
-            change_key: change.base.as_deref().map(|base| base.origin.change_key.clone()).unwrap_or_default(),
+            // (The version the change was made to: the base's, the server's as it was last read;
+            // for one occurrence, the series' as it was when the change was made.)
+            change_key: if change.of_occurrence() {
+                change.change_key.clone()
+            } else {
+                change.base.as_deref().map(|base| base.origin.change_key.clone()).unwrap_or_default()
+            },
             token: change.token.clone(),
             fields,
             series: if change.of_occurrence() { change.series.clone() } else { String::new() },
@@ -1448,6 +1453,7 @@ pub fn event_upload(s: &Session, account: Id) -> Result<EventsUpload, CmdError> 
             proposed: change.proposed.filter(|_| proposes),
             to: if forwards && change.send { change.to.clone() } else { Vec::new() },
             meeting,
+            retry: change.failures > 0,
         });
     }
     // (The zone the calendar is shown in: whole days are days there, and a series without a
@@ -1877,6 +1883,7 @@ fn skip_days_there(mailbox: &mut Mailbox, account: Id, id: Id, offset_at: &dyn F
                 kind: EventChangeKind::Delete,
                 event: id,
                 series: series.origin.id.clone(),
+                change_key: series.origin.change_key.clone(),
                 occurrence,
                 ..Default::default()
             });
@@ -1911,6 +1918,7 @@ pub(crate) fn note_occurrence_changed(s: &mut Session, series: &Event, day: Date
         event: id,
         base: Some(Box::new(was)),
         series: series.origin.id.clone(),
+        change_key: series.origin.change_key.clone(),
         occurrence,
         send,
         ..Default::default()
@@ -1939,6 +1947,7 @@ pub(crate) fn note_occurrence_gone(
         kind: if response == Response::None { EventChangeKind::Delete } else { EventChangeKind::Respond },
         event: series.id,
         series: series.origin.id.clone(),
+        change_key: series.origin.change_key.clone(),
         occurrence,
         send,
         comment: comment.to_string(),

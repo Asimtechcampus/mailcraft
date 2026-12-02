@@ -754,41 +754,4 @@ mod tests {
         assert!(app.dialog.is_none() && app.windows.of_event(999_999).is_none());
         open(&mut app, daily, at(Date::new(9999, 12, 31).unwrap(), 23, 59));
     }
-
-    #[test]
-    fn a_dismissed_server_reminder_stays_dismissed_when_a_read_gives_it_a_new_id_here() {
-        use mailcraft_engine::Session;
-        use mailcraft_model::{Event, Origin};
-        use mailcraft_time::DateTime;
-        const NOW: i64 = 1_791_993_600;
-        let s = Session::at(mailcraft_engine::sample::mailbox(NOW, 0), NOW, 0);
-        let start = DateTime::from_timestamp(NOW, 0);
-        let event = Event {
-            title: "Exchange reminder".into(),
-            start,
-            end: start.add_minutes(30),
-            reminder_minutes: Some(15),
-            uid: "server-uid".into(),
-            origin: Origin { account: 1, id: "remote-1".into(), ..Default::default() },
-            ..Default::default()
-        };
-        let mut app = MailApp::new(s, crate::Services::default());
-        app.autosave = false;
-        let old: Vec<u64> = app.session.mailbox.events.keys().copied().collect();
-        for id in old {
-            app.session.mailbox.remove_event(id).unwrap();
-        }
-        let id = app.session.mailbox.add_event(event.clone()).unwrap();
-        refresh(&mut app);
-        assert!(app.reminders.showing.iter().any(|r| r.event == id));
-        assert_eq!(dismiss(&mut app, Some((id, &start.iso()))), 1);
-        assert!(app.reminders.showing.is_empty());
-
-        // The same Exchange item read again, now with another local id.
-        app.session.mailbox.remove_event(id).unwrap();
-        let again = app.session.mailbox.add_event(event).unwrap();
-        assert_ne!(again, id);
-        refresh(&mut app);
-        assert!(app.reminders.showing.is_empty(), "the dismissal follows the server's item, not the local id");
-    }
 }
