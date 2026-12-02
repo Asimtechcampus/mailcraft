@@ -199,8 +199,10 @@ impl MailApp {
             return;
         }
         // Nor what the server or user name the account had before it was changed brings: not
-        // even a sign-in it turned down (#962 review).
+        // even a sign-in it turned down (#962 review). It counts as a read that failed, so that
+        // it isn't asked again on every tick.
         if !mailcraft_engine::cmd::ews_directory::read_as_now(&self.session.mailbox, job.account, &result) {
+            self.ews_calendar_failed(job.account, now);
             return;
         }
         let account = job.account;

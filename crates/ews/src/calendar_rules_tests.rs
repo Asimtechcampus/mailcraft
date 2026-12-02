@@ -682,3 +682,21 @@ fn a_server_that_reads_no_item_alone_is_not_asked_item_by_item_again() {
     assert!(read.events.is_empty() && !read.complete && read.gone.is_empty());
     assert_eq!(server.asked().iter().filter(|sent| sent.contains("<m:GetItem")).count(), 27);
 }
+
+/// A batch read again an item at a time that read every item is whole (#962 review).
+#[test]
+fn a_batch_read_whole_an_item_at_a_time_is_whole() {
+    let listed = format!("{}{}", single_with("a-1", ""), single_with("a-2", ""));
+    let server = Script::new(&[
+        view(""),
+        view(&listed),
+        "<not xml".to_owned(),
+        whole(&[Some(single_with("a-1", ""))]),
+        whole(&[Some(single_with("a-2", ""))]),
+    ]);
+    let client = crate::Client::new("http://127.0.0.1/EWS/Exchange.asmx", crate::Secret::new("test")).unwrap();
+    let mut run = test_run(&client, &server);
+    let Some(Ok(read)) = crate::standin::block_on(run.read_events(&calendar_folder(), "", 0, 2_000_000_000, false, &[])) else { panic!("not read") };
+    assert_eq!(read.events.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), ["a-1", "a-2"]);
+    assert!(read.complete);
+}

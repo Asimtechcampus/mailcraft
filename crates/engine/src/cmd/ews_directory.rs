@@ -70,11 +70,12 @@ fn ews_account(mb: &Mailbox, account: Id) -> Result<(&Account, &Account, &EwsSer
 /// both sides (a result that says no address is this account's, as everywhere). A read of the server or the user the account had before it was changed is
 /// nobody's (#962 review).
 pub fn read_as_now(mb: &Mailbox, account: Id, result: &EwsDirectoryResult) -> bool {
-    let Ok((_, signer, server)) = ews_account(mb, account) else { return false };
+    // (Without a user name a run signs in as the address it was asked for, the account's own.)
+    let Ok((a, _, server)) = ews_account(mb, account) else { return false };
     let who = |username: &str, email: &str| if username.trim().is_empty() { email.trim().to_owned() } else { username.trim().to_owned() };
     (result.url.is_empty() || result.url.trim() == server.url.trim())
-        && who(&result.username, if result.email.trim().is_empty() { &signer.email } else { &result.email })
-            .eq_ignore_ascii_case(&who(&server.username, &signer.email))
+        && who(&result.username, if result.email.trim().is_empty() { &a.email } else { &result.email })
+            .eq_ignore_ascii_case(&who(&server.username, &a.email))
 }
 
 /// The days on screen and [`MARGIN_DAYS`] either side, as instants.

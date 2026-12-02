@@ -423,19 +423,22 @@ impl<E: HttpExchange> Run<'_, E> {
                 // rest of the run reads in batches only, and at most [`ONE_AT_A_TIME`] such.
                 Err(_) if get.ids().len() > 1 && self.one_at_a_time > 0 => {
                     log::info!("ews calendar: a batch of items couldn't be read whole; read one at a time");
-                    whole = false;
                     let mut any = false;
                     for id in get.ids() {
-                        let Some(left) = self.one_at_a_time.checked_sub(1) else { break };
+                        // (Past what is asked so in a run: the rest isn't read, nor whole.)
+                        let Some(left) = self.one_at_a_time.checked_sub(1) else {
+                            whole = false;
+                            break;
+                        };
                         self.one_at_a_time = left;
                         let one = directory::GetCalendarItems::new(std::slice::from_ref(id));
                         match self.ask(&one.element(), &|reply| one.answer(reply)).await {
                             Ok(items) => {
                                 any |= items.iter().any(|item| !matches!(item, directory::Got::Failed));
-                                took(one.ids(), items, &mut out, &mut gone);
+                                whole &= took(one.ids(), items, &mut out, &mut gone);
                             }
                             Err(Asked::Stop(stop)) => return Err(Asked::Stop(stop)),
-                            Err(_) => {}
+                            Err(_) => whole = false,
                         }
                     }
                     if !any {

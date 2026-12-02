@@ -244,3 +244,18 @@ fn an_answer_for_the_user_name_the_account_had_before_is_dropped() {
     a.poll_ews_calendar(1.0);
     assert!(a.passwords.contains_key(&account));
 }
+
+/// A result dropped as another server's or user's is a read that failed: it waits as one does, and
+/// is not asked again on every tick (#962).
+#[test]
+fn a_dropped_answer_counts_as_a_failed_read() {
+    let (mut a, account, _) = app(|request| EwsDirectoryResult {
+        account: request.account,
+        url: request.url.clone(),
+        username: "someone-else".into(),
+        ..Default::default()
+    });
+    assert!(a.ews_calendar_tick_at(0.0));
+    a.poll_ews_calendar(1.0);
+    assert!(a.ews_calendar.failures.contains_key(&account));
+}

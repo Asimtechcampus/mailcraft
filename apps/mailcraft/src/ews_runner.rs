@@ -792,7 +792,14 @@ pub(crate) fn run_calendar_with(request: &EwsDirectoryRequest, password: &str, c
     let client = match client(&request.url, &request.username, &request.email, password) {
         Ok(client) => client,
         Err(why) => {
-            return EwsDirectoryResult { account: request.account, email: request.email.clone(), errors: vec![why.to_owned()], ..Default::default() };
+            return EwsDirectoryResult {
+                account: request.account,
+                email: request.email.clone(),
+                url: request.url.clone(),
+                username: request.username.clone(),
+                errors: vec![why.to_owned()],
+                ..Default::default()
+            };
         }
     };
     let transport = Transport::new(&request.trusted).with_ntlm(ntlm_key(&request.username, &request.email, password));

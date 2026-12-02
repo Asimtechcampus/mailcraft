@@ -80,11 +80,14 @@ fn a_calendar_read_that_cannot_begin_ends_with_a_line() {
         account: 7,
         email: "ada@example.org".into(),
         url: "https://outlook.office365.com/EWS/Exchange.asmx".into(),
+        username: "ada".into(),
         calendars: true,
         ..Default::default()
     };
     let result = run_calendar_with(&request, "secret", &AtomicBool::new(false));
     assert_eq!(result.account, 7);
+    // (Said for the server and user it was for, so that it isn't dropped as another's.)
+    assert_eq!((result.url.as_str(), result.username.as_str()), (request.url.as_str(), "ada"));
     assert_eq!(result.errors.len(), 1);
     assert!(result.events.is_empty() && result.calendars.is_none());
 }

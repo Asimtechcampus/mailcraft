@@ -1647,7 +1647,9 @@ pub fn apply_event_outcomes(s: &mut Session, uploaded: &EventsUploaded) -> Resul
     let checks_before = s.mailbox.event_checks.clone();
     let mut applied = EventsApplied::default();
     let mut told = false;
-    // The versions of each series this upload started from or went past, by the series.
+    // The versions of each series this upload started from or went past, by the series. (The
+    // outcomes are in the order the changes were made, which the chain follows: pinned by
+    // `two_occurrences_of_one_series_go_up_in_one_run` in mailcraft-ews.)
     let mut left_behind: HashMap<String, Vec<String>> = HashMap::new();
     for outcome in uploaded.outcomes.iter().take(MAX_OUTCOMES) {
         let mut outcome = outcome.clone();
