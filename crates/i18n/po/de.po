@@ -13297,6 +13297,12 @@ msgid "Pictures are not included in plain-text messages. Switch to HTML to inclu
 msgstr "Bilder sind in Nur-Text-Nachrichten nicht enthalten. Wechseln Sie zu HTML, um sie einzubinden."
 
 #. interface
+#: crates/ui-egui/src/printing.rs
+#, fuzzy
+msgid "Pictures from the web weren't printed."
+msgstr "Bilder aus dem Web wurden nicht gedruckt."
+
+#. interface
 #: crates/ui-egui/src/backstage.rs
 msgid "Pictures in mail"
 msgstr "Bilder in E-Mails"
@@ -13560,6 +13566,14 @@ msgid "Printing {n} page on {printer}"
 msgid_plural "Printing {n} pages on {printer}"
 msgstr[0] "{n} Seite wird auf {printer} gedruckt"
 msgstr[1] "{n} Seiten werden auf {printer} gedruckt"
+
+#. interface
+#: crates/ui-egui/src/printing.rs
+#, fuzzy
+msgid "Printing {n} page on {printer}. Only the first {n} page is printed: the rest is left out"
+msgid_plural "Printing {n} pages on {printer}. Only the first {n} pages are printed: the rest is left out"
+msgstr[0] "{n} Seite wird auf {printer} gedruckt. Nur die erste Seite wird gedruckt: der Rest bleibt weg"
+msgstr[1] "{n} Seiten werden auf {printer} gedruckt. Nur die ersten {n} Seiten werden gedruckt: der Rest bleibt weg"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs

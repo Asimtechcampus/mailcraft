@@ -14056,6 +14056,12 @@ msgid "Pictures are not included in plain-text messages. Switch to HTML to inclu
 msgstr "纯文本邮件不包含图片。切换到 HTML 即可包含图片。"
 
 #. interface
+#: crates/ui-egui/src/printing.rs
+#, fuzzy
+msgid "Pictures from the web weren't printed."
+msgstr "未打印来自网络的图片。"
+
+#. interface
 #: crates/ui-egui/src/backstage.rs
 #, fuzzy
 msgid "Pictures in mail"
@@ -14337,6 +14343,13 @@ msgstr "此处无法打印：请改用“另存为 PDF”。"
 msgid "Printing {n} page on {printer}"
 msgid_plural "Printing {n} pages on {printer}"
 msgstr[0] "正在 {printer} 上打印 {n} 页"
+
+#. interface
+#: crates/ui-egui/src/printing.rs
+#, fuzzy
+msgid "Printing {n} page on {printer}. Only the first {n} page is printed: the rest is left out"
+msgid_plural "Printing {n} pages on {printer}. Only the first {n} pages are printed: the rest is left out"
+msgstr[0] "正在 {printer} 上打印 {n} 页。仅打印前 {n} 页：其余部分被省略"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
