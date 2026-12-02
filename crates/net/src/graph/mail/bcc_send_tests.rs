@@ -103,6 +103,34 @@ fn an_encrypted_message_that_asks_for_a_delivery_receipt_still_sends_each_bcc_re
 }
 
 #[test]
+fn a_bcc_copy_is_not_sent_when_its_delivery_receipt_cannot_be_set() {
+    let server = StandIn::start().unwrap();
+    server.state().fail_next.push(("PATCH".into(), 403, "ErrorAccessDenied".into()));
+    let mut message = encrypted(&["zoe@example.org"], &["erin@example.org"], &[]);
+    message.delivery_receipt = true;
+    let all = run(&server, send(message));
+    assert!(!all.sent.iter().any(|d| d.outcome == SendOutcome::Sent), "{:?} {:?}", all.sent, all.errors);
+    assert!(server.state().sent.is_empty(), "the copy went without the receipt");
+}
+
+#[test]
+fn the_outbox_send_of_an_encrypted_message_asks_each_bcc_recipient_with_the_receipt_set() {
+    let server = StandIn::start().unwrap();
+    let mut message = encrypted(&["zoe@example.org"], &["erin@example.org"], &[]);
+    message.delivery_receipt = true;
+    let mut went = Vec::new();
+    crate::graph::send_recording_at(&server.url(), TOKEN, &message, &Default::default(), &mut went).unwrap();
+    assert_eq!(went, ["erin@example.org"]);
+    assert_eq!(server.state().sent.len(), 2);
+    assert_eq!(in_sent_items(&server), 1);
+    let state = server.state();
+    let sent_items = state.well_known("sentitems");
+    let copy = state.mailbox.messages.values().find(|m| m.folder == sent_items).expect("filed");
+    assert!(copy.delivery_receipt);
+    assert!(copy.bcc.is_empty(), "{:?}", copy.bcc);
+}
+
+#[test]
 fn two_bcc_recipients_leave_one_copy_in_sent_items() {
     let server = StandIn::start().unwrap();
     let all = run(&server, send(encrypted(&["zoe@example.org"], &["erin@example.org", "finn@example.org"], &[])));

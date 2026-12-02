@@ -193,7 +193,7 @@ fn one(graph: &Graph<'_>, send: &SendUp, done: &mut SendDone) -> Result<(), NetE
     settle(graph, asked, done)
 }
 
-fn send_with_receipt(graph: &Graph<'_>, local: Id, message: &Message, keep: &str, done: &mut SendDone) -> Result<(), NetError> {
+pub(in crate::graph) fn send_with_receipt(graph: &Graph<'_>, local: Id, message: &Message, keep: &str, done: &mut SendDone) -> Result<(), NetError> {
     let body = match mime_body(message) {
         Ok(body) => body,
         Err(e) => {
@@ -440,6 +440,23 @@ fn send_made(graph: &Graph<'_>, id: &str, receipt: bool, done: &mut SendDone) ->
     let url = graph.url(&graph.mail_path(&format!("/messages/{id}")));
     match graph.call(Kind::Same, &url, "PATCH", &[("Content-Type", "application/json")], Some(&mark), SEND_TIMEOUT, MAX_PAGE) {
         Ok(reply) if matches!(reply.status, 200..=299) => {}
+        // The receipt is the point of this copy. It does not go without the flag, and the draft
+        // made for it is taken away by the caller. Filing without a copy stays best effort when
+        // no receipt was asked for.
+        patched if receipt => {
+            return match patched {
+                Err(e) if e.is_unreachable() => {
+                    done.outcome = SendOutcome::Held { lost: false, why: "Microsoft didn't answer".to_string() };
+                    Ok(())
+                }
+                Err(e) => Err(e),
+                Ok(reply) if matches!(reply.status, 401 | 429 | 503) => Err(graph.refusal(Doing::Sending, &reply, "")),
+                Ok(reply) => {
+                    hold_refused_reply(graph, &reply, done, "a delivery receipt could not be set");
+                    Ok(())
+                }
+            };
+        }
         _ => log::info!("graph sending: a Bcc recipient's message couldn't be marked not to be filed; it is sent, and its copy stays in Sent Items"),
     }
     let url = graph.url(&graph.mail_path(&format!("/messages/{id}/send")));

@@ -219,6 +219,19 @@ fn a_create_the_server_does_not_answer_as_a_draft_is_not_said_to_have_been_sent(
 }
 
 #[test]
+fn the_outbox_send_asks_for_a_delivery_receipt_on_the_copy_it_files() {
+    let server = StandIn::start().unwrap();
+    let mut message = going(true);
+    message.id = 9;
+    crate::graph::send_recording_at(&server.url(), TOKEN, &message, &Default::default(), &mut Vec::new()).unwrap();
+    let state = server.state();
+    assert_eq!(state.sent.iter().map(|s| s.how.as_str()).collect::<Vec<_>>(), ["send"]);
+    let sent_items = state.well_known("sentitems");
+    let copy = state.mailbox.messages.values().find(|m| m.folder == sent_items).expect("filed");
+    assert!(copy.delivery_receipt);
+}
+
+#[test]
 fn a_message_that_asks_for_none_still_goes_with_send_mail() {
     let server = StandIn::start().unwrap();
     let all = run(&server, vec![SendUp { message: 4, draft: None, mime: Some(Box::new(going(false))), discard: String::new() }]);

@@ -1081,7 +1081,7 @@ mod fetch;
 mod place;
 mod search;
 mod send;
-pub(in crate::graph) use send::{MAY_NOT_SEND, send_unfiled};
+pub(in crate::graph) use send::{MAY_NOT_SEND, send_unfiled, send_with_receipt};
 mod threads;
 mod up;
 
