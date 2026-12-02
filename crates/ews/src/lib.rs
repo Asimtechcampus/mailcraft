@@ -29,7 +29,9 @@
 //! - [`hierarchy`], [`items`], [`run`]: mail down (#252, E6): `SyncFolderHierarchy`,
 //!   `SyncFolderItems` (headers and a preview first) and `GetItem` with the MIME content, each a
 //!   request and a reader of its answer; and [`sync_mail`] and [`fetch_messages`], which run them
-//!   over an [`HttpExchange`] and hand the run back in pieces.
+//!   over an [`HttpExchange`] and hand the run back in pieces. A [`Store`] says whether the
+//!   folders are the mailbox's or its personal archive's (#1818); [`probe_archive`] asks whether
+//!   there is an archive.
 //! - [`directory`], [`directory_run`]: calendars: `FindFolder`, `FindItem` (with a
 //!   `CalendarView` for the days on screen), `CreateItem`, `UpdateItem` and `DeleteItem` for
 //!   appointments and meetings ([`sync_directory`]).
@@ -85,6 +87,9 @@ pub mod items;
 pub mod ntlm;
 #[deny(missing_docs)]
 #[cfg_attr(not(test), deny(clippy::indexing_slicing, clippy::arithmetic_side_effects))]
+pub mod oab;
+#[deny(missing_docs)]
+#[cfg_attr(not(test), deny(clippy::indexing_slicing, clippy::arithmetic_side_effects))]
 pub mod reply;
 #[deny(missing_docs)]
 #[cfg_attr(not(test), deny(clippy::indexing_slicing, clippy::arithmetic_side_effects))]
@@ -112,8 +117,12 @@ pub mod standin_mail;
 #[cfg(any(test, feature = "stand-in"))]
 pub mod standin_ntlm;
 #[cfg(any(test, feature = "stand-in"))]
+pub mod standin_oab;
+#[cfg(any(test, feature = "stand-in"))]
 pub mod standin_write;
 
+#[cfg(test)]
+mod archive_tests;
 #[cfg(test)]
 mod delete_check_tests;
 #[cfg(test)]
@@ -127,6 +136,8 @@ mod mail_tests;
 #[cfg(test)]
 mod own_folders_tests;
 #[cfg(test)]
+mod push_only_tests;
+#[cfg(test)]
 mod recipients_cut_tests;
 #[cfg(test)]
 mod resolve_tests;
@@ -138,7 +149,7 @@ mod threads_tests;
 mod up_tests;
 
 pub use auth::{AuthError, Scheme};
-pub use autodiscover::{Autodiscover, Consent, ConsentReason, Discovered, Failure, Outcome, SrvName, Step};
+pub use autodiscover::{ArchiveMailbox, Autodiscover, Consent, ConsentReason, Discovered, Failure, Outcome, SrvName, Step};
 pub use basic::CredentialError;
 pub use changes::{DeleteMode, ItemUpdate};
 pub use client::Client;
@@ -146,12 +157,12 @@ pub use compose::Unsendable;
 pub use directory::{Answer as MeetingAnswer, FindItems};
 pub use directory_run::sync_directory;
 pub use error::{Error, PolicyReason, ResponseClass, ResponseCode};
-pub use folder::{DistinguishedFolder, FolderId, FolderInfo, GetFolder};
+pub use folder::{DistinguishedFolder, FolderId, FolderInfo, GetFolder, Store};
 pub use hierarchy::{HierarchyPage, SyncFolderHierarchy};
 pub use http::{EndpointError, HttpExchange, HttpRequest, HttpResponse, Method, Secret, TransportError};
 pub use items::{GetItemMime, GetItemRecipients, ItemsPage, Recipients, Shape, SyncFolderItems};
 pub use ntlm::{Credentials as NtlmCredentials, NtlmError};
 pub use reply::{Message, Reply};
 pub use resolve::{Candidate, RecipientKind, ResolveNames, Resolved};
-pub use run::{failed_run, fetch_messages, sync_mail};
+pub use run::{ArchiveProbe, failed_run, fetch_messages, probe_archive, sync_mail};
 pub use soap::{Element, Version};

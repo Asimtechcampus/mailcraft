@@ -297,6 +297,10 @@ pub struct EwsMailRequest {
     /// What waits in the Outbox, sent after the drafts.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub sends: Vec<SendUp>,
+    /// The markers whose clear copies are looked for in Drafts and moved to Deleted Items, as for
+    /// a Microsoft account ([`crate::sync::GraphMailRequest::clear_copies`], #30 part 7).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub clear_copies: Vec<String>,
     /// Messages to make in its folders, moved or copied here from another mailbox of the same
     /// owner's.
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -314,10 +318,38 @@ pub struct EwsMailRequest {
     /// The calendars to keep in step after the mail: none in a light run or an Inbox pass.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub directory: Option<Box<EwsDirectoryRequest>>,
+    /// Only what was done here goes up (changes, drafts, what waits in the Outbox): nothing is read
+    /// afterwards. A run of this kind goes beside a long read of another account's mail, so that
+    /// a message deleted or sent meanwhile doesn't wait for it.
+    #[serde(skip_serializing_if = "is_false")]
+    pub push_only: bool,
     /// Messages listed before their conversation ids were asked for, by server id: the server is
     /// asked for those ids after the rest of the run, at most [`MAX_THREAD_ASKS`] (#795).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub threads: Vec<String>,
+    /// The run is of an online archive (#1818): its folders are those under the archive's top of
+    /// the mail, and `account` is the archive's; the address, the user name and the certificate
+    /// are its owner's ([`crate::Account::archive_of`]).
+    #[serde(skip_serializing_if = "is_false")]
+    pub archive: bool,
+    /// Ask the server, after the rest of the run, whether the mailbox has an online archive
+    /// ([`EwsMailResult::archive`]). Only in a run of the mailbox itself.
+    #[serde(skip_serializing_if = "is_false")]
+    pub probe_archive: bool,
+}
+
+/// What asking the server about an online archive found (#1818).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ArchiveSeen {
+    /// Nothing could be said (the server couldn't be reached, was busy, answered with nothing
+    /// that is an answer): what was known before stays.
+    #[default]
+    Unknown,
+    /// The mailbox has an online archive.
+    Present,
+    /// The server says it has none.
+    Absent,
 }
 
 /// Messages of an Exchange server account to fetch whole (their MIME content), by server id, in
@@ -449,6 +481,9 @@ pub struct EwsMailResult {
     /// What became of the messages sent.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub sent: Vec<SendDone>,
+    /// What became of each look for clear copies ([`EwsMailRequest::clear_copies`]).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub cleared: Vec<crate::sync::ClearCopies>,
     /// What became of the messages put into its folders from another mailbox of the same owner's.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub placed: Vec<PlaceDone>,
@@ -507,6 +542,10 @@ pub struct EwsMailResult {
     /// What the calendars came to, when the run was asked for them.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub directory: Option<Box<EwsDirectoryResult>>,
+    /// What the server said of an online archive, when the request asked
+    /// ([`EwsMailRequest::probe_archive`]): in the last piece.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub archive: Option<ArchiveSeen>,
 }
 
 /// Whether `id` may be a server id of a folder or an item: not empty, at most [`MAX_EWS_ID`] bytes,
@@ -578,6 +617,18 @@ impl EwsMailResult {
         }
         if self.threads.len() > MAX_THREAD_ASKS {
             return Err(TOO_MANY);
+        }
+        // (The looks for clear copies: as many as are asked for, each marker as long as one made
+        // here, CodeRabbit on #1116.)
+        if self.cleared.len() > crate::sync::MAX_CLEAR_MARKERS || self.cleared.iter().any(|c| c.taken.len() > MAX_EWS_PAGE_MESSAGES) {
+            return Err(TOO_MANY);
+        }
+        if self
+            .cleared
+            .iter()
+            .any(|c| c.marker.is_empty() || c.marker.len() > 256 || c.marker.chars().any(char::is_control) || !c.taken.iter().all(|id| id_ok(id)))
+        {
+            return Err(ODD_ID);
         }
         if !self.threads.iter().all(|t| id_ok(&t.id) && t.thread.len() <= super::MAX_THREAD_ID) {
             return Err(ODD_ID);
@@ -654,6 +705,7 @@ impl EwsMailResult {
         self.messages.extend(piece.messages);
         self.drafts.extend(piece.drafts);
         self.sent.extend(piece.sent);
+        self.cleared.extend(piece.cleared);
         self.placed.extend(piece.placed);
         if let Some(more) = piece.folders {
             let folders = self.folders.get_or_insert_with(EwsFolderDeltas::default);
@@ -682,6 +734,9 @@ impl EwsMailResult {
         }
         if piece.directory.is_some() {
             self.directory = piece.directory;
+        }
+        if piece.archive.is_some() {
+            self.archive = piece.archive;
         }
     }
 }
@@ -725,6 +780,8 @@ impl std::fmt::Debug for EwsMailRequest {
             .field("full", &self.full)
             .field("background", &self.background)
             .field("directory", &self.directory.is_some())
+            .field("archive", &self.archive)
+            .field("probe_archive", &self.probe_archive)
             .finish()
     }
 }
@@ -767,6 +824,7 @@ impl std::fmt::Debug for EwsMailResult {
             .field("signed_in_with", &self.signed_in_with)
             .field("timings", &self.timings)
             .field("directory", &self.directory.is_some())
+            .field("archive", &self.archive)
             .finish()
     }
 }

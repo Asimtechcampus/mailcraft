@@ -164,6 +164,11 @@ impl Element {
         Self { name: clean_name(name), ..Self::default() }
     }
 
+    /// Its name, as it is written (`m:MoveItem`).
+    pub(crate) fn name(&self) -> &str {
+        &self.name
+    }
+
     /// With the attribute `name` set to `value`.
     #[must_use]
     pub fn attr(mut self, name: &str, value: &str) -> Self {
@@ -183,21 +188,6 @@ impl Element {
     pub fn child(mut self, child: Element) -> Self {
         self.children.push(child);
         self
-    }
-
-    /// The elements directly inside it.
-    pub fn parts(&self) -> &[Element] {
-        &self.children
-    }
-
-    /// Its name, with its prefix.
-    pub fn name(&self) -> &str {
-        &self.name
-    }
-
-    /// Its text, as it was set.
-    pub fn text_value(&self) -> &str {
-        &self.text
     }
 
     /// The element as text.
