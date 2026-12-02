@@ -124,12 +124,12 @@ fn a_change_writes_only_the_people_a_server_can_name() {
         ]),
         ..Default::default()
     };
-    let written = update_event(&fields, "event-1", "key-1", false, "").write();
+    let written = update_event(&fields, "event-1", "key-1", false, "").unwrap().write();
     assert!(written.contains("calendar:RequiredAttendees"), "the list is set: {written}");
     assert!(written.contains("ada@example.org"), "the address: {written}");
     assert!(!written.contains("No Address"), "nothing of one without an address: {written}");
     let none = EventFields { attendees: Some(vec![people_without_an_address()]), ..Default::default() };
-    let written = update_event(&none, "event-1", "key-1", false, "").write();
+    let written = update_event(&none, "event-1", "key-1", false, "").unwrap().write();
     assert!(written.contains("calendar:RequiredAttendees") && written.contains("DeleteItemField"), "cleared, not half written: {written}");
 }
 
@@ -176,4 +176,68 @@ fn a_plain_appointment_says_it_is_not_a_meeting() {
     };
     let written = calendar_item(&meeting, "", None).write();
     assert!(!written.contains("33303"), "the server sets the flags of a meeting: {written}");
+}
+
+/// A series as a server has it, with `pattern` as its rule.
+fn series(pattern: &str) -> RemoteEvent {
+    let page = find_items(&format!(
+        "<t:CalendarItem><t:ItemId Id=\"s-1\" ChangeKey=\"k\"/><t:Start>2026-10-12T13:00:00Z</t:Start><t:End>2026-10-12T14:00:00Z</t:End>\
+         <t:CalendarItemType>RecurringMaster</t:CalendarItemType><t:Recurrence>{pattern}<t:NoEndRecurrence><t:StartDate>2026-10-12Z</t:StartDate>\
+         </t:NoEndRecurrence></t:Recurrence></t:CalendarItem>"
+    ));
+    page.items.into_iter().next().unwrap()
+}
+
+#[test]
+fn a_weekly_series_keeps_every_day_it_falls_on() {
+    let event = series("<t:WeeklyRecurrence><t:Interval>1</t:Interval><t:DaysOfWeek>Monday Wednesday Friday</t:DaysOfWeek></t:WeeklyRecurrence>");
+    let rule = event.recurrence.unwrap();
+    assert_eq!((rule.freq, rule.by_day), (Freq::Weekly, vec![Weekday::Mon, Weekday::Wed, Weekday::Fri]));
+}
+
+#[test]
+fn a_yearly_series_on_a_date_keeps_its_rule() {
+    let event = series("<t:AbsoluteYearlyRecurrence><t:DayOfMonth>12</t:DayOfMonth><t:Month>October</t:Month></t:AbsoluteYearlyRecurrence>");
+    assert_eq!(event.recurrence.map(|rule| rule.freq), Some(Freq::Yearly));
+}
+
+#[test]
+fn a_new_event_s_parts_are_in_the_schema_s_order() {
+    let event = RemoteEvent {
+        title: "Plan".into(),
+        private: true,
+        description: "Notes".into(),
+        categories: vec!["Work".into()],
+        reminder_minutes: Some(15),
+        token: "tok-1".into(),
+        start: 1_800_000_000,
+        end: 1_800_003_600,
+        location: "Room 1".into(),
+        recurrence: Some(Recurrence { freq: Freq::Weekly, interval: 1, ..Recurrence::default() }),
+        series_day: Some(Date { year: 2027, month: 1, day: 15 }),
+        ..RemoteEvent::default()
+    };
+    let written = calendar_item(&event, "Europe/London", None).write();
+    let order = [
+        "<t:Subject>",
+        "<t:Sensitivity>",
+        "<t:Body",
+        "<t:Categories>",
+        "<t:Importance>",
+        "<t:ReminderIsSet>",
+        "<t:ExtendedProperty>",
+        "<t:Start>",
+        "<t:End>",
+        "<t:IsAllDayEvent>",
+        "<t:LegacyFreeBusyStatus>",
+        "<t:Location>",
+        "<t:IsResponseRequested>",
+        "<t:Recurrence>",
+        "<t:StartTimeZone",
+        "<t:AllowNewTimeProposal>",
+    ];
+    let at: Vec<usize> = order.iter().map(|tag| written.find(tag).unwrap_or_else(|| panic!("{tag} in {written}"))).collect();
+    assert!(at.windows(2).all(|pair| pair[0] < pair[1]), "{written}");
+    // A series counts from its own first day, a day as the schema has it.
+    assert!(written.contains("<t:StartDate>2027-01-15</t:StartDate>") && written.contains("<t:DaysOfWeek>Friday</t:DaysOfWeek>"), "{written}");
 }

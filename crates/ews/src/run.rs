@@ -553,20 +553,20 @@ pub(crate) async fn sync_store<E: HttpExchange>(
             }
         }
     }
-    // The calendars, in a run of their own after the mail: a part that fails
-    // does not make the mail fail, and the next run asks again.
-    if let Some(directory) = request.directory.as_deref().filter(|_| !out.auth_refused && !out.stopped) {
-        let mut result = crate::directory_run::sync_directory(client, exchange, directory, cancel, &mut *run.wait).await;
-        if !result.whole() {
-            out.incomplete = true;
-            if result.auth_refused {
-                out.auth_refused = true;
-            }
-            if let Some(seconds) = result.busy_for {
-                out.busy_for = Some(seconds);
-            }
+    // The calendars, in a run of their own after the mail. A calendar part that fails doesn't make
+    // the mail fail: its lines stay with it (the calendar's own piece says them, and a stretch it
+    // didn't read is not taken for read), and the next run asks again. Only what holds for the
+    // whole session (the sign-in turned down, a busy server) is the mail's too.
+    if let Some(directory) =
+        request.directory.as_deref().filter(|_| !request.push_only && !out.auth_refused && !out.stopped && out.busy_for.is_none())
+    {
+        let result = crate::directory_run::sync_directory(client, exchange, directory, cancel, &mut *run.wait).await;
+        if result.auth_refused {
+            out.auth_refused = true;
         }
-        out.errors.append(&mut result.errors);
+        if let Some(seconds) = result.busy_for {
+            out.busy_for = Some(seconds);
+        }
         log::info!(
             "ews calendar: {} calendars, {} event lists, {} calendar changes",
             result.calendars.as_ref().map_or(0, |list| list.calendars.len()),

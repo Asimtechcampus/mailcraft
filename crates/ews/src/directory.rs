@@ -31,6 +31,8 @@ const MAX_LINE: usize = 500;
 /// The longest description or note kept.
 const MAX_TEXT: usize = 8_000;
 const MAX_PEOPLE: usize = 500;
+/// Most people a meeting is forwarded to at once.
+pub(crate) const MAX_FORWARD: usize = 100;
 const MAX_CATEGORIES: usize = 50;
 const MAX_CATEGORY: usize = 255;
 
@@ -76,7 +78,8 @@ impl std::fmt::Debug for FindItems {
 }
 
 impl FindItems {
-    /// Reads `max` items of `folder` (its server id) from `offset`.
+    /// Reads `max` items of `folder` (its server id; empty: the account's default calendar) from
+    /// `offset`.
     pub fn new(folder: &str, offset: u32, max: u32) -> Self {
         Self { folder: folder.to_owned(), view: None, offset, max: max.clamp(1, MAX_PAGE), plain: false }
     }
@@ -123,9 +126,11 @@ impl FindItems {
             "calendar:IsCancelled",
         ];
         if !self.plain {
-            shape = shape.child(
-                fields.iter().fold(Element::new("t:AdditionalProperties"), |list, uri| list.child(Element::new("t:FieldURI").attr("FieldURI", uri))),
-            );
+            let listed =
+                fields.iter().fold(Element::new("t:AdditionalProperties"), |list, uri| list.child(Element::new("t:FieldURI").attr("FieldURI", uri)));
+            // (And the mark an event made here carries: one whose making wasn't answered is
+            // known again when it comes down.)
+            shape = shape.child(listed.child(token_uri()));
         }
         let page = match self.view {
             Some((from, to)) => Element::new("m:CalendarView")
@@ -137,7 +142,11 @@ impl FindItems {
                 .attr("Offset", &self.offset.to_string())
                 .attr("BasePoint", "Beginning"),
         };
-        let folder = Element::new("t:FolderId").attr("Id", &self.folder);
+        let folder = if self.folder.is_empty() {
+            Element::new("t:DistinguishedFolderId").attr("Id", "calendar")
+        } else {
+            Element::new("t:FolderId").attr("Id", &self.folder)
+        };
         Element::new("m:FindItem").attr("Traversal", "Shallow").child(shape).child(page).child(Element::new("m:ParentFolderIds").child(folder))
     }
 
@@ -404,6 +413,7 @@ fn read_calendar(node: &Node) -> Option<RemoteEvent> {
             allow_proposals: child_true(node, "AllowNewTimeProposal"),
         },
         attachments: child_true(node, "HasAttachments"),
+        token: read_token(node),
         ..RemoteEvent::default()
     };
     if event.kind == RemoteEventKind::SeriesMaster {
@@ -433,10 +443,16 @@ fn read_recurrence(node: &Node) -> Option<Recurrence> {
         }
         "WeeklyRecurrence" => {
             rule.freq = Freq::Weekly;
+            // (The days it falls on: a series on Mondays and Wednesdays is not one on Mondays.)
+            rule.by_day = days_of_week(child_text(pattern, "DaysOfWeek"));
             named = true;
         }
         "AbsoluteMonthlyRecurrence" => {
             rule.freq = Freq::Monthly;
+            named = true;
+        }
+        "AbsoluteYearlyRecurrence" => {
+            rule.freq = Freq::Yearly;
             named = true;
         }
         "RelativeMonthlyRecurrence" | "RelativeYearlyRecurrence" => {
@@ -487,13 +503,54 @@ fn days_of_week(text: &str) -> Vec<Weekday> {
 
 // ---- what goes up ----
 
-/// The `t:CalendarItem` element of an event: the whole of it, for a new one or a change.
+/// The property set of the mark a new event is made with ([`RemoteEvent::token`]): a name of
+/// MailCraft's own, so that an event whose making was not answered is found again rather than
+/// made twice ([`find_by_token`]).
+const TOKEN_SET: &str = "6f1c3d2e-8a4b-4c5d-9e7f-1a2b3c4d5e6f";
+const TOKEN_NAME: &str = "MailCraftToken";
+
+/// The `ExtendedFieldURI` of the mark.
+fn token_uri() -> Element {
+    Element::new("t:ExtendedFieldURI").attr("PropertySetId", TOKEN_SET).attr("PropertyName", TOKEN_NAME).attr("PropertyType", "String")
+}
+
+/// The mark an item carries, when it is one of ours.
+fn read_token(node: &Node) -> String {
+    node.children
+        .iter()
+        .filter(|child| child.is(TYPES, "ExtendedProperty"))
+        .take(64)
+        .find(|property| {
+            property.child_in(TYPES, "ExtendedFieldURI").is_some_and(|uri| {
+                uri.attribute("PropertyName") == Some(TOKEN_NAME)
+                    && uri.attribute("PropertySetId").is_some_and(|set| set.eq_ignore_ascii_case(TOKEN_SET))
+            })
+        })
+        .map(|property| child_text(property, "Value"))
+        .filter(|value| !value.is_empty() && value.len() <= 64 && value.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-'))
+        .unwrap_or("")
+        .to_owned()
+}
+
+/// The `t:CalendarItem` element of a new event, whole. Its parts are in the schema's order (the
+/// item's own, then the calendar's): a server that validates the order (Exchange Server) refuses
+/// anything else.
 pub fn calendar_item(event: &RemoteEvent, zone: &str, sender: Option<&Address>) -> Element {
-    let mut item = Element::new("t:CalendarItem")
-        .child(Element::new("t:Subject").text(&line(&event.title, MAX_LINE)))
-        .child(Element::new("t:Body").attr("BodyType", "Text").text(&text(&event.description, MAX_TEXT)));
-    // The sender's properties belong to the item's own part of the schema, before the calendar's
-    // (`Start`, `End`, …): a server that validates the order refuses them at the end.
+    let mut item = Element::new("t:CalendarItem").child(Element::new("t:Subject").text(&line(&event.title, MAX_LINE)));
+    if event.private {
+        item = item.child(Element::new("t:Sensitivity").text("Private"));
+    }
+    item = item.child(Element::new("t:Body").attr("BodyType", "Text").text(&text(&event.description, MAX_TEXT)));
+    if !event.categories.is_empty() {
+        item = item.child(categories_element(&event.categories));
+    }
+    item = item.child(Element::new("t:Importance").text(importance_name(event.importance)));
+    if let Some(minutes) = event.reminder_minutes {
+        item = item
+            .child(Element::new("t:ReminderIsSet").text("true"))
+            .child(Element::new("t:ReminderMinutesBeforeStart").text(&minutes.min(MAX_REMINDER).to_string()));
+    }
+    // The extended properties belong to the item's own part, before the calendar's.
     if let Some(sender) = sender {
         for property in sender_properties(sender) {
             item = item.child(property);
@@ -505,58 +562,81 @@ pub fn calendar_item(event: &RemoteEvent, zone: &str, sender: Option<&Address>) 
     if !event.attendees.iter().any(|attendee| routing(&attendee.address).is_some()) {
         item = item.child(appointment_state_flags());
     }
+    if !event.token.is_empty() {
+        item = item.child(Element::new("t:ExtendedProperty").child(token_uri()).child(Element::new("t:Value").text(&event.token)));
+    }
     item = item
         .child(Element::new("t:Start").text(&mailcraft_time::format_iso_utc(event.start)))
         .child(Element::new("t:End").text(&mailcraft_time::format_iso_utc(event.end.max(event.start))))
         .child(Element::new("t:IsAllDayEvent").text(if event.all_day { "true" } else { "false" }))
-        .child(Element::new("t:Location").text(&line(&event.location, MAX_LINE)));
-    let show = match event.show_as {
+        .child(Element::new("t:LegacyFreeBusyStatus").text(show_as_name(event.show_as)))
+        .child(Element::new("t:Location").text(&line(&event.location, MAX_LINE)))
+        .child(Element::new("t:IsResponseRequested").text(if event.options.request_responses { "true" } else { "false" }));
+    for (name, people) in attendee_lists(&event.attendees) {
+        item = item.child(people.into_iter().fold(Element::new(name), Element::child));
+    }
+    if let Some(rule) = &event.recurrence {
+        item = item.child(recurrence_element(rule, anchor_day(event.series_day, event.start, event.all_day, zone)));
+    }
+    if !zone.trim().is_empty() {
+        item = item.child(Element::new("t:StartTimeZone").attr("Id", zone.trim())).child(Element::new("t:EndTimeZone").attr("Id", zone.trim()));
+    }
+    item.child(Element::new("t:AllowNewTimeProposal").text(if event.options.allow_proposals { "true" } else { "false" }))
+}
+
+/// The longest reminder written, in minutes (four weeks).
+const MAX_REMINDER: u32 = 40_320;
+
+fn importance_name(importance: Importance) -> &'static str {
+    match importance {
+        Importance::Low => "Low",
+        Importance::Normal => "Normal",
+        Importance::High => "High",
+    }
+}
+
+fn show_as_name(show_as: ShowAs) -> &'static str {
+    match show_as {
         ShowAs::Free => "Free",
         ShowAs::Tentative => "Tentative",
         ShowAs::OutOfOffice => "OOF",
         ShowAs::WorkingElsewhere => "WorkingElsewhere",
         ShowAs::Busy => "Busy",
-    };
-    item = item.child(Element::new("t:LegacyFreeBusyStatus").text(show));
-    if event.private {
-        item = item.child(Element::new("t:Sensitivity").text("Private"));
     }
-    let importance = match event.importance {
-        Importance::Low => "Low",
-        Importance::Normal => "Normal",
-        Importance::High => "High",
-    };
-    item = item.child(Element::new("t:Importance").text(importance));
-    if let Some(minutes) = event.reminder_minutes {
-        item =
-            item.child(Element::new("t:ReminderIsSet").text("true")).child(Element::new("t:ReminderMinutesBeforeStart").text(&minutes.to_string()));
+}
+
+fn categories_element(categories: &[String]) -> Element {
+    categories
+        .iter()
+        .take(MAX_CATEGORIES)
+        .fold(Element::new("t:Categories"), |list, name| list.child(Element::new("t:String").text(&line(name, MAX_CATEGORY))))
+}
+
+/// The people invited, as the two lists a server keeps (required, then optional), each only when
+/// it has somebody the server can name.
+fn attendee_lists(people: &[Attendee]) -> Vec<(&'static str, Vec<Element>)> {
+    [("t:RequiredAttendees", false), ("t:OptionalAttendees", true)]
+        .into_iter()
+        .map(|(name, optional)| {
+            (name, people.iter().filter(|a| a.optional == optional).take(MAX_PEOPLE).filter_map(|a| attendee_element(&a.address)).collect())
+        })
+        .filter(|(_, list): &(&str, Vec<Element>)| !list.is_empty())
+        .collect()
+}
+
+/// The day a series is anchored on: the first day it says it has, else the day its start falls
+/// on (in `zone` for a whole-day one, whose midnight there may be the evening before in UTC).
+fn anchor_day(series_day: Option<Date>, start: Timestamp, all_day: bool, zone: &str) -> Option<Date> {
+    if series_day.is_some() {
+        return series_day;
     }
-    if !event.categories.is_empty() {
-        item = item.child(
-            event
-                .categories
-                .iter()
-                .take(MAX_CATEGORIES)
-                .fold(Element::new("t:Categories"), |list, name| list.child(Element::new("t:String").text(&line(name, MAX_CATEGORY)))),
-        );
+    if all_day {
+        return all_day_day(&mailcraft_time::format_iso_utc(start), zone);
     }
-    item = item.child(Element::new("t:IsResponseRequested").text(if event.options.request_responses { "true" } else { "false" }));
-    item = item.child(Element::new("t:AllowNewTimeProposal").text(if event.options.allow_proposals { "true" } else { "false" }));
-    let required: Vec<&Attendee> = event.attendees.iter().filter(|a| !a.optional).collect();
-    let optional: Vec<&Attendee> = event.attendees.iter().filter(|a| a.optional).collect();
-    for (name, people) in [("t:RequiredAttendees", required), ("t:OptionalAttendees", optional)] {
-        let list: Vec<Element> = people.iter().filter_map(|attendee| attendee_element(&attendee.address)).collect();
-        if !list.is_empty() {
-            item = item.child(list.into_iter().fold(Element::new(name), |list, attendee| list.child(attendee)));
-        }
+    match mailcraft_time::Zone::named(zone) {
+        Some(zone) => Some(zone.wall(start).date),
+        None => day_of(&mailcraft_time::format_iso_utc(start)),
     }
-    if !zone.trim().is_empty() {
-        item = item.child(Element::new("t:StartTimeZone").attr("Id", zone.trim())).child(Element::new("t:EndTimeZone").attr("Id", zone.trim()));
-    }
-    if let Some(rule) = &event.recurrence {
-        item = item.child(recurrence_element(rule, event));
-    }
-    item
 }
 
 /// How a name goes to a server as one of the people invited: an address in SMTP form, or a
@@ -661,60 +741,49 @@ fn appointment_state_flags() -> Element {
         .child(Element::new("t:Value").text("0"))
 }
 
-/// The `t:Recurrence` element of a rule, when the mailbox can say it.
-fn recurrence_element(rule: &Recurrence, event: &RemoteEvent) -> Element {
-    let start = if event.all_day {
-        day_of(&mailcraft_time::format_iso_utc(event.start)).map(|day| DateTime::at_midnight(day).to_timestamp(0)).unwrap_or(event.start)
-    } else {
-        event.start
-    };
+/// The `t:Recurrence` element of a rule, counted from `first`, the day of its first occurrence
+/// (in the series' own zone). Its dates are days (`xs:date`), as the schema has them.
+fn recurrence_element(rule: &Recurrence, first: Option<Date>) -> Element {
+    let first = first.unwrap_or(Date { year: 1970, month: 1, day: 1 });
     let interval = rule.interval.clamp(1, 999).to_string();
-    let mut pattern = match rule.freq {
+    let days = || weekdays(rule, first);
+    let nth = || nth_name(rule.nth.unwrap_or(1));
+    let pattern = match rule.freq {
         Freq::Daily => Element::new("t:DailyRecurrence").child(Element::new("t:Interval").text(&interval)),
-        Freq::Weekly => Element::new("t:WeeklyRecurrence")
-            .child(Element::new("t:Interval").text(&interval))
-            .child(Element::new("t:DaysOfWeek").text(&weekdays(rule, event))),
+        Freq::Weekly => {
+            Element::new("t:WeeklyRecurrence").child(Element::new("t:Interval").text(&interval)).child(Element::new("t:DaysOfWeek").text(&days()))
+        }
         Freq::Monthly if rule.nth.is_some() => Element::new("t:RelativeMonthlyRecurrence")
             .child(Element::new("t:Interval").text(&interval))
-            .child(Element::new("t:DaysOfWeek").text(&weekdays(rule, event)))
-            .child(Element::new("t:DayOfWeekIndex").text(nth_name(rule.nth.unwrap_or(1)))),
+            .child(Element::new("t:DaysOfWeek").text(&days()))
+            .child(Element::new("t:DayOfWeekIndex").text(nth())),
         Freq::Yearly if rule.nth.is_some() => Element::new("t:RelativeYearlyRecurrence")
-            .child(Element::new("t:DaysOfWeek").text(&weekdays(rule, event)))
-            .child(Element::new("t:DayOfWeekIndex").text(nth_name(rule.nth.unwrap_or(1))))
-            .child(Element::new("t:Month").text(month_name(day_of(&mailcraft_time::format_iso_utc(event.start))))),
+            .child(Element::new("t:DaysOfWeek").text(&days()))
+            .child(Element::new("t:DayOfWeekIndex").text(nth()))
+            .child(Element::new("t:Month").text(month_name(first.month))),
         Freq::Monthly => Element::new("t:AbsoluteMonthlyRecurrence")
             .child(Element::new("t:Interval").text(&interval))
-            .child(Element::new("t:DayOfMonth").text(&day_of(&mailcraft_time::format_iso_utc(event.start)).map_or(1, |d| d.day).to_string())),
+            .child(Element::new("t:DayOfMonth").text(&first.day.to_string())),
         Freq::Yearly => Element::new("t:AbsoluteYearlyRecurrence")
-            .child(Element::new("t:Interval").text(&interval))
-            .child(Element::new("t:DayOfMonth").text(&day_of(&mailcraft_time::format_iso_utc(event.start)).map_or(1, |d| d.day).to_string()))
-            .child(Element::new("t:Month").text(month_name(day_of(&mailcraft_time::format_iso_utc(event.start))))),
+            .child(Element::new("t:DayOfMonth").text(&first.day.to_string()))
+            .child(Element::new("t:Month").text(month_name(first.month))),
     };
-    if pattern.name().is_empty() {
-        pattern = Element::new("t:DailyRecurrence").child(Element::new("t:Interval").text(&interval));
-    }
+    let start = Element::new("t:StartDate").text(&first.iso());
     let range = if let Some(count) = rule.count {
-        Element::new("t:NumberedRecurrence")
-            .child(Element::new("t:StartDate").text(&mailcraft_time::format_iso_utc(start)))
-            .child(Element::new("t:NumberOfOccurrences").text(&count.to_string()))
+        Element::new("t:NumberedRecurrence").child(start).child(Element::new("t:NumberOfOccurrences").text(&count.clamp(1, 999).to_string()))
     } else if let Some(until) = rule.until {
-        Element::new("t:EndDateRecurrence")
-            .child(Element::new("t:StartDate").text(&mailcraft_time::format_iso_utc(start)))
-            .child(Element::new("t:EndDate").text(&mailcraft_time::format_iso_utc(DateTime::at_midnight(until).to_timestamp(0))))
+        Element::new("t:EndDateRecurrence").child(start).child(Element::new("t:EndDate").text(&until.iso()))
     } else {
-        Element::new("t:NoEndRecurrence").child(Element::new("t:StartDate").text(&mailcraft_time::format_iso_utc(start)))
+        Element::new("t:NoEndRecurrence").child(start)
     };
     Element::new("t:Recurrence").child(pattern).child(range)
 }
 
-fn weekdays(rule: &Recurrence, event: &RemoteEvent) -> String {
-    let mut days = rule.by_day.clone();
-    if days.is_empty()
-        && let Some(day) = day_of(&mailcraft_time::format_iso_utc(event.start))
-    {
-        days.push(day.weekday());
-    }
+/// The weekdays of a rule, or the day of its first occurrence when it names none.
+fn weekdays(rule: &Recurrence, first: Date) -> String {
+    let days = if rule.by_day.is_empty() { vec![first.weekday()] } else { rule.by_day.clone() };
     days.iter()
+        .take(7)
         .map(|day| match day {
             Weekday::Sun => "Sunday",
             Weekday::Mon => "Monday",
@@ -739,8 +808,8 @@ fn nth_name(nth: i8) -> &'static str {
     }
 }
 
-fn month_name(day: Option<Date>) -> &'static str {
-    match day.map_or(1, |d| d.month) {
+fn month_name(month: u8) -> &'static str {
+    match month {
         1 => "January",
         2 => "February",
         3 => "March",
@@ -777,123 +846,86 @@ fn delete_field(uri: &str) -> Element {
 }
 
 /// `UpdateItem` of an event, with only the fields the upload says (`None` leaves a field as the
-/// server has it).
-pub fn update_event(fields: &mailcraft_model::remote::EventFields, id: &str, change_key: &str, send: bool, zone: &str) -> Element {
+/// server has it), made to the version `change_key` names: a server that has a newer one refuses
+/// it (`ErrorIrresolvableConflict`) rather than lose what was changed there. `None` when there is
+/// no such version to name: nothing is overwritten blind.
+pub fn update_event(fields: &mailcraft_model::remote::EventFields, id: &str, change_key: &str, send: bool, zone: &str) -> Option<Element> {
+    if change_key.trim().is_empty() {
+        return None;
+    }
     let mut updates = Element::new("t:Updates");
     let mut put = |field: Element| updates = std::mem::take(&mut updates).child(field);
+    let set = |uri: &str, field: Element| set_field("t:CalendarItem", uri, field);
     if let Some(title) = &fields.title {
-        put(set_field("t:CalendarItem", "item:Subject", Element::new("t:Subject").text(&line(title, MAX_LINE))));
+        put(set("item:Subject", Element::new("t:Subject").text(&line(title, MAX_LINE))));
     }
     if let Some(location) = &fields.location {
-        put(set_field("t:CalendarItem", "calendar:Location", Element::new("t:Location").text(&line(location, MAX_LINE))));
+        put(set("calendar:Location", Element::new("t:Location").text(&line(location, MAX_LINE))));
     }
     if let Some(description) = &fields.description {
-        put(set_field("t:CalendarItem", "item:Body", Element::new("t:Body").attr("BodyType", "Text").text(&text(description, MAX_TEXT))));
+        put(set("item:Body", Element::new("t:Body").attr("BodyType", "Text").text(&text(description, MAX_TEXT))));
     }
+    let zone = fields.zones.as_ref().map(|zones| zones.start.as_str()).filter(|zone| !zone.trim().is_empty()).unwrap_or(zone).trim();
     if let Some(time) = fields.time {
-        put(set_field("t:CalendarItem", "calendar:Start", Element::new("t:Start").text(&mailcraft_time::format_iso_utc(time.start))));
-        put(set_field("t:CalendarItem", "calendar:End", Element::new("t:End").text(&mailcraft_time::format_iso_utc(time.end.max(time.start)))));
-        put(set_field("t:CalendarItem", "calendar:IsAllDayEvent", Element::new("t:IsAllDayEvent").text(if time.all_day { "true" } else { "false" })));
-        let zone = fields.zones.as_ref().map(|zones| zones.start.as_str()).filter(|zone| !zone.trim().is_empty()).unwrap_or(zone);
-        if !zone.trim().is_empty() {
-            put(set_field("t:CalendarItem", "calendar:StartTimeZone", Element::new("t:StartTimeZone").attr("Id", zone.trim())));
-            put(set_field("t:CalendarItem", "calendar:EndTimeZone", Element::new("t:EndTimeZone").attr("Id", zone.trim())));
+        put(set("calendar:Start", Element::new("t:Start").text(&mailcraft_time::format_iso_utc(time.start))));
+        put(set("calendar:End", Element::new("t:End").text(&mailcraft_time::format_iso_utc(time.end.max(time.start)))));
+        put(set("calendar:IsAllDayEvent", Element::new("t:IsAllDayEvent").text(if time.all_day { "true" } else { "false" })));
+        if !zone.is_empty() {
+            put(set("calendar:StartTimeZone", Element::new("t:StartTimeZone").attr("Id", zone)));
+            put(set("calendar:EndTimeZone", Element::new("t:EndTimeZone").attr("Id", zone)));
         }
     }
     if let Some(show_as) = fields.show_as {
-        let show = match show_as {
-            ShowAs::Free => "Free",
-            ShowAs::Tentative => "Tentative",
-            ShowAs::OutOfOffice => "OOF",
-            ShowAs::WorkingElsewhere => "WorkingElsewhere",
-            ShowAs::Busy => "Busy",
-        };
-        put(set_field("t:CalendarItem", "calendar:LegacyFreeBusyStatus", Element::new("t:LegacyFreeBusyStatus").text(show)));
+        put(set("calendar:LegacyFreeBusyStatus", Element::new("t:LegacyFreeBusyStatus").text(show_as_name(show_as))));
     }
     if let Some(private) = fields.private {
-        put(set_field("t:CalendarItem", "item:Sensitivity", Element::new("t:Sensitivity").text(if private { "Private" } else { "Normal" })));
+        put(set("item:Sensitivity", Element::new("t:Sensitivity").text(if private { "Private" } else { "Normal" })));
     }
     if let Some(reminder) = &fields.reminder {
+        put(set("item:ReminderIsSet", Element::new("t:ReminderIsSet").text(if reminder.on { "true" } else { "false" })));
         if reminder.on {
-            put(set_field("t:CalendarItem", "item:ReminderIsSet", Element::new("t:ReminderIsSet").text("true")));
-            put(set_field(
-                "t:CalendarItem",
+            put(set(
                 "item:ReminderMinutesBeforeStart",
-                Element::new("t:ReminderMinutesBeforeStart").text(&reminder.minutes.min(40_320).to_string()),
+                Element::new("t:ReminderMinutesBeforeStart").text(&reminder.minutes.min(MAX_REMINDER).to_string()),
             ));
-        } else {
-            put(delete_field("item:ReminderIsSet"));
-            put(delete_field("item:ReminderMinutesBeforeStart"));
         }
     }
     if let Some(repeat) = &fields.repeat {
         match &repeat.rule {
-            Some(rule) => {
-                let (start, end, all_day) = fields.time.map_or((0, 0, false), |time| (time.start, time.end, time.all_day));
-                let event = RemoteEvent { start, end, all_day, ..RemoteEvent::default() };
-                put(set_field("t:CalendarItem", "calendar:Recurrence", recurrence_element(rule, &event)));
-            }
+            // (Counted from the first day the series has here, whether its time changed or not.)
+            Some(rule) => put(set("calendar:Recurrence", recurrence_element(rule, Some(repeat.first)))),
             None => put(delete_field("calendar:Recurrence")),
         }
     }
     if let Some(people) = &fields.attendees {
-        for (name, uri, optional) in
-            [("t:RequiredAttendees", "calendar:RequiredAttendees", false), ("t:OptionalAttendees", "calendar:OptionalAttendees", true)]
-        {
-            let list: Vec<Element> =
-                people.iter().filter(|a| a.optional == optional).filter_map(|attendee| attendee_element(&attendee.address)).collect();
-            let field = if list.is_empty() {
-                delete_field(uri)
-            } else {
-                set_field("t:CalendarItem", uri, list.into_iter().fold(Element::new(name), |list, attendee| list.child(attendee)))
+        let mut lists = attendee_lists(people);
+        for (name, uri) in [("t:RequiredAttendees", "calendar:RequiredAttendees"), ("t:OptionalAttendees", "calendar:OptionalAttendees")] {
+            let field = match lists.iter().position(|(list, _)| *list == name) {
+                Some(at) => set(uri, lists.swap_remove(at).1.into_iter().fold(Element::new(name), Element::child)),
+                None => delete_field(uri),
             };
             put(field);
         }
     }
     if let Some(categories) = &fields.categories {
-        if categories.is_empty() {
-            put(delete_field("item:Categories"));
-        } else {
-            put(set_field(
-                "t:CalendarItem",
-                "item:Categories",
-                categories
-                    .iter()
-                    .take(MAX_CATEGORIES)
-                    .fold(Element::new("t:Categories"), |list, name| list.child(Element::new("t:String").text(&line(name, MAX_CATEGORY)))),
-            ));
-        }
+        put(if categories.is_empty() { delete_field("item:Categories") } else { set("item:Categories", categories_element(categories)) });
     }
     if let Some(importance) = fields.importance {
-        let name = match importance {
-            Importance::Low => "Low",
-            Importance::Normal => "Normal",
-            Importance::High => "High",
-        };
-        put(set_field("t:CalendarItem", "item:Importance", Element::new("t:Importance").text(name)));
+        put(set("item:Importance", Element::new("t:Importance").text(importance_name(importance))));
     }
     if let Some(request) = fields.request_responses {
-        put(set_field(
-            "t:CalendarItem",
-            "calendar:IsResponseRequested",
-            Element::new("t:IsResponseRequested").text(if request { "true" } else { "false" }),
-        ));
+        put(set("calendar:IsResponseRequested", Element::new("t:IsResponseRequested").text(if request { "true" } else { "false" })));
     }
     if let Some(allow) = fields.allow_proposals {
-        put(set_field(
-            "t:CalendarItem",
-            "calendar:AllowNewTimeProposal",
-            Element::new("t:AllowNewTimeProposal").text(if allow { "true" } else { "false" }),
-        ));
+        put(set("calendar:AllowNewTimeProposal", Element::new("t:AllowNewTimeProposal").text(if allow { "true" } else { "false" })));
     }
-    let item_id = match change_key.trim().is_empty() {
-        true => Element::new("t:ItemId").attr("Id", id),
-        false => Element::new("t:ItemId").attr("Id", id).attr("ChangeKey", change_key),
-    };
-    Element::new("m:UpdateItem")
-        .attr("SendMeetingInvitationsOrCancellations", if send { "SendToAllAndSaveCopy" } else { "SendToNone" })
-        .attr("ConflictResolution", "AlwaysOverwrite")
-        .child(Element::new("m:ItemChanges").child(Element::new("t:ItemChange").child(item_id).child(updates)))
+    let item_id = Element::new("t:ItemId").attr("Id", id).attr("ChangeKey", change_key.trim());
+    Some(
+        Element::new("m:UpdateItem")
+            .attr("ConflictResolution", "AutoResolve")
+            .attr("SendMeetingInvitationsOrCancellations", if send { "SendToAllAndSaveCopy" } else { "SendToNone" })
+            .child(Element::new("m:ItemChanges").child(Element::new("t:ItemChange").child(item_id).child(updates))),
+    )
 }
 
 /// `DeleteItem` of an item: to Deleted Items, or (a calendar item) with a cancellation.
@@ -943,23 +975,56 @@ pub enum Answer {
 }
 
 /// `CreateItem` with an `AcceptItem`/`TentativeItem`/`DeclineItem` for a meeting the owner was
-/// invited to, with the note that goes to its organizer.
-pub fn meeting_answer(answer: Answer, id: &str, comment: &str) -> Element {
+/// invited to, as the version `change_key` names (a server that has a newer one refuses it). With
+/// `send`, the server sends the answer, with `comment`, to the organizer; without, it only saves
+/// it ([`answered`] gives what it saved, which is then deleted: nobody is written to).
+pub fn meeting_answer(answer: Answer, id: &str, change_key: &str, comment: &str, send: bool) -> Element {
     let name = match answer {
         Answer::Accept => "AcceptItem",
         Answer::Tentative => "TentativeItem",
         Answer::Decline => "DeclineItem",
     };
-    let mut item = Element::new(&format!("t:{name}")).child(Element::new("t:ReferenceItemId").attr("Id", id));
-    if !comment.trim().is_empty() {
+    let reference = match change_key.trim() {
+        "" => Element::new("t:ReferenceItemId").attr("Id", id),
+        key => Element::new("t:ReferenceItemId").attr("Id", id).attr("ChangeKey", key),
+    };
+    let mut item = Element::new(&format!("t:{name}"));
+    if send && !comment.trim().is_empty() {
         item = item.child(Element::new("t:Body").attr("BodyType", "Text").text(&text(comment, 2_000)));
     }
-    Element::new("m:CreateItem").child(Element::new("m:Items").child(item))
+    item = item.child(reference);
+    Element::new("m:CreateItem")
+        .attr("MessageDisposition", if send { "SendAndSaveCopy" } else { "SaveOnly" })
+        .child(Element::new("m:Items").child(item))
 }
 
-/// The id a response to an invitation was saved under (some servers answer with none).
-pub fn answered(reply: &Reply) -> Result<(), Error> {
-    acknowledged(reply, "CreateItem")
+/// `GetItem` of an item's `UID`, the name its series and their occurrences share.
+pub fn get_uid(id: &str) -> Element {
+    Element::new("m:GetItem")
+        .child(
+            Element::new("m:ItemShape")
+                .child(Element::new("t:BaseShape").text("IdOnly"))
+                .child(Element::new("t:AdditionalProperties").child(Element::new("t:FieldURI").attr("FieldURI", "calendar:UID"))),
+        )
+        .child(Element::new("m:ItemIds").child(Element::new("t:ItemId").attr("Id", id)))
+}
+
+/// The `UID` a [`get_uid`] answer gives (empty when it gives none).
+pub fn read_uid(reply: &Reply) -> Result<String, Error> {
+    let messages = reply.messages("GetItem")?;
+    let [message] = messages.as_slice() else { return Err(Error::Unexpected) };
+    let node = message.ok()?;
+    let items = node.child_in(MESSAGES, "Items").ok_or(Error::Unexpected)?;
+    let item = items.children.iter().find(|c| *c.namespace == *TYPES).ok_or(Error::Unexpected)?;
+    Ok(line(child_text(item, "UID"), 1_024))
+}
+
+/// What a server saved of an answer that was not sent (some answer with none).
+pub fn answered(reply: &Reply) -> Result<Option<(String, String)>, Error> {
+    let messages = reply.messages("CreateItem")?;
+    let [message] = messages.as_slice() else { return Err(Error::Unexpected) };
+    let node = message.ok()?;
+    Ok(node.child_in(MESSAGES, "Items").and_then(|items| items.children.iter().find(|c| *c.namespace == *TYPES)).and_then(item_id))
 }
 
 #[cfg(test)]

@@ -16,7 +16,10 @@
 
 use std::sync::atomic::AtomicBool;
 
-use mailcraft_model::remote::{CalendarsDownload, EventOutcome, EventResult, EventsDownload, EventsUploaded, RemoteCalendar, RemoteEvent, RemoteEventKind};
+use mailcraft_model::remote::{
+    CalendarsDownload, EventChangeKind, EventOp, EventOutcome, EventResult, EventsDownload, EventsUploaded, RemoteCalendar, RemoteEvent,
+    RemoteEventKind,
+};
 
 use crate::client::Client;
 use crate::directory::{self, Answer};
@@ -318,116 +321,199 @@ impl<E: HttpExchange> Run<'_, E> {
         Ok(download)
     }
 
-    async fn push_event(&mut self, op: &mailcraft_model::remote::EventOp, zone: &str, email: &str) -> EventOutcome {
+    async fn push_event(&mut self, op: &EventOp, zone: &str, email: &str) -> EventOutcome {
         let zone = op.fields.zones.as_ref().map(|zones| zones.start.as_str()).filter(|zone| !zone.trim().is_empty()).unwrap_or(zone);
         let mut outcome = EventOutcome { op: op.clone(), ..Default::default() };
-        if op.remote.is_empty() && op.kind != mailcraft_model::remote::EventChangeKind::Create {
+        // Which item it is about, and the version of it the change was made to: one occurrence
+        // of a series is found by its time first.
+        let (target, key) = if op.kind == EventChangeKind::Create {
+            (String::new(), String::new())
+        } else if op.of_occurrence() {
+            match self.find_occurrence(op).await {
+                Ok(Some(found)) => found,
+                Ok(None) => {
+                    outcome.result = EventResult::Gone;
+                    outcome.error = "the series no longer has that occurrence".to_owned();
+                    return outcome;
+                }
+                Err(asked) => return refusal(outcome, asked),
+            }
+        } else {
+            (op.remote.clone(), op.change_key.clone())
+        };
+        if op.kind != EventChangeKind::Create && target.is_empty() {
             outcome.result = EventResult::Refused;
             outcome.error = "the server's copy of this event is not known here".to_owned();
             return outcome;
         }
+        // Nothing is changed, deleted or answered but the version the change was made to: one
+        // without a version to name would overwrite whatever the server has now.
+        if matches!(op.kind, EventChangeKind::Update | EventChangeKind::Delete | EventChangeKind::Respond) && key.is_empty() {
+            outcome.result = EventResult::Refused;
+            outcome.error = CHANGED_THERE.to_owned();
+            return outcome;
+        }
         let result = match op.kind {
-            mailcraft_model::remote::EventChangeKind::Respond => {
-                if op.remote.is_empty() {
-                    Err(Asked::Bad)
-                } else {
-                    let answer = match op.response {
-                        mailcraft_model::Response::Accepted => Answer::Accept,
-                        mailcraft_model::Response::Tentative => Answer::Tentative,
-                        mailcraft_model::Response::Declined => Answer::Decline,
-                        mailcraft_model::Response::None => Answer::Tentative,
-                    };
-                    let element = directory::meeting_answer(answer, &op.remote, &op.comment);
-                    self.ask_once(&element, &|reply| directory::answered(reply)).await.map(|()| (op.remote.clone(), String::new()))
-                }
+            EventChangeKind::Respond => self.answer(op, &target, &key).await.map(|()| (target.clone(), String::new())),
+            EventChangeKind::Forward if op.send && !op.to.is_empty() => {
+                let element = forward_item(&target, &op.to, &op.comment);
+                self.ask_once(&element, &|reply| directory::answered(reply)).await.map(|_| (target.clone(), String::new()))
             }
-            mailcraft_model::remote::EventChangeKind::Forward => {
-                if op.remote.is_empty() || op.to.is_empty() {
-                    Err(Asked::Bad)
-                } else {
-                    let element = forward_item(&op.remote, &op.to, &op.comment);
-                    self.ask_once(&element, &|reply| directory::answered(reply)).await.map(|()| (op.remote.clone(), String::new()))
-                }
-            }
-            mailcraft_model::remote::EventChangeKind::Delete => {
-                let element = directory::delete_item(&op.remote, "", op.cancel, false);
+            // (Forwarding is mail, and mail goes only with the owner's yes.)
+            EventChangeKind::Forward => Err(Asked::Bad),
+            EventChangeKind::Delete => {
+                let element = directory::delete_item(&target, &key, op.cancel, false);
                 self.ask(&element, &|reply| directory::deleted(reply)).await.map(|()| (String::new(), String::new()))
             }
-            mailcraft_model::remote::EventChangeKind::Create | mailcraft_model::remote::EventChangeKind::Update => {
-                let event = event_from_fields(op, zone);
-                if op.kind == mailcraft_model::remote::EventChangeKind::Create {
-                    let folder = (!op.calendar.is_empty()).then_some(op.calendar.as_str());
-                    // The appointment is the account's own: its organizer is its owner, which a
-                    // server doesn't always fill in by itself (see `calendar_item`).
-                    let sender = mailcraft_model::Address::new(email, email);
-                    let element = directory::create_item(folder, directory::calendar_item(&event, zone, Some(&sender)), op.send);
-                    let made = self.ask_once(&element, &|reply| directory::saved(reply, "CreateItem")).await;
-                    let made = match made {
-                        // A server that doesn't take those properties still takes the appointment.
-                        Err(Asked::Code(
-                            ResponseCode::InvalidPropertyRequest | ResponseCode::InvalidPropertyForOperation | ResponseCode::SchemaValidation,
-                        )) => {
-                            log::info!("ews calendar: the server refused an appointment's sender properties; it is made without them");
-                            let element = directory::create_item(folder, directory::calendar_item(&event, zone, None), op.send);
-                            self.ask_once(&element, &|reply| directory::saved(reply, "CreateItem")).await
-                        }
-                        other => other,
-                    };
-                    match made {
-                        // Once more as a change: a server that ignored them in the create (some
-                        // Grommunio versions do) then keeps the organizer, and the appointment is
-                        // not left without one.
-                        Ok((id, key)) if !id.is_empty() => {
-                            let change = directory::sender_change(&id, &key, &sender);
-                            let _ = self.ask_once(&change, &|reply| directory::saved(reply, "UpdateItem")).await;
-                            Ok((id, key))
-                        }
-                        other => other,
-                    }
-                } else {
-                    let element = directory::update_event(&op.fields, &op.remote, "", op.send, zone);
-                    self.ask(&element, &|reply| directory::acknowledged(reply, "UpdateItem")).await.map(|()| (String::new(), String::new()))
-                }
-            }
+            EventChangeKind::Update => match directory::update_event(&op.fields, &target, &key, op.send, zone) {
+                Some(element) => self.ask(&element, &|reply| directory::saved(reply, "UpdateItem")).await,
+                None => Err(Asked::Code(ResponseCode::ChangeKeyRequired)),
+            },
+            EventChangeKind::Create => self.create(op, zone, email).await,
         };
         match result {
             Ok((id, key)) => {
                 outcome.result = EventResult::Done;
                 if !id.is_empty() {
                     outcome.remote = id;
-                } else if op.kind == mailcraft_model::remote::EventChangeKind::Create {
+                } else if op.kind == EventChangeKind::Create {
                     // (A create always gives an id; without one nothing can find it again.)
                     outcome.result = EventResult::Failed;
                     outcome.error = "the server didn't say which event it made".to_owned();
                 }
                 outcome.change_key = key;
+                outcome
             }
-            Err(Asked::Code(ResponseCode::ItemNotFound | ResponseCode::FolderNotFound)) => outcome.result = EventResult::Gone,
-            Err(Asked::Code(ResponseCode::AccessDenied)) => outcome.result = EventResult::Denied,
-            Err(Asked::Code(ResponseCode::ServerBusy)) => outcome.result = EventResult::Failed,
-            Err(Asked::Stop(Stop::Busy(seconds))) => {
-                outcome.result = EventResult::Failed;
-                outcome.retry_after = Some(seconds.max(1));
+            Err(asked) => refusal(outcome, asked),
+        }
+    }
+
+    /// Make a new event. The organizer is the account's owner, which a server doesn't always fill
+    /// in by itself (see `calendar_item`). It carries its mark ([`EventOp::token`]): should the
+    /// answer be lost, the next read finds it, and it is not made twice.
+    async fn create(&mut self, op: &EventOp, zone: &str, email: &str) -> Result<(String, String), Asked> {
+        let event = event_from_fields(op);
+        let folder = (!op.calendar.is_empty()).then_some(op.calendar.as_str());
+        let sender = mailcraft_model::Address::new(email, email);
+        let element = directory::create_item(folder, directory::calendar_item(&event, zone, Some(&sender)), op.send);
+        let made = match self.ask_once(&element, &|reply| directory::saved(reply, "CreateItem")).await {
+            // A server that doesn't take those properties still takes the appointment.
+            Err(Asked::Code(ResponseCode::InvalidPropertyRequest | ResponseCode::InvalidPropertyForOperation | ResponseCode::SchemaValidation)) => {
+                log::info!("ews calendar: the server refused an appointment's sender properties; it is made without them");
+                let element = directory::create_item(folder, directory::calendar_item(&event, zone, None), op.send);
+                self.ask_once(&element, &|reply| directory::saved(reply, "CreateItem")).await
             }
-            Err(Asked::Stop(Stop::Auth)) => {
-                outcome.result = EventResult::Failed;
-                outcome.error = "the server turned the sign-in down".to_owned();
+            other => other,
+        };
+        match made {
+            // Once more as a change: a server that ignored them in the create (some Grommunio
+            // versions do) then keeps the organizer, and the appointment is not left without one.
+            Ok((id, key)) if !id.is_empty() => {
+                let change = directory::sender_change(&id, &key, &sender);
+                match self.ask_once(&change, &|reply| directory::saved(reply, "UpdateItem")).await {
+                    Ok((_, newer)) if !newer.is_empty() => Ok((id, newer)),
+                    _ => Ok((id, key)),
+                }
             }
-            Err(Asked::Stop(Stop::Unreachable | Stop::Tls)) => {
-                outcome.result = EventResult::Failed;
-                outcome.error = "the server couldn't be reached".to_owned();
-            }
-            Err(Asked::Code(_)) => {
-                outcome.result = EventResult::Refused;
-                outcome.error = "the server won't do it".to_owned();
-            }
-            Err(_) => {
-                outcome.result = EventResult::Failed;
-                outcome.error = "the server's answer couldn't be used".to_owned();
+            other => other,
+        }
+    }
+
+    /// Answer a meeting. Sent, the server writes to the organizer; not sent, the answer it saves
+    /// is deleted again, and nobody hears of it.
+    async fn answer(&mut self, op: &EventOp, target: &str, key: &str) -> Result<(), Asked> {
+        let answer = match op.response {
+            mailcraft_model::Response::Accepted => Answer::Accept,
+            mailcraft_model::Response::Tentative => Answer::Tentative,
+            mailcraft_model::Response::Declined => Answer::Decline,
+            mailcraft_model::Response::None => return Err(Asked::Bad),
+        };
+        let element = directory::meeting_answer(answer, target, key, &op.comment, op.send);
+        let saved = self.ask_once(&element, &|reply| directory::answered(reply)).await?;
+        if let Some((draft, draft_key)) = saved.filter(|_| !op.send) {
+            // (Not sent: the reply the server kept as a draft goes. Should that fail, an unsent
+            // draft is left, never a message.)
+            let element = directory::delete_item(&draft, &draft_key, false, true);
+            if self.ask_once(&element, &|reply| directory::deleted(reply)).await.is_err() {
+                log::info!("ews calendar: an unsent meeting answer stayed in Drafts");
             }
         }
-        outcome
+        Ok(())
     }
+
+    /// The occurrence of `op`'s series that falls when `op` says, and its version: the
+    /// occurrences of the series' calendar around then that share the series' `UID`, the one
+    /// whose time (as the series has it) is nearest. `None` when there is none.
+    async fn find_occurrence(&mut self, op: &EventOp) -> Result<Option<(String, String)>, Asked> {
+        if op.occurrence == 0 {
+            return Ok(None);
+        }
+        let get = directory::get_uid(&op.series);
+        let uid = match self.ask(&get, &|reply| directory::read_uid(reply)).await {
+            Ok(uid) => uid,
+            Err(Asked::Code(ResponseCode::ItemNotFound)) => return Ok(None),
+            Err(other) => return Err(other),
+        };
+        if uid.is_empty() {
+            return Ok(None);
+        }
+        let (from, to) = (op.occurrence.saturating_sub(mailcraft_time::DAY), op.occurrence.saturating_add(mailcraft_time::DAY));
+        let find = directory::FindItems::new(&op.calendar, 0, directory::MAX_PAGE).view(from, to);
+        let page = self.ask(&find.element(), &|reply| find.answer(reply)).await?;
+        Ok(nearest_occurrence(&page.items, &uid, op.occurrence))
+    }
+}
+
+/// How near to the time it is asked for by an occurrence has to be to be the one (seconds): a
+/// timed one to the minute and a half, a whole-day one within half a day (it is named by its day).
+const NEAR: i64 = 90;
+const NEAR_DAY: i64 = 12 * 3_600 - 1;
+
+/// What a change to an item that was changed on the server since it was read says.
+const CHANGED_THERE: &str = "it was changed on the server meanwhile";
+
+/// Among `items`, the occurrence of the series `uid` that the series has at `at`: by its original
+/// time when it was moved, else its start.
+fn nearest_occurrence(items: &[RemoteEvent], uid: &str, at: mailcraft_time::Timestamp) -> Option<(String, String)> {
+    items
+        .iter()
+        .filter(|item| matches!(item.kind, RemoteEventKind::Occurrence | RemoteEventKind::Exception) && item.uid == uid)
+        .filter_map(|item| {
+            let off = item.original.unwrap_or(item.start).saturating_sub(at).saturating_abs();
+            (off <= if item.all_day { NEAR_DAY } else { NEAR }).then_some((off, item))
+        })
+        .min_by_key(|(off, _)| *off)
+        .map(|(_, item)| (item.id.clone(), item.change_key.clone()))
+}
+
+/// The outcome of a change the server didn't take, by why.
+fn refusal(mut outcome: EventOutcome, asked: Asked) -> EventOutcome {
+    let (result, error) = match asked {
+        Asked::Code(ResponseCode::ItemNotFound | ResponseCode::FolderNotFound) => (EventResult::Gone, ""),
+        Asked::Code(ResponseCode::AccessDenied) => (EventResult::Denied, ""),
+        Asked::Code(
+            ResponseCode::ServerBusy | ResponseCode::InternalServerError | ResponseCode::MailboxUnavailable | ResponseCode::TimeoutExpired,
+        ) => (EventResult::Failed, "the server couldn't do it just now"),
+        // Changed on the server since it was read: the server's version is kept, and the owner
+        // told (the read that follows brings it).
+        Asked::Code(ResponseCode::ChangeKeyRequired) => (EventResult::Refused, CHANGED_THERE),
+        Asked::Code(ResponseCode::Other(code)) if code == "ErrorIrresolvableConflict" || code == "ErrorStaleObject" => {
+            (EventResult::Refused, CHANGED_THERE)
+        }
+        Asked::Code(_) => (EventResult::Refused, "the server won't do it"),
+        Asked::Stop(Stop::Busy(seconds)) => {
+            outcome.retry_after = Some(seconds.max(1));
+            (EventResult::Failed, "")
+        }
+        Asked::Stop(Stop::Auth) => (EventResult::Failed, "the server turned the sign-in down"),
+        Asked::Stop(Stop::Unreachable | Stop::Tls) => (EventResult::Failed, "the server couldn't be reached"),
+        // (A change whose answer was lost may have been made: it is asked again only after a
+        // read, which finds a new event by its mark.)
+        _ => (EventResult::Failed, "the server's answer couldn't be used"),
+    };
+    outcome.result = result;
+    outcome.error = error.to_owned();
+    outcome
 }
 
 /// The name a calendar is shown under.
@@ -437,7 +523,7 @@ fn clean_name(name: &str) -> String {
 }
 
 /// An event from the fields an upload says.
-fn event_from_fields(op: &mailcraft_model::remote::EventOp, _zone: &str) -> RemoteEvent {
+fn event_from_fields(op: &EventOp) -> RemoteEvent {
     let fields = &op.fields;
     let (start, end, all_day) = fields.time.map_or((0, 0, false), |time| (time.start, time.end.max(time.start), time.all_day));
     let recurrence = fields.repeat.as_ref().and_then(|repeat| repeat.rule.clone());
@@ -466,23 +552,30 @@ fn event_from_fields(op: &mailcraft_model::remote::EventOp, _zone: &str) -> Remo
     }
 }
 
-/// `CreateItem` with a `ForwardItem` for a meeting sent on to other people.
+/// `CreateItem` with a `ForwardItem` for a meeting sent on to other people, in the schema's order
+/// (the people, then the item it forwards, then the note).
 fn forward_item(id: &str, to: &[mailcraft_model::Address], comment: &str) -> Element {
-    let mut item = Element::new("t:ForwardItem").child(Element::new("t:ReferenceItemId").attr("Id", id));
-    let recipients = to.iter().filter(|address| !address.email.trim().is_empty()).fold(Element::new("t:ToRecipients"), |list, address| {
-        let mut mailbox = Element::new("t:Mailbox");
-        if !address.name.trim().is_empty() {
-            mailbox = mailbox.child(Element::new("t:Name").text(address.name.trim()));
-        }
-        list.child(mailbox.child(Element::new("t:EmailAddress").text(address.email.trim())))
-    });
-    item = item.child(recipients);
+    let recipients =
+        to.iter().filter(|address| address.is_valid()).take(directory::MAX_FORWARD).fold(Element::new("t:ToRecipients"), |list, address| {
+            let mut mailbox = Element::new("t:Mailbox");
+            let name: String = address.name.chars().filter(|c| !c.is_control()).take(256).collect();
+            if !name.trim().is_empty() {
+                mailbox = mailbox.child(Element::new("t:Name").text(name.trim()));
+            }
+            list.child(mailbox.child(Element::new("t:EmailAddress").text(address.email.trim())))
+        });
+    let mut item = Element::new("t:ForwardItem").child(recipients).child(Element::new("t:ReferenceItemId").attr("Id", id));
     if !comment.trim().is_empty() {
-        item = item.child(Element::new("t:Body").attr("BodyType", "Text").text(comment));
+        let note: String = comment.chars().filter(|c| *c == '\n' || !c.is_control()).take(2_000).collect();
+        item = item.child(Element::new("t:NewBodyContent").attr("BodyType", "Text").text(&note));
     }
-    Element::new("m:CreateItem").child(Element::new("m:Items").child(item))
+    Element::new("m:CreateItem").attr("MessageDisposition", "SendAndSaveCopy").child(Element::new("m:Items").child(item))
 }
 
 #[cfg(test)]
 #[path = "directory_run_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "calendar_rules_tests.rs"]
+mod rules_tests;

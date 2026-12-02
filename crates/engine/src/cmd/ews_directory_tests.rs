@@ -106,13 +106,7 @@ fn a_download_is_taken_in_exactly_as_a_microsoft_accounts_is() {
         ..Default::default()
     };
     let events = EventsDownload { account, email: ME.into(), from: 0, to: 2_000, complete: true, events: vec![event], ..Default::default() };
-    let result = EwsDirectoryResult {
-        account,
-        email: ME.into(),
-        calendars: Some(calendars),
-        events: vec![events],
-        ..Default::default()
-    };
+    let result = EwsDirectoryResult { account, email: ME.into(), calendars: Some(calendars), events: vec![events], ..Default::default() };
     let applied = apply_ews_directory(&mut s, &result).unwrap();
     assert_eq!(applied["events"], 1);
     assert_eq!(s.mailbox.events.len(), 1);
@@ -153,4 +147,59 @@ fn a_result_for_another_account_is_refused_whole() {
     let (mut s, account) = session();
     let result = EwsDirectoryResult { account, email: "eve@example.org".into(), ..Default::default() };
     assert!(apply_ews_directory(&mut s, &result).is_err());
+}
+
+/// A change goes up naming the version of the event it was made to (the change key the server
+/// gave it), so that a server with a newer one refuses it rather than lose that (#962).
+#[test]
+fn a_change_goes_up_with_the_version_it_was_made_to() {
+    let (mut s, account) = session();
+    let calendars = CalendarsDownload {
+        account,
+        email: ME.into(),
+        complete: true,
+        calendars: vec![RemoteCalendar { id: "cal-main".into(), main: true, rights: Rights::Edit, ..Default::default() }],
+        ..Default::default()
+    };
+    let event = RemoteEvent {
+        id: "event-1".into(),
+        change_key: "ck-1".into(),
+        title: "Budget review".into(),
+        start: 1_000,
+        end: 1_600,
+        kind: RemoteEventKind::Single,
+        ..Default::default()
+    };
+    let events = EventsDownload {
+        account,
+        email: ME.into(),
+        calendar: "cal-main".into(),
+        from: 0,
+        to: 2_000,
+        complete: true,
+        events: vec![event],
+        ..Default::default()
+    };
+    apply_ews_directory(
+        &mut s,
+        &EwsDirectoryResult { account, email: ME.into(), calendars: Some(calendars), events: vec![events], ..Default::default() },
+    )
+    .unwrap();
+    let id = s.mailbox.events.values().next().unwrap().id;
+    s.run("calendar.edit", &json!({"id": id, "title": "Budget"})).unwrap();
+    let request = ews_directory_request(&s, account, Some(0), Some(2_000), Part::Whole, false).unwrap();
+    let ops = request.changes.unwrap().ops;
+    assert_eq!((ops[0].remote.as_str(), ops[0].change_key.as_str()), ("event-1", "ck-1"));
+}
+
+/// A new meeting goes up with the owner's yes to the invitations, which the server sends; an
+/// appointment with nobody invited goes up without one (#962).
+#[test]
+fn a_meeting_goes_up_with_the_owner_s_yes_to_its_invitations() {
+    let (mut s, account) = busy_session();
+    s.run("calendar.new", &json!({"title": "Review", "start": "2026-10-21T10:00", "attendees": "bo@example.org", "send": true})).unwrap();
+    let request = ews_directory_request(&s, account, Some(NOW - DAY), Some(NOW + 30 * DAY), Part::Whole, false).unwrap();
+    let ops = request.changes.unwrap().ops;
+    let sends: Vec<(String, bool)> = ops.iter().map(|op| (op.fields.title.clone().unwrap_or_default(), op.send)).collect();
+    assert!(sends.contains(&("Review".to_owned(), true)) && sends.contains(&("Planning".to_owned(), false)), "{sends:?}");
 }

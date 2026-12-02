@@ -31,6 +31,7 @@ fn an_event_update_refused_inside_http_success_is_denied() {
             ops: vec![EventOp {
                 kind: EventChangeKind::Update,
                 remote: "event-id".into(),
+                change_key: "key-1".into(),
                 fields: EventFields { title: Some("New title".into()), ..Default::default() },
                 ..Default::default()
             }],
@@ -55,7 +56,7 @@ fn an_event_to_make_has_the_fields_it_was_sent_with() {
         },
         ..Default::default()
     };
-    let event = event_from_fields(&op, "");
+    let event = event_from_fields(&op);
     assert_eq!(event.title, "Lunch");
     assert_eq!((event.start, event.end), (1_800, 3_600));
     assert_eq!(event.importance, Importance::High);
@@ -163,4 +164,54 @@ fn an_overlapping_long_event_does_not_hide_the_next_appointment() {
     assert!(main.complete);
     assert_eq!(main.events.iter().filter(|e| e.id == "long").count(), 1);
     assert!(main.events.iter().any(|e| e.id == "short"));
+}
+
+/// The stand-in, with every request about the calendar refused.
+struct CalendarRefused(crate::standin::StandIn);
+
+impl crate::http::HttpExchange for CalendarRefused {
+    async fn exchange(&self, request: &crate::http::HttpRequest) -> Result<crate::http::HttpResponse, crate::http::TransportError> {
+        let body = String::from_utf8_lossy(request.body());
+        if !body.contains("Id=\"calendar\"") {
+            return self.0.exchange(request).await;
+        }
+        let operation = ["GetFolder", "FindFolder", "FindItem"].into_iter().find(|op| body.contains(&format!("<m:{op}"))).unwrap_or("GetFolder");
+        let reply = crate::standin::response(
+            operation,
+            &format!(
+                r#"<m:{operation}ResponseMessage ResponseClass="Error"><m:ResponseCode>ErrorInvalidRequest</m:ResponseCode></m:{operation}ResponseMessage>"#
+            ),
+        );
+        Ok(crate::http::HttpResponse::new(200, reply.into_bytes()))
+    }
+}
+
+/// A calendar part that fails leaves the mail run whole, and its lines with the calendar's piece
+/// (CodeRabbit on #962): a mail run is never held up by the calendar, and a calendar stretch that
+/// wasn't read is not taken for read.
+#[test]
+fn a_calendar_part_that_fails_leaves_the_mail_run_whole() {
+    let exchange = CalendarRefused(crate::standin::StandIn::new());
+    let client = crate::Client::new("https://mail.example.org/EWS/Exchange.asmx", crate::Secret::new(crate::standin::AUTHORIZATION)).unwrap();
+    let request = mailcraft_model::sync::EwsMailRequest {
+        email: "ada@example.org".into(),
+        url: "https://mail.example.org/EWS/Exchange.asmx".into(),
+        list_folders: true,
+        directory: Some(Box::new(mailcraft_model::sync::EwsDirectoryRequest {
+            account: 1,
+            email: "ada@example.org".into(),
+            calendars: true,
+            from: 1_791_000_000,
+            to: 1_793_000_000,
+            ..Default::default()
+        })),
+        ..Default::default()
+    };
+    let cancel = std::sync::atomic::AtomicBool::new(false);
+    let mut pieces = Vec::new();
+    crate::standin::block_on(crate::sync_mail(&client, &exchange, &request, &cancel, &mut |_| true, &mut |piece| pieces.push(piece))).unwrap();
+    let calendar = pieces.iter().find_map(|piece| piece.directory.as_deref()).unwrap();
+    assert!(!calendar.errors.is_empty() && !calendar.whole());
+    let mail = pieces.last().unwrap();
+    assert!(mail.whole && mail.errors.is_empty(), "{:?}", mail.errors);
 }
