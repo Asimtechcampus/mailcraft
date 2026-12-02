@@ -101,36 +101,18 @@ impl FindItems {
         self
     }
 
-    /// The operation as the schema has it.
+    /// The operation as the schema has it. A list gives a summary of each item, never its body,
+    /// its people or its rule (Exchange Server refuses those in `FindItem`,
+    /// `ErrorInvalidPropertyForOperation`): only what tells the items apart and where they fall.
+    /// The rest comes with [`GetCalendarItems`].
     pub fn element(&self) -> Element {
-        let mut shape = Element::new("m:ItemShape").child(Element::new("t:BaseShape").text("AllProperties"));
-        // `AllProperties` does not bring everything the mailbox keeps (Grommunio's answer leaves
-        // out the body and the people invited): ask for them by name.
-        let fields: &[&str] = &[
-            "item:Body",
-            "item:Categories",
-            "item:ReminderIsSet",
-            "item:ReminderMinutesBeforeStart",
-            "item:Sensitivity",
-            "item:HasAttachments",
-            "item:LastModifiedTime",
-            "calendar:RequiredAttendees",
-            "calendar:OptionalAttendees",
-            "calendar:StartTimeZone",
-            "calendar:EndTimeZone",
-            "calendar:OriginalStart",
-            "calendar:Recurrence",
-            "calendar:IsResponseRequested",
-            "calendar:AllowNewTimeProposal",
-            "calendar:MyResponseType",
-            "calendar:IsCancelled",
-        ];
+        let mut shape = Element::new("m:ItemShape").child(Element::new("t:BaseShape").text("IdOnly"));
         if !self.plain {
-            let listed =
-                fields.iter().fold(Element::new("t:AdditionalProperties"), |list, uri| list.child(Element::new("t:FieldURI").attr("FieldURI", uri)));
-            // (And the mark an event made here carries: one whose making wasn't answered is
-            // known again when it comes down.)
-            shape = shape.child(listed.child(token_uri()));
+            shape = shape.child(
+                LIST_FIELDS
+                    .iter()
+                    .fold(Element::new("t:AdditionalProperties"), |list, uri| list.child(Element::new("t:FieldURI").attr("FieldURI", uri))),
+            );
         }
         let page = match self.view {
             Some((from, to)) => Element::new("m:CalendarView")
@@ -163,7 +145,7 @@ impl FindItems {
                     continue;
                 }
                 page.listed = page.listed.saturating_add(1);
-                if let Some(read) = read_calendar(item) {
+                if let Some(read) = read_listed(item) {
                     page.items.push(read);
                 }
             }
@@ -171,6 +153,103 @@ impl FindItems {
         page.last = root.attribute("IncludesLastItemInRange").is_none_or(|last| !last.trim().eq_ignore_ascii_case("false"));
         Ok(page)
     }
+}
+
+/// What a list asks of each item: enough to tell it apart and place it.
+const LIST_FIELDS: [&str; 6] =
+    ["calendar:Start", "calendar:End", "calendar:IsAllDayEvent", "calendar:CalendarItemType", "calendar:UID", "item:LastModifiedTime"];
+
+/// What [`GetCalendarItems`] asks of each item beyond `AllProperties`: what a server leaves out of
+/// it (Grommunio's leaves out the body and the people invited) and what is MailCraft's own.
+const ITEM_FIELDS: [&str; 18] = [
+    "item:Body",
+    "item:Categories",
+    "item:ReminderIsSet",
+    "item:ReminderMinutesBeforeStart",
+    "item:Sensitivity",
+    "item:HasAttachments",
+    "item:LastModifiedTime",
+    "calendar:UID",
+    "calendar:RequiredAttendees",
+    "calendar:OptionalAttendees",
+    "calendar:StartTimeZone",
+    "calendar:EndTimeZone",
+    "calendar:OriginalStart",
+    "calendar:Recurrence",
+    "calendar:IsResponseRequested",
+    "calendar:AllowNewTimeProposal",
+    "calendar:MyResponseType",
+    "calendar:IsCancelled",
+];
+
+/// Most items one `GetItem` asks for.
+pub const GET_BATCH: usize = 50;
+
+/// `GetItem` of calendar items, whole: at most [`GET_BATCH`] to a request.
+#[derive(Clone, PartialEq, Eq)]
+pub struct GetCalendarItems {
+    ids: Vec<String>,
+}
+
+impl std::fmt::Debug for GetCalendarItems {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("GetCalendarItems").field("ids", &self.ids.len()).finish()
+    }
+}
+
+impl GetCalendarItems {
+    /// The first [`GET_BATCH`] of `ids` that can be ids.
+    pub fn new(ids: &[String]) -> Self {
+        Self { ids: ids.iter().filter(|id| crate::folder::valid_id(id)).take(GET_BATCH).cloned().collect() }
+    }
+
+    /// The ids asked for, in order.
+    pub fn ids(&self) -> &[String] {
+        &self.ids
+    }
+
+    /// The operation as the schema has it.
+    pub fn element(&self) -> Element {
+        let listed =
+            ITEM_FIELDS.iter().fold(Element::new("t:AdditionalProperties"), |list, uri| list.child(Element::new("t:FieldURI").attr("FieldURI", uri)));
+        let shape = Element::new("m:ItemShape")
+            .child(Element::new("t:BaseShape").text("AllProperties"))
+            .child(Element::new("t:BodyType").text("Text"))
+            .child(listed.child(token_uri()));
+        let ids = self.ids.iter().fold(Element::new("m:ItemIds"), |list, id| list.child(Element::new("t:ItemId").attr("Id", id)));
+        Element::new("m:GetItem").child(shape).child(ids)
+    }
+
+    /// Each item asked for, in order: `None` for one the server answered with an error for (it
+    /// is gone, or can't be read), which fails that item alone.
+    pub fn answer(&self, reply: &Reply) -> Result<Vec<Option<RemoteEvent>>, Error> {
+        let messages = reply.messages("GetItem")?;
+        let mut out: Vec<Option<RemoteEvent>> = messages
+            .iter()
+            .take(self.ids.len())
+            .map(|message| {
+                let node = message.ok().ok()?;
+                let items = node.child_in(MESSAGES, "Items")?;
+                items.children.iter().find(|c| *c.namespace == *TYPES).and_then(read_calendar)
+            })
+            .collect();
+        // (A server that answers for fewer than were asked: the rest are unread.)
+        out.resize(self.ids.len(), None);
+        Ok(out)
+    }
+}
+
+/// An item as a list gives it: its id, and what the list says of it. One without its time
+/// (a list that asked for nothing more) has none here; [`GetCalendarItems`] reads it whole.
+fn read_listed(node: &Node) -> Option<RemoteEvent> {
+    if !node.is(TYPES, "CalendarItem") {
+        return None;
+    }
+    if node.child_in(TYPES, "Start").is_some() {
+        return read_calendar(node);
+    }
+    let (id, change_key) = item_id(node)?;
+    Some(RemoteEvent { id, change_key, ..RemoteEvent::default() })
 }
 
 /// `text` on one line, `most` characters at the most.

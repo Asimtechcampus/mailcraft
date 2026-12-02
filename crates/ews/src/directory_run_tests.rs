@@ -125,15 +125,31 @@ struct TruncatedCalendar(crate::standin::StandIn);
 impl crate::http::HttpExchange for TruncatedCalendar {
     async fn exchange(&self, request: &crate::http::HttpRequest) -> Result<crate::http::HttpResponse, crate::http::TransportError> {
         let body = String::from_utf8_lossy(request.body());
+        let item = |id: &str, start: &str, end: &str| {
+            format!(r#"<t:CalendarItem><t:ItemId Id="{id}" /><t:Start>{start}</t:Start><t:End>{end}</t:End></t:CalendarItem>"#)
+        };
+        // Each item read whole, in the order asked.
+        if body.contains("<m:GetItem") {
+            let messages: String = ["long", "short"]
+                .into_iter()
+                .filter(|id| body.contains(&format!(r#"Id="{id}""#)))
+                .map(|id| {
+                    let whole = if id == "long" {
+                        item("long", "2026-11-01T00:00:00Z", "2026-11-03T00:00:00Z")
+                    } else {
+                        item("short", "2026-11-02T12:00:00Z", "2026-11-02T13:00:00Z")
+                    };
+                    format!(r#"<m:GetItemResponseMessage ResponseClass="Success"><m:ResponseCode>NoError</m:ResponseCode><m:Items>{whole}</m:Items></m:GetItemResponseMessage>"#)
+                })
+                .collect();
+            return Ok(crate::http::HttpResponse::new(200, crate::standin::response("GetItem", &messages).into_bytes()));
+        }
         if !body.contains("<m:CalendarView") {
             return self.0.exchange(request).await;
         }
         let first = body.contains("StartDate=\"2026-11-01T00:00:00Z\"");
         let second = body.contains("EndDate=\"2026-11-03T00:00:00Z\"");
         let last = !(first && second);
-        let item = |id: &str, start: &str, end: &str| {
-            format!(r#"<t:CalendarItem><t:ItemId Id="{id}" /><t:Start>{start}</t:Start><t:End>{end}</t:End></t:CalendarItem>"#)
-        };
         let mut items = item("long", "2026-11-01T00:00:00Z", "2026-11-03T00:00:00Z");
         if second && last {
             items.push_str(&item("short", "2026-11-02T12:00:00Z", "2026-11-02T13:00:00Z"));

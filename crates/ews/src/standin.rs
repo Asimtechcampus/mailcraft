@@ -687,6 +687,16 @@ impl State {
             &["BaseShape", "IncludeMimeContent", "BodyType", "FilterHtmlContent", "ConvertHtmlCodePageToUTF8", "AdditionalProperties"],
         )?;
         Check::required(shape, inside.first().copied().flatten(), "BaseShape")?;
+        // What Exchange Server won't give in a list (`FindItem` gives a summary of an item; its
+        // body, its people and its rule only `GetItem` does): asked for here, refused as it does.
+        if let Some(additional) = inside.get(5).copied().flatten() {
+            for field in &additional.children {
+                let uri = field.attribute("FieldURI").unwrap_or_default();
+                if NOT_IN_A_LIST.contains(&uri) {
+                    return Err(Refusal { code: "ErrorInvalidPropertyForOperation", why: format!("{uri} can't be asked for in FindItem") });
+                }
+            }
+        }
         if parts.get(3).copied().flatten().is_some() {
             let view = parts.get(3).copied().flatten().unwrap_or(shape);
             Check::is(view, MESSAGES, "CalendarView", &["StartDate", "EndDate", "MaxEntriesReturned"])?;
@@ -849,6 +859,20 @@ pub(crate) fn error_message(operation: &str, code: &str) -> String {
          <m:ResponseCode>{code}</m:ResponseCode><m:DescriptiveLinkKey>0</m:DescriptiveLinkKey><m:Folders/></m:{operation}ResponseMessage>"
     )
 }
+
+/// The properties Exchange Server refuses in `FindItem` (`ErrorInvalidPropertyForOperation`):
+/// streamed or computed ones that only `GetItem` gives.
+const NOT_IN_A_LIST: [&str; 9] = [
+    "item:Body",
+    "item:Attachments",
+    "calendar:RequiredAttendees",
+    "calendar:OptionalAttendees",
+    "calendar:Resources",
+    "calendar:Recurrence",
+    "calendar:ModifiedOccurrences",
+    "calendar:DeletedOccurrences",
+    "calendar:ConflictingMeetings",
+];
 
 pub(crate) fn response(operation: &str, messages: &str) -> String {
     envelope(&format!(

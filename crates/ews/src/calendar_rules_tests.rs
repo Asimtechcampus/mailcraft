@@ -198,6 +198,20 @@ fn occurrence(id: &str, key: &str, uid: &str, start: &str) -> String {
     )
 }
 
+/// A `GetItem` answer: one message for each of `items`, the item whole, or (`None`) an error.
+fn whole(items: &[Option<String>]) -> String {
+    let messages: String = items
+        .iter()
+        .map(|item| match item {
+            Some(item) => format!(
+                r#"<m:GetItemResponseMessage ResponseClass="Success"><m:ResponseCode>NoError</m:ResponseCode><m:Items>{item}</m:Items></m:GetItemResponseMessage>"#
+            ),
+            None => r#"<m:GetItemResponseMessage ResponseClass="Error"><m:ResponseCode>ErrorItemNotFound</m:ResponseCode><m:Items/></m:GetItemResponseMessage>"#.to_owned(),
+        })
+        .collect();
+    response("GetItem", &messages)
+}
+
 fn view(items: &str) -> String {
     response(
         "FindItem",
@@ -217,12 +231,19 @@ fn one_occurrence_of_a_series_is_found_by_its_time_and_deleted_alone() {
         occurrence("x-14", "k-x", "uid-2", "2026-10-14T09:00:00Z"),
     ]
     .concat();
+    let read = whole(&[
+        Some(occurrence("o-13", "k-13", "uid-1", "2026-10-13T09:00:00Z")),
+        Some(occurrence("o-14", "k-14", "uid-1", "2026-10-14T09:00:00Z")),
+    ]);
     let server =
-        Script::new(&[ok("GetItem", r#"<t:CalendarItem><t:ItemId Id="s-1"/><t:UID>uid-1</t:UID></t:CalendarItem>"#), view(&items), deleted()]);
+        Script::new(&[ok("GetItem", r#"<t:CalendarItem><t:ItemId Id="s-1"/><t:UID>uid-1</t:UID></t:CalendarItem>"#), view(&items), read, deleted()]);
     let op = EventOp { kind: EventChangeKind::Delete, series: "s-1".into(), occurrence: at, ..Default::default() };
     assert_eq!(push(&server, op).result, EventResult::Done);
     let asked = server.asked();
-    let [uid, _, gone] = asked.as_slice() else { panic!("{asked:?}") };
+    let [uid, listed, read, gone] = asked.as_slice() else { panic!("{asked:?}") };
+    // The list asks for nothing a list can't give; the occurrences of that series are read whole.
+    assert!(!listed.contains("item:Body") && !listed.contains("calendar:Recurrence"), "{listed}");
+    assert!(read.contains(r#"Id="o-14""#) && !read.contains(r#"Id="x-14""#), "{read}");
     assert!(uid.contains(r#"<t:ItemId Id="s-1""#), "{uid}");
     assert!(gone.contains(r#"Id="o-14" ChangeKey="k-14""#), "{gone}");
 
@@ -239,6 +260,7 @@ fn one_occurrence_changed_becomes_the_series_exception_under_its_own_name() {
     let server = Script::new(&[
         ok("GetItem", r#"<t:CalendarItem><t:ItemId Id="s-1"/><t:UID>uid-1</t:UID></t:CalendarItem>"#),
         view(&occurrence("o-14", "k-14", "uid-1", "2026-10-14T09:00:00Z")),
+        whole(&[Some(occurrence("o-14", "k-14", "uid-1", "2026-10-14T09:00:00Z"))]),
         ok("UpdateItem", r#"<t:CalendarItem><t:ItemId Id="o-14" ChangeKey="k-15"/></t:CalendarItem>"#),
     ]);
     let op = EventOp {
@@ -251,7 +273,7 @@ fn one_occurrence_changed_becomes_the_series_exception_under_its_own_name() {
     let outcome = push(&server, op);
     assert_eq!((outcome.result, outcome.remote.as_str(), outcome.change_key.as_str()), (EventResult::Done, "o-14", "k-15"));
     let asked = server.asked();
-    assert!(asked.get(2).is_some_and(|sent| sent.contains(r#"Id="o-14" ChangeKey="k-14""#) && sent.contains("calendar:Location")), "{asked:?}");
+    assert!(asked.get(3).is_some_and(|sent| sent.contains(r#"Id="o-14" ChangeKey="k-14""#) && sent.contains("calendar:Location")), "{asked:?}");
 }
 
 #[test]
@@ -275,5 +297,53 @@ fn a_new_event_carries_its_mark_so_that_a_lost_answer_is_not_made_twice() {
     let reply = crate::reply::Reply::parse(view(&read).as_bytes()).unwrap();
     let page = find.answer(&reply).unwrap();
     assert_eq!(page.items[0].token, "mc-token-1");
-    assert!(find.element().write().contains("MailCraftToken"));
+    // Asked for when items are read whole, not in a list.
+    assert!(crate::directory::GetCalendarItems::new(&["e-9".to_owned()]).element().write().contains("MailCraftToken"));
+}
+
+/// A calendar is read as a list of what is in it, then each item whole, a batch to a request: an
+/// item the server can't give fails that item alone, and the read is then not taken for whole
+/// (so nothing missing from it is taken for gone).
+#[test]
+fn a_calendar_is_listed_then_read_whole_and_an_item_that_fails_fails_alone() {
+    let single = |id: &str| {
+        format!(
+            r#"<t:CalendarItem><t:ItemId Id="{id}" ChangeKey="k"/><t:Subject>{id}</t:Subject><t:Body BodyType="Text">Notes</t:Body><t:Start>2026-10-14T09:00:00Z</t:Start><t:End>2026-10-14T10:00:00Z</t:End><t:CalendarItemType>Single</t:CalendarItemType></t:CalendarItem>"#
+        )
+    };
+    let listed = format!("{}{}", single("a-1"), single("a-2"));
+    let server = Script::new(&[view(""), view(&listed), whole(&[Some(single("a-1")), None])]);
+    let client = crate::Client::new("http://127.0.0.1/EWS/Exchange.asmx", crate::Secret::new("test")).unwrap();
+    let folder = crate::folder::FolderInfo {
+        id: crate::folder::FolderId::new("f-1").unwrap(),
+        change_key: None,
+        display_name: "Calendar".into(),
+        total_count: None,
+        unread_count: None,
+        child_folder_count: None,
+        class: "IPF.Appointment".into(),
+        rights: mailcraft_model::Rights::Edit,
+    };
+    let cancel = std::sync::atomic::AtomicBool::new(false);
+    let mut wait = |_| true;
+    let mut run = crate::run::Run {
+        client: &client,
+        exchange: &server,
+        cancel: &cancel,
+        wait: &mut wait,
+        shape: crate::items::Shape::Full,
+        flag_lacking: false,
+        read_unsaid: false,
+        own: Default::default(),
+        reread_folders: false,
+        needs_change_key: false,
+        recipients_unsaid: false,
+        store: crate::folder::Store::Primary,
+    };
+    let Some(Ok(read)) = crate::standin::block_on(run.read_events(&folder, "", 0, 2_000_000_000, false)) else { panic!("not read") };
+    assert_eq!(read.events.iter().map(|e| (e.id.as_str(), e.description.as_str())).collect::<Vec<_>>(), [("a-1", "Notes")]);
+    assert!(!read.complete);
+    let asked = server.asked();
+    assert!(asked.iter().take(2).all(|sent| sent.contains("<t:BaseShape>IdOnly</t:BaseShape>") && !sent.contains("item:Body")), "{asked:?}");
+    assert!(asked.get(2).is_some_and(|sent| sent.contains("<m:GetItem") && sent.contains("item:Body") && sent.contains(r#"Id="a-2""#)), "{asked:?}");
 }

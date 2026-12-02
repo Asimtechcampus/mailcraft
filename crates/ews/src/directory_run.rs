@@ -34,6 +34,9 @@ const MAX_PAGES: usize = 200;
 /// Most calendar folders a listing keeps, and most series one calendar's read keeps.
 const MAX_FOLDERS_LISTED: usize = 1_000;
 const MAX_SERIES: usize = 5_000;
+/// Most `GetItem` requests one calendar's read makes ([`Run::read_whole`]): every event a read
+/// keeps, and no more.
+const MAX_GET_BATCHES: usize = mailcraft_model::remote::MAX_EVENTS.div_ceil(directory::GET_BATCH);
 /// Most changes one run carries of each kind.
 const MAX_CHANGES: usize = 5_000;
 
@@ -237,22 +240,21 @@ impl<E: HttpExchange> Run<'_, E> {
     /// One calendar's events in `from..to`: the series themselves (their rules, and the days
     /// changed or left out of them), then a `CalendarView` of the stretch.
     async fn read_events(&mut self, folder: &FolderInfo, remote_id: &str, from: i64, to: i64, plain: bool) -> Result<EventsDownload, Asked> {
-        let mut masters: Vec<RemoteEvent> = Vec::new();
-        let mut by_uid: std::collections::HashMap<String, String> = std::collections::HashMap::new();
-        // The series themselves: `FindItem` without a view returns them, and their occurrences
-        // are the `CalendarView` below.
+        // The series themselves: `FindItem` without a view lists them (and the single items),
+        // and their occurrences are the `CalendarView` below. A list says only which they are;
+        // each is then read whole ([`Run::read_whole`]).
+        let mut series_ids: Vec<String> = Vec::new();
         let mut offset = 0u32;
         let mut masters_complete = false;
         for _ in 0..MAX_PAGES {
             let find = directory::FindItems::new(folder.id.as_str(), offset, directory::MAX_PAGE);
             let find = if plain { find.plain() } else { find };
             let page = self.ask(&find.element(), &|reply| find.answer(reply)).await?;
-            for event in page.items {
-                if event.kind == RemoteEventKind::SeriesMaster && masters.len() < MAX_SERIES {
-                    if !event.uid.is_empty() {
-                        by_uid.insert(event.uid.clone(), event.id.clone());
-                    }
-                    masters.push(event);
+            for item in page.items {
+                // (A list that said nothing of the kind: read whole to know.)
+                let maybe = item.kind == RemoteEventKind::SeriesMaster || (plain && item.start == 0);
+                if maybe && series_ids.len() < MAX_SERIES {
+                    series_ids.push(item.id);
                 }
             }
             // (By what the server listed, read or not: an item that can't be read is neither
@@ -263,13 +265,17 @@ impl<E: HttpExchange> Run<'_, E> {
             }
             offset = offset.saturating_add(u32::try_from(page.listed).unwrap_or(u32::MAX));
         }
+        let (masters, all_read) = self.read_whole(&series_ids).await?;
+        let masters: Vec<RemoteEvent> = masters.into_iter().filter(|event| event.kind == RemoteEventKind::SeriesMaster).collect();
+        let by_uid: std::collections::HashMap<String, String> =
+            masters.iter().filter(|event| !event.uid.is_empty()).map(|event| (event.uid.clone(), event.id.clone())).collect();
         let mut download = EventsDownload {
             account: 0,
             email: String::new(),
             calendar: remote_id.to_owned(),
             from,
             to,
-            complete: masters_complete,
+            complete: masters_complete && all_read,
             events: Vec::new(),
             has_categories: true,
             has_options: true,
@@ -280,6 +286,7 @@ impl<E: HttpExchange> Run<'_, E> {
         // truncated view, so cover both time ranges and keep each returned item only once.
         let mut windows = vec![(from, to)];
         let mut seen = std::collections::HashSet::new();
+        let mut listed: Vec<String> = Vec::new();
         for _ in 0..MAX_PAGES {
             let Some((start, end)) = windows.pop() else { break };
             let find = directory::FindItems::new(folder.id.as_str(), 0, directory::MAX_PAGE).view(start, end);
@@ -294,31 +301,72 @@ impl<E: HttpExchange> Run<'_, E> {
                     download.complete = false;
                 }
             }
-            for mut event in page.items {
-                if !seen.insert(event.id.clone()) {
-                    continue;
-                }
-                if matches!(event.kind, RemoteEventKind::Occurrence | RemoteEventKind::Exception) {
-                    if let Some(master) = by_uid.get(&event.uid) {
-                        event.series.clone_from(master);
-                    } else {
-                        // (A series master that could not be read: what is here is an event of
-                        // its own, so that it is never taken for a day of a series that isn't
-                        // known here.)
-                        event.kind = RemoteEventKind::Single;
-                    }
-                }
-                if event.kind != RemoteEventKind::SeriesMaster {
-                    download.events.push(event);
-                }
-                if download.events.len() >= mailcraft_model::remote::MAX_EVENTS {
+            for item in page.items {
+                if listed.len() >= mailcraft_model::remote::MAX_EVENTS {
                     download.complete = false;
-                    return Ok(download);
+                    break;
+                }
+                if seen.insert(item.id.clone()) {
+                    listed.push(item.id);
                 }
             }
         }
         download.complete &= windows.is_empty();
+        let (events, all_read) = self.read_whole(&listed).await?;
+        // (An item that couldn't be read whole is not here: the list isn't whole, so nothing
+        // missing from it is taken for gone.)
+        download.complete &= all_read;
+        for mut event in events {
+            if matches!(event.kind, RemoteEventKind::Occurrence | RemoteEventKind::Exception) {
+                if let Some(master) = by_uid.get(&event.uid) {
+                    event.series.clone_from(master);
+                } else {
+                    // (A series master that could not be read: what is here is an event of
+                    // its own, so that it is never taken for a day of a series that isn't
+                    // known here.)
+                    event.kind = RemoteEventKind::Single;
+                }
+            }
+            if event.kind != RemoteEventKind::SeriesMaster {
+                download.events.push(event);
+            }
+        }
         Ok(download)
+    }
+
+    /// The items `ids` names, read whole, [`directory::GET_BATCH`] to a request and at most
+    /// [`MAX_GET_BATCHES`] requests, and whether every one was. An item the server answers with an
+    /// error for, or a request it refuses, leaves those items out and the read not whole: never the
+    /// end of the read (only what ends the run does).
+    async fn read_whole(&mut self, ids: &[String]) -> Result<(Vec<RemoteEvent>, bool), Asked> {
+        let mut out = Vec::new();
+        let mut whole = true;
+        let mut batches = ids.chunks(directory::GET_BATCH);
+        for batch in batches.by_ref().take(MAX_GET_BATCHES) {
+            let get = directory::GetCalendarItems::new(batch);
+            whole &= get.ids().len() == batch.len();
+            if get.ids().is_empty() {
+                continue;
+            }
+            match self.ask(&get.element(), &|reply| get.answer(reply)).await {
+                Ok(items) => {
+                    for item in items {
+                        match item {
+                            Some(event) => out.push(event),
+                            None => whole = false,
+                        }
+                    }
+                }
+                Err(Asked::Stop(stop)) => return Err(Asked::Stop(stop)),
+                Err(_) => {
+                    log::info!("ews calendar: a batch of items couldn't be read whole");
+                    whole = false;
+                }
+            }
+        }
+        // (More than are read in one run: the rest wait for the next.)
+        whole &= batches.next().is_none();
+        Ok((out, whole))
     }
 
     async fn push_event(&mut self, op: &EventOp, zone: &str, email: &str) -> EventOutcome {
@@ -460,7 +508,11 @@ impl<E: HttpExchange> Run<'_, E> {
         let (from, to) = (op.occurrence.saturating_sub(mailcraft_time::DAY), op.occurrence.saturating_add(mailcraft_time::DAY));
         let find = directory::FindItems::new(&op.calendar, 0, directory::MAX_PAGE).view(from, to);
         let page = self.ask(&find.element(), &|reply| find.answer(reply)).await?;
-        Ok(nearest_occurrence(&page.items, &uid, op.occurrence))
+        // The occurrences of the series there, read whole: one that was moved is known by its
+        // original time, which only `GetItem` gives.
+        let ids: Vec<String> = page.items.into_iter().filter(|item| item.uid == uid || item.uid.is_empty()).map(|item| item.id).collect();
+        let (items, _) = self.read_whole(&ids).await?;
+        Ok(nearest_occurrence(&items, &uid, op.occurrence))
     }
 }
 
