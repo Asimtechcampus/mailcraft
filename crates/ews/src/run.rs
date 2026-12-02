@@ -141,6 +141,9 @@ impl Outcome {
     }
 }
 
+/// How many items, all told, a run asks for one at a time when the batch they were in failed.
+pub(crate) const ONE_AT_A_TIME: u32 = 200;
+
 pub(crate) struct Run<'a, E: HttpExchange> {
     pub(crate) client: &'a Client,
     pub(crate) exchange: &'a E,
@@ -163,6 +166,9 @@ pub(crate) struct Run<'a, E: HttpExchange> {
     pub(crate) needs_change_key: bool,
     /// The recipients of some messages couldn't be had with `GetItem`: said once a run.
     pub(crate) recipients_unsaid: bool,
+    /// How many more items a batch `GetItem` failed for may be asked for one at a time this
+    /// run (none once a batch's every item failed so too).
+    pub(crate) one_at_a_time: u32,
     /// Which store the run reads and writes the folders of (#1818): where its folder list is read
     /// from and where a folder made at the top goes.
     pub(crate) store: Store,
@@ -182,6 +188,7 @@ impl<'a, E: HttpExchange> Run<'a, E> {
             reread_folders: false,
             needs_change_key: false,
             recipients_unsaid: false,
+            one_at_a_time: crate::run::ONE_AT_A_TIME,
             store: Store::Primary,
         }
     }

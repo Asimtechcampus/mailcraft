@@ -478,6 +478,11 @@ fn a_new_event_already_on_the_server_is_not_made_twice() {
     let outcome = push(&server, EventOp { tries: 5, ..lunch("mc-token-1") });
     assert_eq!((outcome.result, outcome.error.as_str()), (EventResult::Refused, "the server can't say whether it has this event already"));
     assert!(server.asked().iter().all(|sent| !sent.contains("<m:CreateItem")));
+    // So too when its answer can't be read at all.
+    let server = Script::new(&["<not xml".to_owned()]);
+    let outcome = push(&server, EventOp { tries: 5, ..lunch("mc-token-1") });
+    assert_eq!((outcome.result, outcome.error.as_str()), (EventResult::Refused, "the server can't say whether it has this event already"));
+    assert!(server.asked().iter().all(|sent| !sent.contains("<m:CreateItem")));
 }
 
 fn single_with(id: &str, extra: &str) -> String {
@@ -575,6 +580,7 @@ fn test_run<'a>(client: &'a crate::Client, server: &'a Script) -> crate::run::Ru
         reread_folders: false,
         needs_change_key: false,
         recipients_unsaid: false,
+        one_at_a_time: crate::run::ONE_AT_A_TIME,
         store: crate::folder::Store::Primary,
     }
 }
@@ -659,4 +665,20 @@ fn an_item_read_whole_for_the_series_is_not_read_again_for_the_stretch() {
     assert_eq!(read.events.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), ["a-1"]);
     assert!(read.complete);
     assert_eq!(server.asked().iter().filter(|sent| sent.contains("<m:GetItem")).count(), 1);
+}
+
+/// A server that won't take the request at all isn't asked an item at a time for every batch:
+/// once every item of one batch failed so, the rest of the run reads in batches only (#962
+/// review). The read is not whole, so nothing is taken for gone.
+#[test]
+fn a_server_that_reads_no_item_alone_is_not_asked_item_by_item_again() {
+    let listed: String = (0..50).map(|n| single_with(&format!("a-{n}"), "")).collect();
+    let mut answers = vec![view(""), view(&listed)];
+    answers.extend(std::iter::repeat_n("<not xml".to_owned(), 1 + 25 + 1));
+    let server = Script::new(&answers);
+    let client = crate::Client::new("http://127.0.0.1/EWS/Exchange.asmx", crate::Secret::new("test")).unwrap();
+    let mut run = test_run(&client, &server);
+    let Some(Ok(read)) = crate::standin::block_on(run.read_events(&calendar_folder(), "", 0, 2_000_000_000, false, &[])) else { panic!("not read") };
+    assert!(read.events.is_empty() && !read.complete && read.gone.is_empty());
+    assert_eq!(server.asked().iter().filter(|sent| sent.contains("<m:GetItem")).count(), 27);
 }

@@ -321,6 +321,56 @@ fn a_request_carries_the_owner_s_own_name() {
 /// without this account's change is never taken so.
 #[test]
 fn a_change_waiting_for_a_series_follows_this_account_s_own_change_to_it() {
+    let (mut s, account, id, start) = a_series();
+    s.run("calendar.delete", &json!({"id": id, "scope": "occurrence", "occurrence": "2026-10-13"})).unwrap();
+    s.run("calendar.delete", &json!({"id": id, "scope": "occurrence", "occurrence": "2026-10-14"})).unwrap();
+    let ops = ews_directory_request(&s, account, Some(start - DAY), Some(start + 10 * DAY), Part::Whole, false).unwrap().changes.unwrap().ops;
+    let done = |series_key: &str| mailcraft_model::remote::EventsUploaded {
+        account,
+        email: ME.into(),
+        outcomes: vec![mailcraft_model::remote::EventOutcome {
+            op: ops[0].clone(),
+            result: mailcraft_model::remote::EventResult::Done,
+            series_key: series_key.into(),
+            ..Default::default()
+        }],
+        ..Default::default()
+    };
+    apply_ews_directory(&mut s, &EwsDirectoryResult { account, email: ME.into(), uploaded: Some(done("sk-2")), ..Default::default() }).unwrap();
+    let left = ews_directory_request(&s, account, Some(start - DAY), Some(start + 10 * DAY), Part::Whole, false).unwrap().changes.unwrap().ops;
+    assert_eq!(left.iter().map(|op| op.change_key.as_str()).collect::<Vec<_>>(), ["sk-2"]);
+}
+
+/// Three days in one run, the third not done: it follows the last version this run left, through
+/// the one between (#962 review).
+#[test]
+fn a_change_waiting_for_a_series_follows_every_change_this_run_made() {
+    let (mut s, account, id, start) = a_series();
+    for day in ["2026-10-13", "2026-10-14", "2026-10-15"] {
+        s.run("calendar.delete", &json!({"id": id, "scope": "occurrence", "occurrence": day})).unwrap();
+    }
+    let ops = ews_directory_request(&s, account, Some(start - DAY), Some(start + 10 * DAY), Part::Whole, false).unwrap().changes.unwrap().ops;
+    assert_eq!(ops.len(), 3);
+    let outcome = |at: usize, result, series_key: &str| mailcraft_model::remote::EventOutcome {
+        op: ops[at].clone(),
+        result,
+        series_key: series_key.into(),
+        ..Default::default()
+    };
+    use mailcraft_model::remote::EventResult::{Done, Failed};
+    let uploaded = mailcraft_model::remote::EventsUploaded {
+        account,
+        email: ME.into(),
+        outcomes: vec![outcome(0, Done, "sk-2"), outcome(1, Done, "sk-3"), outcome(2, Failed, "")],
+        ..Default::default()
+    };
+    apply_ews_directory(&mut s, &EwsDirectoryResult { account, email: ME.into(), uploaded: Some(uploaded), ..Default::default() }).unwrap();
+    assert_eq!(s.mailbox.event_changes.iter().map(|change| change.change_key.as_str()).collect::<Vec<_>>(), ["sk-3"]);
+}
+
+/// An Exchange account with a daily series `series-1` at version `sk-1`: the session, the
+/// account, the series' id here and its start.
+fn a_series() -> (Session, Id, Id, i64) {
     let (mut s, account) = session();
     let calendars = CalendarsDownload {
         account,
@@ -348,21 +398,19 @@ fn a_change_waiting_for_a_series_follows_this_account_s_own_change_to_it() {
     )
     .unwrap();
     let id = s.mailbox.events.values().find(|e| e.recurrence.is_some()).unwrap().id;
-    s.run("calendar.delete", &json!({"id": id, "scope": "occurrence", "occurrence": "2026-10-13"})).unwrap();
-    s.run("calendar.delete", &json!({"id": id, "scope": "occurrence", "occurrence": "2026-10-14"})).unwrap();
-    let ops = ews_directory_request(&s, account, Some(start - DAY), Some(start + 10 * DAY), Part::Whole, false).unwrap().changes.unwrap().ops;
-    let done = |series_key: &str| mailcraft_model::remote::EventsUploaded {
-        account,
-        email: ME.into(),
-        outcomes: vec![mailcraft_model::remote::EventOutcome {
-            op: ops[0].clone(),
-            result: mailcraft_model::remote::EventResult::Done,
-            series_key: series_key.into(),
-            ..Default::default()
-        }],
-        ..Default::default()
-    };
-    apply_ews_directory(&mut s, &EwsDirectoryResult { account, email: ME.into(), uploaded: Some(done("sk-2")), ..Default::default() }).unwrap();
-    let left = ews_directory_request(&s, account, Some(start - DAY), Some(start + 10 * DAY), Part::Whole, false).unwrap().changes.unwrap().ops;
-    assert_eq!(left.iter().map(|op| op.change_key.as_str()).collect::<Vec<_>>(), ["sk-2"]);
+    (s, account, id, start)
+}
+
+/// A result that doesn't say which user it signed in as is not taken for one signed in as the
+/// account's user name (#962 review): an empty one stands for the address.
+#[test]
+fn a_result_for_no_user_name_is_not_one_for_the_account_s() {
+    let (mut s, account) = session();
+    let mut result = a_result(account);
+    if let Some(server) = s.mailbox.account_mut(account).unwrap().ews.as_mut() {
+        server.username = "DOMAIN\\ada".into();
+    }
+    assert!(apply_ews_directory(&mut s, &result).is_err());
+    result.username = " DOMAIN\\ada ".into();
+    assert!(apply_ews_directory(&mut s, &result).is_ok());
 }

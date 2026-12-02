@@ -65,12 +65,16 @@ fn ews_account(mb: &Mailbox, account: Id) -> Result<(&Account, &Account, &EwsSer
     Ok((a, signer, server))
 }
 
-/// Whether `result` was read from the server `account` has now, signed in as the user name it
-/// has now (one that doesn't say either is taken for it): a read of the server or the user the
-/// account had before it was changed is nobody's (#962 review).
+/// Whether `result` was read from the server `account` has now (a result that doesn't say is
+/// taken for it), signed in as who it signs in as now: its user name, or else its address, on
+/// both sides (a result that says no address is this account's, as everywhere). A read of the server or the user the account had before it was changed is
+/// nobody's (#962 review).
 pub fn read_as_now(mb: &Mailbox, account: Id, result: &EwsDirectoryResult) -> bool {
-    let Ok((_, _, server)) = ews_account(mb, account) else { return false };
-    (result.url.is_empty() || result.url.trim() == server.url.trim()) && (result.username.is_empty() || result.username == server.username)
+    let Ok((_, signer, server)) = ews_account(mb, account) else { return false };
+    let who = |username: &str, email: &str| if username.trim().is_empty() { email.trim().to_owned() } else { username.trim().to_owned() };
+    (result.url.is_empty() || result.url.trim() == server.url.trim())
+        && who(&result.username, if result.email.trim().is_empty() { &signer.email } else { &result.email })
+            .eq_ignore_ascii_case(&who(&server.username, &signer.email))
 }
 
 /// The days on screen and [`MARGIN_DAYS`] either side, as instants.

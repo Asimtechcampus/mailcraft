@@ -60,6 +60,7 @@ pub async fn sync_directory<E: HttpExchange>(
         reread_folders: false,
         needs_change_key: false,
         recipients_unsaid: false,
+        one_at_a_time: crate::run::ONE_AT_A_TIME,
         store: crate::folder::Store::Primary,
     };
     let mut out = mailcraft_model::sync::EwsDirectoryResult {
@@ -418,15 +419,27 @@ impl<E: HttpExchange> Run<'_, E> {
                 Err(Asked::Stop(stop)) => return Err(Asked::Stop(stop)),
                 // An answer that can't be used (too big, too many parts, one item the reader
                 // won't take): read again an item at a time, so only what can't be read fails.
-                Err(_) if get.ids().len() > 1 => {
+                // A server none of whose items of a batch could be read so takes no request: the
+                // rest of the run reads in batches only, and at most [`ONE_AT_A_TIME`] such.
+                Err(_) if get.ids().len() > 1 && self.one_at_a_time > 0 => {
                     log::info!("ews calendar: a batch of items couldn't be read whole; read one at a time");
+                    whole = false;
+                    let mut any = false;
                     for id in get.ids() {
+                        let Some(left) = self.one_at_a_time.checked_sub(1) else { break };
+                        self.one_at_a_time = left;
                         let one = directory::GetCalendarItems::new(std::slice::from_ref(id));
                         match self.ask(&one.element(), &|reply| one.answer(reply)).await {
-                            Ok(items) => whole &= took(one.ids(), items, &mut out, &mut gone),
+                            Ok(items) => {
+                                any |= items.iter().any(|item| !matches!(item, directory::Got::Failed));
+                                took(one.ids(), items, &mut out, &mut gone);
+                            }
                             Err(Asked::Stop(stop)) => return Err(Asked::Stop(stop)),
-                            Err(_) => whole = false,
+                            Err(_) => {}
                         }
+                    }
+                    if !any {
+                        self.one_at_a_time = 0;
                     }
                 }
                 Err(_) => {
@@ -559,7 +572,7 @@ impl<E: HttpExchange> Run<'_, E> {
                 Err(Asked::Stop(stop)) => return Err(Asked::Stop(stop)),
                 // (A server that can't be asked so: made, unless it may be there already. Then it
                 // is tried again later, never made blind; the owner is told after a few tries.)
-                Err(Asked::Code(_)) if op.tries >= LOOK_TRIES => return Err(Asked::Code(ResponseCode::Other(CANT_LOOK.to_owned()))),
+                Err(_) if op.tries >= LOOK_TRIES => return Err(Asked::Code(ResponseCode::Other(CANT_LOOK.to_owned()))),
                 Err(Asked::Code(_)) if op.tries > 0 => return Err(Asked::Bad),
                 Err(asked) if op.tries > 0 => return Err(asked),
                 Err(_) => log::info!("ews calendar: the server couldn't be asked for a new event by its mark"),

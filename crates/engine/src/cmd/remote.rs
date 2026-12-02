@@ -1647,6 +1647,8 @@ pub fn apply_event_outcomes(s: &mut Session, uploaded: &EventsUploaded) -> Resul
     let checks_before = s.mailbox.event_checks.clone();
     let mut applied = EventsApplied::default();
     let mut told = false;
+    // The versions of each series this upload started from or went past, by the series.
+    let mut left_behind: HashMap<String, Vec<String>> = HashMap::new();
     for outcome in uploaded.outcomes.iter().take(MAX_OUTCOMES) {
         let mut outcome = outcome.clone();
         outcome.tidy();
@@ -1660,7 +1662,7 @@ pub fn apply_event_outcomes(s: &mut Session, uploaded: &EventsUploaded) -> Resul
             EventChangeKind::Respond => responded(mailbox, account, &outcome, now, &mut applied, &mut told),
         }
         if outcome.result == EventResult::Done {
-            follow_series(&mut s.mailbox, account, &outcome);
+            follow_series(&mut s.mailbox, account, &outcome, &mut left_behind);
         }
     }
     for dropped in tidy_changes(&mut s.mailbox) {
@@ -1699,22 +1701,30 @@ pub fn apply_event_outcomes(s: &mut Session, uploaded: &EventsUploaded) -> Resul
 }
 
 /// A change this account made to a series went up, and the server said the series' version it
-/// left: what else waits for that series, made to the version before, is made to that one (and
-/// so is the series here), so it isn't refused for this account's own change (#962 review). A
+/// left: what else waits for that series, made to a version before (the one the change was made
+/// to, or one an earlier change of this upload left, `left_behind`), is made to that one (and so
+/// is the series here), so it isn't refused for this account's own changes (#962 review). A
 /// version the server says for any other reason is never taken so: it comes down with the series.
-fn follow_series(mailbox: &mut Mailbox, account: Id, outcome: &EventOutcome) {
+fn follow_series(mailbox: &mut Mailbox, account: Id, outcome: &EventOutcome, left_behind: &mut HashMap<String, Vec<String>>) {
     let op = &outcome.op;
     let series = if op.of_occurrence() { op.series.as_str() } else { op.remote.as_str() };
     if series.is_empty() || op.change_key.is_empty() || outcome.series_key.is_empty() {
         return;
     }
+    let before = left_behind.entry(series.to_owned()).or_default();
+    for key in [&op.change_key, &outcome.series_key] {
+        if !before.contains(key) {
+            before.push(key.clone());
+        }
+    }
+    let gone_past = |key: &String| *key != outcome.series_key && before.contains(key);
     for change in &mut mailbox.event_changes {
-        if change.account == account && change.of_occurrence() && change.series == series && change.change_key == op.change_key {
+        if change.account == account && change.of_occurrence() && change.series == series && gone_past(&change.change_key) {
             change.change_key.clone_from(&outcome.series_key);
         }
     }
     for event in mailbox.events.values_mut() {
-        if event.origin.account == account && event.origin.id == series && event.origin.change_key == op.change_key {
+        if event.origin.account == account && event.origin.id == series && gone_past(&event.origin.change_key) {
             std::sync::Arc::make_mut(event).origin.change_key.clone_from(&outcome.series_key);
         }
     }
