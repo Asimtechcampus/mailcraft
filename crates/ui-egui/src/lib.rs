@@ -807,6 +807,12 @@ pub trait RichClipboard {
     fn put_text(&self, _text: &str) -> Result<(), String> {
         Err("the clipboard cannot write plain text".into())
     }
+    /// Put a picture on the clipboard as a picture, as other programs paste one (a drawing
+    /// program, a folder, a document): `bytes` are a picture file's (PNG, JPEG, GIF or WebP), a
+    /// moving one as its first frame.
+    fn put_image(&self, _bytes: &[u8]) -> Result<(), String> {
+        Err("the clipboard cannot write a picture".into())
+    }
     /// The HTML on the clipboard, when what is on it has HTML.
     fn html(&self) -> Option<String>;
     /// The picture on the clipboard as PNG, when what is on it is a picture.

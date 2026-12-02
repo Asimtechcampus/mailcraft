@@ -1215,7 +1215,16 @@ fn copy(app: &mut MailApp, p: &Value) -> Result<Value, String> {
         state.copy_when_laid = true;
         return Ok(json!({"pending": true}));
     };
-    if text.is_empty() {
+    // A selection that is one picture and no words is copied as that picture, for a program that
+    // takes pictures (what is pasted is the picture, not its HTML); where the system has no place for
+    // one, the picture goes as HTML like any other.
+    let picture = if text.trim().is_empty() { selected_picture(&ctx, state) } else { None };
+    if let Some(bytes) = &picture
+        && app.services.clipboard.as_ref().is_some_and(|board| board.put_image(bytes).is_ok())
+    {
+        return Ok(json!({"picture": true, "bytes": bytes.len()}));
+    }
+    if text.is_empty() && picture.is_none() {
         return Err(nothing());
     }
     let chars = text.chars().count();
@@ -1238,6 +1247,17 @@ fn selected_html(ctx: &egui::Context, state: &PlaceState) -> Option<String> {
     super::view::with_laid(ctx, state.place, state.message, |laid| {
         let (lo, hi) = range(laid, selection)?;
         super::copy_html::copied_html(laid, lo, hi)
+    })
+    .flatten()
+}
+
+/// The picture that is all of what is selected in the body at `place`, as its own bytes
+/// ([`super::copy_html::lone_picture`]); `None` when it is anything else.
+fn selected_picture(ctx: &egui::Context, state: &PlaceState) -> Option<std::sync::Arc<Vec<u8>>> {
+    let selection = state.selection.as_ref().filter(|selection| selection.zone == Zone::Body && state.body_visible)?;
+    super::view::with_laid(ctx, state.place, state.message, |laid| {
+        let (lo, hi) = range(laid, selection)?;
+        super::copy_html::lone_picture(laid, lo, hi)
     })
     .flatten()
 }
