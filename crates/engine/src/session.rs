@@ -4057,7 +4057,7 @@ impl Session {
     }
 
     /// [`Session::selected_alone`] for a caller that can't fill the list's cache.
-    pub(crate) fn selected_alone_now(&self) -> Vec<Id> {
+    pub fn selected_alone_now(&self) -> Vec<Id> {
         if self.sel.messages.is_empty() || !self.folds_now() {
             return self.sel.messages.clone();
         }

@@ -430,7 +430,7 @@ impl Dialog {
             "sendLater" => Dialog::SendLater(crate::send_later::Ask::open(app, crate::send_later::Mode::Send)?),
             "sendTime" => {
                 let queued = id("id")
-                    .or(app.session.sel.focus())
+                    .or(app.session.reading())
                     .filter(|id| app.session.mailbox.message(*id).is_some_and(|m| crate::send_later::waits(app, m)))?;
                 Dialog::SendLater(crate::send_later::Ask::open(app, crate::send_later::Mode::Change(queued))?)
             }
@@ -1104,8 +1104,9 @@ pub(crate) fn pin_targets(app: &MailApp, id: &str, mut params: Value) -> Value {
         }
         // The message the question was about, not whatever is selected when the owner says yes
         // (#1207); `null` reads as the selection there too.
-        "ui.unsubscribe" if params.get("message").is_none_or(Value::is_null) => sel.focus().map(|m| ("message", json!(m))),
-        "ui.unsubscribeMany" if params.get("ids").is_none_or(Value::is_null) => Some(("ids", json!(sel.messages))),
+        // (Never a collapsed group's row, which stands for no message, #929.)
+        "ui.unsubscribe" if params.get("message").is_none_or(Value::is_null) => app.session.reading().map(|m| ("message", json!(m))),
+        "ui.unsubscribeMany" if params.get("ids").is_none_or(Value::is_null) => Some(("ids", json!(app.session.selected_alone_now()))),
         _ => counted_set,
     };
     if let (Some((key, value)), Some(map)) = (pin, params.as_object_mut()) {

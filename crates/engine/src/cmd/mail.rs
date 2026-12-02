@@ -687,7 +687,7 @@ fn signature_for_agent(s: &mut Session, id: Id) -> Value {
 
 /// Message `id`, an Encrypted one, is to be opened again with the owner's keys (#30 part 6).
 fn decrypt_again(s: &mut Session, v: &Value) -> CmdResult {
-    let id = p::message_strict(v)?.or(s.sel.focus()).ok_or_else(|| fail("select a message first"))?;
+    let id = p::message_strict(v)?.or(s.reading()).ok_or_else(|| fail("select a message first"))?;
     if s.mailbox.message(id).is_none() {
         return Err(failed!("no message with id {id}", id));
     }

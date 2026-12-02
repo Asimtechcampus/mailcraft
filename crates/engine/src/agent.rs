@@ -1664,7 +1664,7 @@ fn junk_lets_through(s: &Session, id: &str, params: &Value) -> Vec<Id> {
         "junk.add" if list() == Some(JunkList::Safe) => crate::cmd::junk::list_account(s, params).into_iter().collect(),
         "junk.remove" if list() == Some(JunkList::Blocked) => crate::cmd::junk::list_account(s, params).into_iter().collect(),
         "junk.neverBlockSender" | "junk.neverBlockDomain" => {
-            let ids = p::ids_strict(params).map(|m| m.unwrap_or_else(|| s.sel.messages.clone())).unwrap_or_default();
+            let ids = crate::cmd::targets_now(s, params).unwrap_or_default();
             let mut accounts: Vec<Id> = Vec::new();
             for a in ids.iter().filter_map(|m| s.mailbox.message(*m)).map(|m| s.mailbox.junk_owner(m.account)) {
                 if !accounts.contains(&a) {
@@ -3577,7 +3577,7 @@ fn what_it_does(s: &Session, id: &str, params: &Value) -> String {
             }
         }
         "junk.blockSender" | "junk.neverBlockSender" | "junk.neverBlockDomain" => {
-            let ids = p::ids_strict(params).map(|m| m.unwrap_or_else(|| s.sel.messages.clone())).unwrap_or_default();
+            let ids = crate::cmd::targets_now(s, params).unwrap_or_default();
             let domain = id == "junk.neverBlockDomain";
             let mut who: Vec<String> = Vec::new();
             for m in ids.iter().filter_map(|m| s.mailbox.message(*m)) {

@@ -29674,7 +29674,7 @@ msgstr[1] "מוזגו {n} קבוצות אנשי קשר."
 #, fuzzy
 msgid "{n} group stayed open: it can't be kept collapsed"
 msgid_plural "{n} groups stayed open: they can't be kept collapsed"
-msgstr[0] "קבוצה {n} נשארה מורחבת: לא ניתן להשאיר אותה מכווצת"
+msgstr[0] "{n} קבוצה נשארה מורחבת: לא ניתן להשאיר אותה מכווצת"
 msgstr[1] "{n} קבוצות נשארו מורחבות: לא ניתן להשאיר אותן מכווצות"
 
 #. date and time, interface

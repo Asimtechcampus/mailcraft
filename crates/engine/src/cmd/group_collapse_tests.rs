@@ -1157,3 +1157,31 @@ fn listing_another_folder_leaves_the_message_being_read() {
     let got = run(&mut s, "mail.get", json!({}));
     assert_eq!(got["id"], json!(seen), "{got}");
 }
+
+/// The commands that read the selection for themselves skip a collapsed group's row too (#1318
+/// review): with the row alone, or a visible message and then the row, Print, React, Unsubscribe,
+/// Item from Message and Decrypt Again never take the message the row shows.
+#[test]
+fn commands_that_read_the_selection_themselves_skip_a_collapsed_groups_row() {
+    let (mut s, group) = inbox();
+    run(&mut s, "view.collapseGroup", json!({"group": group}));
+    let rows = s.rows().to_vec();
+    let head = rows.iter().find(|r| r.folded.is_some()).cloned().unwrap();
+    let seen = rows.iter().find(|r| r.folded.is_none() && r.under.is_none() && !head.members.contains(&r.id)).map(|r| r.id).unwrap();
+    for selection in [vec![head.id], vec![seen, head.id]] {
+        s.sel.messages = selection.clone();
+        let printed = s.print_targets(&[]).unwrap_or_default();
+        assert!(!printed.contains(&head.id), "{selection:?}: printed {printed:?}");
+        assert!(!s.enabled("mail.react"), "{selection:?}: React is off on the row");
+        for (id, params) in [
+            ("mail.react", json!({"emoji": "👍"})),
+            ("mail.unsubscribe", json!({})),
+            ("mail.itemFromMessage", json!({"as": "task"})),
+            ("mail.decryptAgain", json!({})),
+        ] {
+            s.sel.messages = selection.clone();
+            let e = s.run(id, &params).expect_err(id).to_string();
+            assert!(e.contains("elect a message"), "{selection:?} {id}: {e}");
+        }
+    }
+}
