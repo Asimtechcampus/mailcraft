@@ -5938,6 +5938,12 @@ msgstr "עריכת אירוע"
 msgid "Edit Message"
 msgstr "עריכת הודעה"
 
+#. command label, interface
+#: crates/engine/src/cmd/rules.rs crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "Edit Rule"
+msgstr "עריכת כלל"
+
 #. command label
 #: crates/engine/src/cmd/signature.rs
 #, fuzzy
@@ -5979,6 +5985,12 @@ msgstr "עריכת החתימה כטקסט"
 #, fuzzy
 msgid "Edit task"
 msgstr "עריכת משימה"
+
+#. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "Edit this rule"
+msgstr "עריכת כלל זה"
 
 #. ribbon, ribbon location
 #: crates/engine/src/cmd/edit.rs crates/ui-egui/src/ribbon.rs
@@ -10000,6 +10012,12 @@ msgstr "MailCraft עדיין אינו משנה שמות של תיקיות או �
 msgid "MailCraft doesn't support POP yet. Use your provider's IMAP server instead (usually imap.<your domain>, port 993)."
 msgstr "MailCraft עדיין אינו תומך ב־POP. יש להשתמש במקום זאת בשרת ה־IMAP של הספק שלך (לרוב imap.<הדומיין שלך>, יציאה 993)."
 
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "MailCraft hasn't read this rule from the server yet: change it after the next Send/Receive"
+msgstr "MailCraft עוד לא קרא את הכלל הזה מהשרת: שנו אותו אחרי השליחה/קבלה הבאה"
+
 #. interface
 #: crates/ui-egui/src/dav_job.rs
 #, fuzzy
@@ -11528,6 +11546,12 @@ msgstr "תיבת דואר חדשה"
 msgid "New Meeting"
 msgstr "פגישה חדשה"
 
+#. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "New Rule"
+msgstr "כלל חדש"
+
 #. command label, interface
 #: crates/engine/src/cmd/tasks.rs crates/ui-egui/src/forms.rs
 #, fuzzy
@@ -11593,12 +11617,6 @@ msgstr "הודעות חדשות"
 #, fuzzy
 msgid "New person"
 msgstr "איש קשר חדש"
-
-#. interface
-#: crates/ui-egui/src/forms.rs
-#, fuzzy
-msgid "New rule"
-msgstr "כלל חדש"
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/TasksScreen.kt
@@ -19795,6 +19813,12 @@ msgstr[0] "התיקייה \"{name}\" לא נמחקה: בשרת יש בה {n} פ�
 msgstr[1] "התיקייה \"{name}\" לא נמחקה: בשרת יש בה {n} פריטים חדשים שעדיין לא נראו. היא משוחזרת יחד איתם; יש למחוק אותה שוב אם ברצונך להסיר אותה בכל זאת."
 
 #. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "The folder is gone: choose another"
+msgstr "התיקייה כבר לא קיימת: בחרו תיקייה אחרת"
+
+#. interface
 #: crates/ui-egui/src/data_removal.rs
 #, fuzzy
 msgid "The folder isn't there."
@@ -24775,6 +24799,12 @@ msgstr "כלל של חשבון אחד אינו יכול לעבור לשרת של
 #. what a command says
 #: crates/engine/src/cmd/rules.rs
 #, fuzzy
+msgid "a rule stays for the mail of its own account: make a new one for another account's"
+msgstr "כלל נשאר לדואר של החשבון שלו: צרו כלל חדש לחשבון אחר"
+
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
 msgid "a rule waiting to go to the server goes after those there; it can be moved once it is there"
 msgstr "כלל הממתין לעבור לשרת ממוקם אחרי הכללים שכבר נמצאים שם; ניתן יהיה להזיז אותו לאחר שיגיע לשם"
 
@@ -27557,6 +27587,12 @@ msgstr "השרת סיים את ההפעלה: {reason}"
 msgid "the server greeted with a refusal: {reason}"
 msgstr "השרת פתח בסירוב: {reason}"
 
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "the server hasn't said yet whether it made this rule: change it after the next Send/Receive"
+msgstr "השרת עוד לא אמר אם יצר את הכלל הזה: שנו אותו אחרי השליחה/קבלה הבאה"
+
 #. why a mail server couldn't be used
 #: crates/proto/src/imap/idle.rs
 #, fuzzy
@@ -28200,6 +28236,12 @@ msgid "this read was made under the calendar server's earlier settings"
 msgstr "קריאה זו בוצעה תחת ההגדרות הקודמות של שרת לוח השנה"
 
 #. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "this rule has parts the server knows but MailCraft doesn't: it can be switched on or off, moved or deleted only"
+msgstr "לכלל זה יש חלקים שהשרת מכיר ו-MailCraft לא: ניתן רק להפעיל או לכבות אותו, להעביר או למחוק"
+
+#. what a command says
 #: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar/invitation.rs crates/engine/src/cmd/calendar/selection.rs
 #, fuzzy
 msgid "this series has too many cancelled days"
@@ -28238,6 +28280,12 @@ msgstr "ל־{people}"
 #, fuzzy
 msgid "to {recipient}"
 msgstr "אל {recipient}"
+
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "too many deleted rules wait to be deleted from the server: try again after the next Send/Receive"
+msgstr "יותר מדי כללים שנמחקו ממתינים למחיקה מהשרת: נסו שוב אחרי השליחה/קבלה הבאה"
 
 #. what a command says
 #: crates/engine/src/cmd/tasks.rs
@@ -30594,6 +30642,10 @@ msgstr "−בינארי"
 #, fuzzy
 msgid "−Lines"
 msgstr "−שורות"
+
+#, fuzzy
+#~ msgid "New rule"
+#~ msgstr "כלל חדש"
 
 #, fuzzy
 #~ msgid "this account doesn't send mail from here, so its messages can't be Digitally signed: turn Sign off"

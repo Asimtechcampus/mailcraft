@@ -5745,6 +5745,12 @@ msgstr "Gebeurtenis bewerken"
 msgid "Edit Message"
 msgstr "Bericht bewerken"
 
+#. command label, interface
+#: crates/engine/src/cmd/rules.rs crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "Edit Rule"
+msgstr "Regel bewerken"
+
 #. command label
 #: crates/engine/src/cmd/signature.rs
 msgid "Edit Signature"
@@ -5783,6 +5789,12 @@ msgstr "Handtekening bewerken als tekst"
 #, fuzzy
 msgid "Edit task"
 msgstr "Taak bewerken"
+
+#. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "Edit this rule"
+msgstr "Deze regel bewerken"
 
 #. ribbon, ribbon location
 #: crates/engine/src/cmd/edit.rs crates/ui-egui/src/ribbon.rs
@@ -9670,6 +9682,12 @@ msgstr "MailCraft hernoemt of verplaatst nog geen mappen van een JMAP-account: d
 msgid "MailCraft doesn't support POP yet. Use your provider's IMAP server instead (usually imap.<your domain>, port 993)."
 msgstr "MailCraft ondersteunt POP nog niet. Gebruik in plaats daarvan de IMAP-server van uw provider (meestal imap.<uw domein>, poort 993)."
 
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "MailCraft hasn't read this rule from the server yet: change it after the next Send/Receive"
+msgstr "MailCraft heeft deze regel nog niet van de server gelezen: wijzig hem na de volgende Verzenden/ontvangen"
+
 #. interface
 #: crates/ui-egui/src/dav_job.rs
 #, fuzzy
@@ -11136,6 +11154,12 @@ msgstr "Nieuw postvak"
 msgid "New Meeting"
 msgstr "Nieuwe vergadering"
 
+#. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "New Rule"
+msgstr "Nieuwe regel"
+
 #. command label, interface
 #: crates/engine/src/cmd/tasks.rs crates/ui-egui/src/forms.rs
 msgid "New Task"
@@ -11200,12 +11224,6 @@ msgstr "Nieuwe berichten"
 #, fuzzy
 msgid "New person"
 msgstr "Nieuwe persoon"
-
-#. interface
-#: crates/ui-egui/src/forms.rs
-#, fuzzy
-msgid "New rule"
-msgstr "Nieuwe regel"
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/TasksScreen.kt
@@ -19198,6 +19216,12 @@ msgstr[0] "De map „{name}” werd niet verwijderd: de server heeft {n} nieuw i
 msgstr[1] "De map „{name}” werd niet verwijderd: de server heeft {n} nieuwe items erin die u niet had gezien. Ze komt terug met die items; verwijder haar opnieuw als u haar nog wilt laten verdwijnen."
 
 #. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "The folder is gone: choose another"
+msgstr "De map bestaat niet meer: kies een andere"
+
+#. interface
 #: crates/ui-egui/src/data_removal.rs
 #, fuzzy
 msgid "The folder isn't there."
@@ -24119,6 +24143,12 @@ msgstr "de regel van een account kan niet naar de server van een ander account"
 #. what a command says
 #: crates/engine/src/cmd/rules.rs
 #, fuzzy
+msgid "a rule stays for the mail of its own account: make a new one for another account's"
+msgstr "een regel blijft voor de e-mail van zijn eigen account: maak een nieuwe voor een ander account"
+
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
 msgid "a rule waiting to go to the server goes after those there; it can be moved once it is there"
 msgstr "een regel die nog naar de server moet, komt na de regels die er al staan; hij kan worden verplaatst zodra hij er is"
 
@@ -26892,6 +26922,12 @@ msgstr "de server beëindigde de sessie: {reason}"
 msgid "the server greeted with a refusal: {reason}"
 msgstr "de server groette met een weigering: {reason}"
 
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "the server hasn't said yet whether it made this rule: change it after the next Send/Receive"
+msgstr "de server heeft nog niet gemeld of hij deze regel heeft gemaakt: wijzig hem na de volgende Verzenden/ontvangen"
+
 #. why a mail server couldn't be used
 #: crates/proto/src/imap/idle.rs
 #, fuzzy
@@ -27535,6 +27571,12 @@ msgid "this read was made under the calendar server's earlier settings"
 msgstr "deze lezing is gedaan met de eerdere instellingen van de agendaserver"
 
 #. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "this rule has parts the server knows but MailCraft doesn't: it can be switched on or off, moved or deleted only"
+msgstr "deze regel heeft onderdelen die de server kent maar MailCraft niet: ze kan alleen worden in- of uitgeschakeld, verplaatst of verwijderd"
+
+#. what a command says
 #: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar/invitation.rs crates/engine/src/cmd/calendar/selection.rs
 #, fuzzy
 msgid "this series has too many cancelled days"
@@ -27573,6 +27615,12 @@ msgstr "aan {people}"
 #, fuzzy
 msgid "to {recipient}"
 msgstr "aan {recipient}"
+
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "too many deleted rules wait to be deleted from the server: try again after the next Send/Receive"
+msgstr "te veel verwijderde regels wachten om van de server te worden verwijderd: probeer het opnieuw na de volgende Verzenden/ontvangen"
 
 #. what a command says
 #: crates/engine/src/cmd/tasks.rs
@@ -29925,6 +29973,10 @@ msgstr "−Bin"
 #, fuzzy
 msgid "−Lines"
 msgstr "−Regels"
+
+#, fuzzy
+#~ msgid "New rule"
+#~ msgstr "Nieuwe regel"
 
 #, fuzzy
 #~ msgid "this account doesn't send mail from here, so its messages can't be Digitally signed: turn Sign off"

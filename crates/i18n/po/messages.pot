@@ -4930,6 +4930,11 @@ msgstr ""
 msgid "Edit Message"
 msgstr ""
 
+#. command label, interface
+#: crates/engine/src/cmd/rules.rs crates/ui-egui/src/forms.rs
+msgid "Edit Rule"
+msgstr ""
+
 #. command label
 #: crates/engine/src/cmd/signature.rs
 msgid "Edit Signature"
@@ -4963,6 +4968,11 @@ msgstr ""
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/TasksScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/TodayScreen.kt
 msgid "Edit task"
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/forms.rs
+msgid "Edit this rule"
 msgstr ""
 
 #. ribbon, ribbon location
@@ -8293,6 +8303,11 @@ msgstr ""
 msgid "MailCraft doesn't support POP yet. Use your provider's IMAP server instead (usually imap.<your domain>, port 993)."
 msgstr ""
 
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+msgid "MailCraft hasn't read this rule from the server yet: change it after the next Send/Receive"
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/dav_job.rs
 msgid "MailCraft holds as much from the calendar server of {account} as it can: some calendars or events were left out."
@@ -9550,6 +9565,11 @@ msgstr ""
 msgid "New Meeting"
 msgstr ""
 
+#. interface
+#: crates/ui-egui/src/forms.rs
+msgid "New Rule"
+msgstr ""
+
 #. command label, interface
 #: crates/engine/src/cmd/tasks.rs crates/ui-egui/src/forms.rs
 msgid "New Task"
@@ -9603,11 +9623,6 @@ msgstr ""
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PeopleScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PersonEditor.kt
 msgid "New person"
-msgstr ""
-
-#. interface
-#: crates/ui-egui/src/forms.rs
-msgid "New rule"
 msgstr ""
 
 #. android
@@ -16399,6 +16414,11 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. interface
+#: crates/ui-egui/src/forms.rs
+msgid "The folder is gone: choose another"
+msgstr ""
+
+#. interface
 #: crates/ui-egui/src/data_removal.rs
 msgid "The folder isn't there."
 msgstr ""
@@ -20534,6 +20554,11 @@ msgstr ""
 
 #. what a command says
 #: crates/engine/src/cmd/rules.rs
+msgid "a rule stays for the mail of its own account: make a new one for another account's"
+msgstr ""
+
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
 msgid "a rule waiting to go to the server goes after those there; it can be moved once it is there"
 msgstr ""
 
@@ -22856,6 +22881,11 @@ msgstr ""
 msgid "the server greeted with a refusal: {reason}"
 msgstr ""
 
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+msgid "the server hasn't said yet whether it made this rule: change it after the next Send/Receive"
+msgstr ""
+
 #. why a mail server couldn't be used
 #: crates/proto/src/imap/idle.rs
 msgid "the server isn't idling"
@@ -23392,6 +23422,11 @@ msgid "this read was made under the calendar server's earlier settings"
 msgstr ""
 
 #. what a command says
+#: crates/engine/src/cmd/rules.rs
+msgid "this rule has parts the server knows but MailCraft doesn't: it can be switched on or off, moved or deleted only"
+msgstr ""
+
+#. what a command says
 #: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar/invitation.rs crates/engine/src/cmd/calendar/selection.rs
 msgid "this series has too many cancelled days"
 msgstr ""
@@ -23423,6 +23458,11 @@ msgstr ""
 #. interface
 #: crates/ui-egui/src/reading/react.rs
 msgid "to {recipient}"
+msgstr ""
+
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+msgid "too many deleted rules wait to be deleted from the server: try again after the next Send/Receive"
 msgstr ""
 
 #. what a command says

@@ -175,6 +175,10 @@ pub mod rules;
 #[cfg(test)]
 mod rules_budget_tests;
 #[cfg(test)]
+mod rules_edit_agent_tests;
+#[cfg(test)]
+mod rules_edit_tests;
+#[cfg(test)]
 mod rules_holds_tests;
 #[cfg(test)]
 mod rules_parts_tests;

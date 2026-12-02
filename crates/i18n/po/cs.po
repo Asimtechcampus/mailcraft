@@ -5942,6 +5942,12 @@ msgstr "Upravit událost"
 msgid "Edit Message"
 msgstr "Upravit zprávu"
 
+#. command label, interface
+#: crates/engine/src/cmd/rules.rs crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "Edit Rule"
+msgstr "Upravit pravidlo"
+
 #. command label
 #: crates/engine/src/cmd/signature.rs
 #, fuzzy
@@ -5983,6 +5989,12 @@ msgstr "Upravit podpis jako text"
 #, fuzzy
 msgid "Edit task"
 msgstr "Upravit úkol"
+
+#. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "Edit this rule"
+msgstr "Upravit toto pravidlo"
 
 #. ribbon, ribbon location
 #: crates/engine/src/cmd/edit.rs crates/ui-egui/src/ribbon.rs
@@ -10018,6 +10030,12 @@ msgstr "MailCraft zatím nepřejmenovává ani nepřesouvá složky účtu JMAP:
 msgid "MailCraft doesn't support POP yet. Use your provider's IMAP server instead (usually imap.<your domain>, port 993)."
 msgstr "MailCraft zatím nepodporuje POP. Použijte místo toho IMAP server svého poskytovatele (obvykle imap.<vaše doména>, port 993)."
 
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "MailCraft hasn't read this rule from the server yet: change it after the next Send/Receive"
+msgstr "MailCraft toto pravidlo ze serveru ještě nenačetl: změňte ho po příštím Odeslat/přijmout"
+
 #. interface
 #: crates/ui-egui/src/dav_job.rs
 #, fuzzy
@@ -11549,6 +11567,12 @@ msgstr "Nová poštovní schránka"
 msgid "New Meeting"
 msgstr "Nová schůzka"
 
+#. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "New Rule"
+msgstr "Nové pravidlo"
+
 #. command label, interface
 #: crates/engine/src/cmd/tasks.rs crates/ui-egui/src/forms.rs
 #, fuzzy
@@ -11614,12 +11638,6 @@ msgstr "Nové zprávy"
 #, fuzzy
 msgid "New person"
 msgstr "Nová osoba"
-
-#. interface
-#: crates/ui-egui/src/forms.rs
-#, fuzzy
-msgid "New rule"
-msgstr "Nové pravidlo"
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/TasksScreen.kt
@@ -19827,6 +19845,12 @@ msgstr[1] "Složka „{name}“ nebyla odstraněna: server v ní má {n} nové p
 msgstr[2] "Složka „{name}“ nebyla odstraněna: server v ní má {n} nových položek, které jste ještě neviděli. Vrací se i s nimi; pokud ji stále chcete pryč, odstraňte ji znovu."
 
 #. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "The folder is gone: choose another"
+msgstr "Složka už neexistuje: vyberte jinou"
+
+#. interface
 #: crates/ui-egui/src/data_removal.rs
 #, fuzzy
 msgid "The folder isn't there."
@@ -24828,6 +24852,12 @@ msgstr "pravidlo jednoho účtu nemůže jít na server jiného účtu"
 #. what a command says
 #: crates/engine/src/cmd/rules.rs
 #, fuzzy
+msgid "a rule stays for the mail of its own account: make a new one for another account's"
+msgstr "pravidlo zůstává pro poštu svého účtu: pro jiný účet vytvořte nové"
+
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
 msgid "a rule waiting to go to the server goes after those there; it can be moved once it is there"
 msgstr "pravidlo čekající na odeslání na server se řadí za ta, která tam jsou; přesunout ho lze, až tam bude"
 
@@ -27613,6 +27643,12 @@ msgstr "server ukončil relaci: {reason}"
 msgid "the server greeted with a refusal: {reason}"
 msgstr "server pozdravil odmítnutím: {reason}"
 
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "the server hasn't said yet whether it made this rule: change it after the next Send/Receive"
+msgstr "server zatím neoznámil, zda toto pravidlo vytvořil: změňte ho po příštím Odeslat/přijmout"
+
 #. why a mail server couldn't be used
 #: crates/proto/src/imap/idle.rs
 #, fuzzy
@@ -28256,6 +28292,12 @@ msgid "this read was made under the calendar server's earlier settings"
 msgstr "toto čtení proběhlo s dřívějším nastavením kalendářového serveru"
 
 #. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "this rule has parts the server knows but MailCraft doesn't: it can be switched on or off, moved or deleted only"
+msgstr "toto pravidlo má části, které server zná, ale MailCraft ne: lze ho jen zapnout nebo vypnout, přesunout nebo smazat"
+
+#. what a command says
 #: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar/invitation.rs crates/engine/src/cmd/calendar/selection.rs
 #, fuzzy
 msgid "this series has too many cancelled days"
@@ -28296,6 +28338,12 @@ msgstr "pro {people}"
 #, fuzzy
 msgid "to {recipient}"
 msgstr "pro {recipient}"
+
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "too many deleted rules wait to be deleted from the server: try again after the next Send/Receive"
+msgstr "na smazání ze serveru čeká příliš mnoho smazaných pravidel: zkuste to znovu po příštím Odeslat/přijmout"
 
 #. what a command says
 #: crates/engine/src/cmd/tasks.rs
@@ -30790,6 +30838,10 @@ msgstr "−Binární"
 #, fuzzy
 msgid "−Lines"
 msgstr "−Řádky"
+
+#, fuzzy
+#~ msgid "New rule"
+#~ msgstr "Nové pravidlo"
 
 #, fuzzy
 #~ msgid "this account doesn't send mail from here, so its messages can't be Digitally signed: turn Sign off"

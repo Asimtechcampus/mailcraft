@@ -5939,6 +5939,12 @@ msgstr "Editar Evento"
 msgid "Edit Message"
 msgstr "Editar Mensagem"
 
+#. command label, interface
+#: crates/engine/src/cmd/rules.rs crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "Edit Rule"
+msgstr "Editar regra"
+
 #. command label
 #: crates/engine/src/cmd/signature.rs
 #, fuzzy
@@ -5980,6 +5986,12 @@ msgstr "Editar assinatura como texto"
 #, fuzzy
 msgid "Edit task"
 msgstr "Editar tarefa"
+
+#. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "Edit this rule"
+msgstr "Editar esta regra"
 
 #. ribbon, ribbon location
 #: crates/engine/src/cmd/edit.rs crates/ui-egui/src/ribbon.rs
@@ -9999,6 +10011,12 @@ msgstr "O MailCraft ainda não renomeia ou move pastas de conta JMAP: o servidor
 msgid "MailCraft doesn't support POP yet. Use your provider's IMAP server instead (usually imap.<your domain>, port 993)."
 msgstr "O MailCraft ainda não oferece POP. Use o servidor IMAP do seu provedor (geralmente imap.<seu domínio>, porta 993)."
 
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "MailCraft hasn't read this rule from the server yet: change it after the next Send/Receive"
+msgstr "O MailCraft ainda não leu esta regra do servidor: altere-a depois do próximo Enviar/receber"
+
 #. interface
 #: crates/ui-egui/src/dav_job.rs
 #, fuzzy
@@ -11527,6 +11545,12 @@ msgstr "Nova Caixa de Correio"
 msgid "New Meeting"
 msgstr "Nova Reunião"
 
+#. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "New Rule"
+msgstr "Nova regra"
+
 #. command label, interface
 #: crates/engine/src/cmd/tasks.rs crates/ui-egui/src/forms.rs
 #, fuzzy
@@ -11592,12 +11616,6 @@ msgstr "Novas mensagens"
 #, fuzzy
 msgid "New person"
 msgstr "Nova pessoa"
-
-#. interface
-#: crates/ui-egui/src/forms.rs
-#, fuzzy
-msgid "New rule"
-msgstr "Nova regra"
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/TasksScreen.kt
@@ -19794,6 +19812,12 @@ msgstr[0] "A pasta \"{name}\" não foi eliminada: o servidor tem {n} item novo n
 msgstr[1] "A pasta \"{name}\" não foi eliminada: o servidor tem {n} itens novos nela que não tinha visto. Volta com eles; elimine de novo se ainda quiser que suma."
 
 #. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "The folder is gone: choose another"
+msgstr "A pasta já não existe: escolha outra"
+
+#. interface
 #: crates/ui-egui/src/data_removal.rs
 #, fuzzy
 msgid "The folder isn't there."
@@ -24772,6 +24796,12 @@ msgstr "uma regra de uma conta não pode ir ao servidor de outra conta"
 #. what a command says
 #: crates/engine/src/cmd/rules.rs
 #, fuzzy
+msgid "a rule stays for the mail of its own account: make a new one for another account's"
+msgstr "uma regra continua a ser para o correio da própria conta: crie uma nova para outra conta"
+
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
 msgid "a rule waiting to go to the server goes after those there; it can be moved once it is there"
 msgstr "uma regra esperando ir ao servidor vai depois das que estão lá; pode ser movida quando estiver lá"
 
@@ -27554,6 +27584,12 @@ msgstr "o servidor encerrou a sessão: {reason}"
 msgid "the server greeted with a refusal: {reason}"
 msgstr "o servidor cumprimentou com uma recusa: {reason}"
 
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "the server hasn't said yet whether it made this rule: change it after the next Send/Receive"
+msgstr "o servidor ainda não disse se criou esta regra: altere-a depois do próximo Enviar/receber"
+
 #. why a mail server couldn't be used
 #: crates/proto/src/imap/idle.rs
 #, fuzzy
@@ -28197,6 +28233,12 @@ msgid "this read was made under the calendar server's earlier settings"
 msgstr "esta leitura foi feita com as definições anteriores do servidor de calendário"
 
 #. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "this rule has parts the server knows but MailCraft doesn't: it can be switched on or off, moved or deleted only"
+msgstr "esta regra tem partes que o servidor conhece, mas o MailCraft não: só pode ser ativada ou desativada, movida ou eliminada"
+
+#. what a command says
 #: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar/invitation.rs crates/engine/src/cmd/calendar/selection.rs
 #, fuzzy
 msgid "this series has too many cancelled days"
@@ -28235,6 +28277,12 @@ msgstr "para {people}"
 #, fuzzy
 msgid "to {recipient}"
 msgstr "para {recipient}"
+
+#. what a command says
+#: crates/engine/src/cmd/rules.rs
+#, fuzzy
+msgid "too many deleted rules wait to be deleted from the server: try again after the next Send/Receive"
+msgstr "demasiadas regras eliminadas aguardam eliminação no servidor: tente novamente depois do próximo Enviar/receber"
 
 #. what a command says
 #: crates/engine/src/cmd/tasks.rs
@@ -30591,6 +30639,10 @@ msgstr "−Bin"
 #, fuzzy
 msgid "−Lines"
 msgstr "−Linhas"
+
+#, fuzzy
+#~ msgid "New rule"
+#~ msgstr "Nova regra"
 
 #, fuzzy
 #~ msgid "this account doesn't send mail from here, so its messages can't be Digitally signed: turn Sign off"
