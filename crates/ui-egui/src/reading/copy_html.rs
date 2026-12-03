@@ -42,12 +42,27 @@ pub fn copied_html(laid: &Laid, lo: Point, hi: Point) -> Option<String> {
         // A picture that is shown, whole in the selection, goes as the picture it is.
         if let ItemKind::Picture(picture) = &item.kind {
             let mut tag = String::new();
-            if range.start == 0 && range.end >= 1 && picture_html(&mut tag, picture, item.rect.width(), out.len()) {
+            if range.start == 0
+                && range.end >= 1
+                && picture_html(&mut tag, picture, item.rect.width(), out.len())
+                && out.len().saturating_add(tag.len()).saturating_add(4) <= MAX_HTML
+            {
                 if !first {
                     out.push_str("<br>");
                 }
                 out.push_str(&tag);
                 (first, styled) = (false, true);
+            }
+            continue;
+        }
+        // A picture that is not shown, described, is copied as the words it says it shows.
+        if let ItemKind::Placeholder(stand_in) = &item.kind {
+            if stand_in.described && range.start == 0 && range.end >= 1 {
+                if !first {
+                    join_html(&mut out, stand_in.join);
+                }
+                push_text(&mut out, &stand_in.label);
+                first = false;
             }
             continue;
         }
