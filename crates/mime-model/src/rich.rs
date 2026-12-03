@@ -552,7 +552,14 @@ pub fn data_pictures_as_cid(html: &str) -> (String, Vec<DataImg>) {
         };
         out.push_str(html.get(at..start).unwrap_or(""));
         let tag = html.get(after..end).unwrap_or("");
-        match img_parts(tag).filter(|(src, _)| src.get(..5).is_some_and(|p| p.eq_ignore_ascii_case("data:"))) {
+        let parts = img_parts(tag);
+        // A paste can never resolve a `cid:` of its own: one the HTML wrote could stand in for a
+        // picture it did not hold, or collide with the address given below. It is dropped.
+        if parts.as_ref().is_some_and(|(src, _)| src.get(..4).is_some_and(|p| p.eq_ignore_ascii_case("cid:"))) {
+            at = end;
+            continue;
+        }
+        match parts.filter(|(src, _)| src.get(..5).is_some_and(|p| p.eq_ignore_ascii_case("data:"))) {
             Some((src, img)) => {
                 let cid = format!("pasted-{}", found.len());
                 out.push_str(&format!("<img src=\"cid:{cid}\""));
@@ -560,7 +567,10 @@ pub fn data_pictures_as_cid(html: &str) -> (String, Vec<DataImg>) {
                     out.push_str(&format!(" width=\"{width}\""));
                 }
                 out.push_str(" alt=\"");
-                out.push_str(&img.alt.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;"));
+                // The description as kept is short: a longer one is cut here, or it would stop the tag
+                // being read for its picture.
+                let alt: String = img.alt.chars().take(mailcraft_model::signature::MAX_ALT).collect();
+                out.push_str(&alt.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;"));
                 out.push_str("\">");
                 found.push(DataImg { cid, src, width: img.width, alt: img.alt });
             }
