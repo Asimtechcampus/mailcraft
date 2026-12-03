@@ -63,6 +63,9 @@ pub fn copied_html(laid: &Laid, lo: Point, hi: Point) -> Option<String> {
                 }
                 push_text(&mut out, &stand_in.label);
                 first = false;
+                if out.len() > MAX_HTML {
+                    return None;
+                }
             }
             continue;
         }
