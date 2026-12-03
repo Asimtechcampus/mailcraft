@@ -22295,6 +22295,12 @@ msgid "This phone"
 msgstr "此手机"
 
 #. interface
+#: crates/ui-egui/src/reading/select.rs
+#, fuzzy
+msgid "This picture can't be copied"
+msgstr "无法复制此图片"
+
+#. interface
 #: crates/ui-egui/src/reading/view.rs
 #, fuzzy
 msgid "This picture couldn't be downloaded: {why}."

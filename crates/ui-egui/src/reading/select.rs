@@ -1243,7 +1243,7 @@ fn copy(app: &mut MailApp, p: &Value) -> Result<Value, String> {
     match (html, app.services.clipboard.as_ref()) {
         (Some(html), Some(board)) if board.put(&html, &plain).is_ok() => {}
         // A picture that could not be put anywhere has no text to leave on the clipboard in its place.
-        _ if plain.is_empty() => return Err(nothing()),
+        _ if plain.is_empty() => return Err(tl!("This picture can't be copied").to_string()),
         _ => ctx.copy_text(plain),
     }
     Ok(json!({"chars": chars}))
