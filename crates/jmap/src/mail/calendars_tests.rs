@@ -75,6 +75,14 @@ fn events(pieces: &[JmapMailResult]) -> Vec<EventsDownload> {
     pieces.iter().flat_map(|p| p.calendar_events.iter().cloned()).collect()
 }
 
+/// Every download of events, among them one of the account's main calendar (the run names it ""):
+/// what is said of all of them is then not said of none.
+fn all_events(pieces: &[JmapMailResult]) -> Vec<EventsDownload> {
+    let got = events(pieces);
+    of(&got, "");
+    got
+}
+
 fn titles(d: &EventsDownload) -> BTreeSet<String> {
     d.events.iter().map(|e| e.title.clone()).collect()
 }
@@ -232,7 +240,7 @@ fn a_stretch_too_long_for_the_server_is_a_line_and_the_list_still_comes() {
     let end = last(&pieces);
     assert!(!end.whole && end.errors.iter().any(|e| e.starts_with("Couldn't read the calendars")), "{end:?}");
     assert!(list(&pieces).complete && list(&pieces).calendars[0].main);
-    assert!(events(&pieces).iter().all(|d| !d.complete), "nothing is taken as gone");
+    assert!(all_events(&pieces).iter().all(|d| !d.complete), "nothing is taken as gone");
 
     // The stand-in, which expands ten days at once: asked in parts of ten days, it answers.
     let (stand_in, _) = served();
@@ -240,7 +248,7 @@ fn a_stretch_too_long_for_the_server_is_a_line_and_the_list_still_comes() {
     let short = JmapCalendarsRequest { to: stretch().from + 40 * 86_400, ..stretch() };
     let pieces = run_stand_in(&stand_in, &ask(short));
     assert!(last(&pieces).errors.is_empty(), "{:?}", last(&pieces).errors);
-    assert!(events(&pieces).iter().all(|d| d.complete));
+    assert!(all_events(&pieces).iter().all(|d| d.complete));
 }
 
 #[test]
@@ -294,7 +302,7 @@ fn a_busy_server_ends_the_calendars_with_what_was_read() {
     let pieces = run_fake(&fake, &JmapMailRequest { calendars: Some(stretch()), ..asks(super::changes_tests::FAKE_SESSION) });
     assert!(last(&pieces).busy_for.is_some() && !last(&pieces).whole);
     assert_eq!(list(&pieces).calendars.len(), 1);
-    let got = events(&pieces);
+    let got = all_events(&pieces);
     assert!(got.iter().all(|d| !d.complete && d.events.is_empty()), "{got:?}");
 }
 
@@ -318,7 +326,7 @@ fn a_sign_in_refused_while_the_calendars_are_read_does_not_count_as_read() {
     let end = last(&pieces);
     assert!(end.auth_refused && !end.whole, "{end:?}");
     assert!(!end.calendars_read, "asked for again once the owner has signed in");
-    assert!(events(&pieces).iter().all(|d| !d.complete), "nothing is taken as gone");
+    assert!(all_events(&pieces).iter().all(|d| !d.complete), "nothing is taken as gone");
 }
 
 #[test]
@@ -492,7 +500,7 @@ fn every_query_is_within_what_the_server_expands() {
     let pieces = run_fake(&fake, &JmapMailRequest { calendars: Some(day), ..asks(super::changes_tests::FAKE_SESSION) });
     assert!(last(&pieces).errors.is_empty(), "{:?}", last(&pieces).errors);
     assert_eq!(fake.args_of("CalendarEvent/query").len(), 29);
-    assert!(events(&pieces).iter().all(|d| d.complete));
+    assert!(all_events(&pieces).iter().all(|d| d.complete));
 }
 
 /// A scripted server with calendars whose `CalendarEvent/query` answers as `query` says (given the
@@ -520,7 +528,7 @@ fn a_server_that_lists_ids_for_ever_is_asked_so_much_and_no_more() {
     let fake = listing_for_ever(|_| json!({"accountId": "A1", "queryState": "q", "position": 0, "ids": ["E1"]}));
     let pieces = run_fake(&fake, &request);
     assert_eq!(fake.args_of("CalendarEvent/query").len(), 2);
-    assert!(events(&pieces).iter().all(|d| !d.complete), "nothing is taken as gone");
+    assert!(all_events(&pieces).iter().all(|d| !d.complete), "nothing is taken as gone");
 
     // A new id on every page, none of them an event: asked a bounded number of times.
     let fake = listing_for_ever(|at| json!({"accountId": "A1", "queryState": "q", "position": at, "ids": [format!("E{at}")]}));
@@ -528,7 +536,7 @@ fn a_server_that_lists_ids_for_ever_is_asked_so_much_and_no_more() {
     let queries = fake.args_of("CalendarEvent/query").len();
     let most = (MAX_PARTS + mailcraft_model::remote::MAX_EVENTS.div_ceil(50)) * 2;
     assert_eq!(queries, most, "the budget, whatever the events");
-    assert!(events(&pieces).iter().all(|d| !d.complete));
+    assert!(all_events(&pieces).iter().all(|d| !d.complete));
 }
 
 #[test]
