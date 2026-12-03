@@ -400,7 +400,7 @@ fn mark_pictures(html: &str, claim: &mut dyn FnMut(&ImgRef) -> Option<u32>) -> S
     while let Some(start) = lower.get(at..).and_then(|rest| rest.find("<img")).map(|rel| at + rel) {
         let after = start + 4;
         let boundary = html.as_bytes().get(after).is_some_and(|b| b.is_ascii_whitespace() || matches!(b, b'/' | b'>'));
-        let end = if boundary { tag_end(&html, after) } else { Err(after) };
+        let end = if boundary { tag_end(&html, after, MAX_TAG) } else { Err(after) };
         let end = match end {
             Ok(end) => end,
             Err(looked) => {
@@ -430,11 +430,16 @@ fn mark_pictures(html: &str, claim: &mut dyn FnMut(&ImgRef) -> Option<u32>) -> S
 /// Longest `<img>` tag looked through for its end, in bytes; a longer one is kept as it is.
 const MAX_TAG: usize = 64 * 1024;
 
+/// Longest `<img>` tag looked through when it may hold a `data:` picture: the biggest picture kept,
+/// written in base64 (a third larger), and the tag's other attributes. A picture over about 48 KB
+/// would otherwise run past [`MAX_TAG`] and be lost on paste.
+const MAX_DATA_TAG: usize = mailcraft_model::pictures::MAX_PICTURE_BYTES / 3 * 4 + MAX_TAG;
+
 /// Where the tag whose attributes start at `from` ends (just past its `>`), quotes respected;
-/// else how far it was looked through ([`MAX_TAG`] at most).
-fn tag_end(html: &str, from: usize) -> Result<usize, usize> {
+/// else how far it was looked through (`max` at most).
+fn tag_end(html: &str, from: usize, max: usize) -> Result<usize, usize> {
     let bytes = html.as_bytes();
-    let limit = from.saturating_add(MAX_TAG).min(bytes.len());
+    let limit = from.saturating_add(max).min(bytes.len());
     let Some(window) = bytes.get(from..limit) else { return Err(bytes.len()) };
     let mut quote = None;
     for (i, b) in window.iter().enumerate() {
@@ -534,7 +539,7 @@ pub fn data_pictures_as_cid(html: &str) -> (String, Vec<DataImg>) {
     {
         let after = start + 4;
         let boundary = html.as_bytes().get(after).is_some_and(|b| b.is_ascii_whitespace() || matches!(b, b'/' | b'>'));
-        let end = if boundary { tag_end(html, after) } else { Err(after) };
+        let end = if boundary { tag_end(html, after, MAX_DATA_TAG) } else { Err(after) };
         let Ok(end) = end else {
             // Not a tag of its own, or not closed in time: kept as it is, and not looked at again.
             let mut skip = end.err().unwrap_or(after).max(after);

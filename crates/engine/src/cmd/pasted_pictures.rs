@@ -87,7 +87,7 @@ pub(super) fn read(s: &mut Session, found: &Found) -> Result<(RichText, usize), 
         return Ok((text, claimed));
     }
     let c = s.compose.as_mut().ok_or_else(|| fail("no message is being written"))?;
-    let held: HashSet<u32> = c.body.text().pictures().into_iter().collect();
+    let mut held: HashSet<u32> = c.body.text().pictures().into_iter().collect();
     let text = rich::from_html_with_pasted_pictures(&found.html, true, &mut |img| {
         let t = by_cid(img)?;
         let id = model::add(
@@ -100,6 +100,9 @@ pub(super) fn read(s: &mut Session, found: &Found) -> Result<(RichText, usize), 
             t.width,
         )
         .ok()?;
+        // A picture this paste has just added stands in the text, though the text is not built
+        // yet: it is held too, or a later one near the cap would drop it to make room.
+        held.insert(id);
         claimed += 1;
         Some(id)
     });

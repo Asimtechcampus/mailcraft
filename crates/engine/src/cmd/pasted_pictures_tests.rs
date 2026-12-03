@@ -107,6 +107,59 @@ fn a_logo_pasted_into_a_message_is_kept_in_the_message() {
     assert!(m.attachments.iter().any(|a| a.inline && a.mime == "image/png"), "{:?}", m.attachments.iter().map(|a| &a.mime).collect::<Vec<_>>());
 }
 
+/// A picture of `len` bytes (a PNG's first bytes, then filler).
+fn picture_of(len: usize) -> Vec<u8> {
+    let mut v = png();
+    v.resize(len, 0);
+    v
+}
+
+#[test]
+fn a_logo_of_100_kb_pasted_into_a_signature_is_kept() {
+    let logo = picture_of(100 * 1024);
+    let mut s = session();
+    run(&mut s, "signature.set", json!({"name": "Work", "text": ""}));
+    run(&mut s, "signature.open", json!({"name": "Work"}));
+    let out = run(&mut s, "edit.paste", json!({"html": copied(&logo)}));
+    assert!(out.get("note").is_none(), "{out}");
+    assert_eq!(s.signature_edit.as_ref().unwrap().signature.pictures().len(), 1, "in the signature");
+}
+
+#[test]
+fn a_logo_of_100_kb_pasted_into_a_message_is_kept() {
+    let logo = picture_of(100 * 1024);
+    let mut s = session();
+    run(&mut s, "mail.new", json!({"to": "maya@lumen.example", "subject": "Plan"}));
+    run(&mut s, "compose.set", json!({"format": "html"}));
+    let out = run(&mut s, "edit.paste", json!({"html": copied(&logo)}));
+    let c = s.compose.as_ref().unwrap();
+    let sizes: Vec<usize> = c.pictures.iter().map(|p| p.data.len()).collect();
+    assert!(sizes.contains(&logo.len()), "the logo is in the message: {sizes:?} {out} {:?}", c.body.plain());
+}
+
+#[test]
+fn a_paste_that_comes_to_the_pictures_cap_keeps_the_pictures_it_just_added() {
+    // The message holds 20 pictures no text stands for (undo could bring them back), and the paste
+    // brings 16: the cap of 30 is reached at the 11th. The 20 old ones make room; the 10 the paste
+    // added before it are not dropped for being not yet in the text.
+    let mut s = session();
+    run(&mut s, "mail.new", json!({"to": "maya@lumen.example", "subject": "Plan"}));
+    run(&mut s, "compose.set", json!({"format": "html"}));
+    {
+        let c = s.compose.as_mut().unwrap();
+        for n in 0..20 {
+            mailcraft_model::pictures::add(&mut c.pictures, &mut c.picture_seq, &Default::default(), "old.png", picture_of(100 + n), None, None)
+                .unwrap();
+        }
+    }
+    let imgs: String = (0..16).map(|n| format!("<img src=\"{}\">", data_uri(&picture_of(200 + n)))).collect();
+    run(&mut s, "edit.paste", json!({"html": format!("<p>x</p>{imgs}")}));
+    let c = s.compose.as_ref().unwrap();
+    let held: std::collections::HashSet<u32> = c.body.text().pictures().into_iter().collect();
+    assert_eq!(held.len(), 16, "all 16 stand in the text");
+    assert!(held.iter().all(|id| c.pictures.iter().any(|p| p.id == *id)), "and every one of them is kept");
+}
+
 #[test]
 fn a_picture_pasted_into_a_plain_text_message_is_not_kept() {
     let mut s = session();
