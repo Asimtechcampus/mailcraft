@@ -3723,10 +3723,12 @@ pub fn forget(s: &mut Session, account: Id) -> CmdResult {
 /// holidays and the rest wait for the owner to tick them), and one that is here already keeps
 /// whatever the owner set, whatever a later list says. Not an undo step.
 pub fn apply_calendars(s: &mut Session, download: &CalendarsDownload) -> CmdResult {
-    let account = owner(&s.mailbox, download.account, &download.email)?.id;
-    // The server lists no calendar at all (every one unsubscribed from, say): when that is all of
-    // them, those that came from it go below; the main one stays.
-    let none_listed = download.complete && download.calendars.is_empty();
+    let (account, kind) = owner(&s.mailbox, download.account, &download.email).map(|a| (a.id, a.kind))?;
+    // A JMAP server lists no calendar at all (every one unsubscribed from, say, #1072): when that is
+    // all of them, those that came from it go below; the main one stays. Its run says so only when
+    // every account's list came back whole, as a list. Any other host's empty list takes nothing
+    // away (Graph never calls one complete): one empty answer is no reason to lose every calendar.
+    let none_listed = kind == mailcraft_model::AccountKind::Jmap && download.complete && download.calendars.is_empty();
     let mut download = download.clone();
     download.tidy();
     // Calendars opened by address (#70) come from the host, never from a server's list, and

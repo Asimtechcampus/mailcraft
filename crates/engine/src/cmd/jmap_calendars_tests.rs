@@ -118,3 +118,16 @@ fn a_whole_list_of_no_calendars_takes_away_those_that_came_from_the_server() {
     let titles: Vec<&str> = s.mailbox.events.values().map(|e| e.title.as_str()).collect();
     assert!(titles.contains(&"Standup") && !titles.contains(&"Trip"), "{titles:?}");
 }
+
+#[test]
+fn a_whole_empty_list_for_an_account_of_another_kind_takes_nothing_away() {
+    let mut s = Session::empty();
+    let account = s.run("account.add", &json!({"email": "bo@example.org", "kind": "microsoft"})).unwrap()["id"].as_u64().unwrap();
+    let list = CalendarsDownload { account, email: "bo@example.org".into(), ..listed() };
+    super::super::remote::apply_calendars(&mut s, &list).unwrap();
+    let ours = |s: &Session| s.mailbox.calendars.iter().filter(|c| c.origin.account == account).count();
+    assert_eq!(ours(&s), 2);
+    let none = CalendarsDownload { account, email: "bo@example.org".into(), complete: true, ..Default::default() };
+    let answer = super::super::remote::apply_calendars(&mut s, &none).unwrap();
+    assert_eq!((answer["removed"].as_u64(), ours(&s)), (Some(0), 2), "{answer}");
+}
