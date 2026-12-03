@@ -366,7 +366,9 @@ impl FindContacts {
                     continue;
                 }
                 page.listed = page.listed.saturating_add(1);
-                if item.is(TYPES, "Contact") && let Some(id) = item_id(item) {
+                if item.is(TYPES, "Contact")
+                    && let Some(id) = item_id(item)
+                {
                     page.ids.push(id);
                 }
             }
