@@ -193,6 +193,8 @@ mod google_revoke_tests;
 pub mod graph_fetch;
 mod graph_switch;
 #[cfg(test)]
+mod group_heading_tests;
+#[cfg(test)]
 mod host_said_tests;
 pub mod i18n;
 pub mod icons;
@@ -2592,6 +2594,8 @@ impl MailApp {
             self.ui.signature_files.retain(|key, _| keys.binary_search(key).is_ok());
         }
         self.ui.collapsed_calendar_groups.truncate(200);
+        // What a settings file holds of collapsed groups is cut to what this MailCraft keeps (#929).
+        self.ui.options.cap_collapsed();
         updates::sanitize(&mut self.ui);
         self.ui.options.columns.sanitize();
         self.session.prefs = self.ui.options.clone();
@@ -6799,6 +6803,10 @@ fn feedback(id: &str, v: &Value) -> Option<String> {
             }
             (!line.is_empty()).then_some(line)
         }
+        // Collapse All Groups that couldn't keep every group collapsed (#929): how many stayed open.
+        "view.collapseAllGroups" => n("left")
+            .filter(|c| *c > 0)
+            .map(|c| tln!(c, "{n} group stayed open: it can't be kept collapsed", "{n} groups stayed open: they can't be kept collapsed")),
         "calendar.selectAll" => {
             let selected = tln!(n("selected")?, "{n} calendar item selected", "{n} calendar items selected");
             Some(if v.get("capped").and_then(Value::as_bool) == Some(true) {

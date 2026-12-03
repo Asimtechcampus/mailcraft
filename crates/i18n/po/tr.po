@@ -4149,11 +4149,23 @@ msgstr "Sayfayı kapattınız mı? Bu, sağlayıcının oturum açma sayfasını
 msgid "Closes this window. Nothing is kept."
 msgstr "Bu pencereyi kapatır. Hiçbir şey saklanmaz."
 
+#. command label, interface
+#: crates/engine/src/cmd/view.rs crates/ui-egui/src/ribbon.rs
+#, fuzzy
+msgid "Collapse All Groups"
+msgstr "Tüm Grupları Daralt"
+
 #. command label
 #: crates/engine/src/cmd/mail.rs
 #, fuzzy
 msgid "Collapse Conversation"
 msgstr "Konuşmayı Daralt"
+
+#. command label, interface
+#: crates/engine/src/cmd/view.rs crates/ui-egui/src/ribbon.rs
+#, fuzzy
+msgid "Collapse This Group"
+msgstr "Bu Grubu Daralt"
 
 #. command label
 #: crates/ui-egui/src/lib.rs
@@ -6457,11 +6469,23 @@ msgstr "Exchange sunucusu {host}"
 msgid "Exchange server · no usable server address"
 msgstr "Exchange sunucusu · kullanılabilir sunucu adresi yok"
 
+#. command label, interface
+#: crates/engine/src/cmd/view.rs crates/ui-egui/src/ribbon.rs
+#, fuzzy
+msgid "Expand All Groups"
+msgstr "Tüm Grupları Genişlet"
+
 #. command label
 #: crates/engine/src/cmd/mail.rs
 #, fuzzy
 msgid "Expand Conversation"
 msgstr "Konuşmayı Genişlet"
+
+#. command label, interface
+#: crates/engine/src/cmd/view.rs crates/ui-egui/src/ribbon.rs
+#, fuzzy
+msgid "Expand This Group"
+msgstr "Bu Grubu Genişlet"
 
 #. command label
 #: crates/ui-egui/src/lib.rs
@@ -12908,6 +12932,12 @@ msgstr "Çevrimdışı"
 #, fuzzy
 msgid "Older"
 msgstr "Daha eski"
+
+#. command label, interface
+#: crates/engine/src/cmd/view.rs crates/ui-egui/src/ribbon.rs
+#, fuzzy
+msgid "Older Mail by Month and Year"
+msgstr "Daha Eski Postalar Aya ve Yıla Göre"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
@@ -26004,6 +26034,12 @@ msgstr "{p} kimlikli klasör yok"
 msgid "no free name for the folder {name}"
 msgstr "{name} klasörü için kullanılabilir bir ad yok"
 
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "no group of this folder is collapsed"
+msgstr "bu klasörün hiçbir grubu daraltılmış değil"
+
 #. interface
 #: crates/ui-egui/src/backstage.rs
 #, fuzzy
@@ -26466,6 +26502,12 @@ msgstr "önce düzenlenmekte olan imzayı kaydedin veya kapatın"
 msgid "save the mailbox to a file first: the switch keeps a copy of it beside that file"
 msgstr "önce posta kutusunu bir dosyaya kaydedin: geçiş işlemi bu dosyanın yanında bir kopyasını saklar"
 
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "select a collapsed group first"
+msgstr "önce daraltılmış bir grup seçin"
+
 #. what a command says, why a command can't run
 #: crates/engine/src/cmd/contacts_move.rs crates/engine/src/cmd/people.rs
 #, fuzzy
@@ -26483,6 +26525,12 @@ msgstr "önce konuşma görünümünde bir konuşma seçin"
 #, fuzzy
 msgid "select a message first"
 msgstr "önce bir ileti seçin"
+
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "select a message in a list arranged in groups first"
+msgstr "önce gruplar hâlinde düzenlenmiş bir listede bir ileti seçin"
 
 #. what a command says, why a command can't run
 #: crates/engine/src/cmd/tasks.rs crates/engine/src/cmd/tasks/status.rs
@@ -27160,6 +27208,30 @@ msgstr "bu hesabın klasörleri henüz okunmadı"
 msgid "the font to print in can't be read"
 msgstr "yazdırmada kullanılacak yazı tipi okunamıyor"
 
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "the group is collapsed"
+msgstr "grup daraltılmış"
+
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "the group is open"
+msgstr "grup açık"
+
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "the groups of a list arranged by category don't collapse"
+msgstr "kategoriye göre düzenlenmiş bir listenin grupları daraltılamaz"
+
+#. what a command says
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "the heading \"{group}\" is longer than 254 characters"
+msgstr "\"{group}\" başlığı 254 karakterden uzun"
+
 #. what a command says
 #: crates/engine/src/import_pst.rs
 #, fuzzy
@@ -27195,6 +27267,12 @@ msgstr "son Gönder/Al işleminde sorunlar oluştu"
 #, fuzzy
 msgid "the last calendar can't be deleted"
 msgstr "son takvim silinemez"
+
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "the list isn't shown in groups"
+msgstr "liste gruplar hâlinde gösterilmiyor"
 
 #. what a command says
 #: crates/engine/src/cmd/folder.rs
@@ -28455,6 +28533,12 @@ msgstr "e-postalarını gönderir: daveti orada yanıtlayın ya da yanıt gönde
 msgid "which sends its mail: send this message from another account, or save it as a draft to send it from that version"
 msgstr "posta gönderen: bu iletiyi başka bir hesaptan gönderin veya o sürümden göndermek için taslak olarak kaydedin"
 
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "while something is searched for, every group shows whole"
+msgstr "bir şey aranırken her grup bütün olarak gösterilir"
+
 #. interface
 #: crates/ui-egui/src/auto_replies.rs
 #, fuzzy
@@ -28933,6 +29017,14 @@ msgstr "{names} ve {n} kişi daha"
 #, fuzzy
 msgid "{names} are still being sent to their servers: try again shortly."
 msgstr "{names} hâlâ sunucularına gönderiliyor: birazdan yeniden deneyin."
+
+#. interface
+#: crates/ui-egui/src/mail_view.rs
+#, fuzzy
+msgid "{name} ({n} message)"
+msgid_plural "{name} ({n} messages)"
+msgstr[0] "{name} ({n} ileti)"
+msgstr[1] "{name} ({n} ileti)"
 
 #. interface
 #: crates/ui-egui/src/reading/invitation.rs
@@ -29653,6 +29745,14 @@ msgid "{n} group of contacts was merged."
 msgid_plural "{n} groups of contacts were merged."
 msgstr[0] "{n} kişi grubu birleştirildi."
 msgstr[1] "{n} kişi grubu birleştirildi."
+
+#. interface
+#: crates/ui-egui/src/lib.rs
+#, fuzzy
+msgid "{n} group stayed open: it can't be kept collapsed"
+msgid_plural "{n} groups stayed open: they can't be kept collapsed"
+msgstr[0] "{n} grup açık kaldı: daraltılmış olarak tutulamıyor"
+msgstr[1] "{n} grup açık kaldı: daraltılmış olarak tutulamıyor"
 
 #. date and time, interface
 #: crates/i18n/src/date.rs crates/ui-egui/src/reminders.rs

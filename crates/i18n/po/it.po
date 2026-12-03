@@ -4139,11 +4139,23 @@ msgstr "Hai chiuso la pagina? Questo riapre da capo la pagina di accesso del pro
 msgid "Closes this window. Nothing is kept."
 msgstr "Chiude questa finestra. Non viene conservato nulla."
 
+#. command label, interface
+#: crates/engine/src/cmd/view.rs crates/ui-egui/src/ribbon.rs
+#, fuzzy
+msgid "Collapse All Groups"
+msgstr "Comprimi tutti i gruppi"
+
 #. command label
 #: crates/engine/src/cmd/mail.rs
 #, fuzzy
 msgid "Collapse Conversation"
 msgstr "Comprimi conversazione"
+
+#. command label, interface
+#: crates/engine/src/cmd/view.rs crates/ui-egui/src/ribbon.rs
+#, fuzzy
+msgid "Collapse This Group"
+msgstr "Comprimi questo gruppo"
 
 #. command label
 #: crates/ui-egui/src/lib.rs
@@ -6446,11 +6458,23 @@ msgstr "Server Exchange {host}"
 msgid "Exchange server · no usable server address"
 msgstr "Server Exchange · nessun indirizzo di server utilizzabile"
 
+#. command label, interface
+#: crates/engine/src/cmd/view.rs crates/ui-egui/src/ribbon.rs
+#, fuzzy
+msgid "Expand All Groups"
+msgstr "Espandi tutti i gruppi"
+
 #. command label
 #: crates/engine/src/cmd/mail.rs
 #, fuzzy
 msgid "Expand Conversation"
 msgstr "Espandi conversazione"
+
+#. command label, interface
+#: crates/engine/src/cmd/view.rs crates/ui-egui/src/ribbon.rs
+#, fuzzy
+msgid "Expand This Group"
+msgstr "Espandi questo gruppo"
 
 #. command label
 #: crates/ui-egui/src/lib.rs
@@ -12883,6 +12907,12 @@ msgstr "Offline"
 #, fuzzy
 msgid "Older"
 msgstr "Meno recenti"
+
+#. command label, interface
+#: crates/engine/src/cmd/view.rs crates/ui-egui/src/ribbon.rs
+#, fuzzy
+msgid "Older Mail by Month and Year"
+msgstr "Posta meno recente per mese e anno"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
@@ -25945,6 +25975,12 @@ msgstr "nessuna cartella con id {p}"
 msgid "no free name for the folder {name}"
 msgstr "nessun nome libero per la cartella {name}"
 
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "no group of this folder is collapsed"
+msgstr "nessun gruppo di questa cartella è compresso"
+
 #. interface
 #: crates/ui-egui/src/backstage.rs
 #, fuzzy
@@ -26407,6 +26443,12 @@ msgstr "salvare o chiudere prima la firma in fase di modifica"
 msgid "save the mailbox to a file first: the switch keeps a copy of it beside that file"
 msgstr "salvare prima la cassetta postale in un file: il passaggio ne conserva una copia accanto a quel file"
 
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "select a collapsed group first"
+msgstr "seleziona prima un gruppo compresso"
+
 #. what a command says, why a command can't run
 #: crates/engine/src/cmd/contacts_move.rs crates/engine/src/cmd/people.rs
 #, fuzzy
@@ -26424,6 +26466,12 @@ msgstr "seleziona prima una conversazione nella visualizzazione per conversazion
 #, fuzzy
 msgid "select a message first"
 msgstr "selezionare prima un messaggio"
+
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "select a message in a list arranged in groups first"
+msgstr "seleziona prima un messaggio in un elenco disposto in gruppi"
 
 #. what a command says, why a command can't run
 #: crates/engine/src/cmd/tasks.rs crates/engine/src/cmd/tasks/status.rs
@@ -27101,6 +27149,29 @@ msgstr "le cartelle di questo account non sono ancora state lette"
 msgid "the font to print in can't be read"
 msgstr "non è possibile leggere il carattere per la stampa"
 
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "the group is collapsed"
+msgstr "il gruppo è compresso"
+
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "the group is open"
+msgstr "il gruppo è espanso"
+
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "the groups of a list arranged by category don't collapse"
+msgstr "i gruppi di un elenco disposto per categorie non si comprimono"
+
+#. what a command says
+#: crates/engine/src/cmd/view.rs
+msgid "the heading \"{group}\" is longer than 254 characters"
+msgstr "l'intestazione \"{group}\" supera i 254 caratteri"
+
 #. what a command says
 #: crates/engine/src/import_pst.rs
 #, fuzzy
@@ -27136,6 +27207,12 @@ msgstr "l'ultimo Invia/Ricevi ha avuto problemi"
 #, fuzzy
 msgid "the last calendar can't be deleted"
 msgstr "l'ultimo calendario non può essere eliminato"
+
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "the list isn't shown in groups"
+msgstr "l'elenco non è mostrato in gruppi"
 
 #. what a command says
 #: crates/engine/src/cmd/folder.rs
@@ -28396,6 +28473,12 @@ msgstr "che ne invia la posta: rispondere all'invito lì, oppure qui senza invia
 msgid "which sends its mail: send this message from another account, or save it as a draft to send it from that version"
 msgstr "che ne invia la posta: inviare questo messaggio da un altro account, oppure salvarlo come bozza per inviarlo da quella versione"
 
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "while something is searched for, every group shows whole"
+msgstr "durante una ricerca, ogni gruppo è mostrato per intero"
+
 #. interface
 #: crates/ui-egui/src/auto_replies.rs
 #, fuzzy
@@ -28873,6 +28956,14 @@ msgstr "{names} e altri {n}"
 #, fuzzy
 msgid "{names} are still being sent to their servers: try again shortly."
 msgstr "{names} sono ancora in fase di invio ai loro server: riprova tra poco."
+
+#. interface
+#: crates/ui-egui/src/mail_view.rs
+#, fuzzy
+msgid "{name} ({n} message)"
+msgid_plural "{name} ({n} messages)"
+msgstr[0] "{name} ({n} messaggio)"
+msgstr[1] "{name} ({n} messaggi)"
 
 #. interface
 #: crates/ui-egui/src/reading/invitation.rs
@@ -29593,6 +29684,14 @@ msgid "{n} group of contacts was merged."
 msgid_plural "{n} groups of contacts were merged."
 msgstr[0] "{n} gruppo di contatti è stato unito."
 msgstr[1] "{n} gruppi di contatti sono stati uniti."
+
+#. interface
+#: crates/ui-egui/src/lib.rs
+#, fuzzy
+msgid "{n} group stayed open: it can't be kept collapsed"
+msgid_plural "{n} groups stayed open: they can't be kept collapsed"
+msgstr[0] "{n} gruppo è rimasto espanso: non può restare compresso"
+msgstr[1] "{n} gruppi sono rimasti espansi: non possono restare compressi"
 
 #. date and time, interface
 #: crates/i18n/src/date.rs crates/ui-egui/src/reminders.rs

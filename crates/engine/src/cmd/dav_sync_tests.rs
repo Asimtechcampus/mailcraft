@@ -708,7 +708,7 @@ fn i2_another_mailbox_starts_with_no_memory_of_when_calendars_were_listed() {
     apply(&mut s, id, Some(listing()), vec![]);
     assert!(!s.dav_listed.is_empty());
     let other = s.mailbox.clone();
-    s.replace_mailbox(other);
+    s.replace_mailbox(other, None);
     assert!(s.dav_listed.is_empty() && s.dav_asked.is_empty());
 }
 

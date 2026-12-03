@@ -4144,11 +4144,23 @@ msgstr "ページを閉じましたか? プロバイダーのサインイン ペ
 msgid "Closes this window. Nothing is kept."
 msgstr "このウィンドウを閉じます。何も保存されません。"
 
+#. command label, interface
+#: crates/engine/src/cmd/view.rs crates/ui-egui/src/ribbon.rs
+#, fuzzy
+msgid "Collapse All Groups"
+msgstr "すべてのグループを折りたたむ"
+
 #. command label
 #: crates/engine/src/cmd/mail.rs
 #, fuzzy
 msgid "Collapse Conversation"
 msgstr "スレッドを折りたたむ"
+
+#. command label, interface
+#: crates/engine/src/cmd/view.rs crates/ui-egui/src/ribbon.rs
+#, fuzzy
+msgid "Collapse This Group"
+msgstr "このグループを折りたたむ"
 
 #. command label
 #: crates/ui-egui/src/lib.rs
@@ -6442,11 +6454,23 @@ msgstr "Exchange サーバー {host}"
 msgid "Exchange server · no usable server address"
 msgstr "Exchange サーバー · 使用できるサーバー アドレスがありません"
 
+#. command label, interface
+#: crates/engine/src/cmd/view.rs crates/ui-egui/src/ribbon.rs
+#, fuzzy
+msgid "Expand All Groups"
+msgstr "すべてのグループを展開"
+
 #. command label
 #: crates/engine/src/cmd/mail.rs
 #, fuzzy
 msgid "Expand Conversation"
 msgstr "スレッドを展開"
+
+#. command label, interface
+#: crates/engine/src/cmd/view.rs crates/ui-egui/src/ribbon.rs
+#, fuzzy
+msgid "Expand This Group"
+msgstr "このグループを展開"
 
 #. command label
 #: crates/ui-egui/src/lib.rs
@@ -12884,6 +12908,12 @@ msgstr "オフライン"
 #, fuzzy
 msgid "Older"
 msgstr "それ以前"
+
+#. command label, interface
+#: crates/engine/src/cmd/view.rs crates/ui-egui/src/ribbon.rs
+#, fuzzy
+msgid "Older Mail by Month and Year"
+msgstr "古いメールを月と年でまとめる"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
@@ -25943,6 +25973,12 @@ msgstr "ID {p}のフォルダーはありません"
 msgid "no free name for the folder {name}"
 msgstr "フォルダー {name}に使用できる名前がありません"
 
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "no group of this folder is collapsed"
+msgstr "このフォルダーに折りたたまれたグループはありません"
+
 #. interface
 #: crates/ui-egui/src/backstage.rs
 #, fuzzy
@@ -26405,6 +26441,12 @@ msgstr "先に、編集中の署名を保存するか閉じてください"
 msgid "save the mailbox to a file first: the switch keeps a copy of it beside that file"
 msgstr "先にメールボックスをファイルに保存してください。切り替えると、そのファイルの隣にコピーが保存されます"
 
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "select a collapsed group first"
+msgstr "先に折りたたまれたグループを選択してください"
+
 #. what a command says, why a command can't run
 #: crates/engine/src/cmd/contacts_move.rs crates/engine/src/cmd/people.rs
 #, fuzzy
@@ -26422,6 +26464,12 @@ msgstr "先にスレッド表示でスレッドを選択してください"
 #, fuzzy
 msgid "select a message first"
 msgstr "先にメッセージを選択してください"
+
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "select a message in a list arranged in groups first"
+msgstr "先にグループ別に並べたリストでメッセージを選択してください"
 
 #. what a command says, why a command can't run
 #: crates/engine/src/cmd/tasks.rs crates/engine/src/cmd/tasks/status.rs
@@ -27099,6 +27147,30 @@ msgstr "このアカウントのフォルダーはまだ読み込まれていま
 msgid "the font to print in can't be read"
 msgstr "印刷用のフォントを読み取れません"
 
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "the group is collapsed"
+msgstr "グループは折りたたまれています"
+
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "the group is open"
+msgstr "グループは展開されています"
+
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "the groups of a list arranged by category don't collapse"
+msgstr "分類項目で並べたリストのグループは折りたためません"
+
+#. what a command says
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "the heading \"{group}\" is longer than 254 characters"
+msgstr "見出し「{group}」が 254 文字を超えています"
+
 #. what a command says
 #: crates/engine/src/import_pst.rs
 #, fuzzy
@@ -27134,6 +27206,12 @@ msgstr "前回の送受信で問題がありました"
 #, fuzzy
 msgid "the last calendar can't be deleted"
 msgstr "最後の予定表は削除できません"
+
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "the list isn't shown in groups"
+msgstr "リストはグループ別に表示されていません"
 
 #. what a command says
 #: crates/engine/src/cmd/folder.rs
@@ -28392,6 +28470,12 @@ msgstr "メールの送信はそちらで行われます。招待への返答は
 msgid "which sends its mail: send this message from another account, or save it as a draft to send it from that version"
 msgstr "メールの送信はそちらで行われます。このメッセージを別のアカウントから送信するか、下書きとして保存してそちらのバージョンから送信してください"
 
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "while something is searched for, every group shows whole"
+msgstr "検索中はすべてのグループが全体表示されます"
+
 #. interface
 #: crates/ui-egui/src/auto_replies.rs
 #, fuzzy
@@ -28869,6 +28953,13 @@ msgstr "{names} ほか {n} 人"
 #, fuzzy
 msgid "{names} are still being sent to their servers: try again shortly."
 msgstr "{names}をまだサーバーに送信中です。しばらくしてからもう一度お試しください。"
+
+#. interface
+#: crates/ui-egui/src/mail_view.rs
+#, fuzzy
+msgid "{name} ({n} message)"
+msgid_plural "{name} ({n} messages)"
+msgstr[0] "{name} ({n} 件のメッセージ)"
 
 #. interface
 #: crates/ui-egui/src/reading/invitation.rs
@@ -29544,6 +29635,13 @@ msgstr[0] "アドレス一覧で{n} 件見つかりました"
 msgid "{n} group of contacts was merged."
 msgid_plural "{n} groups of contacts were merged."
 msgstr[0] "連絡先のグループ {n} 件を統合しました。"
+
+#. interface
+#: crates/ui-egui/src/lib.rs
+#, fuzzy
+msgid "{n} group stayed open: it can't be kept collapsed"
+msgid_plural "{n} groups stayed open: they can't be kept collapsed"
+msgstr[0] "{n} 個のグループが展開されたままです: 折りたたんだままにできません"
 
 #. date and time, interface
 #: crates/i18n/src/date.rs crates/ui-egui/src/reminders.rs
