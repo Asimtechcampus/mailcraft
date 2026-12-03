@@ -6,7 +6,7 @@ use std::future::{Future, ready};
 use std::sync::Mutex;
 
 use mailcraft_model::Importance;
-use mailcraft_model::remote::{EventChangeKind, EventFields, EventOp, EventTime};
+use mailcraft_model::remote::{EventChangeKind, EventFields, EventOp, EventTime, RemoteContact};
 
 use super::*;
 
@@ -267,4 +267,132 @@ fn the_stand_in_lists_only_what_lies_under_the_folder() {
     assert!(deep.contains("NoError") && !deep.contains("<t:DisplayName>Inbox</t:DisplayName>"), "{deep}");
     let all = ask_standin(&FindFolder::new(DistinguishedFolder::MessageRoot, true, 0, 1000).element());
     assert!(all.contains("<t:DisplayName>Inbox</t:DisplayName>"), "{all}");
+}
+
+/// A stand-in that answers the address books as well: one contact in the main contacts folder, a
+/// made one answered with its new id, a deletion acknowledged — and it remembers every `UpdateItem`
+/// that reaches the server.
+struct WithContacts {
+    stand_in: crate::standin::StandIn,
+    updates: Mutex<Vec<String>>,
+}
+
+impl WithContacts {
+    fn new() -> WithContacts {
+        WithContacts { stand_in: crate::standin::StandIn::new(), updates: Mutex::new(Vec::new()) }
+    }
+}
+
+impl crate::http::HttpExchange for WithContacts {
+    async fn exchange(&self, request: &crate::http::HttpRequest) -> Result<crate::http::HttpResponse, crate::http::TransportError> {
+        let body = String::from_utf8_lossy(request.body());
+        let reply =
+            |operation: &str, message: &str| Ok(crate::http::HttpResponse::new(200, crate::standin::response(operation, message).into_bytes()));
+        if body.contains("<m:CreateItem") {
+            return reply(
+                "CreateItem",
+                r#"<m:CreateItemResponseMessage ResponseClass="Success"><m:ResponseCode>NoError</m:ResponseCode><m:Items><t:Contact><t:ItemId Id="made-1" ChangeKey="mk-1"/></t:Contact></m:Items></m:CreateItemResponseMessage>"#,
+            );
+        }
+        if body.contains("<m:UpdateItem") {
+            self.updates.lock().unwrap().push(body.into_owned());
+            return reply(
+                "UpdateItem",
+                r#"<m:UpdateItemResponseMessage ResponseClass="Success"><m:ResponseCode>NoError</m:ResponseCode><m:Items><t:Contact><t:ItemId Id="c-2" ChangeKey="k-2"/></t:Contact></m:Items></m:UpdateItemResponseMessage>"#,
+            );
+        }
+        if body.contains("<m:DeleteItem") {
+            return reply(
+                "DeleteItem",
+                r#"<m:DeleteItemResponseMessage ResponseClass="Success"><m:ResponseCode>NoError</m:ResponseCode></m:DeleteItemResponseMessage>"#,
+            );
+        }
+        if body.contains("<m:GetItem") {
+            return reply(
+                "GetItem",
+                r#"<m:GetItemResponseMessage ResponseClass="Success"><m:ResponseCode>NoError</m:ResponseCode><m:Items><t:Contact><t:ItemId Id="c-1" ChangeKey="k-1"/><t:DisplayName>Grace Hopper</t:DisplayName><t:CompanyName>Navy</t:CompanyName></t:Contact></m:Items></m:GetItemResponseMessage>"#,
+            );
+        }
+        if body.contains("<m:FindItem") && !body.contains("<m:CalendarView") {
+            assert!(body.contains("<m:ParentFolderIds><t:FolderId Id="), "the run asks the contacts folder by its id: {body}");
+            return reply(
+                "FindItem",
+                r#"<m:FindItemResponseMessage ResponseClass="Success"><m:ResponseCode>NoError</m:ResponseCode><m:RootFolder IncludesLastItemInRange="true" TotalItemsInView="1"><t:Items><t:Contact><t:ItemId Id="c-1" ChangeKey="k-1"/></t:Contact></t:Items></m:RootFolder></m:FindItemResponseMessage>"#,
+            );
+        }
+        self.stand_in.exchange(request).await
+    }
+}
+
+/// A Send/Receive's address-book part: the folder comes with its name and whether it may be
+/// written, the contact with the id the server gave it, and the read carries the moment the run
+/// made it (a create that waits for an answer is only lost after a read made later).
+#[test]
+fn the_address_books_come_down_with_their_folder_and_the_moment_they_were_read() {
+    let exchange = WithContacts::new();
+    let client = crate::Client::new("http://127.0.0.1/EWS/Exchange.asmx", crate::Secret::new(crate::standin::AUTHORIZATION)).unwrap();
+    let request = mailcraft_model::sync::EwsDirectoryRequest {
+        account: 1,
+        email: "ada@example.org".into(),
+        url: "http://127.0.0.1/EWS/Exchange.asmx".into(),
+        calendars: false,
+        contacts: true,
+        read_at: 1_800_000_000,
+        ..Default::default()
+    };
+    let cancel = std::sync::atomic::AtomicBool::new(false);
+    let result = crate::standin::block_on(sync_directory(&client, &exchange, &request, &cancel, &mut |_| true)).unwrap();
+    assert!(result.errors.is_empty(), "{:?}", result.errors);
+    let list = &result.contacts[0];
+    assert!(list.complete, "one page said it was the last");
+    assert_eq!(list.read_at, 1_800_000_000);
+    assert_eq!(list.contacts.len(), 1);
+    assert_eq!((list.contacts[0].id.as_str(), list.contacts[0].change_key.as_str()), ("c-1", "k-1"));
+    assert_eq!(list.contacts[0].display_name, "Grace Hopper");
+    let folder = list.folder.as_ref().expect("the folder the contact came from");
+    assert_eq!(folder.id, "", "the main contacts folder is named by nothing");
+    assert_eq!(folder.name, "Contacts");
+    assert!(folder.writable);
+}
+
+/// Contact changes go up: a made one is answered with the id the server gave it; a change that
+/// cannot name the server's version is refused here and never reaches the server — never write
+/// blind; a deletion with its version is acknowledged.
+#[test]
+fn contact_changes_go_up_and_a_change_without_a_version_never_reaches_the_server() {
+    use mailcraft_model::contact_sync::{ContactChangeKind, ContactOp, ContactResult, ContactsUpload};
+    let op = |kind: ContactChangeKind, contact: u64, remote: &str, change_key: &str| ContactOp {
+        kind,
+        contact,
+        remote: remote.into(),
+        values: RemoteContact { change_key: change_key.into(), display_name: "Grace Hopper".into(), ..Default::default() },
+        ..Default::default()
+    };
+    let exchange = WithContacts::new();
+    let client = crate::Client::new("http://127.0.0.1/EWS/Exchange.asmx", crate::Secret::new(crate::standin::AUTHORIZATION)).unwrap();
+    let request = mailcraft_model::sync::EwsDirectoryRequest {
+        account: 1,
+        email: "ada@example.org".into(),
+        contact_changes: Some(ContactsUpload {
+            account: 1,
+            email: "ada@example.org".into(),
+            ops: vec![
+                op(ContactChangeKind::Create, 7, "", ""),
+                op(ContactChangeKind::Change, 8, "c-2", ""),
+                op(ContactChangeKind::Delete, 9, "c-3", "k-3"),
+            ],
+        }),
+        ..Default::default()
+    };
+    let cancel = std::sync::atomic::AtomicBool::new(false);
+    let result = crate::standin::block_on(sync_directory(&client, &exchange, &request, &cancel, &mut |_| true)).unwrap();
+    let outcomes = &result.contacts_uploaded.expect("the changes were answered").outcomes;
+    assert_eq!(outcomes.len(), 3);
+    assert_eq!(outcomes[0].result, ContactResult::Done);
+    assert_eq!((outcomes[0].remote.as_str(), outcomes[0].change_key.as_str()), ("made-1", "mk-1"));
+    assert_eq!(outcomes[1].result, ContactResult::Refused, "no version to name: never written blind");
+    assert!(!outcomes[1].error.is_empty(), "{:?}", outcomes[1]);
+    assert_eq!(outcomes[2].result, ContactResult::Done);
+    assert_eq!(outcomes[2].remote, "", "a deleted contact has no id left");
+    assert!(exchange.updates.lock().unwrap().is_empty(), "a change without a version never reaches the server");
 }
