@@ -23,6 +23,8 @@
 //! Everything is hostile: a value of the wrong type is as good as none, numbers are bounded, nothing is
 //! indexed; the run cuts every string to size as soon as an event is read ([`RemoteEvent::tidy`]).
 
+use std::collections::BTreeSet;
+
 use mailcraft_model::remote::{RemoteCalendar, RemoteEvent, RemoteEventKind};
 use mailcraft_model::{Address, Attendee, CalendarOwner, Response, Rgb, Rights, ShowAs};
 use mailcraft_time::{Date, DateTime, Timestamp, Zone};
@@ -133,8 +135,9 @@ pub(super) fn id_of(event: &Value) -> Option<String> {
     event.get("id").and_then(Value::as_str).filter(|id| crate::Id::new(id).is_ok()).map(str::to_string)
 }
 
-/// The calendars an event is in (`calendarIds`, those set to true), by id.
-pub(super) fn calendars_of(event: &Value) -> Vec<String> {
+/// The calendars an event is in (`calendarIds`, those set to true), by id: a set, so that finding
+/// which of the calendars read it is in takes a look-up for each, not a pass over all of them.
+pub(super) fn calendars_of(event: &Value) -> BTreeSet<String> {
     event
         .get("calendarIds")
         .and_then(Value::as_object)
