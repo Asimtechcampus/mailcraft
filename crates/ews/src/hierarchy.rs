@@ -168,9 +168,13 @@ fn read_folder(change: &Node) -> Read {
     };
     // (As every server's folder name is kept, #454: a line break or a tab parts words, another
     // control character goes, and one of nothing that shows is "Folder".)
-    let Some(name) = folder.child_in(TYPES, "DisplayName").and_then(|n| listed_folder_name(&n.text)) else {
+    let Some(own) = folder.child_in(TYPES, "DisplayName").map(|n| n.text.as_str()) else {
         return unreadable();
     };
+    let Some(name) = listed_folder_name(own) else {
+        return unreadable();
+    };
+    let name_cleaned = name != own;
     let count = |name: &str| folder.child_in(TYPES, name).and_then(|n| n.text.trim().parse::<u32>().ok());
     let (total, unread) = (count("TotalCount"), count("UnreadCount"));
     Read::Folder(GraphFolder {
@@ -182,6 +186,7 @@ fn read_folder(change: &Node) -> Read {
         unread: unread.unwrap_or(0),
         counted: total.is_some() && unread.is_some(),
         well_known: false,
+        name_cleaned,
     })
 }
 

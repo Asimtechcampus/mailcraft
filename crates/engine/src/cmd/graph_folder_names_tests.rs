@@ -71,3 +71,16 @@ fn a_listing_cleans_the_names_and_a_rename_here_still_goes() {
         [FolderChange::Rename { folder: tp, id: "tp".into(), name: "Team Projects 2026".into() }]
     );
 }
+
+#[test]
+fn a_folder_made_here_is_the_one_the_server_has_by_that_name_not_a_cleaned_one() {
+    // The answer to its making was lost, and the server lists it beside `Team  Projects`,
+    // listed as `Team Projects` too: it is the one of its own name, whichever comes first.
+    let (mut s, account) = session();
+    let here = s.mailbox.alloc_id();
+    s.mailbox.folders.push(Folder { id: here, account, name: "Team Projects".into(), ..Default::default() });
+    let spaced = GraphFolder { name_cleaned: true, ..folder("tp2", "Team Projects") };
+    take(&mut s, account, vec![spaced, folder("tp", "Team Projects")]);
+    assert_eq!(s.mailbox.folder(here).and_then(|f| f.server.as_ref()).map(|server| server.id.as_str()), Some("tp"));
+    assert!(s.mailbox.folder_by_server(account, "tp2").is_some_and(|other| other != here));
+}

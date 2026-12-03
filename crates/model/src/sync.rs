@@ -1557,6 +1557,12 @@ pub struct GraphFolder {
     /// which can't be deleted or moved (#756).
     #[serde(skip_serializing_if = "is_false")]
     pub well_known: bool,
+    /// The server's own name for it isn't `name`: that is it cleaned to be kept here
+    /// ([`crate::listed_folder_name`]: two spaces in a row, a tab, a character that shows
+    /// nothing). A folder made here has on the server the name it was sent, so such a one is
+    /// never taken for it by its name (#454).
+    #[serde(skip_serializing_if = "is_false")]
+    pub name_cleaned: bool,
 }
 
 fn is_zero_usize(n: &usize) -> bool {

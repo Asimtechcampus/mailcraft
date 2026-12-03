@@ -905,7 +905,11 @@ fn adopt(mb: &Mailbox, account: Id, there: &GraphFolder, parent_here: Option<Id>
         .iter()
         .filter(unsynced)
         .find(|f| {
+            // One made here has on the server the name it was sent: one the server names
+            // otherwise, listed here by its name cleaned, is another folder, however alike (#454).
+            // (One from before the switch was named after IMAP's list, cleaned the same way.)
             f.parent == parent_here
+                && (!there.name_cleaned || f.awaiting_listing)
                 && f.name.to_lowercase() == name
                 && (f.kind == FolderKind::Custom || (exchange && f.kind == FolderKind::Archive && parent_here.is_none() && !f.awaiting_listing))
         })

@@ -28,4 +28,7 @@ fn a_line_break_or_a_tab_in_a_folders_name_parts_its_words() {
     // folder still.)
     assert_eq!(names, ["Team Projects 2026", "Q3 Reports", "AB", "Folder"]);
     assert_eq!(page.unreadable.len(), 1);
+    // Each says the server names it otherwise; one named plainly doesn't (#454).
+    assert!(page.changed.iter().all(|f| f.name_cleaned));
+    assert!(page_of(&["Team Projects"]).changed.iter().all(|f| !f.name_cleaned));
 }

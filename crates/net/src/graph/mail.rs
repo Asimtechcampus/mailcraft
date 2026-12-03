@@ -686,12 +686,16 @@ pub(crate) struct Entry {
     pub unread: u32,
     /// Both counts were given (#276).
     pub counted: bool,
+    /// The server's own name for it isn't `name` ([`GraphFolder::name_cleaned`]).
+    pub name_cleaned: bool,
 }
 
 /// [`Entry`] of one JSON value of a list, or of the answer to a change.
 pub(crate) fn entry_of(value: &Value) -> Option<Entry> {
     let id = id_of(text(value, "id"))?;
-    let name = listed_folder_name(text(value, "displayName"))?;
+    let own = text(value, "displayName");
+    let name = listed_folder_name(own)?;
+    let name_cleaned = name != own;
     // A count that isn't given is read as "maybe": the folder is looked into.
     let children = value.get("childFolderCount").map_or(Some(1), Value::as_u64)?;
     let hidden = value.get("isHidden").and_then(Value::as_bool).unwrap_or(false);
@@ -699,7 +703,7 @@ pub(crate) fn entry_of(value: &Value) -> Option<Entry> {
     let count = |name: &str| value.get(name).and_then(Value::as_u64).map(|n| u32::try_from(n).unwrap_or(u32::MAX));
     let (total, unread) = (count("totalItemCount"), count("unreadItemCount"));
     let counted = total.is_some() && unread.is_some();
-    Some(Entry { id, name, children, unseen: hidden || search, total: total.unwrap_or(0), unread: unread.unwrap_or(0), counted })
+    Some(Entry { id, name, children, unseen: hidden || search, total: total.unwrap_or(0), unread: unread.unwrap_or(0), counted, name_cleaned })
 }
 
 /// Every folder of the mailbox, parents first, a level of the tree at a time. A listing that was
@@ -772,6 +776,7 @@ fn listing(graph: &Graph<'_>, known: &Known) -> Result<FolderListing, (FolderLis
                         unread: entry.unread,
                         counted: entry.counted,
                         well_known,
+                        name_cleaned: entry.name_cleaned,
                     });
                 }
             }
@@ -1045,7 +1050,8 @@ fn own_folder() -> ChangeOutcome {
     ChangeOutcome::OwnFolder { why: "the server keeps this folder and doesn't let it be moved or deleted".to_string() }
 }
 
-/// The folder called `name` (in any case) in `parent` (a server id; empty: the top).
+/// The folder called `name` (in any case) in `parent` (a server id; empty: the top), by the
+/// server's own name: the one it has of the name it was sent.
 fn child_named(graph: &Graph<'_>, known: &Known, parent: &str, name: &str) -> Result<Option<GraphFolder>, NetError> {
     let query = http::form(&[("$top", FOLDER_PAGE), ("$select", FOLDER_FIELDS)]);
     let path = if parent.is_empty() {
@@ -1056,9 +1062,9 @@ fn child_named(graph: &Graph<'_>, known: &Known, parent: &str, name: &str) -> Re
     let mut found = None;
     let wanted = name.to_lowercase();
     graph.list(Doing::Folders, graph.url(&path), &[], MAX_LISTED_FOLDERS, &mut |value| {
-        // (By the server's own name, cleaned: one of nothing that shows, listed as "Folder", is
-        // never the folder asked for, #454.)
-        let named = clean_name(text(value, "displayName")).is_some_and(|there| there.to_lowercase() == wanted);
+        // (Not by the name it is listed by here: `Team  Projects` is listed as `Team Projects`,
+        // and one of nothing that shows as "Folder", #454.)
+        let named = text(value, "displayName").to_lowercase() == wanted;
         if let Some(entry) = entry_of(value).filter(|_| found.is_none() && named) {
             let kind = known.kinds.get(&entry.id).copied().unwrap_or_default();
             found = Some(GraphFolder { id: entry.id, parent: parent.to_string(), name: entry.name, kind, ..Default::default() });

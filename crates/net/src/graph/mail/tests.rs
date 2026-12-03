@@ -177,6 +177,29 @@ fn a_folder_found_after_a_conflict_is_the_one_of_that_name() {
         ChangeOutcome::Done { folder } => assert_eq!(folder.id, there),
         other => panic!("{other:?}"),
     }
+    // Nor one of two spaces, listed as `Team Projects`; and what was moved into the folder made
+    // here goes into that one.
+    let inbox = server.state().well_known("inbox");
+    let id = server.state().mailbox.generate(&inbox, 1, 1_790_000_000)[0].clone();
+    let subject = server.state().mailbox.messages[&id].subject.clone();
+    let spaced = server.state().add_folder("Team  Projects", None);
+    let there = server.state().add_folder("Team Projects", None);
+    let request = GraphMailRequest {
+        changes: vec![FolderChange::Create { folder: 41, name: "Team Projects".into(), parent: String::new(), parent_folder: None }],
+        messages: vec![mailcraft_model::sync::MessageChange::Move { message: 1, id: id.clone(), to: String::new(), to_folder: Some(41) }],
+        ..request(Vec::new())
+    };
+    let result = sync_folders_with(&server.url(), TOKEN, &request, Arc::new(Gate::new()), QUICK);
+    match &result.changes[0].outcome {
+        ChangeOutcome::Done { folder } => assert_eq!(folder.id, there),
+        other => panic!("{other:?}"),
+    }
+    let moved = server.state().mailbox.messages.values().find(|m| m.subject == subject).map(|m| m.folder.clone());
+    assert_eq!(moved, Some(there.clone()));
+    // The listing says which of them the server names otherwise.
+    let listed = result.listing.unwrap();
+    let cleaned = |id: &str| listed.folders.iter().find(|f| f.id == id).map(|f| (f.name.as_str(), f.name_cleaned));
+    assert_eq!((cleaned(&spaced), cleaned(&there)), (Some(("Team Projects", true)), Some(("Team Projects", false))));
 }
 
 #[test]

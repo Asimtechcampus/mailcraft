@@ -327,6 +327,7 @@ fn server_outbox(deltas: &mut EwsFolderDeltas, specials: &Specials) -> Option<St
     {
         deltas.changed.push(GraphFolder {
             id: id.to_owned(),
+            name_cleaned: name != outbox.display_name,
             name,
             kind: FolderKind::Custom,
             total: outbox.total_count.unwrap_or(0),
