@@ -92,15 +92,22 @@ fn a_folder_an_earlier_version_made_here_beside_one_of_its_name_once_cleaned_is_
     // that one and be taken for it, with what was moved into it.
     let (mut s, account) = session();
     kept_by_an_earlier_version(&mut s, account, &[("tp", "Team Projects")]);
-    let mut made_here = |name: &str| {
+    let mut made_here = |name: &str, kind: FolderKind, awaiting_listing: bool| {
         let id = s.mailbox.alloc_id();
-        s.mailbox.folders.push(Folder { id, account, name: name.into(), ..Default::default() });
+        s.mailbox.folders.push(Folder { id, account, name: name.into(), kind, awaiting_listing, ..Default::default() });
         id
     };
-    let (spaced, lone) = (made_here("team  projects"), made_here("Other  Work"));
+    let (spaced, lone) = (made_here("team  projects", FolderKind::Custom, false), made_here("Other  Work", FolderKind::Custom, false));
+    // One kept from before the account was switched from IMAP is on the server already, and is
+    // found there by its name; a special folder, by what it is: each keeps its name.
+    let switched = made_here("Team   Projects", FolderKind::Custom, true);
+    let archive = made_here("Team    Projects", FolderKind::Archive, false);
     s.mailbox.repair();
     let name = |id| s.mailbox.folder(id).map(|f| f.name.clone());
-    assert_eq!((name(spaced), name(lone)), (Some("team projects (2)".into()), Some("Other Work".into())));
+    assert_eq!(
+        (name(spaced), name(lone), name(switched), name(archive)),
+        (Some("team projects (2)".into()), Some("Other Work".into()), Some("Team Projects".into()), Some("Team Projects".into()))
+    );
     let tp = s.mailbox.folder_by_server(account, "tp").unwrap();
     assert_eq!(name(tp), Some("Team Projects".into()));
     let mut made: Vec<(Id, String)> = graph_mail_request(&s, account)
@@ -112,6 +119,26 @@ fn a_folder_an_earlier_version_made_here_beside_one_of_its_name_once_cleaned_is_
             _ => None,
         })
         .collect();
+    // (Only the folders the owner made are looked at here.)
+    made.retain(|(folder, _)| *folder != archive);
     made.sort();
     assert_eq!(made, [(spaced, "team projects (2)".to_string()), (lone, "Other Work".to_string())]);
+}
+
+#[test]
+fn thousands_of_folders_of_one_name_once_cleaned_are_named_apart_at_once() {
+    // A file is outside input: one with thousands of folders side by side that are one name
+    // once cleaned opens as quickly as any.
+    let (mut s, account) = session();
+    let count = 20_000;
+    for spaces in 2..count + 2 {
+        let id = s.mailbox.alloc_id();
+        s.mailbox.folders.push(Folder { id, account, name: format!("a{}b", " ".repeat(spaces)), ..Default::default() });
+    }
+    let started = std::time::Instant::now();
+    s.mailbox.repair();
+    assert!(started.elapsed() < std::time::Duration::from_secs(10), "{:?}", started.elapsed());
+    let names: std::collections::HashSet<&str> = s.mailbox.folders.iter().map(|f| f.name.as_str()).filter(|name| name.starts_with("a b")).collect();
+    assert_eq!(names.len(), count);
+    assert!(names.contains("a b (2)") && names.contains(format!("a b ({count})").as_str()));
 }

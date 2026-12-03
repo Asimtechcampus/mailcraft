@@ -5457,21 +5457,44 @@ impl Mailbox {
     /// import names one: made on the server by that name, it would meet the other there and be
     /// taken for it, and what was moved into it would go there (#454). How many were renamed.
     fn name_apart(&mut self, cleaned: &[Id]) -> usize {
+        if cleaned.is_empty() {
+            return 0;
+        }
+        // The names in each place, as `name_taken` compares them, with how many folders there
+        // have each: read once, for a file may hold thousands of one name side by side.
+        let mut places: HashMap<(Id, Option<Id>), HashMap<String, usize>> = HashMap::new();
+        for f in &self.folders {
+            let count = places.entry((f.account, f.parent)).or_default().entry(f.name.to_lowercase()).or_default();
+            *count = count.saturating_add(1);
+        }
+        // The number to try next for a name taken in a place, so that each is tried once.
+        let mut next: HashMap<(Id, Option<Id>, String), usize> = HashMap::new();
         let mut renamed = 0usize;
         for &id in cleaned {
-            let Some((account, parent, name)) = self.folder(id).map(|f| (f.account, f.parent, f.name.clone())) else { continue };
-            if !self.name_taken(account, parent, &name, Some(id)) {
+            let Some((place, name)) = self.folder(id).map(|f| ((f.account, f.parent), f.name.clone())) else { continue };
+            let lowered = name.to_lowercase();
+            let Some(names) = places.get_mut(&place) else { continue };
+            if names.get(&lowered).copied().unwrap_or(0) < 2 {
                 continue;
             }
-            // (One of the folders beside it has each number taken at most: one is free by then.)
-            let free = (2..=self.folders.len().saturating_add(2)).find_map(|n| {
+            let n = next.entry((place.0, place.1, lowered.clone())).or_insert(1);
+            // (A place has fewer names than numbers: one is free before the end.)
+            let named = loop {
+                *n = n.saturating_add(1);
                 // Cut to leave room for the number: kept whole, it would be cut off again.
                 let number = format!(" ({n})");
                 let cut: String = name.chars().take(crate::MAX_NAME.saturating_sub(number.chars().count())).collect();
                 let named = format!("{}{number}", cut.trim_end());
-                (!self.name_taken(account, parent, &named, Some(id))).then_some(named)
-            });
-            if let (Some(named), Ok(f)) = (free, self.folder_mut(id)) {
+                if !names.contains_key(&named.to_lowercase()) || *n == usize::MAX {
+                    break named;
+                }
+            };
+            if let Some(count) = names.get_mut(&lowered) {
+                *count = count.saturating_sub(1);
+            }
+            let count = names.entry(named.to_lowercase()).or_default();
+            *count = count.saturating_add(1);
+            if let Ok(f) = self.folder_mut(id) {
                 f.name = named;
                 renamed += 1;
             }
@@ -5873,7 +5896,10 @@ impl Mailbox {
             // that the cleaning never goes up as a rename, #454.)
             let servers = f.server.as_ref().is_some_and(|server| server.name == f.name);
             let name = clean_name(&f.name).unwrap_or_else(|| f.kind.default_name().into());
-            if name != f.name && f.server.is_none() && f.remote.is_empty() {
+            // (One waiting for its first listing since the account was switched to Microsoft is on
+            // the server already, and is found there by its name; a special folder by what it is,
+            // #454.)
+            if name != f.name && f.server.is_none() && f.remote.is_empty() && !f.awaiting_listing && f.kind == FolderKind::Custom {
                 cleaned.push(f.id);
             }
             f.name = name;
