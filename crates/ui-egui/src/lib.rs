@@ -348,6 +348,9 @@ mod spelling_prefs_tests;
 mod spelling_subject;
 #[cfg(test)]
 mod spelling_subject_tests;
+pub mod start_view;
+#[cfg(test)]
+mod start_view_tests;
 mod subscribed;
 #[cfg(test)]
 mod subscribed_tests;
@@ -1047,6 +1050,9 @@ pub struct UiState {
     pub custom_accent: Option<egui::Color32>,
     /// The greys of the dark theme: neutral (the default) or tinted blue (#1384).
     pub dark_style: theme::DarkStyle,
+    /// What the window shows when MailCraft starts: Mail (the default), or the module that was
+    /// open when it was closed (#1400).
+    pub start_view: start_view::StartView,
     /// A message's body on a light page in the light theme's colours, as its sender made it, also
     /// when the window is dark: the reading pane and a message's own window, not its header.
     pub light_messages: bool,
@@ -1210,6 +1216,7 @@ impl Default for UiState {
             accent: theme::Accent::default(),
             custom_accent: None,
             dark_style: theme::DarkStyle::default(),
+            start_view: start_view::StartView::default(),
             light_messages: false,
             check_spelling_as_you_type: true,
             spelling_language: String::new(),
@@ -1359,6 +1366,12 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         r##"{"accent": "blue"|"teal"|"violet"|"graphite"|"custom"|"#rrggbb", "color"?: "#rrggbb"|[r, g, b]} — with "custom", "color" picks the colour of your own (without it, the one last picked is kept); "#rrggbb" as "accent" itself picks a custom colour straight away"##,
     ),
     ("ui.darkStyle", "Dark Theme Style", "File › Options", r#"{"value": "neutral"|"blue"}"#),
+    (
+        "ui.startView",
+        "Start In",
+        "File › Options",
+        r#"{"value": "mail"|"last"} — what the window shows when MailCraft starts: Mail, or the module that was open when it was closed (Mail, Calendar, People or Tasks)"#,
+    ),
     (
         "ui.lightMessages",
         "Messages on a Light Background",
@@ -2602,6 +2615,11 @@ impl MailApp {
         // Layout choices carry over; the folder, the day and the search start fresh.
         let saved = self.ui.view.clone();
         let v = &mut self.session.view;
+        // The module that was open when MailCraft was closed, when the owner chose it (#1400);
+        // otherwise the run starts on Mail, as a new session does.
+        if self.ui.start_view == start_view::StartView::Last {
+            v.module = saved.module;
+        }
         (v.sort, v.sort_descending, v.conversations, v.reading_pane, v.folder_pane, v.calendar, v.task_filter) =
             (saved.sort, saved.sort_descending, saved.conversations, saved.reading_pane, saved.folder_pane, saved.calendar, saved.task_filter);
         // How People and Tasks are arranged, likewise.
@@ -3432,6 +3450,13 @@ impl MailApp {
                     Ok(json!({"value": style.code()}))
                 }
                 None => Err("`value` is neutral or blue".into()),
+            },
+            "ui.startView" => match s("value").and_then(start_view::StartView::from_code) {
+                Some(start) => {
+                    self.ui.start_view = start;
+                    Ok(json!({"value": start.code()}))
+                }
+                None => Err("`value` is mail or last".into()),
             },
             "ui.language" => {
                 let code = s("language").unwrap_or_default();
