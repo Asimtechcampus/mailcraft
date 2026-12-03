@@ -180,8 +180,20 @@ impl<E: HttpExchange> Run<'_, E> {
             let mut stopped: Option<Stop> = None;
             for op in upload.ops.iter().take(MAX_CHANGES) {
                 if let Some(stop) = &stopped {
-                    // (The run stopped: the rest are not tried, and wait for the next.)
-                    uploaded.outcomes.push(refusal_contact(ContactOutcome { op: op.clone(), ..Default::default() }, Asked::Stop(stop.clone())));
+                    // (The run stopped: the rest are not tried, and wait for the next.) A create
+                    // never sent must not take the unnamed Done meant for one whose connection
+                    // died after the request went out: it waits in the queue like the rest.
+                    let outcome = if matches!(op.kind, ContactChangeKind::Create) && matches!(stop, Stop::Unreachable | Stop::Tls) {
+                        ContactOutcome {
+                            op: op.clone(),
+                            result: ContactResult::Failed,
+                            error: "the server couldn't be reached".to_owned(),
+                            ..Default::default()
+                        }
+                    } else {
+                        refusal_contact(ContactOutcome { op: op.clone(), ..Default::default() }, Asked::Stop(stop.clone()))
+                    };
+                    uploaded.outcomes.push(outcome);
                     continue;
                 }
                 let (outcome, stop) = self.push_contact(op, mailbox.unwrap_or("")).await;
@@ -1145,7 +1157,8 @@ fn refusal_contact(mut outcome: ContactOutcome, asked: Asked) -> ContactOutcome 
         }
         Asked::Stop(Stop::Auth) => (ContactResult::Failed, "the server turned the sign-in down"),
         // (A connection that died on a create may have died after the request went out: taken
-        // like a lost answer, unnamed, waiting for a read.)
+        // like a lost answer, unnamed, waiting for a read. Only an asked-for create comes here
+        // as a Stop; one the run never sent is failed at the call site, so it stays queued.)
         Asked::Stop(Stop::Unreachable | Stop::Tls) if matches!(outcome.op.kind, ContactChangeKind::Create) => (ContactResult::Done, ""),
         Asked::Stop(Stop::Unreachable | Stop::Tls) => (ContactResult::Failed, "the server couldn't be reached"),
         // (A create whose answer was lost may well have been made: it stays unnamed and waits

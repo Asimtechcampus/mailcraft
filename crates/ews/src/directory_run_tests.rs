@@ -373,16 +373,13 @@ fn a_run_reads_no_more_contact_notes_than_one_run_may_hold() {
             let reply =
                 |operation: &str, message: &str| Ok(crate::http::HttpResponse::new(200, crate::standin::response(operation, message).into_bytes()));
             if body.contains("<m:GetItem") {
-                let items: String = (1..=50)
+                // One response message per contact asked for, as a server answers: the reader
+                // takes one contact from each message.
+                let messages: String = (1..=50)
                     .filter(|n| body.contains(&format!(r#"Id="c-{n}""#)))
-                    .map(|n| format!(r#"<t:Contact><t:ItemId Id="c-{n}" ChangeKey="k-{n}"/><t:DisplayName>Big {n}</t:DisplayName><t:Body BodyType="Text">{}</t:Body></t:Contact>"#, "x".repeat(100_000)))
+                    .map(|n| format!(r#"<m:GetItemResponseMessage ResponseClass="Success"><m:ResponseCode>NoError</m:ResponseCode><m:Items><t:Contact><t:ItemId Id="c-{n}" ChangeKey="k-{n}"/><t:DisplayName>Big {n}</t:DisplayName><t:Body BodyType="Text">{}</t:Body></t:Contact></m:Items></m:GetItemResponseMessage>"#, "x".repeat(100_000)))
                     .collect();
-                return reply(
-                    "GetItem",
-                    &format!(
-                        r#"<m:GetItemResponseMessage ResponseClass="Success"><m:ResponseCode>NoError</m:ResponseCode><m:Items>{items}</m:Items></m:GetItemResponseMessage>"#
-                    ),
-                );
+                return reply("GetItem", &messages);
             }
             if body.contains("<m:FindItem") && !body.contains("<m:CalendarView") {
                 let ids: String = (1..=50).map(|n| format!(r#"<t:Contact><t:ItemId Id="c-{n}" ChangeKey="k-{n}"/></t:Contact>"#)).collect();
@@ -413,6 +410,7 @@ fn a_run_reads_no_more_contact_notes_than_one_run_may_hold() {
         .iter()
         .find(|list| !list.contacts.is_empty() || list.folder.as_ref().is_some_and(|f| f.name == "Contacts"))
         .expect("the contacts folder was read");
+    assert!(list.contacts.len() >= 25, "a whole batch was read before the budget spent: {}", list.contacts.len());
     assert!(list.contacts.len() < 50, "the run stopped at its budget, not at the server's list: {}", list.contacts.len());
     assert!(!list.complete, "what it didn't read is not taken for read");
     // Every contact it kept is whole of itself: the budget stops reads, it doesn't cut them.
@@ -421,6 +419,7 @@ fn a_run_reads_no_more_contact_notes_than_one_run_may_hold() {
 
 /// A connection that died on a create may have died after the request went out: the create is
 /// taken like a lost answer — unnamed, waiting for a read — and never sent again on its own.
+/// One the run stopped before was never sent at all: it stays queued and tries again.
 #[test]
 fn a_contact_create_the_connection_died_on_waits_for_a_read() {
     use mailcraft_model::contact_sync::{ContactChangeKind, ContactOp, ContactResult, ContactsUpload};
@@ -441,20 +440,31 @@ fn a_contact_create_the_connection_died_on_waits_for_a_read() {
         contact_changes: Some(ContactsUpload {
             account: 1,
             email: "ada@example.org".into(),
-            ops: vec![ContactOp {
-                kind: ContactChangeKind::Create,
-                contact: 7,
-                values: RemoteContact { display_name: "Grace Hopper".into(), ..Default::default() },
-                ..Default::default()
-            }],
+            ops: vec![
+                ContactOp {
+                    kind: ContactChangeKind::Create,
+                    contact: 7,
+                    values: RemoteContact { display_name: "Grace Hopper".into(), ..Default::default() },
+                    ..Default::default()
+                },
+                // (Asked second, after the run stopped: never sent, so it waits in the queue —
+                // the unnamed wait is only for a create that was actually asked.)
+                ContactOp {
+                    kind: ContactChangeKind::Create,
+                    contact: 8,
+                    values: RemoteContact { display_name: "Alan Turing".into(), ..Default::default() },
+                    ..Default::default()
+                },
+            ],
         }),
         ..Default::default()
     };
     let cancel = std::sync::atomic::AtomicBool::new(false);
     let result = crate::standin::block_on(sync_directory(&client, &exchange, &request, &cancel, &mut |_| true)).unwrap();
-    let outcomes = &result.contacts_uploaded.expect("the change was answered").outcomes;
+    let outcomes = &result.contacts_uploaded.expect("the changes were answered").outcomes;
     assert_eq!(outcomes[0].result, ContactResult::Done, "the server may have made it: not retried on its own");
     assert!(outcomes[0].remote.is_empty(), "unnamed: a read settles it");
+    assert_eq!(outcomes[1].result, ContactResult::Failed, "never sent: it tries again with the next run");
 }
 
 /// A Send/Receive's address-book part: the folder comes with its name and whether it may be
