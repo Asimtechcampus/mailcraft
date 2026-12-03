@@ -575,6 +575,86 @@ fn of_two_waiting_folders_the_one_the_cut_off_run_made_the_mailbox_for_has_it() 
     }
 }
 
+/// Where the messages moved into the second folder had gone from, against the first folder's
+/// mail, which makes the mailbox; and whether the connection is lost after it is made.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Gone {
+    /// The Trash, which the push takes after the Inbox, where the first folder's message leaves.
+    Later,
+    /// The Inbox too.
+    Same,
+    /// The Trash, which the push takes first.
+    Earlier,
+    /// The Inbox too, and the connection is lost as the first folder's message is moved.
+    SameCutAtTheMove,
+    /// The Inbox, the first folder's message being one from this computer, and the connection
+    /// is lost as it is put there.
+    CutAtThePlace,
+}
+
+#[test]
+fn of_two_waiting_folders_the_one_whose_moved_message_has_gone_is_told_when_this_run_makes_the_mailbox() {
+    // This run makes `J_ Smith` for "J. Smith". The two messages moved into "J_ Smith" are no
+    // longer where they were moved from (another program removed them), so those moves are over
+    // and nothing of the folder's goes up. The folder can't have the mailbox either, and is told
+    // once, as when its mail is still there, whichever move the push came to first, and also
+    // when the connection is lost after the mailbox was made. The next run has nothing of it to
+    // push, and says nothing.
+    for case in [Gone::Later, Gone::Same, Gone::Earlier, Gone::SameCutAtTheMove, Gone::CutAtThePlace] {
+        let placed = case == Gone::CutAtThePlace;
+        let in_the_inbox = matches!(case, Gone::Same | Gone::SameCutAtTheMove | Gone::CutAtThePlace);
+        let cut = match case {
+            Gone::SameCutAtTheMove => Some("UID MOVE"),
+            Gone::CutAtThePlace => Some("APPEND"),
+            _ => None,
+        };
+        let mut world = dotted();
+        let mut inbox = if placed { vec![] } else { vec![on_server(1, "Hello")] };
+        let theirs = |uid: u32| vec![on_server(uid, "Old"), on_server(uid + 1, "Older")];
+        if in_the_inbox {
+            inbox.extend(theirs(inbox.len() as u32 + 1));
+        } else {
+            world.mailboxes[1].messages = theirs(1);
+        }
+        world.mailboxes[0].messages = inbox;
+        let mut r = Rig::with(world);
+        let id = |r: &Rig, subject: &str| r.s.mailbox.messages.values().find(|m| m.subject == subject).map(|m| m.id).unwrap();
+        let (old, older) = (id(&r, "Old"), id(&r, "Older"));
+        let dotted_name = r.made_at_top("J. Smith");
+        let plain = r.made_at_top("J_ Smith");
+        let first = |r: &mut Rig| {
+            if placed {
+                r.moved_into(dotted_name, "Hello");
+            } else {
+                let hello = id(r, "Hello");
+                r.s.run("mail.move", &json!({"ids": [hello], "folder": dotted_name})).unwrap();
+            }
+        };
+        let second = |r: &mut Rig| r.s.run("mail.move", &json!({"ids": [old, older], "folder": plain})).unwrap();
+        if case == Gone::Earlier {
+            second(&mut r);
+            first(&mut r);
+        } else {
+            first(&mut r);
+            second(&mut r);
+        }
+        let from = if in_the_inbox { "INBOX" } else { "Trash" };
+        r.imap.world().mailbox(from).messages.retain(|m| !String::from_utf8_lossy(&m.body).contains("Subject: Old"));
+        r.imap.world().hang_up_on = cut.map(String::from);
+        for run in 0..2 {
+            let said = run_in_pieces(&mut r.s, r.account);
+            r.imap.world().hang_up_on = None;
+            let told = said.iter().filter(|line| line.contains("another folder of that name")).count();
+            assert_eq!(told, 1 - run, "{case:?}, run {run}: {said:?}");
+            assert_eq!(said.len(), told + usize::from(cut.is_some() && run == 0), "{case:?}, run {run}: {said:?}");
+            assert_eq!(r.following("J_ Smith"), [dotted_name], "{case:?}");
+            assert_eq!(r.s.mailbox.folder(plain).map(|f| f.remote.clone()), Some(String::new()));
+            assert_eq!((r.where_is("Hello"), r.where_is("Old"), r.where_is("Older")), (vec![dotted_name], vec![plain], vec![plain]), "{case:?}");
+            assert_eq!(r.on_server("J_ Smith"), usize::from(cut.is_none() || run == 1), "{case:?}, run {run}");
+        }
+    }
+}
+
 #[test]
 fn of_two_waiting_folders_the_one_a_message_was_moved_into_from_the_server_comes_first() {
     // The push moves the server's messages before it places any from elsewhere, so the run that

@@ -110,6 +110,10 @@ pub(crate) fn push(run: &mut Run, imap: &mut Imap<Stream<'_>>, mailboxes: &[Mail
         }
         let here: Vec<&RemoteOp> = ops.iter().copied().filter(|op| op.mailbox() == remote).collect();
         let alive = push.mailbox(imap, remote, &here, &mut run.out);
+        if !alive {
+            // Said before the run ends, as it would be at the end of the push.
+            push.tell_given(&mut run.out);
+        }
         if run.out.has_news() || !run.out.errors.is_empty() {
             run.hand_over_in(imap, SyncStep::new(SyncStage::Updating, &label(remote), 0, 0));
         }
@@ -119,12 +123,20 @@ pub(crate) fn push(run: &mut Run, imap: &mut Imap<Stream<'_>>, mailboxes: &[Mail
     }
     if !request.places.is_empty() && !run.cancelled() {
         let alive = push.places(imap, &mut run.out);
+        if !alive {
+            push.tell_given(&mut run.out);
+        }
         if run.out.has_news() || !run.out.errors.is_empty() {
             run.hand_over_in(imap, SyncStep::new(SyncStage::Updating, "", 0, 0));
         }
         if !alive {
             return None;
         }
+    }
+    // A folder whose moved message had gone is told if this run made, for another folder, the
+    // mailbox it would be made as.
+    if push.tell_given(&mut run.out) {
+        run.hand_over_in(imap, SyncStep::new(SyncStage::Updating, "", 0, 0));
     }
     Some(push.arrived)
 }
@@ -265,6 +277,10 @@ struct Push<'a> {
     /// The destination open to be looked in for copies put there before ([`Push::copies`]): its
     /// name as the server writes it, and the `UIDVALIDITY` it was opened with.
     searching: Option<(String, u32)>,
+    /// Folders waiting for a mailbox the server didn't list, noted by [`Push::adopt`] once for
+    /// each move into them whose message had gone, with that mailbox's name here: told at the end
+    /// of the push if this run made it for another folder ([`Push::tell_given`]).
+    not_listed: Vec<(Id, String)>,
 }
 
 impl<'a> Push<'a> {
@@ -283,6 +299,7 @@ impl<'a> Push<'a> {
             standard: HashSet::new(),
             arrived: Arrived::new(),
             searching: None,
+            not_listed: Vec::new(),
         }
     }
 }
@@ -1138,7 +1155,10 @@ impl<'a> Push<'a> {
     /// was moved to only exists here, and the server has the mailbox that would be made for it,
     /// the folder is told so. A run that was cut off after it had made the mailbox and moved
     /// the message leaves just that behind; without the tie, what comes down from the mailbox
-    /// would be taken for another folder's, and the moved message would show twice.
+    /// would be taken for another folder's, and the moved message would show twice. When the
+    /// mailbox can't be the folder's, the owner is told; when the server doesn't list it, the
+    /// owner is told at the end of the push if this run made it for another folder here by then
+    /// ([`Push::tell_given`]).
     fn adopt(&mut self, op: &RemoteOp, result: &mut SyncResult) {
         let RemoteOp::Move { to, to_folder, create, .. } = op else { return };
         if create.is_empty() || self.destinations.contains_key(to_folder) {
@@ -1161,8 +1181,28 @@ impl<'a> Push<'a> {
                 result.problem(line);
                 self.destinations.insert(*to_folder, None);
             }
-            None => {}
+            // Not in the list, which is from before the push: this run may have made it for
+            // another folder here whose name makes the same one there, or may yet. Asked once
+            // the moves and places are done.
+            None => self.not_listed.push((*to_folder, remote)),
         }
+    }
+
+    /// Tell each folder [`Push::adopt`] found waiting for a mailbox the server didn't list, when
+    /// this run made that mailbox for another folder here, before or after ([`Push::given`]):
+    /// once, as when its message is still there. Asked when the moves and places are done, or
+    /// the connection is lost, so that which of the two folders' moves came first makes no
+    /// difference. Whether anything was said.
+    fn tell_given(&mut self, result: &mut SyncResult) -> bool {
+        let mut told = false;
+        for (folder, remote) in std::mem::take(&mut self.not_listed) {
+            if !self.destinations.contains_key(&folder) && self.given(&remote, folder) {
+                result.problem(another_of_that_name(&remote).0);
+                self.destinations.insert(folder, None);
+                told = true;
+            }
+        }
+        told
     }
 }
 
