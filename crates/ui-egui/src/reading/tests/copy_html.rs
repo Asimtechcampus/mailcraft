@@ -165,3 +165,20 @@ fn hostile_markup_never_panics_a_copy() {
         let _ = t;
     }
 }
+
+#[test]
+fn a_described_picture_that_is_not_shown_is_copied_as_its_words_in_the_html_too() {
+    let (copy, text) = copy_all("<p><b>Name</b></p><p><img src=\"https://pics.example/logo.png\" alt=\"Lumen logo\"></p><p>Studio</p>");
+    assert!(text.contains("Lumen logo"), "{text:?}");
+    let copy = copy.expect("bold is a look");
+    assert!(copy.contains("Lumen logo") && !copy.contains("<img") && copy.contains("Studio"), "{copy}");
+}
+
+#[test]
+fn a_selection_of_only_a_picture_has_html_and_no_text() {
+    let png = small_png();
+    let html = format!("<p><img src=\"data:image/png;base64,{}\" width=48 alt=\"\"></p>", crate::files::base64_lite::encode(&png));
+    let (copy, text) = copy_all(&html);
+    assert!(text.trim().is_empty(), "{text:?}");
+    assert!(copy.is_some_and(|c| c.starts_with("<img src=\"data:image/png")), "the picture alone can be copied");
+}
