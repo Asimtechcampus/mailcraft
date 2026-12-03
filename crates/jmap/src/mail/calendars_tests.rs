@@ -217,8 +217,12 @@ fn a_server_that_expands_a_short_stretch_is_asked_in_parts() {
 
     assert_eq!(parts(0, 10, None), (vec![(0, 10)], true));
     assert_eq!(parts(10, 0, None), (vec![], true));
-    let (many, all) = parts(0, 3_600 * (MAX_PARTS as i64 + 5), Some(1));
-    assert_eq!((many.len(), all), (MAX_PARTS, false), "an hour at the least, and so many parts at the most");
+    let (many, all) = parts(0, 3_600 * (MAX_PARTS as i64 + 5), Some(3_600));
+    assert_eq!((many.len(), all), (MAX_PARTS, false), "so many parts at the most");
+    // A server that expands half an hour at once is asked for half an hour, not more.
+    assert_eq!(parts(0, 5_400, Some(1_800)), (vec![(0, 1_800), (1_800, 3_600), (3_600, 5_400)], true));
+    let (_, pieces, all) = window(at(2026, 10, 1, 0), at(2026, 10, 1, 2), Zone::UTC, Some(1_800));
+    assert_eq!((pieces.len(), all), (4, true), "{pieces:?}");
 }
 
 #[test]

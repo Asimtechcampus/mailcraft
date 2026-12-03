@@ -64,8 +64,6 @@ pub const CAPABILITY_CALENDARS: &str = "urn:ietf:params:jmap:calendars";
 pub(super) const MAX_ACCOUNTS: usize = 32;
 /// Most parts a stretch is asked for in, for a server that expands only a short stretch at once.
 pub(super) const MAX_PARTS: usize = 64;
-/// The shortest part asked for (an hour): a server that says less is asked for that much all the same.
-const SHORTEST_PART: i64 = 3_600;
 /// Most ids asked for in one `CalendarEvent/query`, and most events in one `CalendarEvent/get`.
 const PAGE: usize = 256;
 /// The most the answer to a request may be, in bytes: a list of calendars, a page of ids, a page of events.
@@ -134,13 +132,14 @@ fn calendars_request(most: usize) -> Result<ApiRequest, BuildError> {
     Ok(request)
 }
 
-/// The parts of the stretch `from`..`to` to ask for, each `longest` seconds at the most (none: one part),
-/// and whether they are all of it.
+/// The parts of the stretch `from`..`to` to ask for, each `longest` seconds at the most (none: one part;
+/// never less than a second), and whether they are all of it: a server that expands only a short
+/// stretch at once has [`MAX_PARTS`] of it asked for, and the rest is not.
 pub(super) fn parts(from: Timestamp, to: Timestamp, longest: Option<i64>) -> (Vec<(Timestamp, Timestamp)>, bool) {
     if to <= from {
         return (Vec::new(), true);
     }
-    let step = longest.map_or(to.saturating_sub(from), |l| l.max(SHORTEST_PART));
+    let step = longest.map_or(to.saturating_sub(from), |l| l.max(1));
     let mut out = Vec::new();
     let mut at = from;
     while at < to {
@@ -193,7 +192,7 @@ fn cover(from: Timestamp, to: Timestamp, floating: Zone) -> (String, Zone, i64, 
 /// The query's `timeZone`, and the `after` and `before` of each query for the stretch `from`..`to`: what
 /// [`cover`] says, in parts of `longest` seconds at the most (none: one part), and whether they are all
 /// of it. A server may count a part's length in time rather than on the clock, so a part is shorter by the
-/// most the zone's clocks go back then.
+/// most the zone's clocks go back then (when that leaves anything of it).
 pub(super) fn window(from: Timestamp, to: Timestamp, floating: Zone, longest: Option<i64>) -> (String, Vec<(String, String)>, bool) {
     if to <= from {
         return (String::new(), Vec::new(), true);
@@ -206,7 +205,7 @@ pub(super) fn window(from: Timestamp, to: Timestamp, floating: Zone, longest: Op
         .max()
         .unwrap_or(0)
         .max(0);
-    let (pieces, all) = parts(low, high, longest.map(|l| l.saturating_sub(back)));
+    let (pieces, all) = parts(low, high, longest.map(|l| Some(l.saturating_sub(back)).filter(|less| *less > 0).unwrap_or(l)));
     let text = |civil: i64| event::local_text(DateTime::from_civil_seconds(civil));
     (name, pieces.into_iter().map(|(a, b)| (text(a), text(b))).collect(), all)
 }
