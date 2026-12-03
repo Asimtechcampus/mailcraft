@@ -417,7 +417,7 @@ fn retry_state(change: &ContactChange) -> (u32, i64, bool, String) {
 pub fn merge_contacts(mailbox: &mut Mailbox, download: &ContactsDownload) -> Result<Merged, CmdError> {
     let owner = owner(mailbox, download.account, &download.email)?;
     // (Microsoft Graph keeps only so many of a contact's addresses and numbers.)
-    let (account, graph) = (owner.id, owner.contacts_in_graph());
+    let (account, graph, ews) = (owner.id, owner.contacts_in_graph(), owner.contacts_in_ews());
     let (folder, folder_changed) = take_folder(mailbox, account, download.folder.as_ref())?;
     let mut merged = Merged { checked: folder_changed, ..Merged::default() };
     let queue = mailbox.contact_changes.clone();
@@ -457,10 +457,17 @@ pub fn merge_contacts(mailbox: &mut Mailbox, download: &ContactsDownload) -> Res
                 // it had.
                 let had = waiting.and_then(|c| c.base.as_deref()).map_or(&old.categories, |base| &base.categories).clone();
                 keep_local(&mut fresh, &old, false);
-                // What Graph has no place for (a fourth address, another mobile number) stays here.
+                // What Graph or EWS has no place for (a fourth address, another mobile number)
+                // stays here.
                 // (The server's copy then has those that still have no place there: one that has
                 // a place now is a change to send.)
-                let mut server = graph.then(|| mailcraft_model::contact_sync::keep_graph_overflow(&mut fresh, &old));
+                let mut server = (graph || ews).then(|| {
+                    if graph {
+                        mailcraft_model::contact_sync::keep_graph_overflow(&mut fresh, &old)
+                    } else {
+                        mailcraft_model::contact_sync::keep_ews_overflow(&mut fresh, &old)
+                    }
+                });
                 if remote.categories.is_none() {
                     fresh.categories.clone_from(&had);
                     if let Some(server) = server.as_mut() {
@@ -528,6 +535,7 @@ pub fn merge_contacts(mailbox: &mut Mailbox, download: &ContactsDownload) -> Res
                 Some(twin) => {
                     let server = match mailbox.contact(twin).cloned() {
                         Some(here) if graph => mailcraft_model::contact_sync::keep_graph_overflow(&mut fresh, &here),
+                        Some(here) if ews => mailcraft_model::contact_sync::keep_ews_overflow(&mut fresh, &here),
                         _ => fresh,
                     };
                     let _ = note_contact(mailbox, twin, Some(server));
