@@ -287,3 +287,38 @@ fn repair_says_so_when_only_components_were_cut() {
     assert_eq!(s.collections[0].components, ["VEVENT"]);
     assert!(!s.repair());
 }
+
+/// An Exchange server account's mail password never goes to a calendar or contacts server, even
+/// when its settings (a file's, say) say the servers take it.
+#[test]
+fn an_exchange_server_accounts_mail_password_never_goes_to_its_calendar_servers() {
+    let origin = "https://dav.example.org";
+    let mail_password = DavServer { separate_password: false, ..server() };
+    let imap = Account { id: 4, email: "ada@example.org".into(), kind: AccountKind::Imap, dav: Some(mail_password.clone()), ..Default::default() };
+    assert!(imap.dav_may_use_mail_password(origin));
+    assert!(!imap.dav_own_password());
+    let exchange = Account { kind: AccountKind::Exchange, ..imap };
+    assert!(!exchange.dav_may_use_mail_password(origin));
+    assert!(exchange.dav_own_password(), "its servers always want a password of their own");
+}
+
+/// A JMAP account that signs in with a bearer token has no mail password to lend: the token is
+/// never sent to a calendar or contacts server as one, whatever its settings (a file's, say) say.
+#[test]
+fn a_jmap_accounts_bearer_token_never_goes_to_its_calendar_servers() {
+    let origin = "https://dav.example.org";
+    let mail_password = DavServer { separate_password: false, ..server() };
+    let jmap = |bearer| Account {
+        id: 5,
+        email: "ada@example.org".into(),
+        kind: AccountKind::Jmap,
+        jmap: Some(crate::JmapServer { session: "https://jmap.example.org/session".into(), bearer }),
+        dav: Some(mail_password.clone()),
+        ..Default::default()
+    };
+    // (A password the owner chose to share with the servers goes, as an IMAP account's does.)
+    assert!(jmap(false).dav_may_use_mail_password(origin));
+    assert!(!jmap(false).dav_own_password());
+    assert!(!jmap(true).dav_may_use_mail_password(origin));
+    assert!(jmap(true).dav_own_password(), "a bearer token is no password for other servers");
+}
