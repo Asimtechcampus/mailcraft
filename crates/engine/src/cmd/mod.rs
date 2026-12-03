@@ -61,8 +61,10 @@ pub mod edit;
 pub mod encrypting;
 #[cfg(test)]
 mod encrypting_tests;
+pub mod ews_directory;
 mod ews_down;
 pub mod ews_mail;
+mod ews_signature;
 mod ews_up;
 #[cfg(test)]
 mod failing_messages_tests;
@@ -98,6 +100,8 @@ pub mod gmail_move;
 #[cfg(test)]
 mod gmail_move_tests;
 pub mod graph_down;
+#[cfg(test)]
+mod graph_draft_thread_tests;
 pub mod graph_drafts;
 pub mod graph_mail;
 pub mod graph_place;
@@ -176,6 +180,10 @@ mod resend_reply_to_tests;
 pub mod rules;
 #[cfg(test)]
 mod rules_budget_tests;
+#[cfg(test)]
+mod rules_edit_agent_tests;
+#[cfg(test)]
+mod rules_edit_tests;
 #[cfg(test)]
 mod rules_holds_tests;
 #[cfg(test)]
@@ -296,6 +304,7 @@ pub fn registry() -> Registry {
     v.extend(ews_mail::specs());
     v.extend(dav_account::specs());
     v.extend(dav_sync::specs());
+    v.extend(ews_directory::specs());
     v.extend(zimbra_mail::specs());
     v.extend(shared::specs());
     v.extend(graph_switch::specs());

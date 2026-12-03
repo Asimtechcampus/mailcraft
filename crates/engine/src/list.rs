@@ -189,7 +189,8 @@ fn group_label(s: &Session, m: &Message) -> Option<String> {
     }
     match s.view.sort {
         SortBy::Date => Some(DateGroup::of(s.local(when(m)).date, s.today(), s.prefs.week_start).label().to_string()),
-        SortBy::From => Some(m.from.display().to_string()),
+        // In Sent Items, Drafts and the Outbox, who the mail is to, as it is sorted.
+        SortBy::From => Some(crate::columns::person(&s.mailbox, m)),
         SortBy::Importance => Some(
             match m.importance {
                 Importance::High => "High",
@@ -200,7 +201,7 @@ fn group_label(s: &Session, m: &Message) -> Option<String> {
         ),
         // Each row of a message arranged by categories has a heading of its own (`by_category`).
         SortBy::Categories => None,
-        SortBy::Subject | SortBy::Size => None,
+        SortBy::Subject | SortBy::Size | SortBy::Attachments | SortBy::Flag => None,
     }
 }
 
@@ -239,6 +240,14 @@ pub fn category_names(categories: &[String]) -> Vec<String> {
     names.sort();
     names.dedup();
     names
+}
+
+fn flag_order(flag: FlagStatus) -> u8 {
+    match flag {
+        FlagStatus::None => 0,
+        FlagStatus::Complete => 1,
+        FlagStatus::Flagged => 2,
+    }
 }
 
 /// The rows of the list in view, for a caller that can't fill the session's own
@@ -451,7 +460,7 @@ pub(crate) fn listing(
     if matches!(s.view.sort, SortBy::Date | SortBy::Importance | SortBy::Categories) {
         sort_by_dates(&mut shown, s.view.sort, desc);
     } else {
-        sort_by_words(&mut shown, s.view.sort, desc);
+        sort_by_words(mb, &mut shown, s.view.sort, desc);
     }
 
     if s.view.sort == SortBy::Categories {
@@ -524,17 +533,24 @@ pub(crate) fn listing(
     (out, kept_only, unfetched, unsearched)
 }
 
-/// `shown` in the order of a sort by name or size (From, Subject, Size): pinned first, ids
-/// breaking ties. A sender's or a subject's name is folded once for each message, not at each
-/// comparison.
-fn sort_by_words(shown: &mut Vec<&Message>, sort: SortBy, desc: bool) {
+/// `shown` in the order of a sort by name, size, files or flag (From, Subject, Size,
+/// Attachments, Flag): pinned first, ids breaking ties. What a comparison needs that costs more
+/// than reading a field (a sender's or a subject's name folded, who a sent message is to, whether
+/// a message has files) is worked out once for each message, not at each comparison.
+fn sort_by_words(mb: &mailcraft_model::Mailbox, shown: &mut Vec<&Message>, sort: SortBy, desc: bool) {
     let name = |m: &Message| match sort {
-        SortBy::From => m.from.display().to_lowercase(),
+        // In Sent Items, Drafts and the Outbox, by who the mail is to, as the rows name them.
+        SortBy::From => crate::columns::person_key(mb, m),
         SortBy::Subject => m.topic().to_lowercase(),
         _ => String::new(),
     };
-    let mut keyed: Vec<(String, &Message)> = shown.iter().map(|m| (name(m), *m)).collect();
-    keyed.sort_by(|(an, a), (bn, b)| {
+    let rank = |m: &Message| match sort {
+        SortBy::Attachments => u8::from(crate::columns::sorts_with_files(m)),
+        SortBy::Flag => flag_order(m.flag),
+        _ => 0,
+    };
+    let mut keyed: Vec<(String, u8, &Message)> = shown.iter().map(|m| (name(m), rank(m), *m)).collect();
+    keyed.sort_by(|(an, ar, a), (bn, br, b)| {
         let key = match sort {
             // Within one sender or subject, newest first when the names run A to Z.
             SortBy::From | SortBy::Subject => an.cmp(bn).then(when(b).cmp(&when(a))),
@@ -542,6 +558,7 @@ fn sort_by_words(shown: &mut Vec<&Message>, sort: SortBy, desc: bool) {
             // counts as the smallest.
             // Within one size, newest first as within one sender (#1511).
             SortBy::Size => a.list_size().cmp(&b.list_size()).then(when(b).cmp(&when(a))),
+            SortBy::Attachments | SortBy::Flag => ar.cmp(br).then(when(a).cmp(&when(b))),
             SortBy::Importance => a.importance.cmp(&b.importance).then(when(a).cmp(&when(b))),
             // Newest first; `by_category` then lists each under its categories.
             SortBy::Categories => when(b).cmp(&when(a)),
@@ -554,7 +571,7 @@ fn sort_by_words(shown: &mut Vec<&Message>, sort: SortBy, desc: bool) {
         b.pinned.cmp(&a.pinned).then(key).then(b.id.cmp(&a.id))
     });
     shown.clear();
-    shown.extend(keyed.into_iter().map(|k| k.1));
+    shown.extend(keyed.into_iter().map(|k| k.2));
 }
 
 /// `shown` in the order of a sort by date, importance or categories, as [`sort_by_words`]
@@ -712,4 +729,41 @@ pub fn position_of(rows: &[Row], id: Id, copy: u16) -> Option<usize> {
 /// counts once, and the messages listed under an open conversation are its row's.
 pub fn listed(rows: &[Row]) -> usize {
     rows.iter().filter(|r| r.copy == 0 && r.under.is_none()).count()
+}
+
+/// Items arranged by categories, as Outlook lists them: each under each of its categories, those
+/// with none first, then the categories A to Z, in the order the items come in under each. Takes
+/// each item's id, its account and its categories; gives each row's heading (an index into the
+/// names given back, `None` for no category) and the names.
+pub fn items_by_category<'a>(s: &crate::Session, items: impl IntoIterator<Item = (Id, Id, &'a [String])>) -> (Vec<(Id, Option<u32>)>, Vec<String>) {
+    let items: Vec<(Id, Id, &[String])> = items.into_iter().collect();
+    let spelling = category_spellings(s, items.iter().map(|(_, account, categories)| (*account, *categories)));
+    // (the heading's folded name, the item)
+    let mut placed: Vec<(Option<String>, Id)> = Vec::new();
+    for (id, _, categories) in items {
+        let filed = category_names(categories);
+        if filed.is_empty() {
+            placed.push((None, id));
+        }
+        placed.extend(filed.into_iter().map(|name| (Some(name), id)));
+    }
+    // Stable, so under each heading the items keep the order they came in.
+    placed.sort_by(|a, b| a.0.cmp(&b.0));
+    let mut names: Vec<String> = Vec::new();
+    let mut last: Option<String> = None;
+    let rows = placed
+        .into_iter()
+        .map(|(name, id)| match name {
+            None => (id, None),
+            Some(name) => {
+                // Sorted by name, so a name not last seen is a new one, spelt as the mailbox spells it.
+                if last.as_ref() != Some(&name) {
+                    names.push(spelling.get(&name).map_or_else(|| name.clone(), |k| (*k).to_string()));
+                    last = Some(name);
+                }
+                (id, Some(u32::try_from(names.len().saturating_sub(1)).unwrap_or(u32::MAX)))
+            }
+        })
+        .collect();
+    (rows, names)
 }
