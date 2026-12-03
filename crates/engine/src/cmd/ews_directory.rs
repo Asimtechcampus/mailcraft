@@ -162,7 +162,7 @@ pub fn ews_directory_request(
         mailbox: if a.is_shared() { a.email.clone() } else { String::new() },
         trusted: server.trusted.clone(),
         calendars: true,
-        contacts: whole,
+        contacts: whole && a.keeps_contacts(),
         from,
         to,
         changes,

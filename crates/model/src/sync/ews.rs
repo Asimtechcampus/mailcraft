@@ -148,9 +148,10 @@ pub struct EwsDirectoryRequest {
     /// doesn't bring is asked about by name, and goes here when the server has no such item.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub series: Vec<crate::remote::CalendarAsk>,
-    /// Read the account's calendars and address books (their lists, and what is in them).
+    /// Read the account's calendars: their lists and the events in the stretch.
     #[serde(skip_serializing_if = "is_false")]
     pub calendars: bool,
+    /// Read the account's address books: every contacts folder and the contacts in it, whole.
     #[serde(skip_serializing_if = "is_false")]
     pub contacts: bool,
     /// The stretch of the calendar to read (Unix seconds, UTC): from, and up to.

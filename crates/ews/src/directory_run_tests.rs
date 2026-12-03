@@ -362,6 +362,101 @@ fn a_contact_create_whose_answer_was_lost_waits_for_a_read() {
     assert!(outcomes[0].remote.is_empty(), "unnamed: a read settles it");
 }
 
+/// What one run may hold of contacts is bounded: once the notes of what it read spend the
+/// run's budget, the folder is not taken as whole — an unread rest removes nothing here.
+#[test]
+fn a_run_reads_no_more_contact_notes_than_one_run_may_hold() {
+    struct BigNotes(crate::standin::StandIn);
+    impl crate::http::HttpExchange for BigNotes {
+        async fn exchange(&self, request: &crate::http::HttpRequest) -> Result<crate::http::HttpResponse, crate::http::TransportError> {
+            let body = String::from_utf8_lossy(request.body());
+            let reply =
+                |operation: &str, message: &str| Ok(crate::http::HttpResponse::new(200, crate::standin::response(operation, message).into_bytes()));
+            if body.contains("<m:GetItem") {
+                let items: String = (1..=50)
+                    .filter(|n| body.contains(&format!(r#"Id="c-{n}""#)))
+                    .map(|n| format!(r#"<t:Contact><t:ItemId Id="c-{n}" ChangeKey="k-{n}"/><t:DisplayName>Big {n}</t:DisplayName><t:Body BodyType="Text">{}</t:Body></t:Contact>"#, "x".repeat(100_000)))
+                    .collect();
+                return reply(
+                    "GetItem",
+                    &format!(
+                        r#"<m:GetItemResponseMessage ResponseClass="Success"><m:ResponseCode>NoError</m:ResponseCode><m:Items>{items}</m:Items></m:GetItemResponseMessage>"#
+                    ),
+                );
+            }
+            if body.contains("<m:FindItem") && !body.contains("<m:CalendarView") {
+                let ids: String = (1..=50).map(|n| format!(r#"<t:Contact><t:ItemId Id="c-{n}" ChangeKey="k-{n}"/></t:Contact>"#)).collect();
+                return reply(
+                    "FindItem",
+                    &format!(
+                        r#"<m:FindItemResponseMessage ResponseClass="Success"><m:ResponseCode>NoError</m:ResponseCode><m:RootFolder IncludesLastItemInRange="true"><t:Items>{ids}</t:Items></m:RootFolder></m:FindItemResponseMessage>"#
+                    ),
+                );
+            }
+            self.0.exchange(request).await
+        }
+    }
+    let exchange = BigNotes(crate::standin::StandIn::new());
+    let client = crate::Client::new("http://127.0.0.1/EWS/Exchange.asmx", crate::Secret::new(crate::standin::AUTHORIZATION)).unwrap();
+    let request = mailcraft_model::sync::EwsDirectoryRequest {
+        account: 1,
+        email: "ada@example.org".into(),
+        calendars: false,
+        contacts: true,
+        read_at: 1,
+        ..Default::default()
+    };
+    let cancel = std::sync::atomic::AtomicBool::new(false);
+    let result = crate::standin::block_on(sync_directory(&client, &exchange, &request, &cancel, &mut |_| true)).unwrap();
+    let list = result
+        .contacts
+        .iter()
+        .find(|list| !list.contacts.is_empty() || list.folder.as_ref().is_some_and(|f| f.name == "Contacts"))
+        .expect("the contacts folder was read");
+    assert!(list.contacts.len() < 50, "the run stopped at its budget, not at the server's list: {}", list.contacts.len());
+    assert!(!list.complete, "what it didn't read is not taken for read");
+    // Every contact it kept is whole of itself: the budget stops reads, it doesn't cut them.
+    assert!(list.contacts.iter().all(|c| c.notes.chars().all(|x| x == 'x')), "kept contacts are complete");
+}
+
+/// A connection that died on a create may have died after the request went out: the create is
+/// taken like a lost answer — unnamed, waiting for a read — and never sent again on its own.
+#[test]
+fn a_contact_create_the_connection_died_on_waits_for_a_read() {
+    use mailcraft_model::contact_sync::{ContactChangeKind, ContactOp, ContactResult, ContactsUpload};
+    struct Dropped(crate::standin::StandIn);
+    impl crate::http::HttpExchange for Dropped {
+        async fn exchange(&self, request: &crate::http::HttpRequest) -> Result<crate::http::HttpResponse, crate::http::TransportError> {
+            if String::from_utf8_lossy(request.body()).contains("<m:CreateItem") {
+                return Err(crate::http::TransportError::Unreachable);
+            }
+            self.0.exchange(request).await
+        }
+    }
+    let exchange = Dropped(crate::standin::StandIn::new());
+    let client = crate::Client::new("http://127.0.0.1/EWS/Exchange.asmx", crate::Secret::new(crate::standin::AUTHORIZATION)).unwrap();
+    let request = mailcraft_model::sync::EwsDirectoryRequest {
+        account: 1,
+        email: "ada@example.org".into(),
+        contact_changes: Some(ContactsUpload {
+            account: 1,
+            email: "ada@example.org".into(),
+            ops: vec![ContactOp {
+                kind: ContactChangeKind::Create,
+                contact: 7,
+                values: RemoteContact { display_name: "Grace Hopper".into(), ..Default::default() },
+                ..Default::default()
+            }],
+        }),
+        ..Default::default()
+    };
+    let cancel = std::sync::atomic::AtomicBool::new(false);
+    let result = crate::standin::block_on(sync_directory(&client, &exchange, &request, &cancel, &mut |_| true)).unwrap();
+    let outcomes = &result.contacts_uploaded.expect("the change was answered").outcomes;
+    assert_eq!(outcomes[0].result, ContactResult::Done, "the server may have made it: not retried on its own");
+    assert!(outcomes[0].remote.is_empty(), "unnamed: a read settles it");
+}
+
 /// A Send/Receive's address-book part: the folder comes with its name and whether it may be
 /// written, the contact with the id the server gave it, and the read carries the moment the run
 /// made it (a create that waits for an answer is only lost after a read made later).

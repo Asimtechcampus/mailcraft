@@ -48,6 +48,42 @@ const MAX_GET_BATCHES: usize = mailcraft_model::remote::MAX_EVENTS.div_ceil(dire
 /// Most `GetItem` requests one contacts folder's read makes ([`Run::read_contacts_whole`]):
 /// every contact a read keeps, and no more.
 const MAX_CONTACT_BATCHES: usize = mailcraft_model::remote::MAX_CONTACTS.div_ceil(directory::GET_BATCH);
+
+/// What one run may hold of the contacts it reads: their number across all its folders, and
+/// the length of their notes together. What a broken or hostile server can make a run read, it
+/// would otherwise make it hold; a person's own address books stay far below this. Once a
+/// budget is spent, what is left is not read and no folder's list is taken as whole.
+const MAX_CONTACTS_RUN: usize = 10_000;
+const MAX_CONTACT_NOTES_RUN: usize = 4 * 1024 * 1024;
+
+/// What a run still has room for, spent as contacts come in.
+#[derive(Clone, Copy)]
+struct ContactsRoom {
+    contacts: usize,
+    notes: usize,
+}
+
+impl ContactsRoom {
+    fn new() -> ContactsRoom {
+        ContactsRoom { contacts: MAX_CONTACTS_RUN, notes: MAX_CONTACT_NOTES_RUN }
+    }
+
+    /// Take one contact's room: false when the run has read enough.
+    fn spend(&mut self, contact: &RemoteContact) -> bool {
+        let notes = contact.notes.len();
+        if self.contacts == 0 || notes > self.notes {
+            return false;
+        }
+        self.contacts = self.contacts.saturating_sub(1);
+        self.notes = self.notes.saturating_sub(notes);
+        true
+    }
+
+    /// Whether no contact at all fits any more.
+    fn spent(&self) -> bool {
+        self.contacts == 0
+    }
+}
 /// Most changes one run carries of each kind.
 const MAX_CHANGES: usize = 5_000;
 
@@ -313,23 +349,39 @@ impl<E: HttpExchange> Run<'_, E> {
         // (More folders than one read keeps: which are missing is not known, so no folder's list
         // may remove contacts here.)
         let whole_books = listed && folders.len() <= mailcraft_model::contact_sync::MAX_CONTACT_FOLDERS;
+        let mut room = ContactsRoom::new();
         for folder in folders.iter().take(mailcraft_model::contact_sync::MAX_CONTACT_FOLDERS) {
             let main = default.as_ref().is_some_and(|default| default.id == folder.id);
-            match self.read_book(folder, mailbox).await {
+            // (The main folder is named by nothing of its own, as a Microsoft account's contacts
+            // are; the list still carries the name the server gives it.)
+            let book = RemoteContactFolder {
+                id: if main { String::new() } else { folder.id.as_str().to_owned() },
+                name: clean_book_name(&folder.display_name),
+                parent: String::new(),
+                owner: FolderOwner::Own,
+                writable: folder.rights.can_edit(),
+            };
+            if room.spent() {
+                // (The run holds as many contacts as one run may: this folder is left unread,
+                // and an unread list removes nothing here.)
+                out.contacts.push(ContactsDownload {
+                    account: request.account,
+                    email: request.email.clone(),
+                    complete: false,
+                    contacts: Vec::new(),
+                    folder: Some(book),
+                    read_at: request.read_at,
+                    ..Default::default()
+                });
+                continue;
+            }
+            match self.read_book(folder, mailbox, &mut room).await {
                 Ok((contacts, complete)) => out.contacts.push(ContactsDownload {
                     account: request.account,
                     email: request.email.clone(),
                     complete: whole_books && complete,
                     contacts,
-                    // (The main folder is named by nothing of its own, as a Microsoft account's
-                    // contacts are; the list still carries the name the server gives it.)
-                    folder: Some(RemoteContactFolder {
-                        id: if main { String::new() } else { folder.id.as_str().to_owned() },
-                        name: clean_book_name(&folder.display_name),
-                        parent: String::new(),
-                        owner: FolderOwner::Own,
-                        writable: folder.rights.can_edit(),
-                    }),
+                    folder: Some(book),
                     read_at: request.read_at,
                     ..Default::default()
                 }),
@@ -342,7 +394,7 @@ impl<E: HttpExchange> Run<'_, E> {
     }
 
     /// One contacts folder: its contacts, and whether the folder's whole list of them is here.
-    async fn read_book(&mut self, folder: &FolderInfo, mailbox: Option<&str>) -> Result<(Vec<RemoteContact>, bool), Asked> {
+    async fn read_book(&mut self, folder: &FolderInfo, mailbox: Option<&str>, room: &mut ContactsRoom) -> Result<(Vec<RemoteContact>, bool), Asked> {
         // A list says only which contacts the folder has; each is then read whole.
         let mut ids: Vec<(String, String)> = Vec::new();
         let mut offset = 0u32;
@@ -373,7 +425,11 @@ impl<E: HttpExchange> Run<'_, E> {
             }
             offset = offset.saturating_add(u32::try_from(page.listed).unwrap_or(u32::MAX));
         }
-        let (contacts, whole) = self.read_contacts_whole(&ids).await?;
+        if room.spent() {
+            // (The run has read enough: the listed contacts are left, and the list is not whole.)
+            return Ok((Vec::new(), false));
+        }
+        let (contacts, whole) = self.read_contacts_whole(&ids, room).await?;
         Ok((contacts, listed && whole))
     }
 
@@ -381,11 +437,18 @@ impl<E: HttpExchange> Run<'_, E> {
     /// [`MAX_CONTACT_BATCHES`] requests; and whether every one was. One the server says it no
     /// longer has is simply not in the list, which is whole without it. One whose answer can't be
     /// read leaves the list not whole — never the end of the run.
-    async fn read_contacts_whole(&mut self, ids: &[(String, String)]) -> Result<(Vec<RemoteContact>, bool), Asked> {
+    async fn read_contacts_whole(&mut self, ids: &[(String, String)], room: &mut ContactsRoom) -> Result<(Vec<RemoteContact>, bool), Asked> {
         let mut out = Vec::new();
         let mut whole = true;
+        // (The run holds as many contacts as one run may: what is left of the folder is not
+        // read and the list is not whole.)
+        let mut out_of_room = false;
         let mut batches = ids.chunks(directory::GET_BATCH);
-        for batch in batches.by_ref().take(MAX_CONTACT_BATCHES) {
+        'batches: for batch in batches.by_ref().take(MAX_CONTACT_BATCHES) {
+            if out_of_room || room.spent() {
+                whole = false;
+                break;
+            }
             let get = directory::GetContactItems::new(batch);
             whole &= get.ids().len() == batch.len();
             if get.ids().is_empty() {
@@ -395,7 +458,14 @@ impl<E: HttpExchange> Run<'_, E> {
                 Ok(items) => {
                     for item in items {
                         match item {
-                            directory::GotContact::Item(contact) => out.push(*contact),
+                            directory::GotContact::Item(contact) => {
+                                if room.spend(&contact) {
+                                    out.push(*contact);
+                                } else {
+                                    out_of_room = true;
+                                    break;
+                                }
+                            }
                             // (Listed a moment ago and gone now: the server hasn't it, and a
                             // whole list says so.)
                             directory::GotContact::Gone => {}
@@ -423,7 +493,14 @@ impl<E: HttpExchange> Run<'_, E> {
                                 any |= items.iter().any(|item| !matches!(item, directory::GotContact::Failed));
                                 for item in items {
                                     match item {
-                                        directory::GotContact::Item(contact) => out.push(*contact),
+                                        directory::GotContact::Item(contact) => {
+                                            if room.spend(&contact) {
+                                                out.push(*contact);
+                                            } else {
+                                                out_of_room = true;
+                                                break;
+                                            }
+                                        }
                                         directory::GotContact::Gone => {}
                                         directory::GotContact::Failed => whole = false,
                                     }
@@ -441,6 +518,10 @@ impl<E: HttpExchange> Run<'_, E> {
                     log::info!("ews contacts: a contact couldn't be read whole");
                     whole = false;
                 }
+            }
+            if out_of_room {
+                whole = false;
+                break 'batches;
             }
         }
         // (More than are read in one run: the rest wait for the next.)
@@ -1063,6 +1144,9 @@ fn refusal_contact(mut outcome: ContactOutcome, asked: Asked) -> ContactOutcome 
             (ContactResult::Failed, "")
         }
         Asked::Stop(Stop::Auth) => (ContactResult::Failed, "the server turned the sign-in down"),
+        // (A connection that died on a create may have died after the request went out: taken
+        // like a lost answer, unnamed, waiting for a read.)
+        Asked::Stop(Stop::Unreachable | Stop::Tls) if matches!(outcome.op.kind, ContactChangeKind::Create) => (ContactResult::Done, ""),
         Asked::Stop(Stop::Unreachable | Stop::Tls) => (ContactResult::Failed, "the server couldn't be reached"),
         // (A create whose answer was lost may well have been made: it stays unnamed and waits
         // for a read, which finds it or says the server doesn't have it. A change tries again
