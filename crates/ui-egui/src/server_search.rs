@@ -141,11 +141,11 @@ impl MailApp {
             return;
         }
         let Some(a) = self.session.mailbox.account(account).cloned().filter(|_| self.search_can_renew(account)) else {
-            let _ = reply.send(Err("Microsoft mail authorization unavailable; check the owner's sign-in".into()));
+            let _ = reply.send(Err(tl!("Microsoft mail authorization unavailable; check the owner's sign-in").to_string()));
             return;
         };
         if self.server_searching.access.len() >= MAX_ACCESS_WAITERS {
-            let _ = reply.send(Err("Microsoft mail authorization is busy; retry shortly".into()));
+            let _ = reply.send(Err(tl!("Microsoft mail authorization is busy; retry shortly").to_string()));
             return;
         }
         self.server_searching.access.push(AccessWaiter {
@@ -171,20 +171,23 @@ impl MailApp {
             || busy.approving
             || busy.switching
             || busy.signing_in == Some(account)
+            || self.inbox_check.under_way()
             || self.inbox_check.gave_way_waiting()
+            || self.graph_pieces.is_some()
+            || self.send_gate.is_some()
             || self.checking_calendar()
             || !self.shared_checking.is_empty()
     }
 
     fn finish_search_renewal(&mut self, job: &Renewing, renewal: Renewal) -> Result<(), String> {
         if !self.search_identity(&job.account, job.opening) || self.search_refresh(job.account.id).as_deref() != Some(job.from.as_str()) {
-            return Err("Microsoft sign-in changed during authorization; retry".into());
+            return Err(tl!("Microsoft sign-in changed during authorization; retry").to_string());
         }
         let Some(mut tokens) = renewal.tokens else {
             return Err(if renewal.sign_in_refused || renewal.consent_needed {
-                "Microsoft sign-in or consent required"
+                tl!("Microsoft sign-in or consent required")
             } else {
-                "Microsoft mail authorization temporarily unavailable"
+                tl!("Microsoft mail authorization temporarily unavailable")
             }
             .into());
         };
@@ -192,7 +195,7 @@ impl MailApp {
             || !tokens.fresh(mailcraft_time::now())
             || !mail_scope(&tokens.granted_scope, false)
         {
-            return Err("Microsoft did not return valid mail authorization for this account".into());
+            return Err(tl!("Microsoft did not return valid mail authorization for this account").to_string());
         }
         if tokens.refresh.is_empty() {
             tokens.refresh.clone_from(&job.from);
@@ -200,10 +203,13 @@ impl MailApp {
         let refresh = tokens.refresh.clone();
         let account = job.account.id;
         self.keep_graph_tokens(account, tokens);
-        // A remembered sign-in must not silently lose its rotated credential.
+        // The native calendar, tasks and rules jobs also use the session's sign-in cache.
+        // Do not create a mail-protocol access token from the Graph token.
+        self.tokens.entry(account).or_default().refresh.clone_from(&refresh);
+        // The native session can use the renewed sign-in even when the OS store
+        // could not save it. Report the persistence failure without discarding it.
         if self.ui.remember_sign_in && self.services.secrets.is_some() && self.remembered("refresh", account).as_deref() != Some(refresh.as_str()) {
-            self.graph_tokens.remove(&account);
-            return Err("Microsoft renewed authorization could not be kept".into());
+            self.status(tl!("The renewed sign-in could not be saved. It is kept for this session only."));
         }
         Ok(())
     }
@@ -225,15 +231,15 @@ impl MailApp {
         let mut waiting = Vec::new();
         for ask in std::mem::take(&mut self.server_searching.access) {
             let result = if !self.search_identity(&ask.account, ask.opening) {
-                Some(Err("Microsoft sign-in or mailbox changed".into()))
+                Some(Err(tl!("Microsoft sign-in or mailbox changed").to_string()))
             } else if let Some((_, _, why)) = failure.as_ref().filter(|(id, opening, _)| *id == ask.account.id && *opening == ask.opening) {
                 Some(Err(why.clone()))
             } else if let Some(token) = self.search_token(ask.account.id) {
                 Some(Ok(token))
             } else if now >= ask.deadline {
-                Some(Err("Microsoft mail authorization is busy; retry shortly".into()))
+                Some(Err(tl!("Microsoft mail authorization is busy; retry shortly").to_string()))
             } else if !self.search_can_renew(ask.account.id) {
-                Some(Err("Microsoft mail authorization unavailable; check the owner's sign-in".into()))
+                Some(Err(tl!("Microsoft mail authorization unavailable; check the owner's sign-in").to_string()))
             } else {
                 None
             };
@@ -247,12 +253,9 @@ impl MailApp {
         if self.server_searching.renewal.is_some() {
             return;
         }
-        let Some(ask) = self.server_searching.access.first() else { return };
+        let Some(ask) = self.server_searching.access.iter().find(|ask| !self.search_renewal_busy(ask.account.id)) else { return };
         let account = ask.account.clone();
         let opening = ask.opening;
-        if self.search_renewal_busy(account.id) {
-            return;
-        }
         let (Some(oauth), Some(from), Some(renew)) =
             (account.oauth.clone(), self.search_refresh(account.id), self.services.graph_mail_access.as_ref())
         else {
@@ -268,11 +271,12 @@ impl MailApp {
             return Link::None;
         }
         let search = &self.session.server_search;
-        if self.server_searching.busy() || search.waiting() {
+        // Only the current search owns the waiting state; an unrelated authorization
+        // or a search whose scope has changed must not disable this link.
+        let held = search_server::is_current(&self.session);
+        if held && search.waiting() {
             return Link::Searching;
         }
-        // (For a search in view that differs from the one held, nothing has been asked yet.)
-        let held = search_server::is_current(&self.session);
         if held && search.asked() && !search.more() {
             return Link::End;
         }
@@ -310,15 +314,23 @@ impl MailApp {
             match rx.try_recv() {
                 Ok(Ok(access)) => self.start_server_search(request, unreached, access, opening),
                 Err(TryRecvError::Empty) => self.server_searching.awaiting.push((request, unreached, rx, opening)),
-                _ => {
-                    let _ = search_server::apply(&mut self.session, unreached);
-                }
+                Ok(Err(why)) => self.search_access_failed(unreached, opening, why),
+                Err(TryRecvError::Disconnected) => self.search_access_failed(unreached, opening, tl!("Not connected").to_string()),
+            }
+        }
+    }
+
+    fn search_access_failed(&mut self, mut result: GraphSearchResult, opening: u64, why: String) {
+        if opening == self.session.openings() && result.ticket == search_server::current(&mut self.session).ticket {
+            result.errors = vec![why];
+            if let Err(e) = search_server::apply(&mut self.session, result) {
+                self.status(e.to_string());
             }
         }
     }
 
     fn start_server_search(&mut self, request: GraphSearchRequest, unreached: GraphSearchResult, access: String, opening: u64) {
-        if opening != self.session.openings() || request.ticket != self.session.server_search.ticket || !search_server::is_current(&self.session) {
+        if opening != self.session.openings() || request.ticket != search_server::current(&mut self.session).ticket {
             return;
         }
         // Recheck identity and the gate at the point that the host is asked.
@@ -338,11 +350,8 @@ impl MailApp {
             match rx.try_recv() {
                 Ok(Ok(access)) => self.start_server_search(request, unreached, access, opening),
                 Err(TryRecvError::Empty) => self.server_searching.awaiting.push((request, unreached, rx, opening)),
-                _ => {
-                    if opening == self.session.openings() {
-                        let _ = search_server::apply(&mut self.session, unreached);
-                    }
-                }
+                Ok(Err(why)) => self.search_access_failed(unreached, opening, why),
+                Err(TryRecvError::Disconnected) => self.search_access_failed(unreached, opening, tl!("Not connected").to_string()),
             }
         }
         let mut came = Vec::new();
