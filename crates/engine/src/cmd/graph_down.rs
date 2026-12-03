@@ -168,6 +168,7 @@ pub fn take_page(mb: &mut Mailbox, index: &mut ServerIndex, account: Id, page: &
                     && m.server.is_none()
                     && !m.draft
                     && !m.sending
+                    && m.held.is_empty()
                     && !m.message_id.is_empty()
                     && (m.sent_here || m.folder != folder)
             })
