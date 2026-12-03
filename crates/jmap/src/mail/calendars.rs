@@ -21,8 +21,9 @@
 //!    §1.2), so that two accounts' ids never meet; the same goes for their events.
 //! 2. The events of the stretch the request names: `CalendarEvent/query` with `expandRecurrences` (draft
 //!    §5.11), so that a repeating event comes as its occurrences, each an event of its own, filtered by
-//!    `after` and `before` in the zone a floating event is read in ([`window`]), a page at a time, then
-//!    `CalendarEvent/get` of the ids found. A server that expands only so long a stretch at once
+//!    `after` and `before` in the zone a floating event is read in ([`window`]), widened so that every
+//!    event shown without a time in a zone of its own is found, a page at a time, then
+//!    `CalendarEvent/get` of the ids found; an event outside the stretch as it is read here is left out. A server that expands only so long a stretch at once
 //!    (`maxExpandedQueryDuration`) is asked for it in parts of that length, [`MAX_PARTS`] at the most.
 //!    An event in several calendars is put in the first of them in the order of the list.
 //!    [`MAX_EVENTS`] for one account at the most, and so many queries that a server listing ids for
@@ -65,6 +66,9 @@ pub const CAPABILITY_CALENDARS: &str = "urn:ietf:params:jmap:calendars";
 pub(super) const MAX_ACCOUNTS: usize = 32;
 /// Most parts a stretch is asked for in, for a server that expands only a short stretch at once.
 pub(super) const MAX_PARTS: usize = 64;
+/// The farthest a zone's clock is from UTC (fourteen hours ahead, in Kiribati; twelve behind is the
+/// farthest the other way), in seconds.
+const FARTHEST: i64 = 14 * 3_600;
 /// Most ids asked for in one `CalendarEvent/query`, and most events in one `CalendarEvent/get`.
 const PAGE: usize = 256;
 /// The most the answer to a request may be, in bytes: a list of calendars, a page of ids, a page of events.
@@ -115,6 +119,8 @@ struct Read {
     spent: bool,
     /// The server refused the properties asked for: every one of them is asked for since.
     every_property: bool,
+    /// The stretch asked for: an event that is not in it, as it is read here, is left out.
+    stretch: (Timestamp, Timestamp),
 }
 
 /// What an event read comes to, in bytes: its text, and a little for everything else.
@@ -170,13 +176,20 @@ fn iana(zone: Zone) -> Option<String> {
 /// shown without a time is read as its days in UTC ([`event::read`]), and the server reads those days in
 /// the query's zone. An end the clocks show twice is moved on by what they went back, till it is no
 /// earlier than the end of the stretch, so that nothing at the end is cut. A zone without an IANA name is
-/// asked in UTC, the stretch widened by its offset, so that no floating event in it is left out (an event
-/// outside the stretch does no harm: nothing is taken as gone for it).
+/// asked in UTC, the stretch widened by its offset, so that no floating event in it is left out. Then it
+/// is widened by [`FARTHEST`] at either end: an event shown without a time in a zone of its own (one in
+/// Los Angeles, say) is read here as its days in UTC, and the server takes it for those days in its
+/// zone, as much as that far from UTC. (What comes from outside the stretch is left out when it is read.)
 fn cover(from: Timestamp, to: Timestamp, floating: Zone) -> (String, Zone, i64, i64) {
     let Some(name) = iana(floating) else {
         let offsets = [0, floating.offset_seconds_at(from), floating.offset_seconds_at(to)];
         let (low, high) = (offsets.iter().copied().min().unwrap_or(0), offsets.iter().copied().max().unwrap_or(0));
-        return ("Etc/UTC".to_string(), Zone::UTC, from.saturating_add(low), to.saturating_add(high));
+        return (
+            "Etc/UTC".to_string(),
+            Zone::UTC,
+            from.saturating_add(low).saturating_sub(FARTHEST),
+            to.saturating_add(high).saturating_add(FARTHEST),
+        );
     };
     let mut end = to;
     // (Each turn moves the end on by as much as it is short: the change of the clocks it fell in.)
@@ -189,7 +202,7 @@ fn cover(from: Timestamp, to: Timestamp, floating: Zone) -> (String, Zone, i64, 
     }
     let low = floating.wall(from).civil_seconds().min(from);
     let high = floating.wall(end).civil_seconds().max(to);
-    (name, floating, low, high)
+    (name, floating, low.saturating_sub(FARTHEST), high.saturating_add(FARTHEST))
 }
 
 /// The query's `timeZone`, and the `after` and `before` of each query for the stretch `from`..`to`: what
@@ -405,6 +418,7 @@ impl<H: HttpExchange> Run<'_, H> {
             left,
             spent,
             every_property: false,
+            stretch: (asked.from, asked.to),
         };
         if spent {
             return read;
@@ -555,6 +569,10 @@ impl<H: HttpExchange> Run<'_, H> {
                 read.complete = false;
                 continue;
             };
+            // (Found by the queries' wider reach, and not in the stretch as it is read here.)
+            if e.start >= read.stretch.1 || e.end.max(e.start.saturating_add(1)) <= read.stretch.0 {
+                continue;
+            }
             // Cut to the size the mailbox keeps at once, not after the run has held all of it.
             e.tidy();
             let bytes = size(&e);

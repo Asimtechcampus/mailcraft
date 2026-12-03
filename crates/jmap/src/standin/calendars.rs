@@ -5,7 +5,8 @@
 //! shared calendars from ([`Calendars::shared`]), and `Calendar/get`, `CalendarEvent/query` and
 //! `CalendarEvent/get`. Read only: there is no `/set` here.
 //!
-//! - **Events** are JSON as a test wrote them, in UTC (`timeZone` `Etc/UTC` or none); a repeating one has a
+//! - **Events** are JSON as a test wrote them, in UTC (`timeZone` `Etc/UTC` or none), or in a zone a query
+//!   reads them in when they have a `timeZone` of the IANA database; a repeating one has a
 //!   `recurrenceRule` of a `frequency` (`daily` or `weekly`), an `interval` and a `count`, which is all
 //!   this server expands.
 //! - **`CalendarEvent/query`** wants `after` and `before` with `expandRecurrences` (draft §5.11), reads them
@@ -265,9 +266,14 @@ impl Data {
                 continue;
             }
             let floating = event.get("timeZone").is_none_or(Value::is_null);
+            let own = event.get("timeZone").and_then(Value::as_str).and_then(Zone::named);
             for (one, s, e, _) in occurrences(id, event) {
-                // (A floating one's wall-clock times, read in the query's zone.)
-                let shift = if floating { zone.instant(DateTime::from_timestamp(s, 0)) - s } else { 0 };
+                // (A floating one's wall-clock times, read in the query's zone; another's in its own.)
+                let shift = match own {
+                    _ if floating => zone.instant(DateTime::from_timestamp(s, 0)) - s,
+                    Some(own) => own.instant(DateTime::from_timestamp(s, 0)) - s,
+                    None => 0,
+                };
                 let (s, e) = (s + shift, e + shift);
                 if e > after && s < before {
                     all.push((s, one));
