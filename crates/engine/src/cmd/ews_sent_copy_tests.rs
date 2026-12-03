@@ -74,6 +74,58 @@ fn the_servers_copy_of_a_sent_reply_is_taken_for_the_message_kept_not_added_besi
     assert!(!same[0].draft);
 }
 
+/// The page that lists the copy the server filed in Sent Items for `id`.
+fn copy_listed(s: &mut Session, account: Id, id: Id) {
+    let kept = s.mailbox.message(id).unwrap();
+    let copy = GraphMessage {
+        server: ServerMessage { id: "S1".into(), folder: "F2".into(), change_key: "CK".into(), ..Default::default() },
+        message_id: kept.message_id.clone(),
+        subject: kept.subject.clone(),
+        from: Address::new("Ada", "ada@example.org"),
+        to: vec![Address::new("Zoe", "zoe@example.org")],
+        sent: 2_000,
+        received: 2_000,
+        ..Default::default()
+    };
+    let page = EwsMessagePage { folder: "F2".into(), messages: vec![copy], afresh: true, last: true, state: "S1".into(), ..Default::default() };
+    apply_ews_mail(s, EwsMailResult { pages: vec![page], partial: true, ..piece(account) }).unwrap();
+}
+
+#[test]
+fn a_message_moved_out_of_sent_items_before_the_servers_copy_is_listed_is_still_the_one_it_is_taken_for() {
+    let (mut s, account, original, _) = setup();
+    let id = reply(&mut s, account, original);
+    let message_id = s.mailbox.message(id).unwrap().message_id.clone();
+    went(&mut s, account, id);
+
+    // The owner moves it elsewhere (a move clears `sent_here`), then the copy is listed.
+    let elsewhere = s.mailbox.folder_of_kind(account, FolderKind::Inbox).unwrap();
+    {
+        let m = s.mailbox.message_mut(id).unwrap();
+        (m.folder, m.sent_here) = (elsewhere, false);
+    }
+    copy_listed(&mut s, account, id);
+
+    let same: Vec<_> = s.mailbox.messages.values().filter(|m| m.message_id == message_id).collect();
+    assert_eq!(same.len(), 1, "no second message in Sent Items, no local-only one left behind");
+    assert_eq!((same[0].id, same[0].folder), (id, elsewhere), "the one moved, where it was put");
+    assert_eq!(same[0].server.as_ref().map(|server| server.id.as_str()), Some("S1"));
+}
+
+#[test]
+fn a_reply_sent_signed_is_not_kept_here_in_the_clear() {
+    use mailcraft_model::digital_signature::SignatureFormat;
+    use mailcraft_model::signing::SigningKey;
+    let (mut s, account, original, _) = setup();
+    let id = reply(&mut s, account, original);
+    s.mailbox.message_mut(id).unwrap().sign_with =
+        Some(SigningKey { format: SignatureFormat::Smime, fingerprint: "AB".repeat(32), label: String::new() });
+    went(&mut s, account, id);
+
+    // Forgotten, as before: the server's copy (the protected one) comes down as the message sent.
+    assert!(s.mailbox.message(id).is_none(), "the clear text is not kept");
+}
+
 #[test]
 fn a_reply_the_server_has_not_taken_waits_in_the_outbox_and_is_offered_again() {
     let (mut s, account, original, _) = setup();

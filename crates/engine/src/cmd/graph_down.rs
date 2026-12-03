@@ -157,9 +157,20 @@ pub fn take_page(mb: &mut Mailbox, index: &mut ServerIndex, account: Id, page: &
     let archive = mb.account(account).is_some_and(mailcraft_model::Account::is_archive);
     // What was sent from here as MIME and is kept in Sent Items until the server's copy comes down
     // (`graph_send::send_done_at`): that copy, listed, is the same message, taken by its Message-ID.
+    // Wherever the message is now: one the owner moved out of Sent Items before the server's copy
+    // was listed is still that message (a move clears `sent_here`), so it is looked for by
+    // Message-ID among the account's messages that wait for no server, not only in this folder.
     let mut sent_waiting: Vec<(String, Id)> = if sent_items {
-        mb.messages_in(folder)
-            .filter(|m| m.account == account && m.sent_here && m.server.is_none() && !m.message_id.is_empty())
+        mb.messages
+            .values()
+            .filter(|m| {
+                m.account == account
+                    && m.server.is_none()
+                    && !m.draft
+                    && !m.sending
+                    && !m.message_id.is_empty()
+                    && (m.sent_here || m.folder != folder)
+            })
             .map(|m| (m.message_id.clone(), m.id))
             .collect()
     } else {

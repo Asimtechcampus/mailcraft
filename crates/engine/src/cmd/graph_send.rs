@@ -264,7 +264,11 @@ pub fn send_done_at(mb: &mut Mailbox, account: Id, done: &SendDone, lang: mailcr
             // the server's copy, when it is listed, is taken for it by its Message-ID instead of
             // being a second one (`graph_down::take_page`). Should the server file no copy at all,
             // the owner still has what was sent.
+            // (Never one that went Encrypted or Signed: what is kept here is its clear text, and the
+            // server's copy that is matched to it is the protected one. It is forgotten, as it was
+            // before, and the server's copy comes down as the message sent.)
             if kind == Some(mailcraft_model::AccountKind::Exchange)
+                && mb.message(done.message).is_some_and(|m| m.encrypt_with.is_none() && m.sign_with.is_none())
                 && let Some(sent_items) = mb.folder_of_kind(account, FolderKind::Sent)
                 && let Ok(m) = mb.message_mut(done.message)
             {
