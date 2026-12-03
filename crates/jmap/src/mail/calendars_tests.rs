@@ -368,6 +368,44 @@ fn a_sign_in_refused_while_the_threads_are_asked_for_asks_nothing_more() {
 }
 
 #[test]
+fn a_server_that_refuses_a_property_it_does_not_know_is_asked_for_every_property() {
+    // A server that takes `organizerCalendarAddress` for an invalid property (RFC 8620 §5.1).
+    let fake = Fake::new(|req, _| {
+        if req.method() == Method::Get {
+            return session_with_calendars("P400D");
+        }
+        api_reply(req, |name, args| match name {
+            "Calendar/get" => {
+                Answer::Is(json!({"accountId": "A1", "state": "1", "notFound": [], "list": [{"id": "K1", "name": "Mine", "isDefault": true}]}))
+            }
+            "CalendarEvent/query" => Answer::Is(json!({"accountId": "A1", "queryState": "q", "position": 0, "ids": ["E1"], "total": 1})),
+            "CalendarEvent/get" if args["properties"].as_array().is_some_and(|p| p.contains(&json!("organizerCalendarAddress"))) => {
+                Answer::Error("invalidArguments", "unknown property".into())
+            }
+            "CalendarEvent/get" => {
+                let mut e = event("Planning", "2026-11-02T09:00:00", &["K1"]);
+                e["id"] = json!("E1");
+                e["replyTo"] = json!({"imip": "mailto:bo@example.org"});
+                e["participants"] = json!({"p1": {"name": "Ada", "email": ME, "participationStatus": "accepted"}});
+                Answer::Is(json!({"accountId": "A1", "state": "s", "notFound": [], "list": [e]}))
+            }
+            _ => super::changes_tests::reading(name, args),
+        })
+    });
+    let pieces = run_fake(&fake, &JmapMailRequest { calendars: Some(stretch()), ..asks(super::changes_tests::FAKE_SESSION) });
+    assert!(last(&pieces).errors.is_empty(), "{:?}", last(&pieces).errors);
+    let asked = fake.args_of("CalendarEvent/get");
+    assert_eq!(asked.len(), 2, "{asked:?}");
+    let first: Vec<&str> = asked[0]["properties"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
+    assert!(first.contains(&"organizerCalendarAddress") && first.contains(&"replyTo"), "{first:?}");
+    assert!(asked[1].get("properties").is_none(), "every property: {:?}", asked[1]);
+    let main = of(&events(&pieces), "").clone();
+    assert!(main.complete);
+    let read = main.events.first().unwrap();
+    assert_eq!((read.title.as_str(), read.organizer.as_ref().map(|o| o.email.as_str())), ("Planning", Some("bo@example.org")));
+}
+
+#[test]
 fn an_answer_that_is_not_a_list_is_a_line_and_the_mail_is_not_swept() {
     let fake = Fake::new(|req, _| {
         if req.method() == Method::Get {

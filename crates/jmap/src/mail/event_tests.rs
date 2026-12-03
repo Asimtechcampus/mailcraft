@@ -62,6 +62,38 @@ fn a_meeting_is_read_in_its_own_zone_with_its_people_and_their_answers() {
     assert!(is_in(&meeting(), "K1") && !is_in(&meeting(), "K2"));
 }
 
+/// The same meeting as a server of draft-35 writes it (JSCalendar as revised): the people by their
+/// `calendarAddress`, the organizer by the event's `organizerCalendarAddress`, `role` and `isOwner`.
+#[test]
+fn a_meeting_of_draft_35_is_read_by_its_calendar_addresses() {
+    let mut e = meeting();
+    e["participants"] = json!({
+        "p1": {"name": "Bo Park", "calendarAddress": "mailto:bo@example.org", "participationStatus": "accepted"},
+        "p2": {"name": "Ada", "calendarAddress": "mailto:ada@example.org", "participationStatus": "tentative"},
+        "p3": {"name": "Cy", "calendarAddress": "mailto:cy@example.org", "role": "optional", "participationStatus": "declined"},
+        "p4": {"name": "Room 4", "calendarAddress": "urn:uuid:room-4", "kind": "location"},
+    });
+    e["organizerCalendarAddress"] = json!("mailto:bo@example.org");
+    let read_as = |value: &Value| read(value, "E1", &reading()).unwrap();
+    let got = read_as(&e);
+    assert_eq!(got.organizer, Some(Address::new("Bo Park", "bo@example.org")), "the participant it names, with its name");
+    let people: Vec<(&str, bool, Response)> = got.attendees.iter().map(|a| (a.address.email.as_str(), a.optional, a.response)).collect();
+    assert_eq!(people, vec![("ada@example.org", false, Response::Tentative), ("cy@example.org", true, Response::Declined)]);
+    assert_eq!(got.response, Response::Tentative, "the account's own answer");
+
+    // Answers taken in at an address of the server's own: the owner of the event organizes it.
+    e["organizerCalendarAddress"] = json!("mailto:3e87-1b18@itip.example.org");
+    e["participants"]["p1"]["isOwner"] = json!(true);
+    assert_eq!(read_as(&e).organizer, Some(Address::new("Bo Park", "bo@example.org")));
+    // Nobody that owns it: the address itself.
+    e["participants"]["p1"]["isOwner"] = json!(false);
+    assert_eq!(read_as(&e).organizer, Some(Address::new("", "3e87-1b18@itip.example.org")));
+    // A server from before: `replyTo`, when there is no `organizerCalendarAddress`.
+    e.as_object_mut().unwrap().remove("organizerCalendarAddress");
+    e["replyTo"] = json!({"imip": "mailto:bo@example.org"});
+    assert_eq!(read_as(&e).organizer.map(|o| o.email), Some("bo@example.org".to_string()));
+}
+
 #[test]
 fn an_event_is_in_the_calendars_set_to_true_however_many_it_names() {
     let mut many: serde_json::Map<String, Value> = (0..1_000).map(|n| (format!("K{n:04}"), json!(n % 2 == 0))).collect();

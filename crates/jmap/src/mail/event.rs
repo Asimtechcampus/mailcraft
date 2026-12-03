@@ -12,10 +12,14 @@
 //! - **An occurrence** of a repeating event comes as an event of its own, the server having expanded the
 //!   series (`expandRecurrences`, draft §5.11): no rule and no series is read, and it is a single event
 //!   here, under the id the server gave it.
-//! - **People.** The organizer is the participant whose `roles` say `owner`, else the address the event's
-//!   `replyTo` names; the others are those invited, `optional` when their roles say so, each with their
-//!   answer (`participationStatus`). The account's own answer is the one of the participant with the
-//!   account's address.
+//! - **People.** A participant's address is its `email`, else the `mailto:` of its `calendarAddress`
+//!   (draft-35, JSCalendar as revised), else that of its `sendTo` (RFC 8984, as older servers write it).
+//!   The organizer is the participant whose `calendarAddress` is the event's `organizerCalendarAddress`,
+//!   else the one that owns the event (`isOwner`, or `roles` that say `owner`), else the `mailto:` the
+//!   event's `organizerCalendarAddress` or (older servers) `replyTo` names; the others are those
+//!   invited, `optional` when their `role` or `roles` say so, each with their answer
+//!   (`participationStatus`). The account's own answer is the one of the participant with the account's
+//!   address.
 //! - **The rest.** `locations` (the first by key with a name), `description` (plain text only),
 //!   `freeBusyStatus` and `status`, `privacy`, `alerts` (the earliest offset before the start; the
 //!   calendar's own when `useDefaultAlerts` says so), `keywords` as categories, `updated`.
@@ -28,8 +32,9 @@ use mailcraft_model::{Address, Attendee, CalendarOwner, Response, Rgb, Rights, S
 use mailcraft_time::{Date, DateTime, Timestamp, Zone};
 use serde_json::{Map, Value};
 
-/// The properties of an event that are read.
-pub(super) const EVENT_PROPERTIES: [&str; 21] = [
+/// The properties of an event that are read: the organizer's address as draft-35 names it
+/// (`organizerCalendarAddress`) and as older servers did (`replyTo`).
+pub(super) const EVENT_PROPERTIES: [&str; 22] = [
     "id",
     "calendarIds",
     "uid",
@@ -45,6 +50,7 @@ pub(super) const EVENT_PROPERTIES: [&str; 21] = [
     "freeBusyStatus",
     "privacy",
     "participants",
+    "organizerCalendarAddress",
     "replyTo",
     "isOrigin",
     "alerts",
@@ -223,12 +229,14 @@ fn keywords(value: &Value) -> Vec<String> {
     map.iter().take(MAX_ENTRIES).filter(|(_, on)| **on == Value::Bool(true)).map(|(name, _)| name.clone()).collect()
 }
 
-/// A participant's address: its `email`, else the `mailto:` its `sendTo` names for iMIP.
+/// A participant's address: its `email`, else the `mailto:` of its `calendarAddress`, else the `mailto:`
+/// its `sendTo` names for iMIP.
 fn address_of(participant: &Map<String, Value>) -> Option<Address> {
     let mail = participant
         .get("email")
         .and_then(Value::as_str)
         .map(str::to_string)
+        .or_else(|| participant.get("calendarAddress").and_then(Value::as_str).and_then(mailto))
         .or_else(|| participant.get("sendTo").and_then(|s| s.get("imip")).and_then(Value::as_str).and_then(mailto))?;
     let name = participant.get("name").and_then(Value::as_str).unwrap_or("");
     Some(Address::new(name, mail.trim()))
@@ -262,11 +270,21 @@ fn people(value: &Value, email: &str) -> (Option<Address>, Vec<Attendee>, Respon
         .filter_map(|(k, p)| Some((k, p.as_object()?)))
         .collect();
     list.sort_by(|a, b| a.0.cmp(b.0));
-    let role = |p: &Map<String, Value>, name: &str| p.get("roles").and_then(|r| r.get(name)) == Some(&Value::Bool(true));
-    let organizer =
-        list.iter().find(|(_, p)| role(p, "owner")).and_then(|(_, p)| address_of(p)).or_else(|| {
-            value.get("replyTo").and_then(|r| r.get("imip")).and_then(Value::as_str).and_then(mailto).map(|mail| Address::new("", &mail))
-        });
+    // (`roles` as RFC 8984 has them, `role` and `isOwner` as the revision draft-35 reads does.)
+    let role = |p: &Map<String, Value>, name: &str| {
+        p.get("roles").and_then(|r| r.get(name)) == Some(&Value::Bool(true)) || p.get("role").and_then(Value::as_str) == Some(name)
+    };
+    let owns = |p: &Map<String, Value>| role(p, "owner") || p.get("isOwner") == Some(&Value::Bool(true));
+    let organizing = value.get("organizerCalendarAddress").and_then(Value::as_str).and_then(mailto);
+    let calendar_address = |p: &Map<String, Value>| p.get("calendarAddress").and_then(Value::as_str).and_then(mailto);
+    let is_organizing = |p: &Map<String, Value>| organizing.as_ref().is_some_and(|o| calendar_address(p).is_some_and(|a| a.eq_ignore_ascii_case(o)));
+    let replying = || value.get("replyTo").and_then(|r| r.get("imip")).and_then(Value::as_str).and_then(mailto);
+    let organizer = list
+        .iter()
+        .find(|(_, p)| is_organizing(p))
+        .or_else(|| list.iter().find(|(_, p)| owns(p)))
+        .and_then(|(_, p)| address_of(p))
+        .or_else(|| organizing.clone().or_else(replying).map(|mail| Address::new("", &mail)));
     let same = |a: &Address, b: &str| !b.trim().is_empty() && a.email.trim().eq_ignore_ascii_case(b.trim());
     let mut response = Response::None;
     let mut attendees = Vec::new();

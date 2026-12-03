@@ -55,7 +55,8 @@ use serde_json::{Map, Value, json};
 
 use super::event::{self, CALENDAR_PROPERTIES, EVENT_PROPERTIES, Listed, Reading};
 use super::{Run, Stop, arguments, get};
-use crate::{ApiRequest, BuildError, HttpExchange, Id};
+use crate::response::{CallFailure, MethodErrorKind};
+use crate::{ApiRequest, BuildError, Failure, HttpExchange, Id};
 
 /// The capability of calendars (draft-ietf-jmap-calendars §1.5.1).
 pub const CAPABILITY_CALENDARS: &str = "urn:ietf:params:jmap:calendars";
@@ -112,6 +113,8 @@ struct Read {
     /// out: then nothing more is read.
     left: usize,
     spent: bool,
+    /// The server refused the properties asked for: every one of them is asked for since.
+    every_property: bool,
 }
 
 /// What an event read comes to, in bytes: its text, and a little for everything else.
@@ -393,7 +396,16 @@ impl<H: HttpExchange> Run<'_, H> {
         // Enough for every part and for MAX_EVENTS twice over: a server that lists ids for ever is
         // asked no more than that.
         let queries = MAX_PARTS.saturating_add(MAX_EVENTS.div_ceil(page)).saturating_mul(2);
-        let mut read = Read { events: vec![Vec::new(); calendars.len()], complete: !spent, stop: None, state: None, queries, left, spent };
+        let mut read = Read {
+            events: vec![Vec::new(); calendars.len()],
+            complete: !spent,
+            stop: None,
+            state: None,
+            queries,
+            left,
+            spent,
+            every_property: false,
+        };
         if spent {
             return read;
         }
@@ -486,6 +498,16 @@ impl<H: HttpExchange> Run<'_, H> {
         }
     }
 
+    /// `CalendarEvent/get` of `ids` of `owner`'s account: the properties read ([`EVENT_PROPERTIES`]), or
+    /// `every` one of them.
+    async fn events_get(&self, owner: &Owner, ids: &[&str], every: bool) -> Result<Value, Stop> {
+        let mut args = get(&owner.account, Some(ids), &EVENT_PROPERTIES);
+        if every {
+            args.properties = None;
+        }
+        self.calendars_call("CalendarEvent/get", arguments(&args)?, EVENTS_BYTES).await
+    }
+
     /// `CalendarEvent/get` of `ids`, each cut to size and put in the first of `calendars` it is in, as
     /// long as the bytes left last.
     #[allow(clippy::too_many_arguments)]
@@ -502,8 +524,18 @@ impl<H: HttpExchange> Run<'_, H> {
         if ids.is_empty() {
             return Ok(());
         }
-        let args = arguments(&get(&owner.account, Some(ids), &EVENT_PROPERTIES))?;
-        let answer = self.calendars_call("CalendarEvent/get", args, EVENTS_BYTES).await?;
+        let answer = match self.events_get(owner, ids, read.every_property).await {
+            // A property the server does not know may be refused as invalid (RFC 8620 §5.1): one of
+            // draft-35 by an older server, one it reserves by a newer. Asked again for every property
+            // (the draft's /get without `properties`), which every server answers, and so from then on.
+            Err(Stop::Failed(Failure::Call(CallFailure::Method(error))))
+                if !read.every_property && *error.kind() == MethodErrorKind::InvalidArguments =>
+            {
+                read.every_property = true;
+                self.events_get(owner, ids, true).await?
+            }
+            answer => answer?,
+        };
         // The events changed while they were read (RFC 8620 §5.1: the state of all of them).
         let state = answer.get("state").and_then(Value::as_str).unwrap_or("").to_string();
         if state.is_empty() || read.state.get_or_insert_with(|| state.clone()) != &state {
