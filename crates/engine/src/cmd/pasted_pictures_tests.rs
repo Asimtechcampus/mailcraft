@@ -201,3 +201,28 @@ fn one_picture_named_ten_thousand_times_is_kept_once_and_fast() {
     assert!(c.body.text().pictures().len() <= 1);
     assert!(started.elapsed() < std::time::Duration::from_secs(5), "{:?}", started.elapsed());
 }
+
+#[test]
+fn a_picture_marker_written_as_text_in_a_paste_never_brings_back_a_kept_picture() {
+    // A picture deleted from the text is still kept for undo. Pasted HTML that writes the picture
+    // mark (U+FFFC) as a character reference, around that picture's id, beside a picture of its
+    // own, must not make it stand in the text again, and so must not send it.
+    let secret = picture_of(321);
+    for reference in ["&#65532;", "&#xFFFC;", "&#x0fffc;", "\u{fffc}"] {
+        let mut s = session();
+        run(&mut s, "mail.new", json!({"to": "maya@lumen.example", "subject": "Plan"}));
+        run(&mut s, "compose.set", json!({"format": "html"}));
+        let id = {
+            let c = s.compose.as_mut().unwrap();
+            mailcraft_model::pictures::add(&mut c.pictures, &mut c.picture_seq, &Default::default(), "kept.png", secret.clone(), None, None).unwrap()
+        };
+        let html = format!("<img src=\"{}\"> a {reference}{id}{reference} b", data_uri(&png()));
+        run(&mut s, "edit.paste", json!({"html": html}));
+        let c = s.compose.as_ref().unwrap();
+        assert!(!c.body.text().pictures().contains(&id), "{reference}: the kept picture stands in the text: {:?}", c.body.plain());
+        let sent = run(&mut s, "compose.send", json!({}))["id"].as_u64().unwrap();
+        let m = s.mailbox.message(sent).unwrap();
+        assert!(!m.attachments.iter().any(|a| a.data.to_vec() == secret), "{reference}: the kept picture was sent");
+        assert!(m.attachments.iter().any(|a| a.data.to_vec() == png()), "{reference}: the pasted one was");
+    }
+}
