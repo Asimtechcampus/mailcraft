@@ -22126,7 +22126,7 @@ msgid "This mailbox was opened from a file. Its accounts connect to:"
 msgstr "Esta caixa foi aberta de um arquivo. Suas contas conectam a:"
 
 #. interface
-#: crates/ui-egui/src/lib.rs
+#: crates/ui-egui/src/dav_settings.rs crates/ui-egui/src/lib.rs
 #, fuzzy
 msgid "This mailbox was opened from a file: confirm its servers first"
 msgstr "Esta caixa foi aberta de um arquivo: confirme os servidores primeiro"
