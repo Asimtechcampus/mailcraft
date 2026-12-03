@@ -135,7 +135,8 @@ impl DavSettings {
     }
 
     /// A password typed before any address is for the server named when it is first used (Find,
-    /// Save) or when Find fills the address in: from then on it is that server's.
+    /// Save): from then on it is that server's. Find filling the address in makes it that host's
+    /// only after the owner's yes to sending it there (`follow_agreed`).
     pub(crate) fn bind_typed_password(&mut self) {
         if self.typed_for.is_none() && !self.password.is_empty() {
             self.typed_for = self.password_origin();
@@ -262,12 +263,8 @@ impl DavSettings {
                             self.contacts = home.clone();
                             self.contact_homes = found.contact_homes.clone();
                         }
-                        if carried {
-                            self.follow_agreed(&agreed);
-                        }
+                        self.follow_agreed(carried, &agreed);
                     }
-                    // (A password typed before any address is for the server it found.)
-                    self.bind_typed_password();
                     // (What wasn't put in the fields isn't offered as found: Save wouldn't keep it.)
                     self.found = if untouched || end.is_err() { Some(end) } else { None };
                     self.finding = None;
@@ -297,17 +294,24 @@ impl DavSettings {
     }
 
     /// Find filled the field in with a home on another host than the one the password was typed
-    /// for, the search took that password, and the owner said yes to sending it to that host: the
-    /// password is that host's now, as the field's label says. A host the owner said no to, or
-    /// wasn't asked about, doesn't get it: the field is emptied for that host's own password.
-    fn follow_agreed(&mut self, agreed: &[String]) {
+    /// for, or typed before any address: when the search took that password and the owner said yes
+    /// to sending it to that host, the password is that host's now, as the field's label says. A
+    /// host the owner said no to, or wasn't asked about, doesn't get it, nor does one typed or
+    /// ticked for while it searched: the field is emptied for that host's own password (one typed
+    /// for another host when the window next looks, `drop_password_of_another_origin`; one typed
+    /// before any address now, as nothing else would keep it from the host Find filled in).
+    fn follow_agreed(&mut self, carried: bool, agreed: &[String]) {
         let Some(now) = self.password_origin() else { return };
-        if self.typed_for.is_none() || self.typed_for.as_deref() == Some(now.as_str()) {
+        if self.password.is_empty() || self.typed_for.as_deref() == Some(now.as_str()) {
             return;
         }
-        // (A question names the host with its port when that isn't 443, as an origin does.)
-        if now.strip_prefix("https://").is_some_and(|host| agreed.iter().any(|yes| yes.eq_ignore_ascii_case(host))) {
+        // (A question names an https host with its port when that isn't 443, as an origin does,
+        // and a plain one with its scheme, which no yes here covers.)
+        let yes = carried && now.strip_prefix("https://").is_some_and(|host| agreed.iter().any(|yes| yes.eq_ignore_ascii_case(host)));
+        if yes {
             self.typed_for = Some(now);
+        } else if self.typed_for.is_none() {
+            self.password.clear();
         }
     }
 
