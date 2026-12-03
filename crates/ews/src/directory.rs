@@ -177,7 +177,7 @@ impl FindItems {
                 }
             }
         }
-        page.last = includes_last(&root);
+        page.last = includes_last(root);
         Ok(page)
     }
 }
@@ -386,7 +386,7 @@ impl FindContacts {
                 }
             }
         }
-        page.last = includes_last(&root);
+        page.last = includes_last(root);
         Ok(page)
     }
 }
