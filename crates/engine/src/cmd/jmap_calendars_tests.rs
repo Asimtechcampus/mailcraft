@@ -83,6 +83,15 @@ fn the_calendars_are_asked_for_once_a_quarter_of_an_hour() {
 }
 
 #[test]
+fn a_run_whose_sign_in_was_refused_leaves_the_calendars_to_be_read_next_time() {
+    let (mut s, account) = session();
+    let refused = JmapMailResult { calendars_read: true, auth_refused: true, partial: false, ..piece(account) };
+    let _ = apply_jmap_mail(&mut s, refused);
+    assert!(!s.jmap_calendars_read.contains_key(&account));
+    assert!(jmap_mail_request(&s, account, true).unwrap().calendars.is_some(), "not a quarter of an hour on");
+}
+
+#[test]
 fn a_whole_list_of_no_calendars_takes_away_those_that_came_from_the_server() {
     let (mut s, account) = session();
     let mut list = listed();

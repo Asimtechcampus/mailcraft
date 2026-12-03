@@ -504,7 +504,8 @@ fn take_calendars(s: &mut Session, account: Id, result: &JmapMailResult, refused
             refused.push(e.to_string());
         }
     }
-    if result.calendars_read {
+    // (Not when the sign-in was refused: they are read again as soon as the owner has signed in.)
+    if result.calendars_read && !result.auth_refused {
         let now = s.now();
         s.jmap_calendars_read.insert(account, now);
     }

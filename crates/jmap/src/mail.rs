@@ -240,8 +240,10 @@ pub async fn sync_mail<H: HttpExchange>(
         }
         out.calendars = done.trouble;
         match done.stop {
+            // (Stopped, or the sign-in refused: they were not read, and are asked for again with the
+            // next run, not a quarter of an hour on.)
             Some(Stop::Cancelled) => (out.stopped, calendars_read) = (true, false),
-            Some(Stop::Auth) => out.auth_refused = true,
+            Some(Stop::Auth) => (out.auth_refused, calendars_read) = (true, false),
             Some(Stop::Busy(seconds, why)) => (out.busy_for, out.calendars) = (Some(seconds), Some(why)),
             Some(Stop::Down(error) | Stop::Failed(error)) => out.calendars = Some(run.said(&error)),
             None => {}

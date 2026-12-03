@@ -299,6 +299,29 @@ fn a_busy_server_ends_the_calendars_with_what_was_read() {
 }
 
 #[test]
+fn a_sign_in_refused_while_the_calendars_are_read_does_not_count_as_read() {
+    let fake = Fake::new(|req, _| {
+        if req.method() == Method::Get {
+            return session_with_calendars("P400D");
+        }
+        if String::from_utf8_lossy(req.body()).contains("CalendarEvent/query") {
+            return json_reply(401, &json!({"type": "about:blank", "status": 401}));
+        }
+        api_reply(req, |name, args| match name {
+            "Calendar/get" => {
+                Answer::Is(json!({"accountId": "A1", "state": "1", "notFound": [], "list": [{"id": "K1", "name": "Mine", "isDefault": true}]}))
+            }
+            _ => super::changes_tests::reading(name, args),
+        })
+    });
+    let pieces = run_fake(&fake, &JmapMailRequest { calendars: Some(stretch()), ..asks(super::changes_tests::FAKE_SESSION) });
+    let end = last(&pieces);
+    assert!(end.auth_refused && !end.whole, "{end:?}");
+    assert!(!end.calendars_read, "asked for again once the owner has signed in");
+    assert!(events(&pieces).iter().all(|d| !d.complete), "nothing is taken as gone");
+}
+
+#[test]
 fn an_answer_that_is_not_a_list_is_a_line_and_the_mail_is_not_swept() {
     let fake = Fake::new(|req, _| {
         if req.method() == Method::Get {
