@@ -96,8 +96,10 @@ to its server, and sends mail through it. The command line has no way to reach a
   keywords as categories. They can only be read here: an event in them is not changed, deleted or
   made from here, and a new event made without saying where stays in a calendar on this computer.
   A calendar the server no longer lists goes, with its events, and so does an event it no longer
-  has in the stretch. A series isn't kept as a series, invitations aren't answered, and calendars
-  you haven't subscribed to on the server aren't read.
+  has in the stretch. A series isn't kept as a series, and calendars you haven't subscribed to on
+  the server aren't read. An invitation to the account is answered by mail, as before its
+  calendars were read, never on the server: a meeting already shown from there stays as the server
+  has it, and one that isn't there yet goes into a calendar on this computer.
 
 Not yet: what you change in an account's folders doesn't go up.
 Renaming, moving or deleting one of the server's mailboxes, deleting a folder that holds the
