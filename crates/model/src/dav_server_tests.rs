@@ -337,6 +337,37 @@ fn repair_keeps_what_dropped_settings_gave_as_the_mailboxs_own() {
     assert_eq!(mb.calendars.iter().find(|c| c.id == graph).unwrap().origin.id, "AAMkGraph");
 }
 
+/// An account's own list of categories is not the one the mailbox's own calendars use: what the
+/// kept events were tagged with comes along, with its colour, and the shared list wins a name it
+/// has already (#2280 review).
+#[test]
+fn repair_keeps_the_category_colours_of_what_dropped_settings_gave() {
+    const WORK: &str = "https://dav.example.org/cal/ada/work/";
+    let blue = Rgb(0, 0, 255);
+    let red = Rgb(255, 0, 0);
+    let build = |shared: Vec<crate::Category>| {
+        let mut mb = crate::Mailbox::with_local_account("Ada", "ada@example.org");
+        let id = mb.accounts[0].id;
+        mb.accounts[0].kind = AccountKind::Microsoft;
+        mb.accounts[0].dav = Some(DavServer { collections: vec![DavCollectionState { href: WORK.into(), ..Default::default() }], ..server() });
+        mb.account_categories.insert(id, vec![crate::Category { name: "Blue team".into(), color: blue }]);
+        mb.categories = shared;
+        let origin = crate::Origin { account: id, id: WORK.into(), ..Default::default() };
+        let calendar = mb.alloc_id();
+        mb.calendars.push(crate::Calendar { id: calendar, name: "Work".into(), origin, ..Default::default() });
+        let event = mb.add_event(crate::Event { title: "A".into(), calendar, categories: vec!["Blue team".into()], ..Default::default() }).unwrap();
+        mb.repair();
+        let colour = mb.category_color_of(mb.event_account(mb.event(event).unwrap()), "Blue team");
+        (mb, colour)
+    };
+    let (mb, colour) = build(Vec::new());
+    assert!(mb.accounts[0].dav.is_none());
+    assert_eq!(colour, blue);
+    let (mb, colour) = build(vec![crate::Category { name: "blue team".into(), color: red }]);
+    assert_eq!(colour, red, "the shared list's colour stays");
+    assert_eq!(mb.categories.len(), 1);
+}
+
 /// A JMAP account that signs in with a bearer token has no mail password to lend: the token is
 /// never sent to a calendar or contacts server as one, whatever its settings (a file's, say) say.
 #[test]

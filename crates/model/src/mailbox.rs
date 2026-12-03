@@ -5498,9 +5498,33 @@ impl Mailbox {
     /// none, #2280 review): the calendars and their events are kept whole as the mailbox's own,
     /// the owner's changes in them included, and nothing of them waits to go to any server.
     pub fn keep_dav_as_own(&mut self, account: Id, collections: &[String]) {
-        let mut kept: HashSet<Id> = HashSet::new();
-        for c in self.calendars.iter_mut().filter(|c| c.origin.account == account && collections.contains(&c.origin.id)) {
-            kept.insert(c.id);
+        let kept: HashSet<Id> =
+            self.calendars.iter().filter(|c| c.origin.account == account && collections.contains(&c.origin.id)).map(|c| c.id).collect();
+        // Their events' categories were looked up on the account's list; as the mailbox's own they
+        // use the shared one, so a category only the account's list has comes along with its
+        // colour. The shared list wins a name it has, and stays within its cap.
+        let wanted: Vec<Category> = {
+            let theirs = self.categories_of(account);
+            let mut seen = HashSet::new();
+            self.events
+                .values()
+                .filter(|e| kept.contains(&e.calendar))
+                .flat_map(|e| e.categories.iter())
+                .filter_map(|name| theirs.iter().find(|c| same_category(&c.name, name.trim())))
+                .filter(|c| seen.insert(category_key(&c.name)))
+                .cloned()
+                .collect()
+        };
+        let shared = self.categories_of_mut(0);
+        for c in wanted {
+            if shared.len() >= MAX_CATEGORIES {
+                break;
+            }
+            if !shared.iter().any(|s| same_category(&s.name, &c.name)) {
+                shared.push(c);
+            }
+        }
+        for c in self.calendars.iter_mut().filter(|c| kept.contains(&c.id)) {
             c.origin = crate::Origin::default();
             c.rights = crate::Rights::default();
         }
