@@ -10,6 +10,9 @@ use crate::{MailApp, Services};
 
 const NOW: i64 = 1_791_993_600;
 
+/// A drag out has one folder for every run, so the tests that write in it take turns.
+static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 fn app() -> MailApp {
     let mut a = MailApp::new(Session::at(mailcraft_engine::sample::mailbox(NOW, 0), NOW, 0), Services::default());
     a.autosave = false;
@@ -51,6 +54,7 @@ fn while_the_pointer_is_inside_the_window_nothing_is_written() {
 
 #[test]
 fn a_pointer_that_leaves_the_window_with_the_button_down_takes_the_message_as_an_eml() {
+    let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
     let (mut a, ctx) = (app(), egui::Context::default());
     dragging(&a, &ctx, pos2(2000.0, 300.0));
     let mut taken = None;
@@ -66,6 +70,23 @@ fn a_pointer_that_leaves_the_window_with_the_button_down_takes_the_message_as_an
     let folder = out.folder.clone();
     out.remove();
     assert!(!folder.exists(), "the folder goes with the drag");
+}
+
+#[test]
+fn more_messages_than_the_most_are_left_out_and_the_status_bar_says_so() {
+    let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+    let (mut a, ctx) = (app(), egui::Context::default());
+    let id = a.session.mailbox.messages.values().find(|m| !m.draft && !m.subject.trim().is_empty()).map(|m| m.id).expect("sample mail");
+    frame(&ctx, vec![Event::PointerMoved(pos2(100.0, 100.0)), button(pos2(100.0, 100.0), true)], |ctx| {
+        egui::DragAndDrop::set_payload(ctx, MessageDrag(vec![id; 21]));
+    });
+    frame(&ctx, vec![Event::PointerMoved(pos2(2000.0, 300.0))], |_| {});
+    let mut taken = None;
+    frame(&ctx, vec![], |ctx| taken = a.take_drag_out(ctx));
+    let out = taken.expect("the first twenty are written");
+    assert_eq!(out.files.len(), 20);
+    assert!(a.status_msg.as_ref().is_some_and(|(said, _)| said.contains("couldn't be dragged out")), "the 21st is not dropped in silence");
+    out.remove();
 }
 
 #[test]

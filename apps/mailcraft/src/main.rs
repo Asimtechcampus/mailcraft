@@ -282,6 +282,9 @@ impl eframe::App for App {
         open_pages(ui.ctx(), frame);
     }
     fn on_exit(&mut self) {
+        // Mail a drag out left in the temporary folder, if the system was still holding it.
+        #[cfg(target_os = "windows")]
+        mailcraft_ui_egui::drag_out::sweep();
         // A window closed while its mailbox was still opening has nothing to save (#519).
         if !self.0.is_opening() {
             save_prefs(&self.0);
