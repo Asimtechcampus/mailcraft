@@ -369,6 +369,48 @@ fn a_sign_in_refused_while_the_threads_are_asked_for_asks_nothing_more() {
     assert!(events(&pieces).is_empty());
 }
 
+/// A server that expands fifty days at once, whose events have the state `state` says (given how
+/// often it was asked), and that lists none in any part.
+fn in_parts(state: impl Fn(usize) -> &'static str + 'static) -> Fake {
+    let asked = std::cell::Cell::new(0usize);
+    Fake::new(move |req, _| {
+        if req.method() == Method::Get {
+            return session_with_calendars("P50D");
+        }
+        api_reply(req, |name, args| match name {
+            "Calendar/get" => {
+                Answer::Is(json!({"accountId": "A1", "state": "1", "notFound": [], "list": [{"id": "K1", "name": "Mine", "isDefault": true}]}))
+            }
+            "CalendarEvent/query" => Answer::Is(json!({"accountId": "A1", "queryState": "q", "position": 0, "ids": [], "total": 0})),
+            "CalendarEvent/get" => {
+                asked.set(asked.get() + 1);
+                Answer::Is(json!({"accountId": "A1", "state": state(asked.get()), "list": [], "notFound": []}))
+            }
+            _ => super::changes_tests::reading(name, args),
+        })
+    })
+}
+
+#[test]
+fn events_that_change_while_the_parts_are_read_are_not_complete() {
+    let request = JmapMailRequest { calendars: Some(stretch()), ..asks(super::changes_tests::FAKE_SESSION) };
+    // The same state before the first part and after the last: complete.
+    let fake = in_parts(|_| "s1");
+    let pieces = run_fake(&fake, &request);
+    assert!(fake.args_of("CalendarEvent/query").len() >= 2, "in parts");
+    assert_eq!(fake.args_of("CalendarEvent/get").len(), 2, "before and after");
+    assert!(of(&events(&pieces), "").complete);
+    // Changed in between (an event that moved from a part not read yet to one read already would
+    // be in none of them): nothing is taken as gone.
+    let fake = in_parts(|n| if n == 1 { "s1" } else { "s2" });
+    let pieces = run_fake(&fake, &request);
+    assert!(last(&pieces).errors.is_empty(), "{:?}", last(&pieces).errors);
+    assert!(!of(&events(&pieces), "").complete);
+    // A state that can't be had says nothing either.
+    let fake = in_parts(|_| "");
+    assert!(!of(&events(&run_fake(&fake, &request)), "").complete);
+}
+
 #[test]
 fn a_server_that_refuses_a_property_it_does_not_know_is_asked_for_every_property() {
     // A server that takes `organizerCalendarAddress` for an invalid property (RFC 8620 §5.1).
@@ -569,6 +611,7 @@ fn every_query_is_within_what_the_server_expands() {
                 }
                 Answer::Is(json!({"accountId": "A1", "queryState": "q", "position": 0, "ids": [], "total": 0}))
             }
+            "CalendarEvent/get" => Answer::Is(json!({"accountId": "A1", "state": "s", "list": [], "notFound": []})),
             _ => super::changes_tests::reading(name, args),
         })
     });

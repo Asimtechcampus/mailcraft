@@ -27,7 +27,9 @@
 //!    (`maxExpandedQueryDuration`) is asked for it in parts of that length, [`MAX_PARTS`] at the most.
 //!    An event in several calendars is put in the first of them in the order of the list.
 //!    [`MAX_EVENTS`] for one account at the most, and so many queries that a server listing ids for
-//!    ever is asked no more; a page that lists none but ids already listed ends the part.
+//!    ever is asked no more; a page that lists none but ids already listed ends the part. In parts, the
+//!    state of the account's events is asked for before the first and after the last: when it changed,
+//!    what was read is not complete (an event may have moved from one part to another meanwhile).
 //!
 //! Each event is cut to the size the mailbox keeps as soon as it is read ([`RemoteEvent::tidy`]), and
 //! what the events of the whole run come to is held to [`MAX_BYTES`]: an event that would take the
@@ -426,6 +428,14 @@ impl<H: HttpExchange> Run<'_, H> {
         // (What the queries cover, in the zone of floating events, in parts: see [`window`].)
         let (zone, parts, all) = window(asked.from, asked.to, floating, owner.longest);
         read.complete &= all;
+        // Parts are read one after another, each by a query of its own: an event that moved meanwhile
+        // from a part not read yet to one read already is in neither. The state of the account's events
+        // before the first part and after the last says whether any changed in between.
+        let bracket = parts.len() > 1;
+        if bracket && let Err(stop) = self.events_state(owner, &mut read).await {
+            read.stop = Some(stop);
+            return read;
+        }
         let mut seen: BTreeSet<String> = BTreeSet::new();
         let mut count = 0usize;
         for part in &parts {
@@ -439,7 +449,36 @@ impl<H: HttpExchange> Run<'_, H> {
                 break;
             }
         }
+        if bracket
+            && read.complete
+            && let Err(stop) = self.events_state(owner, &mut read).await
+        {
+            read.stop = Some(stop);
+        }
         read
+    }
+
+    /// The state of `owner`'s events (a `CalendarEvent/get` of none, RFC 8620 §5.1), held up to the one
+    /// `read` has seen: one that differs, or none, makes what is read not complete, as does a call that
+    /// fails; a busy server, a refused sign-in and a stop end the read.
+    async fn events_state(&self, owner: &Owner, read: &mut Read) -> Result<(), Stop> {
+        let none: &[&str] = &[];
+        let answer = match self.calendars_call("CalendarEvent/get", arguments(&get(&owner.account, Some(none), &["id"]))?, QUERY_BYTES).await {
+            Ok(answer) => answer,
+            Err(Stop::Failed(_) | Stop::Down(_)) => {
+                read.complete = false;
+                return Ok(());
+            }
+            Err(stop) => {
+                read.complete = false;
+                return Err(stop);
+            }
+        };
+        let state = answer.get("state").and_then(Value::as_str).unwrap_or("").to_string();
+        if state.is_empty() || read.state.get_or_insert_with(|| state.clone()) != &state {
+            read.complete = false;
+        }
+        Ok(())
     }
 
     /// One part of the stretch: its ids a page at a time, then their events.
