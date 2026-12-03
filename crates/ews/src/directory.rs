@@ -437,8 +437,9 @@ impl GetContactItems {
 
     /// The operation as the schema has it.
     pub fn element(&self) -> Element {
-        let listed =
-            CONTACT_FIELDS.iter().fold(Element::new("t:AdditionalProperties"), |list, uri| list.child(Element::new("t:FieldURI").attr("FieldURI", uri)));
+        let listed = CONTACT_FIELDS
+            .iter()
+            .fold(Element::new("t:AdditionalProperties"), |list, uri| list.child(Element::new("t:FieldURI").attr("FieldURI", uri)));
         let shape = Element::new("m:ItemShape")
             .child(Element::new("t:BaseShape").text("AllProperties"))
             .child(Element::new("t:BodyType").text("Text"))

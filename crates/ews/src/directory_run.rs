@@ -21,7 +21,9 @@
 
 use std::sync::atomic::AtomicBool;
 
-use mailcraft_model::contact_sync::{ContactChangeKind, ContactOp, ContactOutcome, ContactResult, ContactsUploaded, RemoteContactFolder, FolderOwner, MAIN_FOLDER_NAME};
+use mailcraft_model::contact_sync::{
+    ContactChangeKind, ContactOp, ContactOutcome, ContactResult, ContactsUploaded, FolderOwner, MAIN_FOLDER_NAME, RemoteContactFolder,
+};
 use mailcraft_model::remote::{
     CalendarsDownload, ContactsDownload, EventChangeKind, EventOp, EventOutcome, EventResult, EventsDownload, EventsUploaded, RemoteCalendar,
     RemoteContact, RemoteEvent, RemoteEventKind,
