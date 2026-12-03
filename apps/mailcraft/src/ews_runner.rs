@@ -656,10 +656,8 @@ pub(crate) fn run_auto_replies(job: EwsAutoRepliesJob, wake: &egui::Context) -> 
 
 /// [`run_auto_replies`] on this thread.
 pub(crate) fn run_auto_replies_with(request: &EwsAutoRepliesRequest, password: &str, cancel: &Arc<AtomicBool>) -> AutoRepliesResult {
-    const READ: &str = "Couldn't read the automatic replies";
-    const CHANGE: &str = "Couldn't change the automatic replies";
     let mut out = AutoRepliesResult { account: request.account, ..Default::default() };
-    let line = if request.change.is_some() { CHANGE } else { READ };
+    let line = if request.change.is_some() { REPLIES_CHANGE } else { REPLIES_READ };
     let client = match client(&request.url, &request.username, &request.email, password) {
         Ok(client) => client,
         Err(why) => {
@@ -676,12 +674,36 @@ pub(crate) fn run_auto_replies_with(request: &EwsAutoRepliesRequest, password: &
         cancel,
         &mut |ms| wait(cancel, ms.min(MOST_RESOLVE_WAIT_MS)),
     ));
+    auto_replies_result(out, request.change.is_some(), run, transport.problem().as_ref(), transport.auth_problem())
+}
+
+/// How a job of the automatic replies that failed begins its line: a change that never went, or
+/// a read (one after a change that went counts as a read).
+const REPLIES_READ: &str = "Couldn't read the automatic replies";
+const REPLIES_CHANGE: &str = "Couldn't change the automatic replies";
+
+/// What a job of `mailcraft_ews::automatic_replies` came to, for the window. A change the server
+/// took is said as taken even when the read after it failed: that failure is a read's, as the
+/// Microsoft host says it (#2255 review), never "couldn't change". A change refused before it
+/// went says why.
+pub(crate) fn auto_replies_result(
+    mut out: AutoRepliesResult,
+    changing: bool,
+    run: mailcraft_ews::OofRun,
+    problem: Option<&CertificateProblem>,
+    auth: Option<AuthProblem>,
+) -> AutoRepliesResult {
+    let line = if changing && !run.changed { REPLIES_CHANGE } else { REPLIES_READ };
     out.setting = run.setting;
     out.changed = run.changed;
     out.write_denied = run.denied;
     if let Some(error) = run.error.filter(|_| !run.denied) {
-        out.auth_refused = matches!(error, mailcraft_ews::Error::Unauthorized) && transport.auth_problem().is_none();
-        let said = server_words(&error, transport.problem().as_ref(), transport.auth_problem());
+        out.auth_refused = matches!(error, mailcraft_ews::Error::Unauthorized) && auth.is_none();
+        let said = match error {
+            mailcraft_ews::Error::TooLarge if run.refused => "a reply is too long for the server".to_string(),
+            _ if run.refused => "the change can't be sent as it is".to_string(),
+            error => server_words(&error, problem, auth),
+        };
         out.error = format!("{line}: {said}");
     }
     out
