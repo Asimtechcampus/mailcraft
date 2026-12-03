@@ -21,8 +21,9 @@
 //!   (`participationStatus`). The account's own answer is the one of the participant with the account's
 //!   address.
 //! - **The rest.** `locations` (the first by key with a name), `description` (plain text only),
-//!   `freeBusyStatus` and `status`, `privacy`, `alerts` (the earliest offset before the start; the
-//!   calendar's own when `useDefaultAlerts` says so), `keywords` as categories, `updated`.
+//!   `freeBusyStatus` and `status`, `privacy`, `alerts` (the earliest offset before the start of those
+//!   shown on the device, not those the server mails, draft §6; the calendar's own when
+//!   `useDefaultAlerts` says so), `keywords` as categories, `updated`.
 //!
 //! Everything is hostile: a value of the wrong type is as good as none, numbers are bounded, nothing is
 //! indexed; the run cuts every string to size as soon as an event is read ([`RemoteEvent::tidy`]).
@@ -303,12 +304,17 @@ fn people(value: &Value, email: &str) -> (Option<Address>, Vec<Attendee>, Respon
 }
 
 /// The earliest reminder of a map of alerts (RFC 8984 §4.5.2): minutes before the start, from an
-/// `OffsetTrigger` relative to the start (the default) whose offset is not after it.
+/// `OffsetTrigger` relative to the start (the default) whose offset is not after it, of an alert shown
+/// on the device (`action` `display`, the default). One the server mails (`email`) is not the
+/// client's to act on (draft §6), nor one of another kind.
 pub(super) fn earliest_alert(alerts: Option<&Value>) -> Option<u32> {
     let map = alerts?.as_object()?;
     map.values()
         .take(MAX_ENTRIES)
         .filter_map(|alert| {
+            if alert.get("action").and_then(Value::as_str).is_some_and(|a| a != "display") {
+                return None;
+            }
             let trigger = alert.get("trigger")?;
             if trigger.get("@type").and_then(Value::as_str).is_some_and(|t| t != "OffsetTrigger") {
                 return None;

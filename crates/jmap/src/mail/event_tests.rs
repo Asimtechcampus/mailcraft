@@ -94,6 +94,21 @@ fn a_meeting_of_draft_35_is_read_by_its_calendar_addresses() {
     assert_eq!(read_as(&e).organizer.map(|o| o.email), Some("bo@example.org".to_string()));
 }
 
+/// An alert the server mails is not the device's to show (draft-35 §6); one that says nothing of
+/// how is shown.
+#[test]
+fn an_alert_the_server_mails_is_no_reminder_here() {
+    let alerts = json!({
+        "mail": {"action": "email", "trigger": {"offset": "-P1D"}},
+        "show": {"action": "display", "trigger": {"offset": "-PT30M"}},
+        "plain": {"trigger": {"offset": "-PT10M"}},
+        "other": {"action": "x-example-call", "trigger": {"offset": "-PT2H"}},
+    });
+    assert_eq!(earliest_alert(Some(&alerts)), Some(30));
+    assert_eq!(earliest_alert(Some(&json!({"mail": {"action": "email", "trigger": {"offset": "-PT15M"}}}))), None);
+    assert_eq!(earliest_alert(Some(&json!({"plain": {"trigger": {"offset": "-PT15M"}}}))), Some(15));
+}
+
 #[test]
 fn an_event_is_in_the_calendars_set_to_true_however_many_it_names() {
     let mut many: serde_json::Map<String, Value> = (0..1_000).map(|n| (format!("K{n:04}"), json!(n % 2 == 0))).collect();
