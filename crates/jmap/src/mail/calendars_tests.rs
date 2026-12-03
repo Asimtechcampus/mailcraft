@@ -178,6 +178,20 @@ fn an_account_with_no_calendar_of_its_own_shows_the_shared_ones() {
     let got = events(&pieces);
     assert_eq!(titles(of(&got, "")), ["Zoe's trip".to_string()].into(), "its events are the main one's");
     assert_eq!(got.len(), 2);
+
+    // Its own list cut off at the cap, with none shown of what was read: not known to have none, so
+    // no shared one stands in for its main one.
+    stand_in.with(|d| {
+        let most = mailcraft_model::remote::MAX_REMOTE_CALENDARS;
+        for n in 0..=most {
+            let id = d.calendars.calendar(ACCOUNT, &format!("Quiet {n}"), false);
+            if n < most {
+                d.calendars.calendars.iter_mut().filter(|c| c.id == id).for_each(|c| c.subscribed = false);
+            }
+        }
+    });
+    let listed = list(&run_stand_in(&stand_in, &ask(stretch())));
+    assert!(!listed.complete && listed.calendars.iter().all(|c| !c.main), "{:?}", listed.calendars);
 }
 
 #[test]
