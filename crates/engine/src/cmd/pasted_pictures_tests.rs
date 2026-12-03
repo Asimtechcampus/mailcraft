@@ -187,3 +187,17 @@ fn many_huge_or_hostile_pictures_in_a_paste_never_panic() {
         let _ = s.run("edit.paste", &json!({"html": html}));
     }
 }
+
+#[test]
+fn one_picture_named_ten_thousand_times_is_kept_once_and_fast() {
+    let started = std::time::Instant::now();
+    let mut s = session();
+    run(&mut s, "mail.new", json!({"to": "maya@lumen.example", "subject": "Plan"}));
+    run(&mut s, "compose.set", json!({"format": "html"}));
+    let html = format!("<img src=\"{}\">{}", data_uri(&png()), "<img src=\"cid:pasted-0\">".repeat(10_000));
+    run(&mut s, "edit.paste", json!({"html": html}));
+    let c = s.compose.as_ref().unwrap();
+    assert!(c.pictures.len() <= 1, "{}", c.pictures.len());
+    assert!(c.body.text().pictures().len() <= 1);
+    assert!(started.elapsed() < std::time::Duration::from_secs(5), "{:?}", started.elapsed());
+}
