@@ -266,6 +266,10 @@ fn a_contact_page_lists_ids_and_counts_what_came() {
     );
     let page = FindContacts::new("", 0, 512).answer(&reply).unwrap();
     assert!(!page.last, "a page that says \"0\" goes on");
+    // A partial answer that doesn't say at all is not taken for the end either.
+    let reply = answer("FindItem", "<m:RootFolder><t:Items><t:Contact><t:ItemId Id=\"c-1\"/></t:Contact></t:Items></m:RootFolder>");
+    let page = FindContacts::new("", 0, 512).answer(&reply).unwrap();
+    assert!(!page.last, "a page that says nothing goes on");
     let written = FindContacts::new("", 0, 512).in_mailbox("ada@example.org").element().write();
     assert!(written.contains("<t:BaseShape>IdOnly</t:BaseShape>"), "{written}");
     assert!(written.contains(r#"<t:DistinguishedFolderId Id="contacts">"#), "{written}");
