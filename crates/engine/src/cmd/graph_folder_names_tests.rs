@@ -84,3 +84,34 @@ fn a_folder_made_here_is_the_one_the_server_has_by_that_name_not_a_cleaned_one()
     assert_eq!(s.mailbox.folder(here).and_then(|f| f.server.as_ref()).map(|server| server.id.as_str()), Some("tp"));
     assert!(s.mailbox.folder_by_server(account, "tp2").is_some_and(|other| other != here));
 }
+
+#[test]
+fn a_folder_an_earlier_version_made_here_beside_one_of_its_name_once_cleaned_is_made_apart() {
+    // Made while offline as `Team  Projects` beside the server's `Team Projects`, and not on the
+    // server yet when this version opens the file: made there as `Team Projects`, it would meet
+    // that one and be taken for it, with what was moved into it.
+    let (mut s, account) = session();
+    kept_by_an_earlier_version(&mut s, account, &[("tp", "Team Projects")]);
+    let mut made_here = |name: &str| {
+        let id = s.mailbox.alloc_id();
+        s.mailbox.folders.push(Folder { id, account, name: name.into(), ..Default::default() });
+        id
+    };
+    let (spaced, lone) = (made_here("team  projects"), made_here("Other  Work"));
+    s.mailbox.repair();
+    let name = |id| s.mailbox.folder(id).map(|f| f.name.clone());
+    assert_eq!((name(spaced), name(lone)), (Some("team projects (2)".into()), Some("Other Work".into())));
+    let tp = s.mailbox.folder_by_server(account, "tp").unwrap();
+    assert_eq!(name(tp), Some("Team Projects".into()));
+    let mut made: Vec<(Id, String)> = graph_mail_request(&s, account)
+        .unwrap()
+        .changes
+        .into_iter()
+        .filter_map(|change| match change {
+            FolderChange::Create { folder, name, .. } => Some((folder, name)),
+            _ => None,
+        })
+        .collect();
+    made.sort();
+    assert_eq!(made, [(spaced, "team projects (2)".to_string()), (lone, "Other Work".to_string())]);
+}

@@ -5451,6 +5451,34 @@ impl Mailbox {
         told
     }
 
+    /// Of the folders `cleaned` (not on their server yet, named by an earlier version that kept
+    /// two spaces in a row or a character that shows nothing), each that now has the name of a
+    /// folder beside it (`Team  Projects` beside `Team Projects`) is `Team Projects (2)`, as an
+    /// import names one: made on the server by that name, it would meet the other there and be
+    /// taken for it, and what was moved into it would go there (#454). How many were renamed.
+    fn name_apart(&mut self, cleaned: &[Id]) -> usize {
+        let mut renamed = 0usize;
+        for &id in cleaned {
+            let Some((account, parent, name)) = self.folder(id).map(|f| (f.account, f.parent, f.name.clone())) else { continue };
+            if !self.name_taken(account, parent, &name, Some(id)) {
+                continue;
+            }
+            // (One of the folders beside it has each number taken at most: one is free by then.)
+            let free = (2..=self.folders.len().saturating_add(2)).find_map(|n| {
+                // Cut to leave room for the number: kept whole, it would be cut off again.
+                let number = format!(" ({n})");
+                let cut: String = name.chars().take(crate::MAX_NAME.saturating_sub(number.chars().count())).collect();
+                let named = format!("{}{number}", cut.trim_end());
+                (!self.name_taken(account, parent, &named, Some(id))).then_some(named)
+            });
+            if let (Some(named), Ok(f)) = (free, self.folder_mut(id)) {
+                f.name = named;
+                renamed += 1;
+            }
+        }
+        renamed
+    }
+
     /// Drop saved searches a file shouldn't hold: too many, no name, a repeated or impossible
     /// id, a query or a scope this version doesn't keep. Returns whether any went or changed.
     fn repair_search_favorites(&mut self) -> bool {
@@ -5832,6 +5860,8 @@ impl Mailbox {
         if self.folders.len() != before {
             fixed.push(format!("{} folder(s) of unknown accounts removed", before - self.folders.len()));
         }
+        // Folders not on their server yet whose names the cleaning changed.
+        let mut cleaned: Vec<Id> = Vec::new();
         for f in &mut self.folders {
             if f.id == 0 || !sane(&f.id) || !seen.insert(f.id) {
                 f.id = self.next_id;
@@ -5842,10 +5872,17 @@ impl Mailbox {
             // (The name the server last said is cleaned with it when the folder has it still, so
             // that the cleaning never goes up as a rename, #454.)
             let servers = f.server.as_ref().is_some_and(|server| server.name == f.name);
-            f.name = clean_name(&f.name).unwrap_or_else(|| f.kind.default_name().into());
+            let name = clean_name(&f.name).unwrap_or_else(|| f.kind.default_name().into());
+            if name != f.name && f.server.is_none() && f.remote.is_empty() {
+                cleaned.push(f.id);
+            }
+            f.name = name;
             if servers && let Some(server) = f.server.as_mut() {
                 server.name.clone_from(&f.name);
             }
+        }
+        if self.name_apart(&cleaned) > 0 {
+            fixed.push("a folder not on its server yet named apart from the one beside it".into());
         }
         // Again, now that folders of unknown accounts are gone and folder ids are corrected:
         // a favorite that named one of those is the current folder (`0`), as `delete_folder` does.
