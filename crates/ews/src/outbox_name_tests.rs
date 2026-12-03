@@ -14,6 +14,8 @@ fn outbox_named(name: &str) -> Specials {
         total_count: Some(1),
         unread_count: Some(0),
         child_folder_count: Some(0),
+        class: "IPF.Note".into(),
+        rights: mailcraft_model::Rights::Edit,
     };
     Specials { outbox: Some(outbox), ..Specials::default() }
 }
