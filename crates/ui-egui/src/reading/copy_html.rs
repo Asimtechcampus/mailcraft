@@ -36,6 +36,8 @@ pub fn copied_html(laid: &Laid, lo: Point, hi: Point) -> Option<String> {
     let mut out = String::new();
     let mut first = true;
     let mut styled = false;
+    // What was last written is a space: a space after it, in this span or the next, is a hard one.
+    let mut space = false;
     for seg in lo.seg..=hi.seg.min(last) {
         let Some(item) = laid.segment(seg) else { continue };
         let Some(range) = part(lo, hi, seg, laid.len(seg)) else { continue };
@@ -51,7 +53,7 @@ pub fn copied_html(laid: &Laid, lo: Point, hi: Point) -> Option<String> {
                     out.push_str("<br>");
                 }
                 out.push_str(&tag);
-                (first, styled) = (false, true);
+                (first, styled, space) = (false, true, false);
             }
             continue;
         }
@@ -59,9 +61,9 @@ pub fn copied_html(laid: &Laid, lo: Point, hi: Point) -> Option<String> {
         if let ItemKind::Placeholder(stand_in) = &item.kind {
             if stand_in.described && range.start == 0 && range.end >= 1 {
                 if !first {
-                    join_html(&mut out, stand_in.join);
+                    join_html(&mut out, stand_in.join, &mut space);
                 }
-                push_text(&mut out, &stand_in.label);
+                push_text(&mut out, &stand_in.label, &mut space);
                 first = false;
                 if out.len() > MAX_HTML {
                     return None;
@@ -70,20 +72,21 @@ pub fn copied_html(laid: &Laid, lo: Point, hi: Point) -> Option<String> {
             continue;
         }
         let ItemKind::Text(text) = &item.kind else { continue };
-        let mut piece = String::new();
-        if range.start == 0 {
-            push_text(&mut piece, &text.lead);
+        // Written as it will stand (after what joins it), and kept only when it has text.
+        let (mut piece, mut after) = (String::new(), space);
+        if !first {
+            join_html(&mut piece, text.join, &mut after);
         }
-        let (any, look) = spans_html(&mut piece, &text.spans, range);
+        if range.start == 0 {
+            push_text(&mut piece, &text.lead, &mut after);
+        }
+        let (any, look) = spans_html(&mut piece, &text.spans, range, &mut after);
         if !any {
             continue;
         }
         styled |= look;
-        if !first {
-            join_html(&mut out, text.join);
-        }
         out.push_str(&piece);
-        first = false;
+        (first, space) = (false, after);
         if out.len() > MAX_HTML {
             return None;
         }
@@ -127,24 +130,27 @@ fn picture_html(out: &mut String, picture: &PictureItem, width: f32, so_far: usi
 }
 
 /// What stands between two texts, as the plain copy has it.
-fn join_html(out: &mut String, join: Join) {
+fn join_html(out: &mut String, join: Join, space: &mut bool) {
     for _ in 0..join.lines {
         out.push_str("<br>");
     }
     for _ in 0..join.tabs {
         out.push_str("&emsp;");
     }
+    if join.lines > 0 || join.tabs > 0 {
+        *space = false;
+    }
     if join.lines == 0
         && join.tabs == 0
         && let Some(glue) = join.glue
     {
-        push_text(out, &glue.to_string());
+        push_text(out, &glue.to_string(), space);
     }
 }
 
 /// Characters `part` of the text `spans` make, each as the span says. Whether anything was written,
 /// and whether any of it has a look (a link, a colour, bold...) that the plain text lacks.
-fn spans_html(out: &mut String, spans: &[Span], part: Range<usize>) -> (bool, bool) {
+fn spans_html(out: &mut String, spans: &[Span], part: Range<usize>, space: &mut bool) -> (bool, bool) {
     let (mut any, mut look) = (false, false);
     let mut at = 0usize;
     for span in spans {
@@ -159,13 +165,13 @@ fn spans_html(out: &mut String, spans: &[Span], part: Range<usize>) -> (bool, bo
             continue;
         }
         any = true;
-        look |= span_html(out, span, text);
+        look |= span_html(out, span, text, space);
     }
     (any, look)
 }
 
 /// One span's text as HTML. Whether it has a look.
-fn span_html(out: &mut String, span: &Span, text: &str) -> bool {
+fn span_html(out: &mut String, span: &Span, text: &str, space: &mut bool) -> bool {
     let css = style(span);
     let link = span.link.as_deref().filter(|url| safe_link(url));
     if let Some(url) = link {
@@ -174,12 +180,12 @@ fn span_html(out: &mut String, span: &Span, text: &str) -> bool {
         out.push_str("\">");
     }
     if css.is_empty() {
-        push_text(out, text);
+        push_text(out, text, space);
     } else {
         out.push_str("<span style=\"");
         out.push_str(&css);
         out.push_str("\">");
-        push_text(out, text);
+        push_text(out, text, space);
         out.push_str("</span>");
     }
     if link.is_some() {
@@ -245,10 +251,10 @@ fn family(list: &str) -> Option<String> {
     (!names.is_empty()).then(|| names.join(","))
 }
 
-/// `text` as HTML text: escaped, a run of spaces kept (a space after a space is a hard one), a tab
-/// and a line break written out.
-fn push_text(out: &mut String, text: &str) {
-    let mut before_space = false;
+/// `text` as HTML text: escaped, a run of spaces kept (a space after a space is a hard one, also
+/// across spans: `before_space` says what was written last, and is left so), a tab and a line
+/// break written out.
+fn push_text(out: &mut String, text: &str, before_space: &mut bool) {
     for c in text.chars() {
         match c {
             '&' => out.push_str("&amp;"),
@@ -258,11 +264,11 @@ fn push_text(out: &mut String, text: &str) {
             '\t' => out.push_str("&emsp;"),
             '\n' => out.push_str("<br>"),
             '\r' => {}
-            ' ' if before_space => out.push_str("&nbsp;"),
+            ' ' if *before_space => out.push_str("&nbsp;"),
             c if c.is_control() => {}
             c => out.push(c),
         }
-        before_space = c == ' ';
+        *before_space = c == ' ';
     }
 }
 

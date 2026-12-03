@@ -106,6 +106,14 @@ fn a_run_of_spaces_a_tab_and_the_lines_between_paragraphs_are_kept() {
     assert!(html.contains("a &nbsp;b&emsp;c"), "{html}");
 }
 
+#[test]
+fn a_run_of_spaces_across_two_spans_is_kept() {
+    // "a" and a space in bold, then a space and "b" in italics: the second space is a hard one.
+    let (html, _) = copy_all("<pre><b>a </b><i> b</i></pre>");
+    let html = html.unwrap();
+    assert!(html.contains("a </span><span style=\"font-style:italic;\">&nbsp;b"), "{html}");
+}
+
 /// A small picture that really decodes, as PNG.
 fn small_png() -> Vec<u8> {
     let mut out = Vec::new();
