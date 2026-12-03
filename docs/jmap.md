@@ -98,8 +98,9 @@ to its server, and sends mail through it. The command line has no way to reach a
   A calendar the server no longer lists goes, with its events, and so does an event it no longer
   has in the stretch. A series isn't kept as a series, and calendars you haven't subscribed to on
   the server aren't read. An invitation to the account is answered by mail, as before its
-  calendars were read, never on the server: a meeting already shown from there stays as the server
-  has it, and one that isn't there yet goes into a calendar on this computer.
+  calendars were read, never on the server: a meeting already shown from there (one occurrence of
+  a series too) stays as the server has it, and the invitation says the answer you gave from here;
+  one that isn't there yet goes into a calendar on this computer.
 
 Not yet: what you change in an account's folders doesn't go up.
 Renaming, moving or deleting one of the server's mailboxes, deleting a folder that holds the
