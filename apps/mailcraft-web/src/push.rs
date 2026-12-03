@@ -111,8 +111,11 @@ impl PushHost for Browser {
         init.set_signal(Some(&watch.controller.signal()));
         // The answer's head, or nothing (`undefined`) once `within` has passed without it: the request
         // is then called off as `watch` is dropped.
-        let answer = js_sys::Promise::race(&js_sys::Array::of2(&window.fetch_with_str_and_init(request.url(), &init), &later(&window, within)));
-        let answer = JsFuture::from(answer).await.map_err(|e| failure(&e))?;
+        let timer = Later::new(&window, within);
+        let answer = js_sys::Promise::race(&js_sys::Array::of2(&window.fetch_with_str_and_init(request.url(), &init), &timer.promise));
+        let answer = JsFuture::from(answer).await.map_err(|e| failure(&e));
+        drop(timer);
+        let answer = answer?;
         if !answer.is_object() {
             return Err(TransportError::TimedOut);
         }
@@ -163,12 +166,34 @@ async fn sleep(ms: f64) {
     let _ = JsFuture::from(timer).await;
 }
 
-/// A promise that resolves to nothing (`undefined`) `seconds` from now, on the browser's timer.
-fn later(window: &web_sys::Window, seconds: u32) -> js_sys::Promise {
-    let ms = i32::try_from(u64::from(seconds).saturating_mul(1000)).unwrap_or(i32::MAX);
-    js_sys::Promise::new(&mut |resolve, _| {
-        let _ = window.set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, ms);
-    })
+/// A promise that resolves to nothing (`undefined`) `seconds` from now, on the browser's timer, raced
+/// against an answer or a chunk. Dropped, its timer is cleared: one whose race the other side won does
+/// not stay with the browser for the rest of its time, a chunk after another.
+struct Later {
+    window: web_sys::Window,
+    promise: js_sys::Promise,
+    /// The browser's handle of the timer, when it was set.
+    handle: Option<i32>,
+}
+
+impl Later {
+    fn new(window: &web_sys::Window, seconds: u32) -> Later {
+        let ms = i32::try_from(u64::from(seconds).saturating_mul(1000)).unwrap_or(i32::MAX);
+        let mut handle = None;
+        let promise = js_sys::Promise::new(&mut |resolve, _| {
+            handle = window.set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, ms).ok();
+        });
+        Later { window: window.clone(), promise, handle }
+    }
+}
+
+impl Drop for Later {
+    fn drop(&mut self) {
+        // (A timer that has already gone off is cleared as nothing.)
+        if let Some(handle) = self.handle {
+            self.window.clear_timeout_with_handle(handle);
+        }
+    }
 }
 
 /// The body of an open stream. Dropped, it is no longer read and the request is called off.
@@ -182,8 +207,11 @@ impl EventStream for OpenStream {
         let Some(reader) = &self.reader else { return Ok(None) };
         let window = web_sys::window().ok_or(TransportError::Other)?;
         // The next chunk, or nothing (`undefined`) once `within` has passed without one.
-        let first = js_sys::Promise::race(&js_sys::Array::of2(&reader.read(), &later(&window, within)));
-        let value = JsFuture::from(first).await.map_err(|e| failure(&e))?;
+        let timer = Later::new(&window, within);
+        let first = js_sys::Promise::race(&js_sys::Array::of2(&reader.read(), &timer.promise));
+        let value = JsFuture::from(first).await.map_err(|e| failure(&e));
+        drop(timer);
+        let value = value?;
         if !value.is_object() {
             return Err(TransportError::TimedOut);
         }
