@@ -4138,11 +4138,23 @@ msgstr "Ez újra megnyitja a szolgáltató bejelentkezési oldalát."
 msgid "Closes this window. Nothing is kept."
 msgstr "Becsukja az ablakot, és nem marad semmi."
 
+#. command label, interface
+#: crates/engine/src/cmd/view.rs crates/ui-egui/src/ribbon.rs
+#, fuzzy
+msgid "Collapse All Groups"
+msgstr "Az összes csoport összecsukása"
+
 #. command label
 #: crates/engine/src/cmd/mail.rs
 #, fuzzy
 msgid "Collapse Conversation"
 msgstr "Összeomlik a beszélgetés"
+
+#. command label, interface
+#: crates/engine/src/cmd/view.rs crates/ui-egui/src/ribbon.rs
+#, fuzzy
+msgid "Collapse This Group"
+msgstr "Ennek a csoportnak az összecsukása"
 
 #. command label
 #: crates/ui-egui/src/lib.rs
@@ -6438,11 +6450,23 @@ msgstr "Exchange-kiszolgáló: {host}"
 msgid "Exchange server · no usable server address"
 msgstr "Exchange-kiszolgáló · Nincs használható kiszolgálócím"
 
+#. command label, interface
+#: crates/engine/src/cmd/view.rs crates/ui-egui/src/ribbon.rs
+#, fuzzy
+msgid "Expand All Groups"
+msgstr "Az összes csoport kibontása"
+
 #. command label
 #: crates/engine/src/cmd/mail.rs
 #, fuzzy
 msgid "Expand Conversation"
 msgstr "A beszélgetés kiterjesztése"
+
+#. command label, interface
+#: crates/engine/src/cmd/view.rs crates/ui-egui/src/ribbon.rs
+#, fuzzy
+msgid "Expand This Group"
+msgstr "Ennek a csoportnak a kibontása"
 
 #. command label
 #: crates/ui-egui/src/lib.rs
@@ -9773,7 +9797,7 @@ msgid "Made in another program or on the web, with parts MailCraft can't show"
 msgstr "Készült egy másik program vagy a weben, alkatrészek MailCraft nem mutat"
 
 #. android, command label, interface, name, ribbon location
-#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/MainActivity.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/Navigation.kt crates/engine/src/cmd/compose.rs crates/engine/src/cmd/graph_send.rs crates/engine/src/cmd/mail.rs crates/engine/src/cmd/send_later.rs crates/engine/src/cmd/view.rs crates/engine/src/session.rs crates/ui-egui/src/backstage.rs crates/ui-egui/src/lib.rs
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/MainActivity.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/Navigation.kt crates/engine/src/cmd/compose.rs crates/engine/src/cmd/graph_send.rs crates/engine/src/cmd/mail.rs crates/engine/src/cmd/send_later.rs crates/engine/src/cmd/view.rs crates/engine/src/session.rs crates/ui-egui/src/backstage.rs crates/ui-egui/src/lib.rs crates/ui-egui/src/start_view.rs
 #, fuzzy
 msgid "Mail"
 msgstr "Levelezés"
@@ -9933,6 +9957,12 @@ msgstr "Levél, naptár, emberek és feladatok, a semmiből íródott Rustban."
 #, fuzzy
 msgid "Mail, calendar, people and tasks, written from scratch in Rust. It runs natively on macOS, Windows, Linux and BSD, and in the browser."
 msgstr "Mail, calendar, people and tasks, written from screw in Rust. Ez fut natively on macOS, Windows, Linux and BSD, and the browser."
+
+#. interface
+#: crates/ui-egui/src/backstage.rs
+#, fuzzy
+msgid "Mail, or the module that was open when MailCraft was closed: Mail, Calendar, People or Tasks."
+msgstr "Levelezés, vagy a modul, amely a MailCraft bezárásakor nyitva volt: Levelezés, Naptár, Névjegyek vagy Feladatok."
 
 #. interface
 #: crates/ui-egui/src/graph_switch.rs
@@ -12877,6 +12907,12 @@ msgstr "Offline"
 #, fuzzy
 msgid "Older"
 msgstr "Idősebb"
+
+#. command label, interface
+#: crates/engine/src/cmd/view.rs crates/ui-egui/src/ribbon.rs
+#, fuzzy
+msgid "Older Mail by Month and Year"
+msgstr "Régebbi levelek hónap és év szerint"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
@@ -18172,6 +18208,12 @@ msgstr "Naptár megjelenítése a többi mellett"
 msgid "Start"
 msgstr "Indítás"
 
+#. command label
+#: crates/ui-egui/src/lib.rs
+#, fuzzy
+msgid "Start In"
+msgstr "Indítás itt"
+
 #. interface
 #: crates/ui-egui/src/opening.rs
 #, fuzzy
@@ -22065,7 +22107,7 @@ msgid "This mailbox was opened from a file. Its accounts connect to:"
 msgstr "Ez a postafiók fájlból lett megnyitva. A fiókjai ezekhez a kiszolgálókhoz kapcsolódnak:"
 
 #. interface
-#: crates/ui-egui/src/lib.rs
+#: crates/ui-egui/src/dav_settings.rs crates/ui-egui/src/lib.rs
 #, fuzzy
 msgid "This mailbox was opened from a file: confirm its servers first"
 msgstr "Ez a postafiók fájlból lett megnyitva. Előbb hagyja jóvá a kiszolgálóit."
@@ -23630,6 +23672,12 @@ msgstr "Aminek a másolata vagy kivágása megtörtént, annak nincs időpontja 
 msgid "What was cut has changed since; cut it again to paste it"
 msgstr "Ami ki lett vágva, azóta megváltozott; vágja ki újra a beillesztéshez"
 
+#. name
+#: crates/ui-egui/src/start_view.rs
+#, fuzzy
+msgid "What was open when it was closed"
+msgstr "Ami bezáráskor nyitva volt"
+
 #. interface
 #: crates/ui-egui/src/graph_fetch.rs
 #, fuzzy
@@ -23697,6 +23745,12 @@ msgstr "Mi új és hogyan lehet megszerezni:"
 #, fuzzy
 msgid "When"
 msgstr "Mikor"
+
+#. interface
+#: crates/ui-egui/src/backstage.rs
+#, fuzzy
+msgid "When MailCraft starts, show"
+msgstr "A MailCraft indításakor megjelenítendő"
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ReadingPrefs.kt
@@ -25947,6 +26001,12 @@ msgstr "nincs ilyen azonosítójú mappa: {p}"
 msgid "no free name for the folder {name}"
 msgstr "nincs szabad név a {name} mappához"
 
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "no group of this folder is collapsed"
+msgstr "ennek a mappának egyetlen csoportja sincs összecsukva"
+
 #. interface
 #: crates/ui-egui/src/backstage.rs
 #, fuzzy
@@ -26409,6 +26469,12 @@ msgstr "mentse vagy zárja be az aláírást, hogy először szerkesztik"
 msgid "save the mailbox to a file first: the switch keeps a copy of it beside that file"
 msgstr "mentse el a postafiókot egy fájlra: a kapcsoló egy másolatot tart róla a fájl mellett"
 
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "select a collapsed group first"
+msgstr "előbb jelöljön ki egy összecsukott csoportot"
+
 #. what a command says, why a command can't run
 #: crates/engine/src/cmd/contacts_move.rs crates/engine/src/cmd/people.rs
 #, fuzzy
@@ -26426,6 +26492,12 @@ msgstr "először egy beszélgetést válasszon a beszélgetési nézetben"
 #, fuzzy
 msgid "select a message first"
 msgstr "először válasszon ki egy üzenetet"
+
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "select a message in a list arranged in groups first"
+msgstr "előbb jelöljön ki egy üzenetet egy csoportokba rendezett listában"
 
 #. what a command says, why a command can't run
 #: crates/engine/src/cmd/tasks.rs crates/engine/src/cmd/tasks/status.rs
@@ -27103,6 +27175,30 @@ msgstr "ennek a fióknak a mappáit még nem olvastuk be"
 msgid "the font to print in can't be read"
 msgstr "a nyomtatáshoz használt betűtípus nem olvasható"
 
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "the group is collapsed"
+msgstr "a csoport össze van csukva"
+
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "the group is open"
+msgstr "a csoport ki van bontva"
+
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "the groups of a list arranged by category don't collapse"
+msgstr "a kategória szerint rendezett lista csoportjai nem csukhatók össze"
+
+#. what a command says
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "the heading \"{group}\" is longer than 254 characters"
+msgstr "a(z) „{group}” fejléc hosszabb 254 karakternél"
+
 #. what a command says
 #: crates/engine/src/import_pst.rs
 #, fuzzy
@@ -27138,6 +27234,12 @@ msgstr "az utolsó Küldés/Fogadás során problémák voltak"
 #, fuzzy
 msgid "the last calendar can't be deleted"
 msgstr "az utolsó naptár nem törölhető"
+
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "the list isn't shown in groups"
+msgstr "a lista nem csoportokban jelenik meg"
 
 #. what a command says
 #: crates/engine/src/cmd/folder.rs
@@ -28398,6 +28500,12 @@ msgstr "mely elküldi postáját: válaszoljon a meghívóra, vagy itt válasz k
 msgid "which sends its mail: send this message from another account, or save it as a draft to send it from that version"
 msgstr "amely képes elküldeni a leveleit. Küldje el az üzenetet másik fiókból, vagy mentse piszkozatként, és küldje el abból a verzióból."
 
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "while something is searched for, every group shows whole"
+msgstr "keresés közben minden csoport teljes egészében látszik"
+
 #. interface
 #: crates/ui-egui/src/auto_replies.rs
 #, fuzzy
@@ -28876,6 +28984,14 @@ msgstr "{names} és {n} még"
 #, fuzzy
 msgid "{names} are still being sent to their servers: try again shortly."
 msgstr "{names} küldése a kiszolgálóikra még folyamatban van: próbálja újra hamarosan."
+
+#. interface
+#: crates/ui-egui/src/mail_view.rs
+#, fuzzy
+msgid "{name} ({n} message)"
+msgid_plural "{name} ({n} messages)"
+msgstr[0] "{name} ({n} üzenet)"
+msgstr[1] "{name} ({n} üzenet)"
 
 #. interface
 #: crates/ui-egui/src/reading/invitation.rs
@@ -29596,6 +29712,14 @@ msgid "{n} group of contacts was merged."
 msgid_plural "{n} groups of contacts were merged."
 msgstr[0] "{n} névjegycsoport egyesítve."
 msgstr[1] "{n} névjegycsoport egyesítve."
+
+#. interface
+#: crates/ui-egui/src/lib.rs
+#, fuzzy
+msgid "{n} group stayed open: it can't be kept collapsed"
+msgid_plural "{n} groups stayed open: they can't be kept collapsed"
+msgstr[0] "{n} csoport kibontva maradt: nem tartható összecsukva"
+msgstr[1] "{n} csoport kibontva maradt: nem tarthatók összecsukva"
 
 #. date and time, interface
 #: crates/i18n/src/date.rs crates/ui-egui/src/reminders.rs

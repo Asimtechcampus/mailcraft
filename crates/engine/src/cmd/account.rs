@@ -357,6 +357,8 @@ fn apply_fields(a: &mut Account, v: &Value) -> Result<(), CmdError> {
         Some(k) if k == "imap" || k == "local" => AccountKind::Imap,
         Some(_) => return Err(bad("`kind` is imap, local, microsoft, jmap, exchange or zimbra")),
     };
+    // (Whether the account may have a calendar and contacts server before it changes.)
+    let had_no_dav = !a.may_have_dav();
     let goa = v.get("goa").filter(|value| !value.is_null());
     if goa.is_some() && ["auth", "provider", "clientId", "tenant"].iter().any(|key| v.get(key).is_some()) {
         return Err(bad("this account's sign-in is managed by GNOME Online Accounts"));
@@ -394,11 +396,13 @@ fn apply_fields(a: &mut Account, v: &Value) -> Result<(), CmdError> {
         _ => {
             a.kind = if a.incoming.is_some() || a.outgoing.is_some() { AccountKind::Imap } else { AccountKind::Local };
             (a.jmap, a.ews, a.zimbra) = (None, None, None);
-            // An account that only lives here has no calendar and contacts server.
-            if a.kind == AccountKind::Local {
-                a.dav = None;
-            }
         }
+    }
+    // An account of a kind that may have no calendar and contacts server (one that only lives
+    // here, a Zimbra account) has none, nor one that had such a kind: settings kept unused never
+    // come into use, unshown, with another kind (#2280).
+    if had_no_dav || !a.may_have_dav() {
+        a.dav = None;
     }
     // Only an account with an outgoing server that signs in with a password has the choice.
     if a.oauth.is_some() || a.outgoing.is_none() {
@@ -599,11 +603,32 @@ pub(crate) fn edited(old: &Account, v: &Value) -> Option<Account> {
     Some(a)
 }
 
-/// Where an account's mail goes, in words: `imap host:port, smtp host:port`, or Microsoft. An
-/// Exchange server account that trusts a certificate the system doesn't says which, whole, so
-/// that a question naming its servers names that too (Confirm Servers, an agent's
-/// `account.add` and `account.edit`, AU3-02).
+/// Where an account connects, in words: its mail's servers (`imap host:port, smtp host:port`, or
+/// Microsoft), then the origin of each of its calendar and contacts homes (`dav https://…`), since
+/// its password may go there too (#2280). A server trusted by a certificate the system
+/// doesn't trust says which, whole, so that a question naming its servers names that too (Confirm
+/// Servers, an agent's `account.add` and `account.edit`, AU3-02). Every host an account sends a
+/// secret to is here: `unconfirmed_tests::every_host_an_account_sends_a_secret_to_is_shown_and_fingerprinted`.
 pub fn servers_text(a: &Account) -> String {
+    let mail = mail_servers_text(a);
+    // (Settings an account may not have are never used, [`Account::may_have_dav`]: nothing to show.)
+    match a.dav.as_ref().filter(|_| a.may_have_dav()) {
+        Some(dav) => {
+            let mut parts: Vec<String> = dav.home_origins().into_iter().map(|origin| format!("dav {origin}")).collect();
+            if parts.is_empty() {
+                return mail;
+            }
+            if !dav.trusted.is_empty() {
+                parts.push(format!("trusting the certificate {} for dav", pin_text(&dav.trusted)));
+            }
+            format!("{mail}, {}", parts.join(", "))
+        }
+        None => mail,
+    }
+}
+
+/// Where an account's mail goes, in words ([`servers_text`]).
+fn mail_servers_text(a: &Account) -> String {
     let one = |name: &str, s: &Option<Server>| match s {
         Some(s) if s.port == 0 => Some(format!("{name} {}", s.host)),
         Some(s) => Some(format!("{name} {}:{}", s.host, s.port)),
@@ -885,7 +910,18 @@ fn edit(s: &mut Session, v: &Value) -> CmdResult {
     // A longer one on a device that lists only its window's mail (a phone, MB3.16): its folders
     // are listed afresh, to bring the older mail it now covers.
     let lengthened = a.keep_offline > before.keep_offline && s.mailbox.device_limits.is_some();
+    // Calendar and contacts settings an account of its new kind may not have went (`apply_fields`):
+    // what their server gave is kept as the mailbox's own (#2280 review).
+    let dav_dropped: Option<Vec<String>> =
+        before.dav.as_ref().filter(|_| a.dav.is_none()).map(|was| was.collections.iter().map(|c| c.href.clone()).collect());
     *s.mailbox.account_mut(id)? = a;
+    if let Some(collections) = dav_dropped {
+        // (A read asked for before this is not taken in.)
+        let generation = s.dav_generation.entry(id).or_default();
+        *generation = generation.wrapping_add(1);
+        s.dav_listed.remove(&id);
+        s.mailbox.keep_dav_as_own(id, &collections);
+    }
     // Its online archive goes by its address, name and colour (#1834 review).
     s.mailbox.refresh_archive_of(id);
     if let Some(archive) = archive_goes {

@@ -34,12 +34,10 @@ pub(super) fn switched_on(s: &Session) -> Option<&'static str> {
     if s.dav_enabled { None } else { Some("isn't switched on yet") }
 }
 
-/// Whether an account of this kind may have calendar and contacts servers of its own: one that
-/// has mail servers or a server of its own (IMAP, JMAP, Exchange server), not a Microsoft account
-/// (Microsoft Graph keeps its calendars) nor one that only lives here, nor a shared mailbox
-/// (which follows its owner's). The window asks the same before it offers them.
+/// Whether an account may have calendar and contacts servers of its own
+/// ([`Account::may_have_dav`]). The window asks the same before it offers them.
 pub fn may_have(a: &Account) -> bool {
-    !a.is_shared() && matches!(a.kind, AccountKind::Imap | AccountKind::Jmap | AccountKind::Exchange)
+    a.may_have_dav()
 }
 
 /// The list of addresses a command's `key` holds, over `before`, or an error naming it.

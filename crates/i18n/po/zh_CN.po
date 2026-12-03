@@ -4136,11 +4136,23 @@ msgstr "关闭页面了吗？这将重新打开提供商的登录页面。"
 msgid "Closes this window. Nothing is kept."
 msgstr "关闭此窗口，不会保留任何内容。"
 
+#. command label, interface
+#: crates/engine/src/cmd/view.rs crates/ui-egui/src/ribbon.rs
+#, fuzzy
+msgid "Collapse All Groups"
+msgstr "折叠所有组"
+
 #. command label
 #: crates/engine/src/cmd/mail.rs
 #, fuzzy
 msgid "Collapse Conversation"
 msgstr "折叠对话"
+
+#. command label, interface
+#: crates/engine/src/cmd/view.rs crates/ui-egui/src/ribbon.rs
+#, fuzzy
+msgid "Collapse This Group"
+msgstr "折叠此组"
 
 #. command label
 #: crates/ui-egui/src/lib.rs
@@ -6435,11 +6447,23 @@ msgstr "Exchange 服务器 {host}"
 msgid "Exchange server · no usable server address"
 msgstr "Exchange 服务器 · 没有可用的服务器地址"
 
+#. command label, interface
+#: crates/engine/src/cmd/view.rs crates/ui-egui/src/ribbon.rs
+#, fuzzy
+msgid "Expand All Groups"
+msgstr "展开所有组"
+
 #. command label
 #: crates/engine/src/cmd/mail.rs
 #, fuzzy
 msgid "Expand Conversation"
 msgstr "展开对话"
+
+#. command label, interface
+#: crates/engine/src/cmd/view.rs crates/ui-egui/src/ribbon.rs
+#, fuzzy
+msgid "Expand This Group"
+msgstr "展开此组"
 
 #. command label
 #: crates/ui-egui/src/lib.rs
@@ -9770,7 +9794,7 @@ msgid "Made in another program or on the web, with parts MailCraft can't show"
 msgstr "在其他程序或网页中创建，其中部分内容 MailCraft 无法显示"
 
 #. android, command label, interface, name, ribbon location
-#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/MainActivity.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/Navigation.kt crates/engine/src/cmd/compose.rs crates/engine/src/cmd/graph_send.rs crates/engine/src/cmd/mail.rs crates/engine/src/cmd/send_later.rs crates/engine/src/cmd/view.rs crates/engine/src/session.rs crates/ui-egui/src/backstage.rs crates/ui-egui/src/lib.rs
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/MainActivity.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/Navigation.kt crates/engine/src/cmd/compose.rs crates/engine/src/cmd/graph_send.rs crates/engine/src/cmd/mail.rs crates/engine/src/cmd/send_later.rs crates/engine/src/cmd/view.rs crates/engine/src/session.rs crates/ui-egui/src/backstage.rs crates/ui-egui/src/lib.rs crates/ui-egui/src/start_view.rs
 #, fuzzy
 msgid "Mail"
 msgstr "邮件"
@@ -9930,6 +9954,12 @@ msgstr "使用 Rust 从头编写的邮件、日历、联系人和任务程序。
 #, fuzzy
 msgid "Mail, calendar, people and tasks, written from scratch in Rust. It runs natively on macOS, Windows, Linux and BSD, and in the browser."
 msgstr "邮件、日历、联系人和任务程序，完全使用 Rust 编写。它可在 macOS、Windows、Linux 和 BSD 上原生运行，也可在浏览器中运行。"
+
+#. interface
+#: crates/ui-egui/src/backstage.rs
+#, fuzzy
+msgid "Mail, or the module that was open when MailCraft was closed: Mail, Calendar, People or Tasks."
+msgstr "邮件，或 MailCraft 关闭时打开的模块：邮件、日历、联系人 或 任务。"
 
 #. interface
 #: crates/ui-egui/src/graph_switch.rs
@@ -12873,6 +12903,12 @@ msgstr "离线"
 #, fuzzy
 msgid "Older"
 msgstr "较早"
+
+#. command label, interface
+#: crates/engine/src/cmd/view.rs crates/ui-egui/src/ribbon.rs
+#, fuzzy
+msgid "Older Mail by Month and Year"
+msgstr "较早邮件按月份和年份分组"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
@@ -18164,6 +18200,12 @@ msgstr "将此日历与其他日历并排显示"
 msgid "Start"
 msgstr "开始"
 
+#. command label
+#: crates/ui-egui/src/lib.rs
+#, fuzzy
+msgid "Start In"
+msgstr "启动时显示"
+
 #. interface
 #: crates/ui-egui/src/opening.rs
 #, fuzzy
@@ -22040,7 +22082,7 @@ msgid "This mailbox was opened from a file. Its accounts connect to:"
 msgstr "此邮箱是从文件打开的。其账户连接到："
 
 #. interface
-#: crates/ui-egui/src/lib.rs
+#: crates/ui-egui/src/dav_settings.rs crates/ui-egui/src/lib.rs
 #, fuzzy
 msgid "This mailbox was opened from a file: confirm its servers first"
 msgstr "此邮箱是从文件打开的：请先确认其服务器"
@@ -23600,6 +23642,12 @@ msgstr "复制或剪切的内容没有可粘贴的时间"
 msgid "What was cut has changed since; cut it again to paste it"
 msgstr "剪切的内容此后已更改；请重新剪切后再粘贴"
 
+#. name
+#: crates/ui-egui/src/start_view.rs
+#, fuzzy
+msgid "What was open when it was closed"
+msgstr "关闭时打开的内容"
+
 #. interface
 #: crates/ui-egui/src/graph_fetch.rs
 #, fuzzy
@@ -23669,6 +23717,12 @@ msgstr "新功能及获取方式："
 #, fuzzy
 msgid "When"
 msgstr "时间"
+
+#. interface
+#: crates/ui-egui/src/backstage.rs
+#, fuzzy
+msgid "When MailCraft starts, show"
+msgstr "MailCraft 启动时显示"
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ReadingPrefs.kt
@@ -25920,6 +25974,12 @@ msgstr "没有 ID 为 {p} 的文件夹"
 msgid "no free name for the folder {name}"
 msgstr "文件夹 {name} 没有可用名称"
 
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "no group of this folder is collapsed"
+msgstr "此文件夹中没有已折叠的组"
+
 #. interface
 #: crates/ui-egui/src/backstage.rs
 #, fuzzy
@@ -26382,6 +26442,12 @@ msgstr "先保存或关闭正在编辑的签名"
 msgid "save the mailbox to a file first: the switch keeps a copy of it beside that file"
 msgstr "请先将邮箱保存为文件：切换时会在该文件旁保留一份邮箱副本"
 
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "select a collapsed group first"
+msgstr "请先选择一个已折叠的组"
+
 #. what a command says, why a command can't run
 #: crates/engine/src/cmd/contacts_move.rs crates/engine/src/cmd/people.rs
 #, fuzzy
@@ -26399,6 +26465,12 @@ msgstr "首先在对话视图中选择一个对话"
 #, fuzzy
 msgid "select a message first"
 msgstr "请先选择一封邮件"
+
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "select a message in a list arranged in groups first"
+msgstr "请先在按组排列的列表中选择一封邮件"
 
 #. what a command says, why a command can't run
 #: crates/engine/src/cmd/tasks.rs crates/engine/src/cmd/tasks/status.rs
@@ -27076,6 +27148,30 @@ msgstr "尚未读取此账户的文件夹"
 msgid "the font to print in can't be read"
 msgstr "无法读取用于打印的字体"
 
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "the group is collapsed"
+msgstr "该组已折叠"
+
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "the group is open"
+msgstr "该组已展开"
+
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "the groups of a list arranged by category don't collapse"
+msgstr "按类别排列的列表中的组无法折叠"
+
+#. what a command says
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "the heading \"{group}\" is longer than 254 characters"
+msgstr "标题“{group}”超过 254 个字符"
+
 #. what a command says
 #: crates/engine/src/import_pst.rs
 #, fuzzy
@@ -27111,6 +27207,12 @@ msgstr "上一次发送/接收出现了问题"
 #, fuzzy
 msgid "the last calendar can't be deleted"
 msgstr "最后一个日历无法删除"
+
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "the list isn't shown in groups"
+msgstr "列表未按组显示"
 
 #. what a command says
 #: crates/engine/src/cmd/folder.rs
@@ -28369,6 +28471,12 @@ msgstr "邮件由该版本发送：请在那里回复邀请，或在此处处理
 msgid "which sends its mail: send this message from another account, or save it as a draft to send it from that version"
 msgstr "邮件由该版本发送：请使用另一个账户发送此邮件，或将其保存为草稿，再通过该版本发送"
 
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "while something is searched for, every group shows whole"
+msgstr "搜索时，每个组都完整显示"
+
 #. interface
 #: crates/ui-egui/src/auto_replies.rs
 #, fuzzy
@@ -28846,6 +28954,13 @@ msgstr "{names}，另有 {n} 项"
 #, fuzzy
 msgid "{names} are still being sent to their servers: try again shortly."
 msgstr "{names} 仍在发送到其服务器：请稍后重试。"
+
+#. interface
+#: crates/ui-egui/src/mail_view.rs
+#, fuzzy
+msgid "{name} ({n} message)"
+msgid_plural "{name} ({n} messages)"
+msgstr[0] "{name}（{n} 封邮件）"
 
 #. interface
 #: crates/ui-egui/src/reading/invitation.rs
@@ -29521,6 +29636,13 @@ msgstr[0] "在地址列表中找到 {n} 个"
 msgid "{n} group of contacts was merged."
 msgid_plural "{n} groups of contacts were merged."
 msgstr[0] "已合并 {n} 组联系人。"
+
+#. interface
+#: crates/ui-egui/src/lib.rs
+#, fuzzy
+msgid "{n} group stayed open: it can't be kept collapsed"
+msgid_plural "{n} groups stayed open: they can't be kept collapsed"
+msgstr[0] "{n} 个组保持展开：无法保持折叠"
 
 #. date and time, interface
 #: crates/i18n/src/date.rs crates/ui-egui/src/reminders.rs
