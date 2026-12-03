@@ -15,7 +15,7 @@ use mailcraft_time::{Date, DateTime, Zone};
 use proptest::prelude::*;
 use serde_json::{Value, json};
 
-use super::calendars::{CAPABILITY_CALENDARS, MAX_ACCOUNTS, MAX_PARTS, parts, window};
+use super::calendars::{CAPABILITY_CALENDARS, MAX_ACCOUNTS, MAX_BYTES, MAX_PARTS, parts, size, window};
 use super::changes_tests::{Answer, Fake, ME, api_reply, asks, json_reply, last, run_fake, run_over, run_stand_in};
 use crate::connection::tests::any_json;
 use crate::standin::{ACCOUNT, SESSION, StandIn, TOKEN};
@@ -486,6 +486,76 @@ fn a_server_that_lists_ids_for_ever_is_asked_so_much_and_no_more() {
     let most = (MAX_PARTS + mailcraft_model::remote::MAX_EVENTS.div_ceil(50)) * 2;
     assert_eq!(queries, most, "the budget, whatever the events");
     assert!(events(&pieces).iter().all(|d| !d.complete));
+}
+
+#[test]
+fn an_event_s_text_is_cut_to_size_as_it_is_read() {
+    let (stand_in, [work, ..]) = served();
+    stand_in.with(|d| {
+        let mut big = event("Big", "2026-10-05T09:00:00", &[&work]);
+        big["title"] = json!(format!("Big\n{}", "t".repeat(20_000)));
+        big["description"] = json!("d".repeat(400_000));
+        big["locations"] = json!({"l1": {"@type": "Location", "name": "p".repeat(20_000)}});
+        let people: serde_json::Map<String, Value> = (0..256)
+            .map(|n| (format!("p{n:03}"), json!({"@type": "Participant", "name": "n".repeat(10_000), "email": format!("p{n}@example.org")})))
+            .collect();
+        big["participants"] = Value::Object(people);
+        d.calendars.event(ACCOUNT, big);
+    });
+    let pieces = run_stand_in(&stand_in, &ask(stretch()));
+    let main = of(&events(&pieces), "").clone();
+    let big = main.events.first().expect("the event");
+    assert!(main.complete, "cut, not left out");
+    assert!(!big.title.contains('\n') && big.title.chars().count() <= 500, "{}", big.title.len());
+    assert!(big.location.chars().count() <= 500 && big.description.chars().count() <= 100_000);
+    assert!(big.attendees.iter().all(|a| a.address.name.chars().count() <= 500));
+    assert!(size(big) < 400_000, "what the run holds of it: {}", size(big));
+}
+
+#[test]
+fn the_events_of_a_run_are_held_to_a_budget_of_bytes() {
+    const LISTED: usize = 1_000;
+    let fake = Fake::new(|req, _| {
+        if req.method() == Method::Get {
+            return session_with_calendars("P400D");
+        }
+        api_reply(req, |name, args| match name {
+            "Calendar/get" => {
+                Answer::Is(json!({"accountId": "A1", "state": "1", "notFound": [], "list": [{"id": "K1", "name": "Mine", "isDefault": true}]}))
+            }
+            "CalendarEvent/query" => {
+                let at = args["position"].as_u64().unwrap_or(0) as usize;
+                let ids: Vec<String> = (at..(at + 50).min(LISTED)).map(|n| format!("E{n}")).collect();
+                Answer::Is(json!({"accountId": "A1", "queryState": "q", "position": at, "ids": ids, "total": LISTED}))
+            }
+            "CalendarEvent/get" => {
+                let list: Vec<Value> = args["ids"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|id| {
+                        let mut e = event("Long", "2026-10-05T09:00:00", &["K1"]);
+                        e["id"] = id.clone();
+                        e["description"] = json!("d".repeat(100_000));
+                        e
+                    })
+                    .collect();
+                Answer::Is(json!({"accountId": "A1", "state": "s", "list": list, "notFound": []}))
+            }
+            _ => super::changes_tests::reading(name, args),
+        })
+    });
+    let pieces = run_fake(&fake, &JmapMailRequest { calendars: Some(stretch()), ..asks(super::changes_tests::FAKE_SESSION) });
+    let main = of(&events(&pieces), "").clone();
+    let held: usize = main.events.iter().map(size).sum();
+    assert!(!main.complete, "nothing is taken as gone");
+    assert!(held <= MAX_BYTES && held + size(&main.events[0]) > MAX_BYTES, "as much as fits: {held}");
+    assert!(main.events.len() < LISTED);
+    // Nothing more is asked once it is spent.
+    let gets = fake.args_of("CalendarEvent/get").len();
+    assert_eq!(gets, main.events.len() / 50 + 1, "{gets} for {} events", main.events.len());
+    assert_eq!(fake.args_of("CalendarEvent/query").len(), gets);
+    assert!(last(&pieces).errors.is_empty() && last(&pieces).calendars_read, "{:?}", last(&pieces).errors);
 }
 
 #[test]

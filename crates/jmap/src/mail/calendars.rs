@@ -28,6 +28,10 @@
 //!    [`MAX_EVENTS`] for one account at the most, and so many queries that a server listing ids for
 //!    ever is asked no more; a page that lists none but ids already listed ends the part.
 //!
+//! Each event is cut to the size the mailbox keeps as soon as it is read ([`RemoteEvent::tidy`]), and
+//! what the events of the whole run come to is held to [`MAX_BYTES`]: an event that would take the
+//! run past it is left out, no more events are read, and what was read is not complete.
+//!
 //! What comes back is one [`CalendarsDownload`], complete when every account's list was read whole, and
 //! one [`EventsDownload`] for each calendar listed, complete when its account's events were read in full:
 //! the queries and the state of the events stayed the same while they were read, every event listed was
@@ -68,6 +72,8 @@ const PAGE: usize = 256;
 const LIST_BYTES: usize = 1 << 20;
 const QUERY_BYTES: usize = 1 << 20;
 const EVENTS_BYTES: usize = 8 << 20;
+/// The most the events of one run may come to, every account's together, as [`size`] counts them.
+pub(super) const MAX_BYTES: usize = 64 << 20;
 
 /// What the calendars part of a run came to.
 #[derive(Default)]
@@ -104,6 +110,20 @@ struct Read {
     state: Option<String>,
     /// The `CalendarEvent/query` calls still to be made for the account, whatever they bring.
     queries: usize,
+    /// What the events of the run may still come to, in bytes ([`MAX_BYTES`]), and whether that ran
+    /// out: then nothing more is read.
+    left: usize,
+    spent: bool,
+}
+
+/// What an event read comes to, in bytes: its text, and a little for everything else.
+pub(super) fn size(event: &RemoteEvent) -> usize {
+    let address = |a: &mailcraft_model::Address| a.name.len().saturating_add(a.email.len()).saturating_add(16);
+    let texts = [&event.id, &event.uid, &event.title, &event.location, &event.description, &event.start_zone, &event.end_zone];
+    let mut bytes = texts.iter().fold(256usize, |sum, text| sum.saturating_add(text.len()));
+    bytes = bytes.saturating_add(event.organizer.as_ref().map_or(0, address));
+    bytes = event.attendees.iter().fold(bytes, |sum, who| sum.saturating_add(address(&who.address)));
+    event.categories.iter().fold(bytes, |sum, name| sum.saturating_add(name.len()).saturating_add(16))
 }
 
 /// A request of calendars' method calls, answered in `most` bytes at the most.
@@ -270,12 +290,15 @@ impl<H: HttpExchange> Run<'_, H> {
         let main = download.calendars.first().filter(|c| c.main).map(|c| c.id.clone());
         out.list = Some(download);
         let floating = Zone::named(&asked.zone).unwrap_or(Zone::LOCAL);
+        // (What the events may still come to, every account's together, and whether that ran out.)
+        let mut budget = (MAX_BYTES, false);
         for (at, list) in &shown {
             let Some(owner) = owners.get(*at) else { continue };
             if list.is_empty() {
                 continue;
             }
-            let read = self.read_events(owner, list, asked, floating).await;
+            let read = self.read_events(owner, list, asked, floating, budget).await;
+            budget = (read.left, read.spent);
             for (l, events) in list.iter().zip(read.events) {
                 let id = format!("{}{}", owner.prefix, l.id);
                 out.events.push(EventsDownload {
@@ -355,13 +378,24 @@ impl<H: HttpExchange> Run<'_, H> {
         Ok((calendars, whole))
     }
 
-    /// The events of `calendars` (of `owner`'s account) in the stretch `asked` names: see the module.
-    async fn read_events(&self, owner: &Owner, calendars: &[Listed], asked: &JmapCalendarsRequest, floating: Zone) -> Read {
+    /// The events of `calendars` (of `owner`'s account) in the stretch `asked` names, as long as the
+    /// bytes `left` last (none, when they are `spent`): see the module.
+    async fn read_events(
+        &self,
+        owner: &Owner,
+        calendars: &[Listed],
+        asked: &JmapCalendarsRequest,
+        floating: Zone,
+        (left, spent): (usize, bool),
+    ) -> Read {
         let page = usize::try_from(self.connection.client().limits().max_objects_in_get()).unwrap_or(usize::MAX).clamp(1, PAGE);
         // Enough for every part and for MAX_EVENTS twice over: a server that lists ids for ever is
         // asked no more than that.
         let queries = MAX_PARTS.saturating_add(MAX_EVENTS.div_ceil(page)).saturating_mul(2);
-        let mut read = Read { events: vec![Vec::new(); calendars.len()], complete: true, stop: None, state: None, queries };
+        let mut read = Read { events: vec![Vec::new(); calendars.len()], complete: !spent, stop: None, state: None, queries, left, spent };
+        if spent {
+            return read;
+        }
         // (What the queries cover, in the zone of floating events, in parts: see [`window`].)
         let (zone, parts, all) = window(asked.from, asked.to, floating, owner.longest);
         read.complete &= all;
@@ -373,7 +407,7 @@ impl<H: HttpExchange> Run<'_, H> {
                 read.stop = Some(stop);
                 return read;
             }
-            if count >= MAX_EVENTS {
+            if count >= MAX_EVENTS || read.spent {
                 read.complete = false;
                 break;
             }
@@ -438,7 +472,7 @@ impl<H: HttpExchange> Run<'_, H> {
             let fresh: Vec<&str> = ids.iter().copied().filter(|id| !seen.contains(*id)).collect();
             self.read_some(owner, calendars, &fresh, floating, seen, count, read).await?;
             position = position.saturating_add(ids.len());
-            if *count >= MAX_EVENTS {
+            if *count >= MAX_EVENTS || read.spent {
                 read.complete = false;
                 return Ok(());
             }
@@ -451,7 +485,8 @@ impl<H: HttpExchange> Run<'_, H> {
         }
     }
 
-    /// `CalendarEvent/get` of `ids`, each put in the first of `calendars` it is in.
+    /// `CalendarEvent/get` of `ids`, each cut to size and put in the first of `calendars` it is in, as
+    /// long as the bytes left last.
     #[allow(clippy::too_many_arguments)]
     async fn read_some(
         &self,
@@ -484,14 +519,23 @@ impl<H: HttpExchange> Run<'_, H> {
             let Some(at) = calendars.iter().position(|c| ins.contains(&c.id)) else { continue };
             let Some(l) = calendars.get(at) else { continue };
             let reading = Reading { floating, email: &self.request.email, own: owner.own, defaults: l.defaults };
-            match event::read(value, &format!("{}{id}", owner.prefix), &reading) {
-                Some(e) if *count < MAX_EVENTS => {
-                    if let Some(list) = read.events.get_mut(at) {
-                        list.push(e);
-                        *count = count.saturating_add(1);
-                    }
-                }
-                _ => read.complete = false,
+            let Some(mut e) = event::read(value, &format!("{}{id}", owner.prefix), &reading).filter(|_| *count < MAX_EVENTS) else {
+                read.complete = false;
+                continue;
+            };
+            // Cut to the size the mailbox keeps at once, not after the run has held all of it.
+            e.tidy();
+            let bytes = size(&e);
+            if e.id.is_empty() {
+                read.complete = false;
+            } else if bytes > read.left {
+                // The run has read all it may: nothing more is.
+                (read.complete, read.spent, read.left) = (false, true, 0);
+                break;
+            } else if let Some(list) = read.events.get_mut(at) {
+                list.push(e);
+                read.left = read.left.saturating_sub(bytes);
+                *count = count.saturating_add(1);
             }
         }
         // One listed and not read (gone meanwhile, or left out): this read is not all of it.

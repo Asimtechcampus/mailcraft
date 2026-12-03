@@ -21,7 +21,7 @@
 //!   calendar's own when `useDefaultAlerts` says so), `keywords` as categories, `updated`.
 //!
 //! Everything is hostile: a value of the wrong type is as good as none, numbers are bounded, nothing is
-//! indexed; the model cuts every string to size afterwards ([`RemoteEvent::tidy`]).
+//! indexed; the run cuts every string to size as soon as an event is read ([`RemoteEvent::tidy`]).
 
 use mailcraft_model::remote::{RemoteCalendar, RemoteEvent, RemoteEventKind};
 use mailcraft_model::{Address, Attendee, CalendarOwner, Response, Rgb, Rights, ShowAs};
