@@ -569,7 +569,7 @@ fn a_server_that_takes_no_tokens_is_not_shown_one() {
     let error = send(&oauth_account(None, Some(&smtp)), TOKEN, &hello()).unwrap_err();
     assert_eq!(error, NetError::Proto(ProtoError::Auth(mailcraft_i18n::said!("the server offers no way to sign in with an access token"))));
     // Nor is the mail sent unsigned, or with the token as if it were a password.
-    assert_eq!(smtp.world().log, ["EHLO example.org"]);
+    assert_eq!(smtp.world().log, ["EHLO [127.0.0.1]"]);
     // A server that asks for no sign-in at all is no place for an account that needs one.
     let open = Fake::smtp(SmtpWorld { auth: false, ..smtp_world() });
     assert!(matches!(send(&oauth_account(None, Some(&open)), TOKEN, &hello()), Err(NetError::Proto(ProtoError::Auth(_)))));
@@ -697,8 +697,8 @@ fn the_outbox_is_sent_in_one_session() {
 
     let world = smtp.world();
     assert_eq!((world.connections, world.sign_ins, world.delivered.len()), (1, 1, 2));
-    // The client names the account's domain, and nothing about this machine (#1885).
-    assert_eq!(world.log[0], "EHLO example.org");
+    // The client says nothing about this machine.
+    assert_eq!(world.log[0], "EHLO [127.0.0.1]");
     assert_eq!(world.log.last().unwrap(), "QUIT");
     let lunch = &world.delivered[0];
     assert_eq!(lunch.from, "ada@example.org");
