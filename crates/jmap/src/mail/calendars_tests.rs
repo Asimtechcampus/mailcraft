@@ -322,6 +322,26 @@ fn a_sign_in_refused_while_the_calendars_are_read_does_not_count_as_read() {
 }
 
 #[test]
+fn a_sign_in_refused_while_the_threads_are_asked_for_asks_nothing_more() {
+    let fake = Fake::new(|req, _| {
+        if req.method() == Method::Get {
+            return session_with_calendars("P400D");
+        }
+        if String::from_utf8_lossy(req.body()).contains(r#"["id","threadId"]"#) {
+            return json_reply(401, &json!({"type": "about:blank", "status": 401}));
+        }
+        api_reply(req, super::changes_tests::reading)
+    });
+    let request = JmapMailRequest { calendars: Some(stretch()), threads: vec!["Mold".into()], ..asks(super::changes_tests::FAKE_SESSION) };
+    let pieces = run_fake(&fake, &request);
+    let end = last(&pieces);
+    assert!(end.auth_refused && !end.whole && !end.calendars_read, "{end:?}");
+    assert!(fake.args_of("Email/get").iter().any(|a| a["properties"] == json!(["id", "threadId"])), "the threads were asked for");
+    assert!(fake.args_of("Calendar/get").is_empty(), "nothing more is asked with the credentials refused");
+    assert!(events(&pieces).is_empty());
+}
+
+#[test]
 fn an_answer_that_is_not_a_list_is_a_line_and_the_mail_is_not_swept() {
     let fake = Fake::new(|req, _| {
         if req.method() == Method::Get {
