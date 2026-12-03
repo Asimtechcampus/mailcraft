@@ -3,7 +3,7 @@
 //! Push against the in-process stand-in: the request (types, closeafter, ping, the credential in the header
 //! and never in the address), what a StateChange and a ping say, when a stream is opened again and how
 //! long after, the catch-up after every opening, the first StateChange of an opening heard as the later
-//! ones, a credential turned down and renewed, a busy server, and
+//! ones, a credential turned down and renewed, one the event source alone turns down, a busy server, and
 //! the ends of a watch. The host is a fake with a clock of its own that hands the stand-in's answers over
 //! in small chunks.
 
@@ -477,16 +477,40 @@ fn the_same_credential_turned_down_again_or_none_ends_the_watch_as_refused() {
     let host = Host::new(&server);
     assert_eq!(host.watch(), [IdleNote::Ended(IdleEnd::Refused)]);
     assert!(host.opened.borrow().is_empty(), "the session was refused; no stream was asked for");
-    // The stream refused, the session let in: the same.
-    let server = StandIn::new();
-    server.with(|d| d.refuse_next_stream.extend([(401, None), (401, None)]));
-    let host = Host::new(&server);
-    assert_eq!(host.watch(), [IdleNote::Ended(IdleEnd::Refused)]);
-    assert_eq!(host.opened.borrow().len(), 1);
     // Nothing to sign in with.
     let host = Host::new(&StandIn::new());
     host.secrets.borrow_mut().clear();
     assert_eq!(host.watch(), [IdleNote::Ended(IdleEnd::Refused)]);
+}
+
+#[test]
+fn an_event_source_that_alone_turns_the_credential_down_ends_the_watch_without_push_not_as_refused() {
+    // The session and the API let the credential in; the event source turns it down every time.
+    let server = StandIn::new();
+    server.with(|d| d.refuse_event_source = true);
+    let host = Host::new(&server);
+    assert_eq!(host.watch(), [IdleNote::Ended(IdleEnd::NoIdle)], "the mail is still read with it: the account keeps to its timer");
+    assert_eq!(host.opened.borrow().len(), 1, "the same credential is not sent to the event source again");
+    assert!(host.paused.borrow().is_empty());
+    // Turned down once and then the same credential again: the same.
+    let server = StandIn::new();
+    server.with(|d| d.refuse_next_stream.push_back((401, None)));
+    let host = Host::new(&server);
+    assert_eq!(host.watch(), [IdleNote::Ended(IdleEnd::NoIdle)]);
+    assert_eq!(host.opened.borrow().len(), 1);
+}
+
+#[test]
+fn a_credential_the_event_source_turned_down_is_asked_for_again_and_one_the_session_turns_down_is_refused() {
+    // The event source turns the first credential down; the host hands over another, which the session
+    // turns down: that is the owner's credential refused.
+    let server = StandIn::new();
+    server.with(|d| d.refuse_event_source = true);
+    let mut host = Host::new(&server);
+    host.secrets = RefCell::new(VecDeque::from([TOKEN.to_string(), "renewed-token".to_string()]));
+    assert_eq!(host.watch(), [IdleNote::Ended(IdleEnd::Refused)]);
+    assert_eq!(host.opened.borrow().len(), 1, "the renewed credential got no further than the session");
+    assert!(host.paused.borrow().is_empty(), "no wait before the renewed credential goes");
 }
 
 #[test]

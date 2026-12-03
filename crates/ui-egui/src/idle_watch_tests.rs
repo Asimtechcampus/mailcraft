@@ -353,6 +353,27 @@ fn an_event_source_the_server_lacks_leaves_the_jmap_account_alone_for_a_day() {
 }
 
 #[test]
+fn an_event_source_that_alone_turns_the_secret_down_leaves_the_timer_running_and_is_tried_a_day_later() {
+    let (mut app, account, host) = jmap_window();
+    app.passwords.insert(account, "token-typed".into());
+    app.idle_tick();
+    // The watch's end when the session took the secret and its event source turned it down.
+    host.lock().unwrap().say[0].0.send(IdleNote::Ended(IdleEnd::NoIdle)).unwrap();
+    app.idle_tick();
+    assert!(!app.jmap_refused.contains(&account), "the secret still reads the mail");
+    assert!(!app.idle.watching(account));
+    // The timer's Send/Receive still goes by itself (and a message opened is still fetched: neither
+    // waits for the owner, as they do for an account in `jmap_refused`).
+    assert!(app.can_sync_quietly(account));
+    app.idle_tick();
+    assert_eq!(host.lock().unwrap().asked.len(), 1, "not listened to again at once");
+    app.session.clock.now = Some(app.session.now() + 24 * 3600 + 1);
+    app.idle_tick();
+    assert_eq!(host.lock().unwrap().asked.len(), 2, "listened to again a day later");
+    assert!(app.idle.watching(account));
+}
+
+#[test]
 fn a_jmap_watch_whose_secret_is_turned_down_waits_for_the_owner_and_an_imap_one_for_ten_minutes() {
     let (mut app, account, host) = jmap_window();
     app.passwords.insert(account, "token-typed".into());

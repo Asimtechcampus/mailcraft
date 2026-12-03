@@ -22,7 +22,10 @@
 //! is in memory or the one the host holds ([`MailApp::jmap_secret`]), never for an account whose
 //! server turned its secret down until the owner asks for its Send/Receive, and stopped when its
 //! server, its address or its secret change. What the server says changed queues the account's
-//! Send/Receive, quietly, once, as new mail on an IMAP account does.
+//! Send/Receive, quietly, once, as new mail on an IMAP account does. An event source that alone turns
+//! the secret down, when the session has just let it in, ends the watch as a server without push
+//! does ([`IdleEnd::NoIdle`]): the secret still reads the mail, so the account keeps to its timer and
+//! is listened to again a day later.
 
 use std::collections::HashMap;
 use std::sync::Arc;

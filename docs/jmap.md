@@ -33,8 +33,10 @@ to its server, and sends mail through it. The command line has no way to reach a
   wait that doubles from five seconds to five minutes (longer when the stream asks for that). More
   than twelve openings in an hour that didn't last five minutes, and the account is left alone for an
   hour; a server that has no event source, or answers with anything but an event stream, for a day
-  (both until then, or until the account's server, address or password changes); one that turns the
-  password or token down, until you press Send/Receive or change the account. Without push, or while it is left
+  (both until then, or until the account's server, address or password changes); one whose session
+  turns the password or token down, until you press Send/Receive or change the account. An event
+  source that alone turns it down, while the session takes the same one, counts as no push: the
+  account is left alone for a day, and its mail is read with it as before. Without push, or while it is left
   alone, the timer reads the account as before. It is the same rule as for an IMAP account's IDLE: only with the password
   or token in memory (or held by the page), never while Send/Receive is off or you work offline, and
   stopped when the account changes, is removed or another mailbox is opened. The desktop app has no

@@ -97,6 +97,23 @@ fn a_stream_can_be_refused_with_a_retry_after() {
 }
 
 #[test]
+fn the_event_source_alone_can_turn_the_credentials_down() {
+    let server = StandIn::new();
+    server.with(|d| d.refuse_event_source = true);
+    assert_eq!(open(&server, "types=*&closeafter=no&ping=60", &bearer()).0, 401);
+    // The session and the API let the same credentials in.
+    assert_eq!(server.answer("GET", SESSION, &[("Authorization", &bearer())], b"").unwrap().status(), 200);
+    let body = serde_json::to_vec(&serde_json::json!({
+        "using": ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail"],
+        "methodCalls": [["Mailbox/get", {"accountId": ACCOUNT}, "0"]],
+    }))
+    .unwrap();
+    let api =
+        server.answer("POST", "https://jmap.standin.example/jmap/api", &[("Content-Type", "application/json"), ("Authorization", &bearer())], &body);
+    assert_eq!(api.unwrap().status(), 200);
+}
+
+#[test]
 fn no_more_changes_are_kept_than_the_most() {
     let server = StandIn::new();
     server.with(|d| {

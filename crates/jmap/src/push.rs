@@ -29,8 +29,11 @@
 //!   so that what came while the stream was down, or before it was first opened, is read.
 //! - **Refused.** When the server turns the credential down (401), the host is asked for the credential
 //!   once more, so that a page that holds a renewed token hands it over, and the stream is opened again at
-//!   once; the same credential, or none, ends the watch ([`IdleEnd::Refused`]). A busy server (429, 503) is
-//!   waited out as long as its `Retry-After` says (an hour at most).
+//!   once; the same credential, or none, ends the watch. Turned down by the session, it ends as
+//!   [`IdleEnd::Refused`]: the owner's credential is wrong, and the account waits for the owner. Turned
+//!   down by the event source alone, when the session had just let the same credential in, it ends as
+//!   [`IdleEnd::NoIdle`]: the mail is still read with it, and the account keeps to its timer. A busy
+//!   server (429, 503) is waited out as long as its `Retry-After` says (an hour at most).
 //! - **No push.** A session with no usable event source, one that answers with anything but an event
 //!   stream, and a server that sends the request elsewhere end the watch ([`IdleEnd::NoIdle`]): the
 //!   account keeps to its timer.
@@ -294,6 +297,8 @@ pub trait PushHost {
 enum Unopened {
     /// The session names no event source that can be used.
     NoPush,
+    /// The session let the credential in and its event source turned it down: push alone is refused.
+    EventsRefused,
     Failed(Error),
 }
 
@@ -318,8 +323,9 @@ pub async fn watch<H: PushHost>(host: &H, request: &JmapMailRequest, stop: &Atom
 
 async fn watching<H: PushHost>(host: &H, request: &JmapMailRequest, stop: &AtomicBool, timing: Timing, note: &mut dyn FnMut(IdleNote)) -> IdleEnd {
     let mut reopen = Reopen::new(timing);
-    // The credential the server turned down last: the same again goes no more.
-    let mut turned_down: Option<String> = None;
+    // The credential the server turned down last, and how the watch ends if the same comes again: as
+    // refused when the session turned it down, without push when only the event source did.
+    let mut turned_down: Option<(String, IdleEnd)> = None;
     loop {
         if stop.load(Ordering::Relaxed) {
             return IdleEnd::Stopped;
@@ -331,8 +337,8 @@ async fn watching<H: PushHost>(host: &H, request: &JmapMailRequest, stop: &Atomi
         if stop.load(Ordering::Relaxed) {
             return IdleEnd::Stopped;
         }
-        if turned_down.as_deref() == Some(secret.as_str()) {
-            return IdleEnd::Refused;
+        if let Some((_, end)) = turned_down.as_ref().filter(|(down, _)| *down == secret) {
+            return *end;
         }
         let credentials = if request.bearer { Credentials::bearer(&secret) } else { Credentials::basic(&request.email, &secret) };
         let Ok(credentials) = credentials else { return IdleEnd::Refused };
@@ -340,7 +346,12 @@ async fn watching<H: PushHost>(host: &H, request: &JmapMailRequest, stop: &Atomi
             Err(Unopened::NoPush) => return IdleEnd::NoIdle,
             Err(Unopened::Failed(Error::CredentialsRefused)) => {
                 log::debug!("jmap push: the server turned the credential down; asking for it once more");
-                turned_down = Some(secret);
+                turned_down = Some((secret, IdleEnd::Refused));
+                continue;
+            }
+            Err(Unopened::EventsRefused) => {
+                log::debug!("jmap push: the event source alone turned the credential down; asking for it once more");
+                turned_down = Some((secret, IdleEnd::NoIdle));
                 continue;
             }
             Err(Unopened::Failed(_)) if stop.load(Ordering::Relaxed) => return IdleEnd::Stopped,
@@ -372,8 +383,12 @@ async fn open<H: PushHost>(host: &H, request: &JmapMailRequest, credentials: Cre
     let Some(sent) = client.event_source_request(&TYPES.join(","), false, timing.ping)? else { return Err(Unopened::NoPush) };
     // A server that takes the request and withholds its answer is taken for gone, as a silent stream is.
     let (head, stream) = host.open(&sent, silence_limit(timing.ping)).await?;
-    judge_open(&sent, &head, client.redactor())?;
-    Ok((client, stream))
+    match judge_open(&sent, &head, client.redactor()) {
+        Ok(()) => Ok((client, stream)),
+        // The session was fetched with this credential just now: the mail can still be read with it.
+        Err(Error::CredentialsRefused) => Err(Unopened::EventsRefused),
+        Err(error) => Err(error.into()),
+    }
 }
 
 /// Read an open stream until it ends, goes silent, breaks a limit or the watch is stopped: the reconnection

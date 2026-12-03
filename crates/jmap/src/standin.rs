@@ -286,6 +286,9 @@ pub struct Data {
     /// What the next event streams are answered with instead of being opened, oldest first: an HTTP status
     /// and a `Retry-After` of that many seconds.
     pub refuse_next_stream: VecDeque<(u16, Option<u32>)>,
+    /// Every event stream is answered 401, whatever the credentials, while the session and the API go on
+    /// letting them in: an event source behind a door of its own that turns them down.
+    pub refuse_event_source: bool,
     /// The changes the next event stream tells: the account, and each type with its new state.
     pending: VecDeque<(String, BTreeMap<String, String>)>,
     next: u32,
@@ -336,6 +339,7 @@ impl Data {
             event_source: true,
             streams: Vec::new(),
             refuse_next_stream: VecDeque::new(),
+            refuse_event_source: false,
             pending: VecDeque::new(),
             next: 0,
             version: 0,

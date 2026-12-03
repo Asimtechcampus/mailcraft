@@ -18,7 +18,8 @@
 //!   delivered ([`Data::deliver`]) one of `EmailDelivery` too, at the state the session then says; a test
 //!   adds others ([`Data::announce`]). The last [`MAX_PENDING`] are kept until a stream reads them.
 //! - **Trouble on demand.** [`Data::refuse_next_stream`] answers the next streams with a status and a
-//!   `Retry-After`. [`Data::streams`] has the query of every stream it was asked to open.
+//!   `Retry-After`; [`Data::refuse_event_source`] turns every stream down (401) while the session and the
+//!   API let the same credentials in. [`Data::streams`] has the query of every stream it was asked to open.
 
 use std::collections::BTreeMap;
 
@@ -59,7 +60,7 @@ impl Data {
         if self.drop_token_after == Some(0) {
             (self.token, self.drop_token_after) = (None, None);
         }
-        if !self.authorized(fields) {
+        if !self.authorized(fields) || self.refuse_event_source {
             return refused(401, "the credentials were refused");
         }
         if let Some((status, retry_after)) = self.refuse_next_stream.pop_front() {
