@@ -3,10 +3,10 @@
 //! An Exchange server account's calendars and address books as the engine works them out and
 //! takes them in, with results made by hand.
 
+use mailcraft_model::Labeled;
 use mailcraft_model::Rights;
 use mailcraft_model::contact_sync::{ContactChangeKind, ContactOutcome, ContactResult, ContactsUploaded};
 use mailcraft_model::remote::{CalendarsDownload, ContactsDownload, EventsDownload, RemoteCalendar, RemoteContact, RemoteEvent, RemoteEventKind};
-use mailcraft_model::Labeled;
 use serde_json::json;
 
 use super::*;
@@ -449,10 +449,16 @@ fn a_send_receive_carries_the_address_books_and_the_contact_changes() {
 #[test]
 fn contacts_come_down_and_a_whole_list_removes_what_the_server_dropped() {
     let (mut s, account) = session();
-    let contact = RemoteContact { id: "c-1".into(), display_name: "Grace H.".into(), emails: vec![Labeled::new("Home", "grace@example.org")], ..Default::default() };
+    let contact = RemoteContact {
+        id: "c-1".into(),
+        display_name: "Grace H.".into(),
+        emails: vec![Labeled::new("Home", "grace@example.org")],
+        ..Default::default()
+    };
     let list = ContactsDownload { account, email: ME.into(), complete: true, contacts: vec![contact], ..Default::default() };
-    let answer = apply_ews_directory(&mut s, &EwsDirectoryResult { account, email: ME.into(), url: URL.into(), contacts: vec![list], ..Default::default() })
-        .unwrap();
+    let answer =
+        apply_ews_directory(&mut s, &EwsDirectoryResult { account, email: ME.into(), url: URL.into(), contacts: vec![list], ..Default::default() })
+            .unwrap();
     assert_eq!(answer["contacts"], json!(1));
     let here = s.mailbox.contacts.values().find(|c| c.origin.id == "c-1").expect("the contact is here");
     assert_eq!(here.emails.first().map(|e| e.value.as_str()), Some("grace@example.org"));
@@ -476,14 +482,18 @@ fn contacts_come_down_and_a_whole_list_removes_what_the_server_dropped() {
 fn contact_answers_come_back_through_the_directory() {
     let (mut s, account) = session();
     let seed = ContactsDownload { account, email: ME.into(), complete: true, ..Default::default() };
-    apply_ews_directory(&mut s, &EwsDirectoryResult { account, email: ME.into(), url: URL.into(), contacts: vec![seed], ..Default::default() }).unwrap();
+    apply_ews_directory(&mut s, &EwsDirectoryResult { account, email: ME.into(), url: URL.into(), contacts: vec![seed], ..Default::default() })
+        .unwrap();
     let made = s.run("people.new", &json!({"displayName": "Grace", "email": "grace@example.org"})).unwrap();
     let id = made["id"].as_u64().unwrap();
     let op = ews_directory_request(&s, account, None, None, Part::Whole, false).unwrap().contact_changes.unwrap().ops.swap_remove(0);
     let outcome = ContactOutcome { op, result: ContactResult::Done, remote: "r-9".into(), change_key: "k-1".into(), ..Default::default() };
     let uploaded = ContactsUploaded { account, email: ME.into(), outcomes: vec![outcome], ..Default::default() };
-    apply_ews_directory(&mut s, &EwsDirectoryResult { account, email: ME.into(), url: URL.into(), contacts_uploaded: Some(uploaded), ..Default::default() })
-        .unwrap();
+    apply_ews_directory(
+        &mut s,
+        &EwsDirectoryResult { account, email: ME.into(), url: URL.into(), contacts_uploaded: Some(uploaded), ..Default::default() },
+    )
+    .unwrap();
     assert_eq!(s.mailbox.contact(id).unwrap().origin.id, "r-9");
     assert!(s.mailbox.contact_changes.is_empty(), "the note is worked off");
     // A second new contact: the server said it made it without saying what it calls it.
@@ -492,14 +502,18 @@ fn contact_answers_come_back_through_the_directory() {
     let op = ews_directory_request(&s, account, None, None, Part::Whole, false).unwrap().contact_changes.unwrap().ops.swap_remove(0);
     let outcome = ContactOutcome { op, result: ContactResult::Done, ..Default::default() };
     let uploaded = ContactsUploaded { account, email: ME.into(), outcomes: vec![outcome], ..Default::default() };
-    apply_ews_directory(&mut s, &EwsDirectoryResult { account, email: ME.into(), url: URL.into(), contacts_uploaded: Some(uploaded), ..Default::default() })
-        .unwrap();
+    apply_ews_directory(
+        &mut s,
+        &EwsDirectoryResult { account, email: ME.into(), url: URL.into(), contacts_uploaded: Some(uploaded), ..Default::default() },
+    )
+    .unwrap();
     assert!(s.mailbox.contact(id).unwrap().origin.id.is_empty());
     let request = ews_directory_request(&s, account, None, None, Part::Whole, false).unwrap();
     assert!(request.contact_changes.is_none(), "the unconfirmed create waits for a whole list: {request:?}");
     // A whole list read after the answer that doesn't show it: it goes up again.
     let list = ContactsDownload { account, email: ME.into(), complete: true, read_at: s.now() + 60, ..Default::default() };
-    apply_ews_directory(&mut s, &EwsDirectoryResult { account, email: ME.into(), url: URL.into(), contacts: vec![list], ..Default::default() }).unwrap();
+    apply_ews_directory(&mut s, &EwsDirectoryResult { account, email: ME.into(), url: URL.into(), contacts: vec![list], ..Default::default() })
+        .unwrap();
     let request = ews_directory_request(&s, account, None, None, Part::Whole, false).unwrap();
     assert!(request.contact_changes.is_some(), "the create goes up again once a whole read rules it out");
 }
