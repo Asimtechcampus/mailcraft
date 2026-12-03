@@ -324,6 +324,44 @@ impl crate::http::HttpExchange for WithContacts {
     }
 }
 
+/// A create whose answer was lost may well have been made: it comes back unnamed, which the
+/// engine lets a whole read settle — it is never sent again on its own.
+#[test]
+fn a_contact_create_whose_answer_was_lost_waits_for_a_read() {
+    use mailcraft_model::contact_sync::{ContactChangeKind, ContactOp, ContactResult, ContactsUpload};
+    struct LostCreate(crate::standin::StandIn);
+    impl crate::http::HttpExchange for LostCreate {
+        async fn exchange(&self, request: &crate::http::HttpRequest) -> Result<crate::http::HttpResponse, crate::http::TransportError> {
+            if String::from_utf8_lossy(request.body()).contains("<m:CreateItem") {
+                return Err(crate::http::TransportError::TimedOut);
+            }
+            self.0.exchange(request).await
+        }
+    }
+    let exchange = LostCreate(crate::standin::StandIn::new());
+    let client = crate::Client::new("http://127.0.0.1/EWS/Exchange.asmx", crate::Secret::new(crate::standin::AUTHORIZATION)).unwrap();
+    let request = mailcraft_model::sync::EwsDirectoryRequest {
+        account: 1,
+        email: "ada@example.org".into(),
+        contact_changes: Some(ContactsUpload {
+            account: 1,
+            email: "ada@example.org".into(),
+            ops: vec![ContactOp {
+                kind: ContactChangeKind::Create,
+                contact: 7,
+                values: RemoteContact { display_name: "Grace Hopper".into(), ..Default::default() },
+                ..Default::default()
+            }],
+        }),
+        ..Default::default()
+    };
+    let cancel = std::sync::atomic::AtomicBool::new(false);
+    let result = crate::standin::block_on(sync_directory(&client, &exchange, &request, &cancel, &mut |_| true)).unwrap();
+    let outcomes = &result.contacts_uploaded.expect("the change was answered").outcomes;
+    assert_eq!(outcomes[0].result, ContactResult::Done, "the answer was lost: the server may have it");
+    assert!(outcomes[0].remote.is_empty(), "unnamed: a read settles it");
+}
+
 /// A Send/Receive's address-book part: the folder comes with its name and whether it may be
 /// written, the contact with the id the server gave it, and the read carries the moment the run
 /// made it (a create that waits for an answer is only lost after a read made later).

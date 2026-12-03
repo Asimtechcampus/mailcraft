@@ -356,7 +356,7 @@ impl<E: HttpExchange> Run<'_, E> {
             };
             let page = self.ask(&find.element(), &|reply| find.answer(reply)).await?;
             // (A contact the server listed that couldn't be read: the list isn't whole.)
-            capped |= page.ids.len() < page.listed;
+            capped |= page.ids.len() < page.contacts;
             for contact in page.ids {
                 if ids.len() < mailcraft_model::remote::MAX_CONTACTS {
                     ids.push(contact);
@@ -897,7 +897,7 @@ impl<E: HttpExchange> Run<'_, E> {
         match op.kind {
             ContactChangeKind::Create => {
                 let element = directory::create_contact(&op.folder, holder, &op.values);
-                self.ask(&element, &|reply| directory::answered(reply)).await.map(|found| found.unwrap_or_default())
+                self.ask_once(&element, &|reply| directory::answered(reply)).await.map(|found| found.unwrap_or_default())
             }
             ContactChangeKind::Change => {
                 if op.remote.trim().is_empty() {
@@ -905,7 +905,7 @@ impl<E: HttpExchange> Run<'_, E> {
                 }
                 let element = directory::update_contact(&op.fields, &op.values, &op.remote, &op.values.change_key)
                     .ok_or(Asked::Code(ResponseCode::ChangeKeyRequired))?;
-                self.ask(&element, &|reply| directory::saved(reply, "UpdateItem")).await
+                self.ask_once(&element, &|reply| directory::saved(reply, "UpdateItem")).await
             }
             ContactChangeKind::Delete => {
                 if op.remote.trim().is_empty() {
@@ -913,7 +913,7 @@ impl<E: HttpExchange> Run<'_, E> {
                 }
                 let element =
                     directory::delete_item(&op.remote, &op.values.change_key, false, false).ok_or(Asked::Code(ResponseCode::ChangeKeyRequired))?;
-                self.ask(&element, &|reply| directory::deleted(reply)).await.map(|()| (String::new(), String::new()))
+                self.ask_once(&element, &|reply| directory::deleted(reply)).await.map(|()| (String::new(), String::new()))
             }
         }
     }
@@ -1064,8 +1064,11 @@ fn refusal_contact(mut outcome: ContactOutcome, asked: Asked) -> ContactOutcome 
         }
         Asked::Stop(Stop::Auth) => (ContactResult::Failed, "the server turned the sign-in down"),
         Asked::Stop(Stop::Unreachable | Stop::Tls) => (ContactResult::Failed, "the server couldn't be reached"),
-        // (A change whose answer was lost may have been made: a new contact is asked again only
-        // after a read, which finds it or says the server doesn't have it.)
+        // (A create whose answer was lost may well have been made: it stays unnamed and waits
+        // for a read, which finds it or says the server doesn't have it. A change tries again
+        // with the version it had: gone by then, the server says so and its own version is kept.
+        // A deletion tries again and a second no is just as good as the first.)
+        Asked::Lost if matches!(outcome.op.kind, ContactChangeKind::Create) => (ContactResult::Done, ""),
         _ => (ContactResult::Failed, "the server's answer couldn't be used"),
     };
     outcome.result = result;

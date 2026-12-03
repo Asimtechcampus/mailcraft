@@ -177,7 +177,7 @@ impl FindItems {
                 }
             }
         }
-        page.last = root.attribute("IncludesLastItemInRange").is_none_or(|last| !last.trim().eq_ignore_ascii_case("false"));
+        page.last = includes_last(&root);
         Ok(page)
     }
 }
@@ -302,6 +302,9 @@ pub struct ContactsPage {
     /// How many items the server put in the page, read or not: what the next page's offset
     /// moves by, so that an item that can't be read is neither read twice nor ends the listing.
     pub listed: usize,
+    /// How many of them were contacts: whether the page's ids are all of its contacts. An item
+    /// that isn't one — a distribution list — takes its place in the listing but is none.
+    pub contacts: usize,
 }
 
 impl std::fmt::Debug for ContactsPage {
@@ -326,6 +329,15 @@ impl std::fmt::Debug for FindContacts {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("FindContacts").field("offset", &self.offset).field("max", &self.max).finish()
     }
+}
+
+/// Whether the page the server listed reaches the end: `IncludesLastItemInRange` is an
+/// `xs:boolean`, so "false" and "0" both say it doesn't; not said is taken for the end.
+fn includes_last(root: &Node) -> bool {
+    root.attribute("IncludesLastItemInRange").is_none_or(|last| {
+        let last = last.trim();
+        !(last.eq_ignore_ascii_case("false") || last == "0")
+    })
 }
 
 impl FindContacts {
@@ -366,14 +378,15 @@ impl FindContacts {
                     continue;
                 }
                 page.listed = page.listed.saturating_add(1);
-                if item.is(TYPES, "Contact")
-                    && let Some(id) = item_id(item)
-                {
-                    page.ids.push(id);
+                if item.is(TYPES, "Contact") {
+                    page.contacts = page.contacts.saturating_add(1);
+                    if let Some(id) = item_id(item) {
+                        page.ids.push(id);
+                    }
                 }
             }
         }
-        page.last = root.attribute("IncludesLastItemInRange").is_none_or(|last| !last.trim().eq_ignore_ascii_case("false"));
+        page.last = includes_last(&root);
         Ok(page)
     }
 }
@@ -385,19 +398,19 @@ const CONTACT_FIELDS: [&str; 16] = [
     "item:Body",
     "item:Categories",
     "item:LastModifiedTime",
-    "contact:DisplayName",
-    "contact:GivenName",
-    "contact:MiddleName",
-    "contact:Surname",
-    "contact:Nickname",
-    "contact:CompanyName",
-    "contact:JobTitle",
-    "contact:Department",
-    "contact:EmailAddresses",
-    "contact:PhoneNumbers",
-    "contact:PhysicalAddresses",
-    "contact:Birthday",
-    "contact:BusinessHomePage",
+    "contacts:DisplayName",
+    "contacts:GivenName",
+    "contacts:MiddleName",
+    "contacts:Surname",
+    "contacts:Nickname",
+    "contacts:CompanyName",
+    "contacts:JobTitle",
+    "contacts:Department",
+    "contacts:EmailAddresses",
+    "contacts:PhoneNumbers",
+    "contacts:PhysicalAddresses",
+    "contacts:Birthday",
+    "contacts:BusinessHomePage",
 ];
 
 /// What a server gave of one contact asked for whole.

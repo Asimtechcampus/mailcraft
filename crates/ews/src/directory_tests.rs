@@ -257,7 +257,15 @@ fn a_contact_page_lists_ids_and_counts_what_came() {
     let page = FindContacts::new("", 0, 512).in_mailbox("ada@example.org").answer(&reply).unwrap();
     assert_eq!(page.ids, vec![("c-1".to_string(), "k-1".to_string()), ("c-2".to_string(), String::new())]);
     assert_eq!(page.listed, 3, "the odd item is neither read nor read again, but it did take a place");
+    assert_eq!(page.contacts, 2, "the calendar item is no contact, read or not");
     assert!(!page.last);
+    // "0" is the other lexical form of false (xs:boolean): it must not end the paging early.
+    let reply = answer(
+        "FindItem",
+        "<m:RootFolder IncludesLastItemInRange=\"0\"><t:Items><t:Contact><t:ItemId Id=\"c-1\"/></t:Contact></t:Items></m:RootFolder>",
+    );
+    let page = FindContacts::new("", 0, 512).answer(&reply).unwrap();
+    assert!(!page.last, "a page that says \"0\" goes on");
     let written = FindContacts::new("", 0, 512).in_mailbox("ada@example.org").element().write();
     assert!(written.contains("<t:BaseShape>IdOnly</t:BaseShape>"), "{written}");
     assert!(written.contains(r#"<t:DistinguishedFolderId Id="contacts">"#), "{written}");
@@ -343,6 +351,12 @@ fn a_new_contact_is_written_in_the_schemas_order() {
         ..Default::default()
     };
     let written = contact_item(&contact).write();
+    let read = GetContactItems::new(&[("c-1".to_string(), String::new())]).element().write();
+    assert!(
+        read.contains(r#"<t:FieldURI FieldURI="contacts:DisplayName"/>"#) && read.contains(r#"<t:FieldURI FieldURI="contacts:EmailAddresses"/>"#),
+        "{read}"
+    );
+    assert!(read.contains(r#"<t:FieldURI FieldURI="item:Body"/>"#) && !read.contains(r#""contact:"#), "{read}");
     let order = [
         "<t:Body",
         "<t:Categories>",
