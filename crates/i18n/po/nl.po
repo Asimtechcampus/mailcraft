@@ -1842,6 +1842,12 @@ msgstr "Een terugkerend item kan niet op deze manier naar een andere agenda word
 msgid "An item would land where it already is; nothing was moved."
 msgstr "Een item zou terechtkomen waar het al staat; er is niets verplaatst."
 
+#. what a command says
+#: crates/engine/src/cmd/auto_replies.rs
+#, fuzzy
+msgid "An online archive has no automatic replies of its own: they are set for the mailbox it belongs to"
+msgstr "Een onlinearchief heeft geen eigen automatische antwoorden: die worden ingesteld voor het postvak waartoe het behoort"
+
 #. interface
 #: crates/ui-egui/src/reading/unsubscribe.rs
 #, fuzzy
@@ -18666,7 +18672,7 @@ msgid "The account's mail password is used, and only for these addresses."
 msgstr "Het e-mailwachtwoord van het account wordt gebruikt, en alleen voor deze adressen."
 
 #. interface
-#: crates/ui-egui/src/address_book.rs crates/ui-egui/src/check_names.rs
+#: crates/ui-egui/src/address_book.rs crates/ui-egui/src/auto_replies.rs crates/ui-egui/src/check_names.rs
 #, fuzzy
 msgid "The account's password is needed first: press Send/Receive and type it"
 msgstr "Eerst is het wachtwoord van het account nodig: druk op Verzenden/ontvangen en typ het"
@@ -21869,6 +21875,12 @@ msgstr "Deze afbeelding is gedownload, maar kan niet worden weergegeven."
 #, fuzzy
 msgid "This removes everything MailCraft keeps on this computer: every account's mail, attachments, contacts, calendar and settings, the sign-ins remembered in the system's credential store, downloaded pictures, opened attachments and logs."
 msgstr "Hiermee verwijdert u alles wat MailCraft op deze computer bewaart: de e-mail, bijlagen, contactpersonen, agenda en instellingen van elk account, de aanmeldingen die in de referentieopslag van het systeem zijn onthouden, gedownloade afbeeldingen, geopende bijlagen en logboeken."
+
+#. what a command says
+#: crates/engine/src/cmd/auto_replies.rs
+#, fuzzy
+msgid "This reply is too long for the mail server: shorten it and try again"
+msgstr "Dit antwoord is te lang voor de mailserver: maak het korter en probeer het opnieuw"
 
 #. interface
 #: crates/ui-egui/src/report_problem.rs

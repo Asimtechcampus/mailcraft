@@ -1882,6 +1882,12 @@ msgstr "Un elemento periódico no se puede llevar a otro calendario de esta form
 msgid "An item would land where it already is; nothing was moved."
 msgstr "Un elemento quedaría donde ya está; no se ha movido nada."
 
+#. what a command says
+#: crates/engine/src/cmd/auto_replies.rs
+#, fuzzy
+msgid "An online archive has no automatic replies of its own: they are set for the mailbox it belongs to"
+msgstr "Un archivo en línea no tiene respuestas automáticas propias: se configuran para el buzón al que pertenece"
+
 #. interface
 #: crates/ui-egui/src/reading/unsubscribe.rs
 #, fuzzy
@@ -19236,7 +19242,7 @@ msgid "The account's mail password is used, and only for these addresses."
 msgstr "Se usa la contraseña de correo de la cuenta, y solo para estas direcciones."
 
 #. interface
-#: crates/ui-egui/src/address_book.rs crates/ui-egui/src/check_names.rs
+#: crates/ui-egui/src/address_book.rs crates/ui-egui/src/auto_replies.rs crates/ui-egui/src/check_names.rs
 #, fuzzy
 msgid "The account's password is needed first: press Send/Receive and type it"
 msgstr "Primero se necesita la contraseña de la cuenta: pulse Enviar y recibir y escríbala"
@@ -22447,6 +22453,12 @@ msgstr "Esta imagen se descargó, pero no se puede mostrar."
 #, fuzzy
 msgid "This removes everything MailCraft keeps on this computer: every account's mail, attachments, contacts, calendar and settings, the sign-ins remembered in the system's credential store, downloaded pictures, opened attachments and logs."
 msgstr "Esto quita todo lo que MailCraft guarda en este equipo: el correo, los archivos adjuntos, los contactos, el calendario y la configuración de cada cuenta, los inicios de sesión recordados en el almacén de credenciales del sistema, las imágenes descargadas, los archivos adjuntos abiertos y los registros."
+
+#. what a command says
+#: crates/engine/src/cmd/auto_replies.rs
+#, fuzzy
+msgid "This reply is too long for the mail server: shorten it and try again"
+msgstr "Esta respuesta es demasiado larga para el servidor de correo: acórtela e inténtelo de nuevo"
 
 #. interface
 #: crates/ui-egui/src/report_problem.rs

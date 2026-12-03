@@ -1884,6 +1884,12 @@ msgstr "Egy olyan elem, amely ismétli nem lehet más naptárba így. Tartsa Ctr
 msgid "An item would land where it already is; nothing was moved."
 msgstr "Egy elem oda kerülne, ahol már van; semmi sem lett áthelyezve."
 
+#. what a command says
+#: crates/engine/src/cmd/auto_replies.rs
+#, fuzzy
+msgid "An online archive has no automatic replies of its own: they are set for the mailbox it belongs to"
+msgstr "Az online archívumnak nincsenek saját automatikus válaszai: ezeket ahhoz a postafiókhoz kell beállítani, amelyhez tartozik"
+
 #. interface
 #: crates/ui-egui/src/reading/unsubscribe.rs
 #, fuzzy
@@ -19229,7 +19235,7 @@ msgid "The account's mail password is used, and only for these addresses."
 msgstr "A fiók levelezési jelszavát használjuk, és csak ezekhez a címekhez."
 
 #. interface
-#: crates/ui-egui/src/address_book.rs crates/ui-egui/src/check_names.rs
+#: crates/ui-egui/src/address_book.rs crates/ui-egui/src/auto_replies.rs crates/ui-egui/src/check_names.rs
 #, fuzzy
 msgid "The account's password is needed first: press Send/Receive and type it"
 msgstr "Előbb meg kell adni a fiók jelszavát: nyomja meg a Küldés/fogadás gombot, és írja be"
@@ -22441,6 +22447,12 @@ msgstr "Ezt a képet letöltötték, de nem lehet megmutatni."
 #, fuzzy
 msgid "This removes everything MailCraft keeps on this computer: every account's mail, attachments, contacts, calendar and settings, the sign-ins remembered in the system's credential store, downloaded pictures, opened attachments and logs."
 msgstr "Ez eltávolít mindent, amit a MailCraft a számítógépen tart: minden fiók levele, mellékletei, kapcsolatai, naptár és beállítások, a rendszer hiteles boltjában található bejelentkezések, letöltött képek, megnyitott mellékletek és naplók."
+
+#. what a command says
+#: crates/engine/src/cmd/auto_replies.rs
+#, fuzzy
+msgid "This reply is too long for the mail server: shorten it and try again"
+msgstr "Ez a válasz túl hosszú a levelezőkiszolgáló számára: rövidítse le, és próbálja újra"
 
 #. interface
 #: crates/ui-egui/src/report_problem.rs

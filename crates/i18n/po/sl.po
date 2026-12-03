@@ -1883,6 +1883,12 @@ msgstr "Ponavljajočega se elementa na ta način ni mogoče prenesti v drug kole
 msgid "An item would land where it already is; nothing was moved."
 msgstr "Predmet bi pristal tam, kjer že je; nič ni bilo premaknjeno."
 
+#. what a command says
+#: crates/engine/src/cmd/auto_replies.rs
+#, fuzzy
+msgid "An online archive has no automatic replies of its own: they are set for the mailbox it belongs to"
+msgstr "Spletni arhiv nima lastnih samodejnih odgovorov: nastavijo se za poštni predal, ki mu pripada"
+
 #. interface
 #: crates/ui-egui/src/reading/unsubscribe.rs
 #, fuzzy
@@ -19322,7 +19328,7 @@ msgid "The account's mail password is used, and only for these addresses."
 msgstr "Uporabi se poštno geslo računa, in to samo za te naslove."
 
 #. interface
-#: crates/ui-egui/src/address_book.rs crates/ui-egui/src/check_names.rs
+#: crates/ui-egui/src/address_book.rs crates/ui-egui/src/auto_replies.rs crates/ui-egui/src/check_names.rs
 #, fuzzy
 msgid "The account's password is needed first: press Send/Receive and type it"
 msgstr "Najprej je potrebno geslo računa: pritisnite Pošlji/prejmi in ga vnesite"
@@ -22574,6 +22580,12 @@ msgstr "Ta slika je bila prenesena, a je ni mogoče pokazati."
 #, fuzzy
 msgid "This removes everything MailCraft keeps on this computer: every account's mail, attachments, contacts, calendar and settings, the sign-ins remembered in the system's credential store, downloaded pictures, opened attachments and logs."
 msgstr "To odstrani vse, kar MailCraft hrani v tem računalniku: pošto vsakega računa, priloge, stike, koledar in nastavitve, prijave, shranjene v shrambi poverilnic sistema, prenesene slike, odprte priloge in dnevnike."
+
+#. what a command says
+#: crates/engine/src/cmd/auto_replies.rs
+#, fuzzy
+msgid "This reply is too long for the mail server: shorten it and try again"
+msgstr "Ta odgovor je predolg za poštni strežnik: skrajšajte ga in poskusite znova"
 
 #. interface
 #: crates/ui-egui/src/report_problem.rs

@@ -1886,6 +1886,12 @@ msgstr "Yinelenen bir öğe bu şekilde başka bir takvime taşınamaz. Yalnızc
 msgid "An item would land where it already is; nothing was moved."
 msgstr "Bir öğe zaten bulunduğu yere denk geliyor; hiçbir şey taşınmadı."
 
+#. what a command says
+#: crates/engine/src/cmd/auto_replies.rs
+#, fuzzy
+msgid "An online archive has no automatic replies of its own: they are set for the mailbox it belongs to"
+msgstr "Çevrimiçi arşivin kendine ait otomatik yanıtları yoktur: bunlar arşivin ait olduğu posta kutusu için ayarlanır"
+
 #. interface
 #: crates/ui-egui/src/reading/unsubscribe.rs
 #, fuzzy
@@ -19263,7 +19269,7 @@ msgid "The account's mail password is used, and only for these addresses."
 msgstr "Hesabın posta parolası kullanılır, yalnızca bu adresler için."
 
 #. interface
-#: crates/ui-egui/src/address_book.rs crates/ui-egui/src/check_names.rs
+#: crates/ui-egui/src/address_book.rs crates/ui-egui/src/auto_replies.rs crates/ui-egui/src/check_names.rs
 #, fuzzy
 msgid "The account's password is needed first: press Send/Receive and type it"
 msgstr "Önce hesabın parolası gerekiyor: Gönder/Al'a basın ve parolayı yazın"
@@ -22475,6 +22481,12 @@ msgstr "Bu resim indirildi ancak gösterilemiyor."
 #, fuzzy
 msgid "This removes everything MailCraft keeps on this computer: every account's mail, attachments, contacts, calendar and settings, the sign-ins remembered in the system's credential store, downloaded pictures, opened attachments and logs."
 msgstr "Bu işlem, MailCraft'ın bu bilgisayarda tuttuğu her şeyi kaldırır: tüm hesapların postaları, ekleri, kişileri, takvimi ve ayarları, sistem kimlik bilgileri deposunda hatırlanan oturum açma bilgileri, indirilen resimler, açılan ekler ve günlükler."
+
+#. what a command says
+#: crates/engine/src/cmd/auto_replies.rs
+#, fuzzy
+msgid "This reply is too long for the mail server: shorten it and try again"
+msgstr "Bu yanıt posta sunucusu için çok uzun: kısaltıp yeniden deneyin"
 
 #. interface
 #: crates/ui-egui/src/report_problem.rs

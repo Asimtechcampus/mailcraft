@@ -1881,6 +1881,12 @@ msgstr "Un element care se repetă nu poate fi dus în alt calendar în acest fe
 msgid "An item would land where it already is; nothing was moved."
 msgstr "Un element ar ajunge unde este deja; nu s-a mutat nimic."
 
+#. what a command says
+#: crates/engine/src/cmd/auto_replies.rs
+#, fuzzy
+msgid "An online archive has no automatic replies of its own: they are set for the mailbox it belongs to"
+msgstr "O arhivă online nu are răspunsuri automate proprii: acestea se setează pentru cutia poștală căreia îi aparține"
+
 #. interface
 #: crates/ui-egui/src/reading/unsubscribe.rs
 #, fuzzy
@@ -19288,7 +19294,7 @@ msgid "The account's mail password is used, and only for these addresses."
 msgstr "Se folosește parola de e-mail a contului, și doar pentru aceste adrese."
 
 #. interface
-#: crates/ui-egui/src/address_book.rs crates/ui-egui/src/check_names.rs
+#: crates/ui-egui/src/address_book.rs crates/ui-egui/src/auto_replies.rs crates/ui-egui/src/check_names.rs
 #, fuzzy
 msgid "The account's password is needed first: press Send/Receive and type it"
 msgstr "Mai întâi este necesară parola contului: apăsați Trimitere/primire și tastați-o"
@@ -22520,6 +22526,12 @@ msgstr "Această imagine a fost descărcată, dar nu poate fi afișată."
 #, fuzzy
 msgid "This removes everything MailCraft keeps on this computer: every account's mail, attachments, contacts, calendar and settings, the sign-ins remembered in the system's credential store, downloaded pictures, opened attachments and logs."
 msgstr "Aceasta elimină tot ce păstrează MailCraft pe acest computer: e-mailurile, atașamentele, contactele, calendarul și setările tuturor conturilor, conectările memorate în depozitul de acreditări al sistemului, imaginile descărcate, atașamentele deschise și jurnalele."
+
+#. what a command says
+#: crates/engine/src/cmd/auto_replies.rs
+#, fuzzy
+msgid "This reply is too long for the mail server: shorten it and try again"
+msgstr "Acest răspuns este prea lung pentru serverul de e-mail: scurtați-l și încercați din nou"
 
 #. interface
 #: crates/ui-egui/src/report_problem.rs
