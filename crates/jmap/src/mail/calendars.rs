@@ -515,9 +515,8 @@ impl<H: HttpExchange> Run<'_, H> {
             let Some(id) = event::id_of(value).filter(|id| asked.contains(id.as_str()) && !answered.contains(id)) else { continue };
             answered.insert(id.clone());
             seen.insert(id.clone());
-            let ins = event::calendars_of(value);
             // (In none of the calendars read: one not subscribed to, or not readable.)
-            let Some(at) = calendars.iter().position(|c| ins.contains(&c.id)) else { continue };
+            let Some(at) = calendars.iter().position(|c| event::is_in(value, &c.id)) else { continue };
             let Some(l) = calendars.get(at) else { continue };
             let reading = Reading { floating, email: &self.request.email, own: owner.own, defaults: l.defaults };
             let Some(mut e) = event::read(value, &format!("{}{id}", owner.prefix), &reading).filter(|_| *count < MAX_EVENTS) else {

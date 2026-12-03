@@ -3,14 +3,12 @@
 //! A JSCalendar event and a JMAP calendar read for MailCraft (#1072): times in a zone, floating and whole
 //! days, people and their answers, reminders, and whatever a server sends read without a panic.
 
-use std::collections::BTreeSet;
-
 use mailcraft_model::{Address, Response, Rgb, Rights, ShowAs};
 use mailcraft_time::{Date, DateTime, Zone};
 use proptest::prelude::*;
 use serde_json::{Value, json};
 
-use super::event::{Reading, calendar, calendars_of, color, duration, earliest_alert, local_date_time, read, signed_duration, utc_date_time};
+use super::event::{Reading, calendar, color, duration, earliest_alert, is_in, local_date_time, read, signed_duration, utc_date_time};
 use crate::connection::tests::any_json;
 
 const ME: &str = "ada@example.org";
@@ -61,18 +59,18 @@ fn a_meeting_is_read_in_its_own_zone_with_its_people_and_their_answers() {
     assert_eq!(e.reminder_minutes, Some(60), "the earliest before the start");
     assert_eq!(e.categories, vec!["Work".to_string()]);
     assert_eq!(e.modified, at(2026, 3, 1, 12, 0));
-    assert_eq!(calendars_of(&meeting()), BTreeSet::from(["K1".to_string()]));
+    assert!(is_in(&meeting(), "K1") && !is_in(&meeting(), "K2"));
 }
 
 #[test]
-fn the_calendars_an_event_is_in_are_a_set_of_those_set_to_true() {
+fn an_event_is_in_the_calendars_set_to_true_however_many_it_names() {
     let mut many: serde_json::Map<String, Value> = (0..1_000).map(|n| (format!("K{n:04}"), json!(n % 2 == 0))).collect();
     many.insert("Kx".into(), json!("true"));
-    let ins = calendars_of(&json!({"id": "E", "calendarIds": many}));
-    // So many entries looked at, and only those set to true.
-    assert!(!ins.is_empty() && ins.len() <= 256, "{}", ins.len());
-    assert!(ins.contains("K0000") && !ins.contains("K0001") && !ins.contains("Kx"));
-    assert!(calendars_of(&json!({"id": "E", "calendarIds": ["K1"]})).is_empty());
+    let event = json!({"id": "E", "calendarIds": many});
+    // Past the first entries of the map too, and only those set to true.
+    assert!(is_in(&event, "K0000") && is_in(&event, "K0998") && !is_in(&event, "K0999"));
+    assert!(!is_in(&event, "Kx") && !is_in(&event, "K9999"));
+    assert!(!is_in(&json!({"id": "E", "calendarIds": ["K1"]}), "K1"));
 }
 
 #[test]
@@ -159,7 +157,7 @@ proptest! {
     fn whatever_a_server_sends_reads_without_panicking(value in any_json(), text in "\\PC{0,40}") {
         let _ = read(&value, "X", &reading());
         let _ = calendar(&value, None);
-        let _ = calendars_of(&value);
+        let _ = is_in(&value, &text);
         let _ = earliest_alert(Some(&value));
         let _ = signed_duration(&text);
         let _ = local_date_time(&text);

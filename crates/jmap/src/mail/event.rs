@@ -23,8 +23,6 @@
 //! Everything is hostile: a value of the wrong type is as good as none, numbers are bounded, nothing is
 //! indexed; the run cuts every string to size as soon as an event is read ([`RemoteEvent::tidy`]).
 
-use std::collections::BTreeSet;
-
 use mailcraft_model::remote::{RemoteCalendar, RemoteEvent, RemoteEventKind};
 use mailcraft_model::{Address, Attendee, CalendarOwner, Response, Rgb, Rights, ShowAs};
 use mailcraft_time::{Date, DateTime, Timestamp, Zone};
@@ -135,18 +133,10 @@ pub(super) fn id_of(event: &Value) -> Option<String> {
     event.get("id").and_then(Value::as_str).filter(|id| crate::Id::new(id).is_ok()).map(str::to_string)
 }
 
-/// The calendars an event is in (`calendarIds`, those set to true), by id: a set, so that finding
-/// which of the calendars read it is in takes a look-up for each, not a pass over all of them.
-pub(super) fn calendars_of(event: &Value) -> BTreeSet<String> {
-    event
-        .get("calendarIds")
-        .and_then(Value::as_object)
-        .into_iter()
-        .flatten()
-        .take(MAX_ENTRIES)
-        .filter(|(_, on)| **on == Value::Bool(true))
-        .map(|(id, _)| id.clone())
-        .collect()
+/// Whether an event is in the calendar `id` (its entry of `calendarIds` set to true): a look-up in the
+/// whole map, however many entries it has, for each calendar read (a capped number of them).
+pub(super) fn is_in(event: &Value, id: &str) -> bool {
+    event.get("calendarIds").and_then(Value::as_object).and_then(|ids| ids.get(id)) == Some(&Value::Bool(true))
 }
 
 /// The event `value` as MailCraft takes it, under the id `id` (what the run calls it); `None` for one
