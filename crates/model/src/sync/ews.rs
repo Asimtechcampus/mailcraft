@@ -201,6 +201,11 @@ pub struct EwsDirectoryResult {
     /// and whose it is ([`crate::remote::ContactsDownload::folder`]); empty when not read.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub contacts: Vec<ContactsDownload>,
+    /// The account's address books as the server listed them, whole: set when the folder listing
+    /// was complete, naming every book by its id (empty id: the main one). A book the mailbox
+    /// keeps that isn't here is gone from the server; empty when the folders weren't listed whole.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub contact_listed: Vec<crate::sync::JmapContactPlace>,
     /// What became of the calendar changes sent.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub uploaded: Option<EventsUploaded>,
@@ -255,6 +260,10 @@ impl EwsDirectoryResult {
             bump(&mut folders, download.account);
         }
         if folders.values().any(|n| *n > crate::contact_sync::MAX_CONTACT_FOLDERS) {
+            return Err(TOO_MANY);
+        }
+        // (One run reads one owner's books, and no more of them than a folder listing may hold.)
+        if self.contact_listed.len() > 1 || self.contact_listed.iter().any(|p| p.books.len() > crate::contact_sync::MAX_CONTACT_FOLDERS) {
             return Err(TOO_MANY);
         }
         // (A calendar or contacts folder with more items than are taken is taken as far as they

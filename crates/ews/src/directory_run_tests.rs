@@ -417,6 +417,72 @@ fn a_run_reads_no_more_contact_notes_than_one_run_may_hold() {
     assert!(list.contacts.iter().all(|c| c.notes.chars().all(|x| x == 'x')), "kept contacts are complete");
 }
 
+/// A run that listed the address books whole carries the whole set along — a book whose
+/// contacts couldn't be read is still listed — so the merge can tell what the server dropped;
+/// a listing that didn't come whole says nothing.
+#[test]
+fn a_run_carries_the_whole_set_of_address_books() {
+    struct TwoBooks {
+        stand_in: crate::standin::StandIn,
+        last: &'static str,
+    }
+    impl crate::http::HttpExchange for TwoBooks {
+        async fn exchange(&self, request: &crate::http::HttpRequest) -> Result<crate::http::HttpResponse, crate::http::TransportError> {
+            let body = String::from_utf8_lossy(request.body());
+            if body.contains("<m:FindFolder") {
+                let reply = self.stand_in.exchange(request).await?;
+                let text = String::from_utf8_lossy(reply.body()).into_owned();
+                // (A second book the stand-in doesn't itself hold: its item listing will fail.)
+                let extra = r#"<t:ContactsFolder><t:FolderId Id="ab-2" ChangeKey="k-9"/><t:DisplayName>Second</t:DisplayName><t:FolderClass>IPF.Contact</t:FolderClass></t:ContactsFolder>"#;
+                let text = text.replace("<t:Folders/>", "<t:Folders></t:Folders>");
+                if let Some(at) = text.find("</t:Folders>") {
+                    let mut text = format!("{}{extra}{}", &text[..at], &text[at..]);
+                    if self.last == "false" {
+                        text = text.replace("IncludesLastItemInRange=\"true\"", "IncludesLastItemInRange=\"false\"");
+                    }
+                    return Ok(crate::http::HttpResponse::new(200, text.into_bytes()));
+                }
+                return Ok(reply);
+            }
+            if body.contains("<m:FindItem") && body.contains(r#"Id="ab-2""#) {
+                // (The second book isn't one the stand-in holds: its item listing fails.)
+                return Ok(crate::http::HttpResponse::new(
+                    200,
+                    crate::standin::response(
+                        "FindItem",
+                        r#"<m:FindItemResponseMessage ResponseClass="Error"><m:MessageText>The folder is gone.</m:MessageText><m:ResponseCode>ErrorNonExistentFolder</m:ResponseCode><m:DescriptiveLinkKey>0</m:DescriptiveLinkKey></m:FindItemResponseMessage>"#,
+                    )
+                    .into_bytes(),
+                ));
+            }
+            self.stand_in.exchange(request).await
+        }
+    }
+    let read = |last: &'static str| {
+        let exchange = TwoBooks { stand_in: crate::standin::StandIn::new(), last };
+        let client = crate::Client::new("http://127.0.0.1/EWS/Exchange.asmx", crate::Secret::new(crate::standin::AUTHORIZATION)).unwrap();
+        let request = mailcraft_model::sync::EwsDirectoryRequest {
+            account: 1,
+            email: "ada@example.org".into(),
+            calendars: false,
+            contacts: true,
+            read_at: 1,
+            ..Default::default()
+        };
+        let cancel = std::sync::atomic::AtomicBool::new(false);
+        crate::standin::block_on(sync_directory(&client, &exchange, &request, &cancel, &mut |_| true))
+    };
+    let result = read("true").unwrap();
+    let listed = &result.contact_listed;
+    assert_eq!(listed.len(), 1, "one owner's books were listed whole");
+    assert_eq!(listed[0].books.len(), 2, "both books: {:?}", listed[0].books);
+    assert!(listed[0].books.iter().any(|b| b.is_empty()), "the main book by the empty id: {:?}", listed[0].books);
+    assert!(listed[0].books.iter().any(|b| b == "ab-2"), "a book whose items couldn't be read is still listed: {:?}", listed[0].books);
+    assert!(result.errors.iter().any(|e| e.contains("a folder")), "the failed book read is said: {:?}", result.errors);
+    let result = read("false").unwrap();
+    assert!(result.contact_listed.is_empty(), "a listing that didn't come whole says nothing about books");
+}
+
 /// A connection that died on a create may have died after the request went out: the create is
 /// taken like a lost answer — unnamed, waiting for a read — and never sent again on its own.
 /// One the run stopped before was never sent at all: it stays queued and tries again.

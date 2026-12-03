@@ -361,6 +361,7 @@ impl<E: HttpExchange> Run<'_, E> {
         // (More folders than one read keeps: which are missing is not known, so no folder's list
         // may remove contacts here.)
         let whole_books = listed && folders.len() <= mailcraft_model::contact_sync::MAX_CONTACT_FOLDERS;
+        let mut listed_books: Vec<String> = Vec::new();
         let mut room = ContactsRoom::new();
         for folder in folders.iter().take(mailcraft_model::contact_sync::MAX_CONTACT_FOLDERS) {
             let main = default.as_ref().is_some_and(|default| default.id == folder.id);
@@ -373,6 +374,9 @@ impl<E: HttpExchange> Run<'_, E> {
                 owner: FolderOwner::Own,
                 writable: folder.rights.can_edit(),
             };
+            // (Listed is listed: a book the server names counts as present even when its
+            // contacts can't be read — a failed read must not remove a book.)
+            listed_books.push(book.id.clone());
             if room.spent() {
                 // (The run holds as many contacts as one run may: this folder is left unread,
                 // and an unread list removes nothing here.)
@@ -401,6 +405,11 @@ impl<E: HttpExchange> Run<'_, E> {
                 // (One folder that can't be read keeps what is here of it; the others are read.)
                 Err(_) => out.errors.push("Couldn't read the contacts of a folder from the server".to_owned()),
             }
+        }
+        if whole_books {
+            // (The whole set of books, kept apart from what was read of them: a book the server
+            // no longer lists is gone, and the merge may say so; a partial listing says nothing.)
+            out.contact_listed = vec![mailcraft_model::sync::JmapContactPlace { owner: FolderOwner::Own, state: String::new(), books: listed_books }];
         }
         Ok(())
     }

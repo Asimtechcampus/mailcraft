@@ -5,7 +5,7 @@
 
 use mailcraft_model::Labeled;
 use mailcraft_model::Rights;
-use mailcraft_model::contact_sync::{ContactChangeKind, ContactOutcome, ContactResult, ContactsUploaded};
+use mailcraft_model::contact_sync::{ContactChange, ContactChangeKind, ContactOutcome, ContactResult, ContactsUploaded, RemoteContactFolder};
 use mailcraft_model::remote::{CalendarsDownload, ContactsDownload, EventsDownload, RemoteCalendar, RemoteContact, RemoteEvent, RemoteEventKind};
 use serde_json::json;
 
@@ -473,6 +473,39 @@ fn contacts_come_down_and_a_whole_list_removes_what_the_server_dropped() {
     apply_ews_directory(&mut s, &EwsDirectoryResult { account, email: ME.into(), url: URL.into(), contacts: vec![empty], ..Default::default() })
         .unwrap();
     assert!(!s.mailbox.contacts.values().any(|c| c.origin.id == "c-1"));
+}
+
+/// A whole listing of the address books says which the server has: one it no longer lists goes
+/// with its contacts, and a change that waited inside stays on this computer, told to the owner.
+#[test]
+fn a_book_the_server_dropped_goes_and_a_pending_change_stays() {
+    let (mut s, account) = session();
+    let book = RemoteContactFolder { id: "ab-2".into(), name: "Second".into(), writable: true, ..Default::default() };
+    let one = RemoteContact { id: "r-1".into(), display_name: "Grace H.".into(), ..Default::default() };
+    let two = RemoteContact { id: "r-2".into(), display_name: "Ada L.".into(), ..Default::default() };
+    let list = ContactsDownload { account, email: ME.into(), complete: true, contacts: vec![one, two], folder: Some(book), ..Default::default() };
+    apply_ews_directory(&mut s, &EwsDirectoryResult { account, email: ME.into(), url: URL.into(), contacts: vec![list], ..Default::default() })
+        .unwrap();
+    let folder = s.mailbox.contact_folders.iter().find(|f| f.remote == "ab-2").expect("the second book is here").id;
+    let pending = s.mailbox.contacts.values().find(|c| c.origin.id == "r-1").unwrap().id;
+    s.mailbox.contact_changes.push(ContactChange { account, kind: ContactChangeKind::Change, contact: pending, folder, ..Default::default() });
+    // The next whole listing has the main book and no second one.
+    let place = mailcraft_model::sync::JmapContactPlace {
+        owner: mailcraft_model::contact_sync::FolderOwner::Own,
+        state: String::new(),
+        books: vec![String::new()],
+    };
+    let answer = apply_ews_directory(
+        &mut s,
+        &EwsDirectoryResult { account, email: ME.into(), url: URL.into(), contact_listed: vec![place], ..Default::default() },
+    )
+    .unwrap();
+    assert!(!s.mailbox.contact_folders.iter().any(|f| f.remote == "ab-2"), "the book the server dropped is gone");
+    assert!(!s.mailbox.contacts.values().any(|c| c.origin.id == "r-2"), "its untouched contact went with it");
+    let kept = s.mailbox.contact(pending).expect("the changed one is kept on this computer");
+    assert_eq!(kept.folder, 0, "unfiled until the owner puts it somewhere");
+    assert!(s.mailbox.contact_changes.is_empty(), "the change itself is worked off with the book");
+    assert!(answer["errors"].as_array().is_some_and(|e| !e.is_empty()), "the owner is told of the kept one");
 }
 
 /// What the server said of the contact changes comes back through the directory: a new one gets

@@ -262,7 +262,15 @@ pub fn apply_ews_directory(s: &mut Session, result: &EwsDirectoryResult) -> CmdR
         }
     }
     counts["contacts"] = json!(contacts);
-    if uploaded || contacts_sent || result.calendars.is_some() || !result.events.is_empty() || !result.contacts.is_empty() {
+    // The address books gone from the server: their folders go with them, and a change that
+    // waited to go up stays here unfiled rather than being lost (as a Microsoft account's).
+    let mut books_gone = false;
+    if !result.contact_listed.is_empty() {
+        let (dropped, kept) = super::contacts_remote::drop_gone_folders(&mut s.mailbox, account, &result.contact_listed);
+        books_gone = dropped;
+        said.extend(kept);
+    }
+    if uploaded || contacts_sent || books_gone || result.calendars.is_some() || !result.events.is_empty() || !result.contacts.is_empty() {
         s.mailbox_changed();
     }
     said.truncate(20);
