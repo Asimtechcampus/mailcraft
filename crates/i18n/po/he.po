@@ -18244,7 +18244,7 @@ msgstr "התחלה"
 #: crates/ui-egui/src/lib.rs
 #, fuzzy
 msgid "Start In"
-msgstr "התחל ב"
+msgstr "התחלה ב"
 
 #. interface
 #: crates/ui-egui/src/opening.rs
@@ -23786,7 +23786,7 @@ msgstr "מתי"
 #: crates/ui-egui/src/backstage.rs
 #, fuzzy
 msgid "When MailCraft starts, show"
-msgstr "בעת הפעלת MailCraft, הצג"
+msgstr "בעת הפעלת MailCraft, הצגת"
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ReadingPrefs.kt
