@@ -1647,8 +1647,10 @@ fn take_in_news(s: &mut Session, account: Id, result: &mut SyncResult) -> (Count
     let mut on_server = OnServer::of(mb, account);
     on_server.had = had;
     flags_pushed(mb, account, &on_server, &result.flagged);
+    // Only what is really new counts as new: not the server's copy of a message that was here.
+    let mut counts = Counts::default();
     for moved in &result.moved {
-        move_finished(mb, account, &mut on_server, moved);
+        move_finished(mb, account, &mut on_server, moved, &mut counts);
     }
     deletes_finished(mb, account, &mut on_server, &result.deleted);
     let moved_now = gmail_moved(mb, account, &result.gmail_moved);
@@ -1657,8 +1659,6 @@ fn take_in_news(s: &mut Session, account: Id, result: &mut SyncResult) -> (Count
     places_finished(mb, account, &mut on_server, &result.placed, &result.unplaced);
     on_server.expect(mb, account);
     adopt_listed(mb, account, &mut on_server, &result.listed);
-    // Only what is really new counts as new: not the server's copy of a message that was here.
-    let mut counts = Counts::default();
     for delta in std::mem::take(&mut result.folders) {
         take_in(mb, account, &mut on_server, delta, (gmail_moves, &moved_now), &mut counts, &clock);
     }
@@ -1883,7 +1883,7 @@ fn flags_pushed(mb: &mut Mailbox, account: Id, on_server: &OnServer, pushed: &[F
 /// good, put it back with an undo), that is turned into a change from where the server has the
 /// message now, when the server said where that is; when it didn't, the server's copy comes
 /// down as a message of its own.
-fn move_finished(mb: &mut Mailbox, account: Id, on_server: &mut OnServer, moved: &Moved) {
+fn move_finished(mb: &mut Mailbox, account: Id, on_server: &mut OnServer, moved: &Moved, counts: &mut Counts) {
     // Where the server has it now: a UID that can be trusted is one of the mailbox the folder
     // follows today, which no message here has.
     let there = mb
@@ -1942,6 +1942,12 @@ fn move_finished(mb: &mut Mailbox, account: Id, on_server: &mut OnServer, moved:
                 {
                     m.vanished = true;
                 }
+            } else if moved.gone
+                && let Some(m) = mb.message(message).filter(|m| m.account == account)
+                && mb.folder(m.folder).is_some_and(|f| f.kind != FolderKind::Deleted)
+            {
+                // Its copy can't be waited for: kept here at once, as in [`keep_vanished`].
+                counts.vanished.push(m.subject.clone());
             }
         }
         (Some(Pending::Delete { message_id, seen: Some(seen), .. }), None) if !message_id.is_empty() => {

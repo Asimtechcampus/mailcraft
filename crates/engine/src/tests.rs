@@ -1843,6 +1843,37 @@ mod two_way {
         }
     }
 
+    /// Moved on while the run found it gone, and nothing to find its copy by (no Message-ID, or no
+    /// mailbox it was to go to): it's kept here at once, and the owner told once, but not of a
+    /// deletion, nor of a message that left the account.
+    #[test]
+    fn a_gone_message_moved_on_that_cannot_wait_is_kept_at_once_and_told_of() {
+        for (nameless, only_here, quiet) in [(true, false, ""), (false, true, ""), (true, false, "deleted"), (true, false, "left")] {
+            let (mut s, a, inbox, archive) = synced();
+            let two = titled(&s, a, "Two");
+            let only = run(&mut s, "folder.new", json!({"account": a, "name": "Only here"}))["id"].as_u64().unwrap();
+            let other = run(&mut s, "folder.new", json!({"account": a, "name": "Other"}))["id"].as_u64().unwrap();
+            let first = if only_here { only } else { archive };
+            let then = if quiet == "deleted" { folder(&s, a, FolderKind::Deleted) } else { other };
+            if nameless {
+                s.mailbox.message_mut(two).unwrap().message_id.clear();
+            }
+            run(&mut s, "mail.move", json!({"id": two, "folder": first}));
+            run(&mut s, "mail.move", json!({"id": two, "folder": then}));
+            if quiet == "left" {
+                s.mailbox.message_mut(two).unwrap().account = a + 1000;
+            }
+            let gone = Moved { gone: true, ..moved(two, "INBOX", 2, first, 0, 0) };
+            let r = apply(&mut s, SyncResult { account: a, moved: vec![gone], ..Default::default() });
+            assert_eq!(r["errors"], if quiet.is_empty() { json!([KEPT]) } else { json!([]) }, "{nameless} {only_here} {quiet}");
+            let m = s.mailbox.message(two).unwrap();
+            assert_eq!((m.folder, m.uid, m.synced, m.vanished), (then, 0, None, false));
+            let req = request(&s, a);
+            assert!(s.mailbox.pending.is_empty() && req.ops.is_empty() && req.places.is_empty());
+            assert_eq!(apply(&mut s, whole_inbox(inbox, a, vec![]))["errors"], json!([]), "told once");
+        }
+    }
+
     /// Moved on while it waits, and its copy comes down after all: the move goes up for that one.
     #[test]
     fn a_gone_message_moved_on_is_moved_where_its_copy_turns_up() {
