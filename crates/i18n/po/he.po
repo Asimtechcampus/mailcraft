@@ -4140,11 +4140,23 @@ msgstr "סגרת את הדף? פעולה זו תפתח מחדש את דף הכנ
 msgid "Closes this window. Nothing is kept."
 msgstr "סגירת חלון זה. דבר לא יישמר."
 
+#. command label, interface
+#: crates/engine/src/cmd/view.rs crates/ui-egui/src/ribbon.rs
+#, fuzzy
+msgid "Collapse All Groups"
+msgstr "כיווץ כל הקבוצות"
+
 #. command label
 #: crates/engine/src/cmd/mail.rs
 #, fuzzy
 msgid "Collapse Conversation"
 msgstr "כיווץ שיחה"
+
+#. command label, interface
+#: crates/engine/src/cmd/view.rs crates/ui-egui/src/ribbon.rs
+#, fuzzy
+msgid "Collapse This Group"
+msgstr "כיווץ קבוצה זו"
 
 #. command label
 #: crates/ui-egui/src/lib.rs
@@ -6448,11 +6460,23 @@ msgstr "שרת Exchange {host}"
 msgid "Exchange server · no usable server address"
 msgstr "שרת Exchange · אין כתובת שרת שמישה"
 
+#. command label, interface
+#: crates/engine/src/cmd/view.rs crates/ui-egui/src/ribbon.rs
+#, fuzzy
+msgid "Expand All Groups"
+msgstr "הרחבת כל הקבוצות"
+
 #. command label
 #: crates/engine/src/cmd/mail.rs
 #, fuzzy
 msgid "Expand Conversation"
 msgstr "הרחבת שיחה"
+
+#. command label, interface
+#: crates/engine/src/cmd/view.rs crates/ui-egui/src/ribbon.rs
+#, fuzzy
+msgid "Expand This Group"
+msgstr "הרחבת קבוצה זו"
 
 #. command label
 #: crates/ui-egui/src/lib.rs
@@ -12899,6 +12923,12 @@ msgstr "לא מקוון"
 #, fuzzy
 msgid "Older"
 msgstr "ישן יותר"
+
+#. command label, interface
+#: crates/engine/src/cmd/view.rs crates/ui-egui/src/ribbon.rs
+#, fuzzy
+msgid "Older Mail by Month and Year"
+msgstr "דואר ישן יותר לפי חודש ושנה"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
@@ -25987,6 +26017,12 @@ msgstr "אין תיקייה עם המזהה {p}"
 msgid "no free name for the folder {name}"
 msgstr "אין שם פנוי עבור התיקייה {name}"
 
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "no group of this folder is collapsed"
+msgstr "אף קבוצה בתיקייה זו אינה מכווצת"
+
 #. interface
 #: crates/ui-egui/src/backstage.rs
 #, fuzzy
@@ -26449,6 +26485,12 @@ msgstr "יש לשמור או לסגור תחילה את החתימה הנערכ�
 msgid "save the mailbox to a file first: the switch keeps a copy of it beside that file"
 msgstr "יש לשמור תחילה את תיבת הדואר לקובץ: ההחלפה שומרת עותק שלה לצד אותו קובץ"
 
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "select a collapsed group first"
+msgstr "יש לבחור תחילה קבוצה מכווצת"
+
 #. what a command says, why a command can't run
 #: crates/engine/src/cmd/contacts_move.rs crates/engine/src/cmd/people.rs
 #, fuzzy
@@ -26466,6 +26508,12 @@ msgstr "יש לבחור תחילה שיחה בתצוגת שיחות"
 #, fuzzy
 msgid "select a message first"
 msgstr "יש לבחור תחילה הודעה"
+
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "select a message in a list arranged in groups first"
+msgstr "יש לבחור תחילה הודעה ברשימה המסודרת בקבוצות"
 
 #. what a command says, why a command can't run
 #: crates/engine/src/cmd/tasks.rs crates/engine/src/cmd/tasks/status.rs
@@ -27143,6 +27191,30 @@ msgstr "התיקיות של החשבון הזה טרם נקראו"
 msgid "the font to print in can't be read"
 msgstr "לא ניתן לקרוא את הגופן להדפסה"
 
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "the group is collapsed"
+msgstr "הקבוצה מכווצת"
+
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "the group is open"
+msgstr "הקבוצה פתוחה"
+
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "the groups of a list arranged by category don't collapse"
+msgstr "לא ניתן לכווץ את הקבוצות של רשימה המסודרת לפי קטגוריה"
+
+#. what a command says
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "the heading \"{group}\" is longer than 254 characters"
+msgstr "הכותרת \"{group}\" ארוכה מ־254 תווים"
+
 #. what a command says
 #: crates/engine/src/import_pst.rs
 #, fuzzy
@@ -27178,6 +27250,12 @@ msgstr "בפעולת השליחה והקבלה האחרונה היו בעיות"
 #, fuzzy
 msgid "the last calendar can't be deleted"
 msgstr "לא ניתן למחוק את לוח השנה האחרון"
+
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "the list isn't shown in groups"
+msgstr "הרשימה אינה מוצגת בקבוצות"
 
 #. what a command says
 #: crates/engine/src/cmd/folder.rs
@@ -28438,6 +28516,12 @@ msgstr "ששולחת את הדואר שלו: יש להשיב להזמנה שם, 
 msgid "which sends its mail: send this message from another account, or save it as a draft to send it from that version"
 msgstr "ששולחת את הדואר שלו: יש לשלוח הודעה זו מחשבון אחר, או לשמור אותה כטיוטה כדי לשלוח אותה מאותה גרסה"
 
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "while something is searched for, every group shows whole"
+msgstr "בזמן חיפוש כל קבוצה מוצגת במלואה"
+
 #. interface
 #: crates/ui-egui/src/auto_replies.rs
 #, fuzzy
@@ -28916,6 +29000,14 @@ msgstr "{names} ועוד {n}"
 #, fuzzy
 msgid "{names} are still being sent to their servers: try again shortly."
 msgstr "{names} עדיין נשלחים אל השרתים שלהם: יש לנסות שוב בעוד זמן קצר."
+
+#. interface
+#: crates/ui-egui/src/mail_view.rs
+#, fuzzy
+msgid "{name} ({n} message)"
+msgid_plural "{name} ({n} messages)"
+msgstr[0] "{name} (הודעה {n})"
+msgstr[1] "{name} ({n} הודעות)"
 
 #. interface
 #: crates/ui-egui/src/reading/invitation.rs
@@ -29636,6 +29728,14 @@ msgid "{n} group of contacts was merged."
 msgid_plural "{n} groups of contacts were merged."
 msgstr[0] "מוזגה {n} קבוצת אנשי קשר."
 msgstr[1] "מוזגו {n} קבוצות אנשי קשר."
+
+#. interface
+#: crates/ui-egui/src/lib.rs
+#, fuzzy
+msgid "{n} group stayed open: it can't be kept collapsed"
+msgid_plural "{n} groups stayed open: they can't be kept collapsed"
+msgstr[0] "{n} קבוצה נשארה מורחבת: לא ניתן להשאיר אותה מכווצת"
+msgstr[1] "{n} קבוצות נשארו מורחבות: לא ניתן להשאיר אותן מכווצות"
 
 #. date and time, interface
 #: crates/i18n/src/date.rs crates/ui-egui/src/reminders.rs
