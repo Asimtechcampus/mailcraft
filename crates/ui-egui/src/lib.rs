@@ -808,7 +808,7 @@ pub trait RichClipboard {
         Err("the clipboard cannot write plain text".into())
     }
     /// Put a picture on the clipboard as a picture, as other programs paste one (a drawing
-    /// program, a folder, a document): `bytes` are a picture file's (PNG, JPEG, GIF or WebP), a
+    /// program, a document): `bytes` are a picture file's (PNG, JPEG, GIF or WebP), a
     /// moving one as its first frame.
     fn put_image(&self, _bytes: &[u8]) -> Result<(), String> {
         Err("the clipboard cannot write a picture".into())
@@ -830,6 +830,8 @@ pub trait RichClipboard {
         None
     }
 }
+
+pub use reading::images::picture_rgba;
 
 /// The largest side of a picture taken from the clipboard, in pixels.
 pub const MAX_PICTURE_SIDE: usize = 4096;
