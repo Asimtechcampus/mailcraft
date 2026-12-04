@@ -50,8 +50,9 @@ impl MailApp {
     /// The messages being dragged, written as `.eml` files, once the pointer has left the window:
     /// the drag inside the window ends there (a drop on a folder is over). None while the pointer
     /// is inside, when no message is dragged, or when none could be written. A message that could
-    /// not be written (more than [`MOST`], not downloaded whole, or one Save Message As first asks
-    /// the server's copy of) is left out, and the status bar says so.
+    /// not be written (more than [`MOST`], or one `file.exportMessage` refuses) is left out, and the
+    /// status bar says so. Every message is written from what this computer keeps of it, as
+    /// `file.exportMessage` does for one the server holds no bytes of; none waits for its server.
     pub fn take_drag_out(&mut self, ctx: &egui::Context) -> Option<Outgoing> {
         let ids = egui::DragAndDrop::payload::<MessageDrag>(ctx)?.0.clone();
         if !pointer_left(ctx) {
@@ -68,12 +69,8 @@ impl MailApp {
                 break;
             }
             let Some(message) = self.session.mailbox.message(*id) else { continue };
-            // Save Message As writes the server's copy as it was received, after asking for it; the
-            // file written here would be the message rebuilt, so that one is not written.
-            if mailcraft_engine::sync_driver::as_received::to_ask(&self.session, message) {
-                left_out = true;
-                continue;
-            }
+            // Written at once from what is kept here, never after the server's copy: a message of an
+            // Exchange, Microsoft or JMAP account keeps no bytes it came as, and the drag can't wait.
             let name = mailcraft_engine::cmd::file::eml_name(message);
             // A folder for each, so that two messages with one subject keep both names.
             let dir = folder.join(n.to_string());
@@ -88,12 +85,8 @@ impl MailApp {
                 left_out = true;
             }
         }
-        // A server's copy fetched for a save isn't held any longer (#1561).
-        self.session.forget_for_save();
         if left_out {
-            self.status(tl!(
-                "Some messages couldn't be dragged out: those not downloaded whole, and any beyond the first 20. Save Message As takes those."
-            ));
+            self.status(tl!("Some messages couldn't be dragged out: any beyond the first 20, and those that couldn't be written."));
         }
         if files.is_empty() {
             let _ = std::fs::remove_dir_all(&folder);

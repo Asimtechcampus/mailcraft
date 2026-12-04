@@ -18097,9 +18097,8 @@ msgstr "Alguns caracteres nesta mensagem não puderam ser lidos: o programa do r
 
 #. interface
 #: crates/ui-egui/src/drag_out.rs
-#, fuzzy
-msgid "Some messages couldn't be dragged out: those not downloaded whole, and any beyond the first 20. Save Message As takes those."
-msgstr "Algumas mensagens não puderam ser arrastadas para fora da janela: as que não foram transferidas por inteiro e todas além das primeiras 20. Guarde-as com Guardar mensagem como."
+msgid "Some messages couldn't be dragged out: any beyond the first 20, and those that couldn't be written."
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/data_removal.rs
@@ -30829,6 +30828,10 @@ msgstr "−Bin"
 #, fuzzy
 msgid "−Lines"
 msgstr "−Linhas"
+
+#, fuzzy
+#~ msgid "Some messages couldn't be dragged out: those not downloaded whole, and any beyond the first 20. Save Message As takes those."
+#~ msgstr "Algumas mensagens não puderam ser arrastadas para fora da janela: as que não foram transferidas por inteiro e todas além das primeiras 20. Guarde-as com Guardar mensagem como."
 
 #, fuzzy
 #~ msgid "Signatures are kept on this computer. They can't be kept in step with Outlook: on another device set them up there, or paste one from Outlook on the web (Settings › Signatures)."

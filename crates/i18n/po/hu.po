@@ -18066,9 +18066,8 @@ msgstr "Néhány karakter ebben az üzenetben nem olvasható: a küldő programj
 
 #. interface
 #: crates/ui-egui/src/drag_out.rs
-#, fuzzy
-msgid "Some messages couldn't be dragged out: those not downloaded whole, and any beyond the first 20. Save Message As takes those."
-msgstr "Néhány üzenetet nem lehetett kihúzni az ablakból: azokat, amelyek nincsenek teljesen letöltve, és az első 20 utániakat. Ezeket az Üzenet mentése másként paranccsal mentse."
+msgid "Some messages couldn't be dragged out: any beyond the first 20, and those that couldn't be written."
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/data_removal.rs
@@ -30792,6 +30791,10 @@ msgstr "−Bin"
 #, fuzzy
 msgid "−Lines"
 msgstr "−Sorok"
+
+#, fuzzy
+#~ msgid "Some messages couldn't be dragged out: those not downloaded whole, and any beyond the first 20. Save Message As takes those."
+#~ msgstr "Néhány üzenetet nem lehetett kihúzni az ablakból: azokat, amelyek nincsenek teljesen letöltve, és az első 20 utániakat. Ezeket az Üzenet mentése másként paranccsal mentse."
 
 #, fuzzy
 #~ msgid "New rule"

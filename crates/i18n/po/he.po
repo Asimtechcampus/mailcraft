@@ -18098,9 +18098,8 @@ msgstr "לא ניתן היה לקרוא חלק מהתווים בהודעה זו:
 
 #. interface
 #: crates/ui-egui/src/drag_out.rs
-#, fuzzy
-msgid "Some messages couldn't be dragged out: those not downloaded whole, and any beyond the first 20. Save Message As takes those."
-msgstr "לא ניתן היה לגרור חלק מההודעות אל מחוץ לחלון: אלה שלא הורדו במלואן וכל מה שמעבר ל-20 הראשונות. שמרו אותן באמצעות שמירת הודעה בשם."
+msgid "Some messages couldn't be dragged out: any beyond the first 20, and those that couldn't be written."
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/data_removal.rs
@@ -30832,6 +30831,10 @@ msgstr "−בינארי"
 #, fuzzy
 msgid "−Lines"
 msgstr "−שורות"
+
+#, fuzzy
+#~ msgid "Some messages couldn't be dragged out: those not downloaded whole, and any beyond the first 20. Save Message As takes those."
+#~ msgstr "לא ניתן היה לגרור חלק מההודעות אל מחוץ לחלון: אלה שלא הורדו במלואן וכל מה שמעבר ל-20 הראשונות. שמרו אותן באמצעות שמירת הודעה בשם."
 
 #, fuzzy
 #~ msgid "Signatures are kept on this computer. They can't be kept in step with Outlook: on another device set them up there, or paste one from Outlook on the web (Settings › Signatures)."

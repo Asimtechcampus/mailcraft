@@ -89,6 +89,54 @@ fn more_messages_than_the_most_are_left_out_and_the_status_bar_says_so() {
     out.remove();
 }
 
+/// The sample message dragged out, made one of an Exchange account that keeps no bytes it came as:
+/// the kind Save Message As asks the server's copy of.
+fn exchange_message(a: &mut MailApp) -> mailcraft_model::Id {
+    let id = a.session.mailbox.messages.values().find(|m| !m.draft && !m.subject.trim().is_empty()).map(|m| m.id).expect("sample mail");
+    let account = a.session.mailbox.message(id).expect("message").account;
+    a.session.mailbox.account_mut(account).expect("account").kind = mailcraft_model::AccountKind::Exchange;
+    let m = std::sync::Arc::make_mut(a.session.mailbox.messages.get_mut(&id).expect("message"));
+    m.server = Some(mailcraft_model::sync::ServerMessage { id: "A1".into(), ..Default::default() });
+    id
+}
+
+/// Drags `ids` out of the window and takes what is written.
+fn dragged_out(a: &mut MailApp, ctx: &egui::Context, ids: Vec<mailcraft_model::Id>) -> Option<super::drag_out::Outgoing> {
+    frame(ctx, vec![Event::PointerMoved(pos2(100.0, 100.0)), button(pos2(100.0, 100.0), true)], |ctx| {
+        egui::DragAndDrop::set_payload(ctx, MessageDrag(ids));
+    });
+    frame(ctx, vec![Event::PointerMoved(pos2(2000.0, 300.0))], |_| {});
+    let mut taken = None;
+    frame(ctx, vec![], |ctx| taken = a.take_drag_out(ctx));
+    taken
+}
+
+#[test]
+fn a_message_of_an_exchange_account_is_written_rebuilt_at_once_and_nothing_is_said() {
+    let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+    let (mut a, ctx) = (app(), egui::Context::default());
+    let id = exchange_message(&mut a);
+    let m = a.session.mailbox.message(id).expect("message");
+    assert!(mailcraft_engine::sync_driver::as_received::to_ask(&a.session, m), "one Save Message As asks the server for");
+    let out = dragged_out(&mut a, &ctx, vec![id]).expect("written");
+    assert_eq!(out.files.len(), 1);
+    let text = String::from_utf8_lossy(&std::fs::read(&out.files[0]).expect("the file is there")).into_owned();
+    assert!(text.contains("Subject:") && text.contains("From:"), "it is a message: {text:.200}");
+    assert!(a.status_msg.is_none(), "nothing was left out");
+    out.remove();
+}
+
+#[test]
+fn a_message_that_cannot_be_written_is_left_out_and_the_status_bar_says_so() {
+    let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+    let (mut a, ctx) = (app(), egui::Context::default());
+    let id = exchange_message(&mut a);
+    // Only its headers are here, as a listing brings it: it can't be saved as a message.
+    std::sync::Arc::make_mut(a.session.mailbox.messages.get_mut(&id).expect("message")).unfetched = true;
+    assert!(dragged_out(&mut a, &ctx, vec![id]).is_none(), "nothing could be written");
+    assert!(a.status_msg.as_ref().is_some_and(|(said, _)| said.contains("couldn't be dragged out")), "not dropped in silence");
+}
+
 #[test]
 fn nothing_is_written_when_no_message_is_dragged() {
     let (mut a, ctx) = (app(), egui::Context::default());

@@ -14988,7 +14988,7 @@ msgstr ""
 
 #. interface
 #: crates/ui-egui/src/drag_out.rs
-msgid "Some messages couldn't be dragged out: those not downloaded whole, and any beyond the first 20. Save Message As takes those."
+msgid "Some messages couldn't be dragged out: any beyond the first 20, and those that couldn't be written."
 msgstr ""
 
 #. interface

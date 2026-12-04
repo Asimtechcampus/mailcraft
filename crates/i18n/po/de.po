@@ -17128,9 +17128,8 @@ msgstr "Einige Zeichen dieser Nachricht konnten nicht gelesen werden: Das Progra
 
 #. interface
 #: crates/ui-egui/src/drag_out.rs
-#, fuzzy
-msgid "Some messages couldn't be dragged out: those not downloaded whole, and any beyond the first 20. Save Message As takes those."
-msgstr "Einige Nachrichten ließen sich nicht aus dem Fenster ziehen: solche, die nicht vollständig heruntergeladen sind, und alle nach den ersten 20. Diese speichern Sie mit „Nachricht speichern unter“."
+msgid "Some messages couldn't be dragged out: any beyond the first 20, and those that couldn't be written."
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/data_removal.rs
@@ -29237,6 +29236,10 @@ msgstr "−Bin"
 #, fuzzy
 msgid "−Lines"
 msgstr "−Zeilen"
+
+#, fuzzy
+#~ msgid "Some messages couldn't be dragged out: those not downloaded whole, and any beyond the first 20. Save Message As takes those."
+#~ msgstr "Einige Nachrichten ließen sich nicht aus dem Fenster ziehen: solche, die nicht vollständig heruntergeladen sind, und alle nach den ersten 20. Diese speichern Sie mit „Nachricht speichern unter“."
 
 #~ msgid "New rule"
 #~ msgstr "Neue Regel"
