@@ -912,11 +912,13 @@ impl Pick {
         Pick { message, cid: picture.cid.clone(), data: picture.data.clone() }
     }
 
-    /// The parameters of `mail.savePicture`.
-    fn params(&self) -> Value {
+    /// The parameters of `mail.savePicture`. A part of an encrypted message the window opened is
+    /// given as its bytes: no command reads what a message opened to (#30), so its address would
+    /// name nothing.
+    fn params(&self, opened: bool) -> Value {
         match &self.cid {
-            Some(src) => json!({"id": self.message, "src": &**src}),
-            None => json!({"data": mailcraft_engine::cmd::base64_encode(&self.data)}),
+            Some(src) if !opened => json!({"id": self.message, "src": &**src}),
+            _ => json!({"data": mailcraft_engine::cmd::base64_encode(&self.data)}),
         }
     }
 }
@@ -936,7 +938,10 @@ pub(super) fn act(app: &mut MailApp, place: Place, action: Action) {
         Action::Copy => app.run("ui.copySelection", params(place)),
         Action::SelectAll => app.run("ui.selectAllInMessage", params(place)),
         Action::CopyLink(url) => app.run("ui.copyLinkAddress", json!({"url": &*url})),
-        Action::SavePicture(pick) => app.run("mail.savePicture", pick.params()),
+        Action::SavePicture(pick) => {
+            let opened = app.session.decrypted_message(pick.message).is_some();
+            app.run("mail.savePicture", pick.params(opened))
+        }
     };
 }
 

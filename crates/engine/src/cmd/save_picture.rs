@@ -101,6 +101,8 @@ pub fn suggested_name(s: &Session, v: &Value) -> Option<String> {
         return Some(picture_name("", mailcraft_model::shown::picture_kind(&head)?));
     }
     let id = p::id_strict(v, "id").ok()?.or(s.sel.focus())?;
-    let part = mailcraft_model::shown::part_for(&s.mailbox.message(id)?.attachments, p::str(v, "src")?.trim())?.1;
-    Some(picture_name(&part.name, mailcraft_model::shown::picture_kind(&part.data).unwrap_or("image/png")))
+    let (index, part) = mailcraft_model::shown::part_for(&s.mailbox.message(id)?.attachments, p::str(v, "src")?.trim())?;
+    // The bytes as the save reads them: a part kept on disk has none in the message itself.
+    let bytes = s.content(id, Part::Attachment(index)).ok()?;
+    Some(picture_name(&part.name, mailcraft_model::shown::picture_kind(&bytes).unwrap_or("image/png")))
 }
