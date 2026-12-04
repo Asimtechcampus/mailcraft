@@ -106,6 +106,14 @@ fn a_run_of_spaces_a_tab_and_the_lines_between_paragraphs_are_kept() {
     assert!(html.contains("a &nbsp;b&emsp;c"), "{html}");
 }
 
+#[test]
+fn a_run_of_spaces_across_two_spans_is_kept() {
+    // "a" and a space in bold, then a space and "b" in italics: the second space is a hard one.
+    let (html, _) = copy_all("<pre><b>a </b><i> b</i></pre>");
+    let html = html.unwrap();
+    assert!(html.contains("a </span><span style=\"font-style:italic;\">&nbsp;b"), "{html}");
+}
+
 /// A small picture that really decodes, as PNG.
 fn small_png() -> Vec<u8> {
     let mut out = Vec::new();
@@ -198,4 +206,21 @@ fn hostile_markup_never_panics_a_copy() {
         assert!(h.as_ref().is_none_or(|h| h.len() <= (2 << 20)), "{html:?}");
         let _ = t;
     }
+}
+
+#[test]
+fn a_described_picture_that_is_not_shown_is_copied_as_its_words_in_the_html_too() {
+    let (copy, text) = copy_all("<p><b>Name</b></p><p><img src=\"https://pics.example/logo.png\" alt=\"Lumen logo\"></p><p>Studio</p>");
+    assert!(text.contains("Lumen logo"), "{text:?}");
+    let copy = copy.expect("bold is a look");
+    assert!(copy.contains("Lumen logo") && !copy.contains("<img") && copy.contains("Studio"), "{copy}");
+}
+
+#[test]
+fn a_selection_of_only_a_picture_has_html_and_no_text() {
+    let png = small_png();
+    let html = format!("<p><img src=\"data:image/png;base64,{}\" width=48 alt=\"\"></p>", crate::files::base64_lite::encode(&png));
+    let (copy, text) = copy_all(&html);
+    assert!(text.trim().is_empty(), "{text:?}");
+    assert!(copy.is_some_and(|c| c.starts_with("<img src=\"data:image/png")), "the picture alone can be copied");
 }

@@ -153,17 +153,15 @@ impl RichClipboard for Board {
     }
 
     fn put_image(&self, bytes: &[u8]) -> Result<(), String> {
-        // Decoded here, in the sizes a picture from the clipboard is taken in: what is on a message
-        // is hostile, and the clipboard takes pixels.
-        let reader = image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format().map_err(|e| e.to_string())?;
-        let (width, height) = reader.into_dimensions().map_err(|e| e.to_string())?;
-        let side = mailcraft_ui_egui::MAX_PICTURE_SIDE;
-        if width == 0 || height == 0 || width as usize > side || height as usize > side {
-            return Err("the picture is too large for the clipboard".into());
-        }
-        let pixels = image::load_from_memory(bytes).map_err(|e| e.to_string())?.into_rgba8();
-        let data = arboard::ImageData { width: width as usize, height: height as usize, bytes: std::borrow::Cow::Owned(pixels.into_raw()) };
+        // Decoded only by the reading pane's guarded decoder: what is on a message is hostile.
+        let (width, height, pixels) = mailcraft_ui_egui::picture_rgba(bytes).ok_or("the picture can't be copied")?;
+        let data = arboard::ImageData { width, height, bytes: std::borrow::Cow::Owned(pixels) };
         let r = self.with(|b| b.set_image(data));
+        // HTML kept beside an earlier text no longer belongs to what the clipboard holds.
+        #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+        if r.is_ok() {
+            self.fallback_html.clear();
+        }
         if let Err(e) = &r {
             log::warn!("the clipboard took no picture: {e}");
         }

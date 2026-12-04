@@ -6,6 +6,7 @@
 //! Nothing is fetched: a picture is the bytes the address carries, checked to be a picture by its
 //! own bytes and kept within the caps of the place it is pasted into (a signature's, a message's).
 //! One that does not fit, or is not one, is left out as before, and the text is pasted without it.
+//! Pictures from any pasted HTML are kept this way, not only those of a copy MailCraft made.
 
 use std::collections::HashSet;
 
@@ -71,11 +72,15 @@ fn decode(src: &str) -> Option<Vec<u8>> {
 pub(super) fn read(s: &mut Session, found: &Found) -> Result<(RichText, usize), CmdError> {
     let by_cid = |img: &ImgRef| found.pictures.iter().find(|p| p.cid == img.cid);
     let mut claimed = 0usize;
+    // Each picture stands once: a paste that names one address again and again clones it once.
+    let mut used: HashSet<String> = HashSet::new();
     if let Some(e) = s.signature_edit.as_mut() {
-        let mut sig = e.signature.clone();
-        sig.set_body(e.body.text().clone()).map_err(|err| fail(err.to_string()))?;
+        let mut sig = super::signature::edited(e)?;
         let text = rich::from_html_with_pasted_pictures(&found.html, false, &mut |img| {
             let t = by_cid(img)?;
+            if !used.insert(t.cid.clone()) {
+                return None;
+            }
             let id = sig.add_picture(&t.name, t.bytes.clone(), Some(img.alt.as_str()).filter(|a| !a.is_empty()), None).ok()?;
             if let Some(width) = t.width {
                 let _ = sig.set_picture(id, Some(Some(width)), None);
@@ -87,9 +92,12 @@ pub(super) fn read(s: &mut Session, found: &Found) -> Result<(RichText, usize), 
         return Ok((text, claimed));
     }
     let c = s.compose.as_mut().ok_or_else(|| fail("no message is being written"))?;
-    let held: HashSet<u32> = c.body.text().pictures().into_iter().collect();
+    let mut held: HashSet<u32> = c.body.text().pictures().into_iter().collect();
     let text = rich::from_html_with_pasted_pictures(&found.html, true, &mut |img| {
         let t = by_cid(img)?;
+        if !used.insert(t.cid.clone()) {
+            return None;
+        }
         let id = model::add(
             &mut c.pictures,
             &mut c.picture_seq,
@@ -100,6 +108,9 @@ pub(super) fn read(s: &mut Session, found: &Found) -> Result<(RichText, usize), 
             t.width,
         )
         .ok()?;
+        // A picture this paste has just added stands in the text, though the text is not built
+        // yet: it is held too, or a later one near the cap would drop it to make room.
+        held.insert(id);
         claimed += 1;
         Some(id)
     });

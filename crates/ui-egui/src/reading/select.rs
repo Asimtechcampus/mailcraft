@@ -1276,17 +1276,19 @@ fn copy(app: &mut MailApp, p: &Value) -> Result<Value, String> {
     {
         return Ok(json!({"picture": true, "bytes": bytes.len()}));
     }
-    if text.is_empty() && picture.is_none() {
+    // A selection of pictures alone has no text, but its HTML carries them.
+    let html = selected_html(&ctx, state);
+    if text.is_empty() && html.is_none() && picture.is_none() {
         return Err(nothing());
     }
     let chars = text.chars().count();
-    let html = selected_html(&ctx, state);
     let plain = for_clipboard(&text);
     // The look goes beside the text, for what it is pasted into (a signature, a message, a
     // document); a system that can't take HTML gets the text alone, as before.
     match (html, app.services.clipboard.as_ref()) {
         (Some(html), Some(board)) if board.put(&html, &plain).is_ok() => {}
         // A picture that could not be put anywhere has no text to leave on the clipboard in its place.
+        _ if plain.is_empty() && picture.is_some() => return Err(tl!("This picture can't be copied").to_string()),
         _ if plain.is_empty() => return Err(nothing()),
         _ => ctx.copy_text(plain),
     }
