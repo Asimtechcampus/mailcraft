@@ -157,6 +157,11 @@ impl RichClipboard for Board {
         let (width, height, pixels) = mailcraft_ui_egui::picture_rgba(bytes).ok_or("the picture can't be copied")?;
         let data = arboard::ImageData { width, height, bytes: std::borrow::Cow::Owned(pixels) };
         let r = self.with(|b| b.set_image(data));
+        // HTML kept beside an earlier text no longer belongs to what the clipboard holds.
+        #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+        if r.is_ok() {
+            self.fallback_html.clear();
+        }
         if let Err(e) = &r {
             log::warn!("the clipboard took no picture: {e}");
         }
