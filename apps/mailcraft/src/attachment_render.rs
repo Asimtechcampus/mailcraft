@@ -90,9 +90,25 @@ fn executable(variable: &str, product: &str, tool: &str) -> Option<PathBuf> {
 /// its CLI, which comes as a download of its own.
 const HOMEBREW_BINS: [&str; 2] = ["/opt/homebrew/bin", "/usr/local/bin"];
 
-/// The helper `name` in the first of `dirs` that has it.
+/// The helper `name` in the first of `dirs` that has it and may run it: one without execute
+/// permission (copied without it, say) would only fail as it is started, so it is passed over
+/// and the folders after it, then `PATH`, are still looked in.
 fn first_in(dirs: impl IntoIterator<Item = PathBuf>, name: &str) -> Option<PathBuf> {
-    dirs.into_iter().map(|dir| dir.join(name)).find_map(absolute_file)
+    dirs.into_iter().map(|dir| dir.join(name)).filter_map(absolute_file).find(|path| runnable(path))
+}
+
+/// Whether the file at `path` may be run: on Unix, whether any of its execute bits is set.
+fn runnable(path: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::metadata(path).is_ok_and(|meta| meta.permissions().mode() & 0o111 != 0)
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = path;
+        true
+    }
 }
 
 /// The helper `name` of `product` under one of the Program Files folders `roots`: where it is

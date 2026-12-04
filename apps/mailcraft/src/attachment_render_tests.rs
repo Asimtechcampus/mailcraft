@@ -39,11 +39,7 @@ fn the_first_folder_that_has_the_helper_wins() {
     let dirs: Vec<tempfile::TempDir> = (0..3).map(|_| tempfile::tempdir().unwrap()).collect();
     let paths: Vec<PathBuf> = dirs.iter().map(|dir| dir.path().to_path_buf()).collect();
     let name = format!("pdfcraft-cli{}", std::env::consts::EXE_SUFFIX);
-    let place = |dir: &Path| {
-        let file = dir.join(&name);
-        fs::write(&file, b"").unwrap();
-        file.canonicalize().unwrap()
-    };
+    let place = |dir: &Path| helper(&dir.join(&name), true);
     assert_eq!(first_in(paths.clone(), &name), None);
     let intel = place(&paths[2]);
     assert_eq!(first_in(paths.clone(), &name), Some(intel));
@@ -53,6 +49,40 @@ fn the_first_folder_that_has_the_helper_wins() {
     assert_eq!(first_in(paths.clone(), &name), Some(bundle));
     assert_eq!(first_in(paths, &format!("photocraft-cli{}", std::env::consts::EXE_SUFFIX)), None);
     assert_eq!(HOMEBREW_BINS, ["/opt/homebrew/bin", "/usr/local/bin"]);
+}
+
+/// A helper written at `file`, which may be run or not (on Unix, whether its execute bits are
+/// set), as its canonical path.
+fn helper(file: &Path, runs: bool) -> PathBuf {
+    fs::write(file, b"").unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(file, fs::Permissions::from_mode(if runs { 0o755 } else { 0o644 })).unwrap();
+    }
+    #[cfg(not(unix))]
+    let _ = runs;
+    file.canonicalize().unwrap()
+}
+
+/// A helper that may not be run, one copied into `/usr/local/bin` without its execute
+/// permission for instance, is passed over, and the folders after it are still looked in: it
+/// would only fail as it is started.
+#[cfg(unix)]
+#[test]
+fn a_helper_that_may_not_be_run_is_passed_over() {
+    let dirs: Vec<tempfile::TempDir> = (0..3).map(|_| tempfile::tempdir().unwrap()).collect();
+    let paths: Vec<PathBuf> = dirs.iter().map(|dir| dir.path().to_path_buf()).collect();
+    let name = "pdfcraft-cli";
+    let intel = helper(&paths[2].join(name), true);
+    helper(&paths[1].join(name), false);
+    helper(&paths[0].join(name), false);
+    assert_eq!(first_in(paths.clone(), name), Some(intel));
+    let apple_silicon = helper(&paths[1].join(name), true);
+    assert_eq!(first_in(paths.clone(), name), Some(apple_silicon));
+    fs::remove_file(paths[1].join(name)).unwrap();
+    fs::remove_file(paths[2].join(name)).unwrap();
+    assert_eq!(first_in(paths, name), None);
 }
 
 #[test]
