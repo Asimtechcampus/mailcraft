@@ -67,6 +67,30 @@ pub(super) fn type_in(h: &mut Window, text: &str) {
     h.run_steps(2);
 }
 
+/// Tab from the Subject goes straight into the body (the quiet Bcc link takes no keyboard stop),
+/// and the Tab that arrives there types no tab.
+#[test]
+fn tab_from_the_subject_goes_straight_into_the_body_without_a_tab() {
+    use egui_kittest::kittest::Queryable as _;
+
+    let mut a = app();
+    a.execute("mail.new", json!({})).unwrap();
+    a.execute("compose.set", json!({"body": ""})).unwrap();
+    let mut h = window(a);
+    h.run_steps(3);
+    // The Subject is the last line of the header.
+    let lines: Vec<_> = h.query_all_by_role(egui::accesskit::Role::TextInput).map(|n| n.rect()).collect();
+    let subject = lines.iter().max_by(|a, b| a.min.y.total_cmp(&b.min.y)).expect("a line").center();
+    h.event(Event::PointerMoved(subject));
+    h.event(Event::PointerButton { pos: subject, button: egui::PointerButton::Primary, pressed: true, modifiers: Modifiers::NONE });
+    h.step();
+    h.event(Event::PointerButton { pos: subject, button: egui::PointerButton::Primary, pressed: false, modifiers: Modifiers::NONE });
+    h.run_steps(2);
+    key(&mut h, Key::Tab);
+    assert!(editor::has_focus(&h.ctx), "the keyboard is in the body after the Subject");
+    assert_eq!(plain(&h), "", "no tab typed");
+}
+
 pub(super) fn plain(h: &Window) -> String {
     h.state().session.compose.as_ref().unwrap().body.plain()
 }

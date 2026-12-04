@@ -662,7 +662,7 @@ fn header_fields(app: &mut MailApp, ui: &mut Ui, c: &Shown, focus_to: bool) {
         // A quiet way to get the Bcc line.
         let last = ui.min_rect();
         let br = Rect::from_min_size(pos2(last.max.x - 12.0 - bcc_width, top + if choice { 34.0 } else { 4.0 }), vec2(bcc_width, 22.0));
-        let resp = ui.interact(br, ui.scope_id().with("show_bcc"), Sense::click());
+        let resp = ui.interact(br, ui.scope_id().with("show_bcc"), Sense::CLICK);
         let color = if resp.hovered() { t.accent_text } else { t.text_dim };
         ui.painter().with_clip_rect(br).text(br.center(), Align2::CENTER_CENTER, bcc, regular(11.5), color);
         if resp.clicked()
