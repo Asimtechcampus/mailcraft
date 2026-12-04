@@ -1213,10 +1213,8 @@ fn services(
     let pictures_kept = kept_pictures.clone();
     let (images_ctx, images_kept) = (ctx.clone(), kept_pictures.clone());
     let wipe_pictures = kept_pictures.clone();
-    // The owner's "Keep downloaded pictures on this computer" (#1346): off, the cache is neither
-    // read nor written.
-    let memory_only = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-    let (pictures_memory, images_memory) = (memory_only.clone(), memory_only.clone());
+    // The owner's "Keep downloaded pictures on this computer" (#1346): the cache's own switch.
+    let memory_only = kept_pictures.as_ref().map(|kept| kept.memory_only_switch()).unwrap_or_default();
     let busy_ctx = ctx.clone();
     let check_ctx = ctx.clone();
     let approval_ctx = ctx.clone();
@@ -1456,7 +1454,7 @@ fn services(
         // One that was downloaded before and is still kept comes from the disk instead: nobody
         // is asked, and so nobody is told again. Either way the window gets bytes to check.
         pictures: Some(Box::new(move |url| {
-            let kept = picture_cache::unless_memory_only(&pictures_kept, &pictures_memory);
+            let kept = pictures_kept.clone();
             background(&pictures_ctx, "picture", move || picture_cache::picture(&url, kept.as_ref()))
         })),
         // One-click unsubscribe (#1207): a POST the owner asked for, on its own thread.
@@ -1489,7 +1487,7 @@ fn services(
         // A sender's picture for the message list, once the owner turned that on: from
         // Gravatar, favicon.im or Google, downloaded and kept like a message's pictures.
         sender_images: Some(Box::new(move |address, wanted| {
-            let kept = picture_cache::unless_memory_only(&images_kept, &images_memory);
+            let kept = images_kept.clone();
             background(&images_ctx, "sender image", move || sender_images::look_up(&address, kept.as_ref(), &wanted, mailcraft_net::pictures::fetch))
         })),
         pictures_memory_only: memory_only,

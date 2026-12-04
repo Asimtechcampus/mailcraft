@@ -1,25 +1,49 @@
 // SPDX-FileCopyrightText: MailCraft contributors
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! With keeping pictures turned off (#1346), the host reads and writes no picture cache.
+//! With keeping pictures turned off (#1346), the host reads and writes no picture cache, even for
+//! a download that took the cache before it was turned off.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::Ordering;
 
 use super::*;
 
-#[test]
-fn memory_only_gives_no_cache_and_nothing_is_written() {
-    let dir = std::env::temp_dir().join(format!("mailcraft-memonly-{}", std::process::id()));
+const PNG: &[u8] = b"\x89PNG\r\n\x1a\n0000000000000000";
+
+fn folder(name: &str) -> (std::path::PathBuf, Arc<Cache>) {
+    let dir = std::env::temp_dir().join(format!("mailcraft-memonly-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    let kept = Some(Cache::at(dir.join(FOLDER)));
-    let flag = AtomicBool::new(false);
-    assert!(unless_memory_only(&kept, &flag).is_some());
-    flag.store(true, Ordering::Relaxed);
-    let cache = unless_memory_only(&kept, &flag);
-    assert!(cache.is_none());
-    // A download through it writes nothing (it fails here: no public host to fetch from).
-    let _ = picture("https://img.example/a.png", cache.as_ref());
-    if let Some(kept) = &kept {
-        kept.flush();
-    }
+    let cache = Cache::at(dir.join(FOLDER));
+    (dir, cache)
+}
+
+#[test]
+fn a_write_after_turning_keeping_off_is_skipped() {
+    let (dir, cache) = folder("put");
+    let switch = cache.memory_only_switch();
+    // The handle was taken while keeping was on; the owner then turns it off.
+    switch.store(true, Ordering::SeqCst);
+    assert!(!cache.put("https://img.example/a.png", PNG));
+    assert!(cache.get("https://img.example/a.png").is_none());
+    cache.flush();
+    assert!(!dir.exists());
+    // On again: kept as ever.
+    switch.store(false, Ordering::SeqCst);
+    assert!(cache.put("https://img.example/a.png", PNG));
+    assert!(cache.get("https://img.example/a.png").is_some());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_sender_image_that_arrives_after_turning_keeping_off_is_not_kept() {
+    let (dir, cache) = folder("sender");
+    let switch = cache.memory_only_switch();
+    let alive = Arc::new(());
+    let fetch = |_: &str| {
+        switch.store(true, Ordering::SeqCst);
+        Ok::<_, String>(PNG.to_vec())
+    };
+    let got = crate::sender_images::look_up("ada@example.org", Some(&cache), &Arc::downgrade(&alive), fetch);
+    assert_eq!(got.as_deref(), Ok(PNG));
+    cache.flush();
     assert!(!dir.exists());
 }

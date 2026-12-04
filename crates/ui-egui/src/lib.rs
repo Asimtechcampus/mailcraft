@@ -1170,7 +1170,7 @@ pub struct UiState {
     /// asking tells those services whose pictures are looked at.
     pub sender_images: bool,
     /// Keep the pictures downloaded from the web on this computer's disk (#1346). On unless the
-    /// owner turns it off: then they live in memory while shown, are fetched again at each opening.
+    /// owner turns it off: then they live in memory only, are fetched again when next needed.
     pub keep_pictures: bool,
     pub attachment_previews: bool,
     /// Attachment formats the owner chose to preview without a separate confirmation.
@@ -1728,7 +1728,7 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "ui.keepPictures",
         "Keep Downloaded Pictures on This Computer",
         "File › Options",
-        r#"{"value"?: bool (default: toggle)} — on (the default): pictures from the web, and sender images, are kept on disk for up to 30 days; off: held in memory only while shown and fetched again at each opening, so their server sees each opening. What is already kept stays until Clear Downloaded Pictures"#,
+        r#"{"value"?: bool (default: toggle)} — on (the default): pictures from the web, and sender images, are kept on disk for up to 30 days; off: nothing is written to disk; held in memory only while the program runs, and fetched again when next needed, so their server may see more openings. What is already kept stays until Clear Downloaded Pictures"#,
     ),
     (
         "ui.senderImages",

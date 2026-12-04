@@ -12528,8 +12528,8 @@ msgstr "Uit"
 #. interface
 #: crates/ui-egui/src/reading/remote.rs
 #, fuzzy
-msgid "Off: each time a message is opened, its pictures are downloaded again, and their server sees each opening."
-msgstr "Uit: elke keer dat een bericht wordt geopend, worden de afbeeldingen opnieuw gedownload en ziet hun server elke opening."
+msgid "Off: pictures are kept in memory only, and downloaded again when next needed, so their server may see more openings."
+msgstr "Uit: afbeeldingen blijven alleen in het geheugen en worden opnieuw gedownload wanneer ze weer nodig zijn, dus hun server ziet mogelijk meer openingen."
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/Freshness.kt
@@ -23297,8 +23297,8 @@ msgstr "Windows bewaart het certificaat en de privésleutel ervan in uw certific
 #. interface
 #: crates/ui-egui/src/reading/remote.rs
 #, fuzzy
-msgid "With this off, a picture from the web is held in memory only while it is shown, and nothing is written to this computer's disk. The same picture is then downloaded again each time you open the message, so its server learns about each opening, not just the first. Pictures already kept stay until you clear them."
-msgstr "Als dit uit staat, wordt een afbeelding van het web alleen in het geheugen gehouden zolang hij wordt getoond, en wordt er niets naar de schijf van deze computer geschreven. Dezelfde afbeelding wordt dan elke keer dat u het bericht opent opnieuw gedownload, dus de server hoort van elke opening, niet alleen de eerste. Al bewaarde afbeeldingen blijven staan tot u ze wist."
+msgid "With this off, nothing about pictures from the web is written to this computer's disk. They are held in memory only while MailCraft runs, and dropped when the window is hidden or you clear pictures. A picture is then downloaded again when it is next needed, so its server may see more openings. Pictures already kept stay until you clear them."
+msgstr "Als dit uit staat, wordt niets van afbeeldingen van het web naar de schijf van deze computer geschreven. Ze blijven alleen in het geheugen zolang MailCraft draait en worden weggegooid wanneer het venster wordt verborgen of u afbeeldingen wist. Een afbeelding wordt daarna opnieuw gedownload wanneer ze weer nodig is, dus de server ervan ziet mogelijk meer openingen. Al bewaarde afbeeldingen blijven staan tot u ze wist."
 
 #. interface
 #: crates/ui-egui/src/calendar_view.rs
@@ -30216,6 +30216,14 @@ msgstr "−Bin"
 #, fuzzy
 msgid "−Lines"
 msgstr "−Regels"
+
+#, fuzzy
+#~ msgid "Off: each time a message is opened, its pictures are downloaded again, and their server sees each opening."
+#~ msgstr "Uit: elke keer dat een bericht wordt geopend, worden de afbeeldingen opnieuw gedownload en ziet hun server elke opening."
+
+#, fuzzy
+#~ msgid "With this off, a picture from the web is held in memory only while it is shown, and nothing is written to this computer's disk. The same picture is then downloaded again each time you open the message, so its server learns about each opening, not just the first. Pictures already kept stay until you clear them."
+#~ msgstr "Als dit uit staat, wordt een afbeelding van het web alleen in het geheugen gehouden zolang hij wordt getoond, en wordt er niets naar de schijf van deze computer geschreven. Dezelfde afbeelding wordt dan elke keer dat u het bericht opent opnieuw gedownload, dus de server hoort van elke opening, niet alleen de eerste. Al bewaarde afbeeldingen blijven staan tot u ze wist."
 
 #, fuzzy
 #~ msgid "Signatures are kept on this computer. They can't be kept in step with Outlook: on another device set them up there, or paste one from Outlook on the web (Settings › Signatures)."

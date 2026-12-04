@@ -294,6 +294,11 @@ pub fn access(app: &MailApp, m: &Message) -> Access {
 
 /// Take in the pictures the host has brought, and hand it the next ones that messages on
 /// screen wait for. Once a frame, wherever it is called from.
+/// Tell the host whether the owner keeps downloaded pictures on this computer (#1346).
+pub(crate) fn tell_host_keeping(services: &crate::Services, ui: &UiState) {
+    services.pictures_memory_only.store(!ui.keep_pictures, std::sync::atomic::Ordering::Relaxed);
+}
+
 pub fn tick(app: &mut MailApp, ctx: &egui::Context) {
     let frame = images::frame(ctx);
     let state = &mut app.remote_pictures;
@@ -301,7 +306,7 @@ pub fn tick(app: &mut MailApp, ctx: &egui::Context) {
         return;
     }
     state.ticked = Some(frame);
-    app.services.pictures_memory_only.store(!app.ui.keep_pictures, std::sync::atomic::Ordering::Relaxed);
+    tell_host_keeping(&app.services, &app.ui);
     if std::mem::take(&mut state.forget_all) {
         // What is on its way was asked for before: it is not waited for, and not kept.
         state.flying.clear();
@@ -634,15 +639,17 @@ pub fn options(app: &mut MailApp, ui: &mut Ui, t: &Tokens) {
     let Some((count, bytes)) = app.services.picture_cache.as_ref().map(|kept| kept.usage()) else { return };
     let mut keep = app.ui.keep_pictures;
     let tip = tl!(
-        "With this off, a picture from the web is held in memory only while it is shown, and nothing is written to this computer's disk. The same picture is then downloaded again each time you open the message, so its server learns about each opening, not just the first. Pictures already kept stay until you clear them."
+        "With this off, nothing about pictures from the web is written to this computer's disk. They are held in memory only while MailCraft runs, and dropped when the window is hidden or you clear pictures. A picture is then downloaded again when it is next needed, so its server may see more openings. Pictures already kept stay until you clear them."
     );
     if ui.checkbox(&mut keep, tl!("Keep downloaded pictures on this computer")).on_hover_text(tip).changed() {
         let _ = app.run("ui.keepPictures", json!({"value": keep}));
     }
     if !keep {
         ui.label(
-            egui::RichText::new(tl!("Off: each time a message is opened, its pictures are downloaded again, and their server sees each opening."))
-                .color(t.text_dim),
+            egui::RichText::new(tl!(
+                "Off: pictures are kept in memory only, and downloaded again when next needed, so their server may see more openings."
+            ))
+            .color(t.text_dim),
         );
     }
     ui.horizontal(|ui| {
@@ -732,7 +739,7 @@ pub(crate) fn ui_command(app: &mut MailApp, id: &str, p: &Value) -> Option<Resul
             let on = p.get("value").and_then(Value::as_bool).unwrap_or(!app.ui.keep_pictures);
             app.ui.keep_pictures = on;
             // The host is told now, not at the next frame: a download started in between obeys it.
-            app.services.pictures_memory_only.store(!on, std::sync::atomic::Ordering::Relaxed);
+            tell_host_keeping(&app.services, &app.ui);
             Ok(json!({"value": on}))
         }
         "ui.downloadPicturesFromContacts" => {

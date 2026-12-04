@@ -116,6 +116,9 @@ pub struct Cache {
     /// MailCraft's data is being removed from this computer (#177): nothing is written any more,
     /// whatever download is still in flight.
     stopped: AtomicBool,
+    /// The owner turned off keeping pictures on this computer (#1346): nothing is read or
+    /// written, and a download already in flight is not kept. Shared with the window.
+    memory_only: Arc<AtomicBool>,
 }
 
 /// The time, in Unix seconds.
@@ -225,6 +228,7 @@ impl Cache {
             max_total: max_total.min(MAX_TOTAL),
             ahead: AtomicU64::new(0),
             stopped: AtomicBool::new(false),
+            memory_only: Arc::new(AtomicBool::new(false)),
         })
     }
 
@@ -236,6 +240,15 @@ impl Cache {
 
     fn is_stopped(&self) -> bool {
         self.stopped.load(Ordering::SeqCst)
+    }
+
+    /// The switch the window sets when the owner turns off keeping pictures (#1346).
+    pub fn memory_only_switch(&self) -> Arc<AtomicBool> {
+        self.memory_only.clone()
+    }
+
+    fn is_memory_only(&self) -> bool {
+        self.memory_only.load(Ordering::SeqCst)
     }
 
     /// The time as this cache has it, in Unix seconds.
@@ -308,6 +321,9 @@ impl Cache {
     /// site's icon as well (`sender_images`).
     pub fn get_as(&self, url: &str, looks: fn(&[u8]) -> bool) -> Option<Vec<u8>> {
         let address = key(url)?;
+        if self.is_memory_only() {
+            return None;
+        }
         let entry = {
             let mut state = self.lock();
             let entry = *state.entries.get(&address)?;
@@ -359,11 +375,18 @@ impl Cache {
     /// [`Cache::put`], with `looks` saying what begins as a picture ([`Cache::get_as`]).
     pub fn put_as(self: &Arc<Self>, url: &str, bytes: &[u8], looks: fn(&[u8]) -> bool) -> bool {
         let Some(address) = key(url) else { return false };
-        if self.is_stopped() || bytes.is_empty() || bytes.len() > MAX_PICTURE || bytes.len() as u64 > self.max_total || !looks(bytes) {
+        if self.is_stopped()
+            || self.is_memory_only()
+            || bytes.is_empty()
+            || bytes.len() > MAX_PICTURE
+            || bytes.len() as u64 > self.max_total
+            || !looks(bytes)
+        {
             return false;
         }
         let content = Digest::of(bytes);
-        if self.is_stopped() {
+        // Checked again just before the write: the owner may have turned keeping off meanwhile.
+        if self.is_stopped() || self.is_memory_only() {
             return false;
         }
         if let Err(e) = self.write(&content, bytes) {
@@ -620,12 +643,6 @@ impl mailcraft_ui_egui::PictureCache for Kept {
     fn clear(&self) -> Result<(), String> {
         self.0.clear()
     }
-}
-
-/// `kept`, unless the owner turned off keeping pictures on this computer (#1346): then none, and
-/// a download is neither looked for there nor written there.
-pub fn unless_memory_only(kept: &Option<Arc<Cache>>, memory_only: &std::sync::atomic::AtomicBool) -> Option<Arc<Cache>> {
-    kept.clone().filter(|_| !memory_only.load(std::sync::atomic::Ordering::Relaxed))
 }
 
 /// Download the picture at `url`, or take it from `cache` when it is kept there; what was
