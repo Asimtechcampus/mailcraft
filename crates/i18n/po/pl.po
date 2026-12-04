@@ -9151,6 +9151,12 @@ msgid "Keep Both"
 msgstr "Zachowaj oba"
 
 #. command label
+#: crates/ui-egui/src/lib.rs
+#, fuzzy
+msgid "Keep Downloaded Pictures on This Computer"
+msgstr "Zachowuj pobrane obrazy na tym komputerze"
+
+#. command label
 #: crates/engine/src/cmd/device_limits.rs
 #, fuzzy
 msgid "Keep Mail Within This Device's Limits"
@@ -9191,6 +9197,12 @@ msgstr "Zachowaj konto"
 #, fuzzy
 msgid "Keep data"
 msgstr "Zachowaj dane"
+
+#. interface
+#: crates/ui-egui/src/reading/remote.rs
+#, fuzzy
+msgid "Keep downloaded pictures on this computer"
+msgstr "Zachowuj pobrane obrazy na tym komputerze"
 
 #. command label, interface
 #: crates/ui-egui/src/lib.rs crates/ui-egui/src/server_sync.rs
@@ -12940,6 +12952,12 @@ msgstr "października"
 #, fuzzy
 msgid "Off"
 msgstr "Wyłączone"
+
+#. interface
+#: crates/ui-egui/src/reading/remote.rs
+#, fuzzy
+msgid "Off: each time a message is opened, its pictures are downloaded again, and their server sees each opening."
+msgstr "Wyłączone: przy każdym otwarciu wiadomości jej obrazy są pobierane ponownie, a ich serwer widzi każde otwarcie."
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/Freshness.kt
@@ -23968,6 +23986,12 @@ msgstr "Magazyn certyfikatów systemu Windows"
 #, fuzzy
 msgid "Windows keeps the certificate and its private key in your certificate store, and asks you before MailCraft uses it."
 msgstr "System Windows przechowuje certyfikat i jego klucz prywatny w Twoim magazynie certyfikatów i pyta Cię, zanim MailCraft go użyje."
+
+#. interface
+#: crates/ui-egui/src/reading/remote.rs
+#, fuzzy
+msgid "With this off, a picture from the web is held in memory only while it is shown, and nothing is written to this computer's disk. The same picture is then downloaded again each time you open the message, so its server learns about each opening, not just the first. Pictures already kept stay until you clear them."
+msgstr "Gdy ta opcja jest wyłączona, obraz z internetu jest trzymany tylko w pamięci, dopóki jest wyświetlany, i nic nie jest zapisywane na dysku tego komputera. Ten sam obraz jest wtedy pobierany ponownie przy każdym otwarciu wiadomości, więc jego serwer dowiaduje się o każdym otwarciu, nie tylko o pierwszym. Obrazy już zachowane pozostają, dopóki ich nie wyczyścisz."
 
 #. interface
 #: crates/ui-egui/src/calendar_view.rs

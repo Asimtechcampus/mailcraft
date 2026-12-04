@@ -622,6 +622,12 @@ impl mailcraft_ui_egui::PictureCache for Kept {
     }
 }
 
+/// `kept`, unless the owner turned off keeping pictures on this computer (#1346): then none, and
+/// a download is neither looked for there nor written there.
+pub fn unless_memory_only(kept: &Option<Arc<Cache>>, memory_only: &std::sync::atomic::AtomicBool) -> Option<Arc<Cache>> {
+    kept.clone().filter(|_| !memory_only.load(std::sync::atomic::Ordering::Relaxed))
+}
+
 /// Download the picture at `url`, or take it from `cache` when it is kept there; what was
 /// downloaded is kept for the next time. On a background thread: it waits for the network.
 pub fn picture(url: &str, cache: Option<&Arc<Cache>>) -> Result<Vec<u8>, String> {
@@ -634,6 +640,10 @@ pub fn picture(url: &str, cache: Option<&Arc<Cache>>) -> Result<Vec<u8>, String>
     }
     Ok(bytes)
 }
+
+#[cfg(test)]
+#[path = "picture_memory_tests.rs"]
+mod memory_tests;
 
 #[cfg(test)]
 mod tests {

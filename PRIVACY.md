@@ -54,6 +54,10 @@ send ([Problem reports](#problem-reports)).
 - **Pictures you asked to download**, and senders' pictures when sender images are on, are kept
   on your computer for up to 30 days so they are not asked for again; File › Options shows how
   many and clears them.
+  File › Options › Keep downloaded pictures on this computer, on unless you turn it off, decides
+  this: off, they are held in memory only while shown and nothing is written to disk. The same
+  picture is then downloaded again each time you open the message, so its server sees each opening.
+  Pictures already kept stay until you clear them.
 - **Recent files for attachments** on Windows are read from Windows Recent Items when the menu
   opens. The list stays on the computer. Files behind reparse points, including OneDrive
   Files On-Demand entries, are omitted.

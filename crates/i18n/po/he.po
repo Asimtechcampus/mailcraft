@@ -9131,6 +9131,12 @@ msgid "Keep Both"
 msgstr "שמירת שניהם"
 
 #. command label
+#: crates/ui-egui/src/lib.rs
+#, fuzzy
+msgid "Keep Downloaded Pictures on This Computer"
+msgstr "שמור תמונות שהורדו במחשב זה"
+
+#. command label
 #: crates/engine/src/cmd/device_limits.rs
 #, fuzzy
 msgid "Keep Mail Within This Device's Limits"
@@ -9171,6 +9177,12 @@ msgstr "שמירת חשבון"
 #, fuzzy
 msgid "Keep data"
 msgstr "שמירת נתונים"
+
+#. interface
+#: crates/ui-egui/src/reading/remote.rs
+#, fuzzy
+msgid "Keep downloaded pictures on this computer"
+msgstr "שמור תמונות שהורדו במחשב זה"
 
 #. command label, interface
 #: crates/ui-egui/src/lib.rs crates/ui-egui/src/server_sync.rs
@@ -12917,6 +12929,12 @@ msgstr "אוקטובר"
 #, fuzzy
 msgid "Off"
 msgstr "כבוי"
+
+#. interface
+#: crates/ui-egui/src/reading/remote.rs
+#, fuzzy
+msgid "Off: each time a message is opened, its pictures are downloaded again, and their server sees each opening."
+msgstr "כבוי: בכל פתיחה של הודעה התמונות שלה מורדות שוב, והשרת שלהן רואה כל פתיחה."
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/Freshness.kt
@@ -23913,6 +23931,12 @@ msgstr "מאגר האישורים של Windows"
 #, fuzzy
 msgid "Windows keeps the certificate and its private key in your certificate store, and asks you before MailCraft uses it."
 msgstr "מערכת Windows שומרת את האישור ואת המפתח הפרטי שלו במאגר האישורים שלך, ושואלת אותך לפני ש־MailCraft משתמש בו."
+
+#. interface
+#: crates/ui-egui/src/reading/remote.rs
+#, fuzzy
+msgid "With this off, a picture from the web is held in memory only while it is shown, and nothing is written to this computer's disk. The same picture is then downloaded again each time you open the message, so its server learns about each opening, not just the first. Pictures already kept stay until you clear them."
+msgstr "כשזה כבוי, תמונה מהאינטרנט נשמרת בזיכרון בלבד כל עוד היא מוצגת, ושום דבר אינו נכתב לדיסק של מחשב זה. אותה תמונה מורדת אז שוב בכל פעם שפותחים את ההודעה, ולכן השרת שלה לומד על כל פתיחה ולא רק על הראשונה. תמונות שכבר נשמרו נשארות עד שתנקו אותן."
 
 #. interface
 #: crates/ui-egui/src/calendar_view.rs

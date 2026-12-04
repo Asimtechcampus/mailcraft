@@ -7569,6 +7569,11 @@ msgid "Keep Both"
 msgstr ""
 
 #. command label
+#: crates/ui-egui/src/lib.rs
+msgid "Keep Downloaded Pictures on This Computer"
+msgstr ""
+
+#. command label
 #: crates/engine/src/cmd/device_limits.rs
 msgid "Keep Mail Within This Device's Limits"
 msgstr ""
@@ -7601,6 +7606,11 @@ msgstr ""
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AboutPages.kt
 msgid "Keep data"
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/reading/remote.rs
+msgid "Keep downloaded pictures on this computer"
 msgstr ""
 
 #. command label, interface
@@ -10705,6 +10715,11 @@ msgstr ""
 #. android, interface
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PicturesSettings.kt crates/ui-egui/src/backstage.rs crates/ui-egui/src/ribbon.rs crates/ui-egui/src/spelling.rs
 msgid "Off"
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/reading/remote.rs
+msgid "Off: each time a message is opened, its pictures are downloaded again, and their server sees each opening."
 msgstr ""
 
 #. android
@@ -19819,6 +19834,11 @@ msgstr ""
 #. interface
 #: crates/ui-egui/src/security.rs
 msgid "Windows keeps the certificate and its private key in your certificate store, and asks you before MailCraft uses it."
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/reading/remote.rs
+msgid "With this off, a picture from the web is held in memory only while it is shown, and nothing is written to this computer's disk. The same picture is then downloaded again each time you open the message, so its server learns about each opening, not just the first. Pictures already kept stay until you clear them."
 msgstr ""
 
 #. interface

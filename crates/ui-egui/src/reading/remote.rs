@@ -301,6 +301,7 @@ pub fn tick(app: &mut MailApp, ctx: &egui::Context) {
         return;
     }
     state.ticked = Some(frame);
+    app.services.pictures_memory_only.store(!app.ui.keep_pictures, std::sync::atomic::Ordering::Relaxed);
     if std::mem::take(&mut state.forget_all) {
         // What is on its way was asked for before: it is not waited for, and not kept.
         state.flying.clear();
@@ -631,6 +632,19 @@ pub fn options(app: &mut MailApp, ui: &mut Ui, t: &Tokens) {
     }
     // What the host keeps of them between runs, when it keeps anything.
     let Some((count, bytes)) = app.services.picture_cache.as_ref().map(|kept| kept.usage()) else { return };
+    let mut keep = app.ui.keep_pictures;
+    let tip = tl!(
+        "With this off, a picture from the web is held in memory only while it is shown, and nothing is written to this computer's disk. The same picture is then downloaded again each time you open the message, so its server learns about each opening, not just the first. Pictures already kept stay until you clear them."
+    );
+    if ui.checkbox(&mut keep, tl!("Keep downloaded pictures on this computer")).on_hover_text(tip).changed() {
+        let _ = app.run("ui.keepPictures", json!({"value": keep}));
+    }
+    if !keep {
+        ui.label(
+            egui::RichText::new(tl!("Off: each time a message is opened, its pictures are downloaded again, and their server sees each opening."))
+                .color(t.text_dim),
+        );
+    }
     ui.horizontal(|ui| {
         let kept = match count {
             0 => tl!("No downloaded pictures are kept on this computer.").to_string(),
@@ -712,6 +726,13 @@ pub(crate) fn ui_command(app: &mut MailApp, id: &str, p: &Value) -> Option<Resul
         "ui.downloadPicturesAutomatically" => {
             let on = p.get("value").and_then(Value::as_bool).unwrap_or(!app.ui.download_pictures);
             app.ui.download_pictures = on;
+            Ok(json!({"value": on}))
+        }
+        "ui.keepPictures" => {
+            let on = p.get("value").and_then(Value::as_bool).unwrap_or(!app.ui.keep_pictures);
+            app.ui.keep_pictures = on;
+            // The host is told now, not at the next frame: a download started in between obeys it.
+            app.services.pictures_memory_only.store(!on, std::sync::atomic::Ordering::Relaxed);
             Ok(json!({"value": on}))
         }
         "ui.downloadPicturesFromContacts" => {

@@ -9130,6 +9130,12 @@ msgid "Keep Both"
 msgstr "Manter Ambos"
 
 #. command label
+#: crates/ui-egui/src/lib.rs
+#, fuzzy
+msgid "Keep Downloaded Pictures on This Computer"
+msgstr "Manter as imagens baixadas neste computador"
+
+#. command label
 #: crates/engine/src/cmd/device_limits.rs
 #, fuzzy
 msgid "Keep Mail Within This Device's Limits"
@@ -9170,6 +9176,12 @@ msgstr "Manter conta"
 #, fuzzy
 msgid "Keep data"
 msgstr "Manter dados"
+
+#. interface
+#: crates/ui-egui/src/reading/remote.rs
+#, fuzzy
+msgid "Keep downloaded pictures on this computer"
+msgstr "Manter as imagens baixadas neste computador"
 
 #. command label, interface
 #: crates/ui-egui/src/lib.rs crates/ui-egui/src/server_sync.rs
@@ -12916,6 +12928,12 @@ msgstr "outubro"
 #, fuzzy
 msgid "Off"
 msgstr "Desativado"
+
+#. interface
+#: crates/ui-egui/src/reading/remote.rs
+#, fuzzy
+msgid "Off: each time a message is opened, its pictures are downloaded again, and their server sees each opening."
+msgstr "Desligado: a cada abertura de uma mensagem, suas imagens são baixadas de novo e o servidor delas vê cada abertura."
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/Freshness.kt
@@ -23910,6 +23928,12 @@ msgstr "Armazenamento de certificados do Windows"
 #, fuzzy
 msgid "Windows keeps the certificate and its private key in your certificate store, and asks you before MailCraft uses it."
 msgstr "O Windows guarda o certificado e a chave privada no armazenamento de certificados, e pergunta antes de o MailCraft usá-los."
+
+#. interface
+#: crates/ui-egui/src/reading/remote.rs
+#, fuzzy
+msgid "With this off, a picture from the web is held in memory only while it is shown, and nothing is written to this computer's disk. The same picture is then downloaded again each time you open the message, so its server learns about each opening, not just the first. Pictures already kept stay until you clear them."
+msgstr "Desligada, uma imagem da web fica apenas na memória enquanto é exibida e nada é gravado no disco deste computador. A mesma imagem é então baixada de novo a cada abertura da mensagem, e o servidor dela fica sabendo de cada abertura, não só da primeira. As imagens já mantidas ficam até você limpá-las."
 
 #. interface
 #: crates/ui-egui/src/calendar_view.rs

@@ -9113,6 +9113,12 @@ msgid "Keep Both"
 msgstr "両方を保持"
 
 #. command label
+#: crates/ui-egui/src/lib.rs
+#, fuzzy
+msgid "Keep Downloaded Pictures on This Computer"
+msgstr "ダウンロードした画像をこのコンピューターに保持する"
+
+#. command label
 #: crates/engine/src/cmd/device_limits.rs
 #, fuzzy
 msgid "Keep Mail Within This Device's Limits"
@@ -9153,6 +9159,12 @@ msgstr "アカウントを保持"
 #, fuzzy
 msgid "Keep data"
 msgstr "データを保持"
+
+#. interface
+#: crates/ui-egui/src/reading/remote.rs
+#, fuzzy
+msgid "Keep downloaded pictures on this computer"
+msgstr "ダウンロードした画像をこのコンピューターに保持する"
 
 #. command label, interface
 #: crates/ui-egui/src/lib.rs crates/ui-egui/src/server_sync.rs
@@ -12896,6 +12908,12 @@ msgstr "10月"
 #, fuzzy
 msgid "Off"
 msgstr "オフ"
+
+#. interface
+#: crates/ui-egui/src/reading/remote.rs
+#, fuzzy
+msgid "Off: each time a message is opened, its pictures are downloaded again, and their server sees each opening."
+msgstr "オフ: メッセージを開くたびに画像が再ダウンロードされ、その画像のサーバーはすべての開封を知ります。"
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/Freshness.kt
@@ -23858,6 +23876,12 @@ msgstr "Windows の証明書ストア"
 #, fuzzy
 msgid "Windows keeps the certificate and its private key in your certificate store, and asks you before MailCraft uses it."
 msgstr "Windows は証明書と秘密鍵を証明書ストアに保管し、MailCraft が使用する前に確認を求めます。"
+
+#. interface
+#: crates/ui-egui/src/reading/remote.rs
+#, fuzzy
+msgid "With this off, a picture from the web is held in memory only while it is shown, and nothing is written to this computer's disk. The same picture is then downloaded again each time you open the message, so its server learns about each opening, not just the first. Pictures already kept stay until you clear them."
+msgstr "オフにすると、Web の画像は表示されている間だけメモリに保持され、このコンピューターのディスクには何も書き込まれません。その場合、同じ画像はメッセージを開くたびに再ダウンロードされるため、そのサーバーは最初だけでなくすべての開封を知ることになります。すでに保持されている画像は、消去するまで残ります。"
 
 #. interface
 #: crates/ui-egui/src/calendar_view.rs

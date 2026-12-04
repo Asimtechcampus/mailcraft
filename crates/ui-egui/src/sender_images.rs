@@ -117,6 +117,7 @@ fn tick(app: &mut MailApp, ctx: &egui::Context) {
         return;
     }
     state.ticked = Some(frame);
+    app.services.pictures_memory_only.store(!app.ui.keep_pictures, std::sync::atomic::Ordering::Relaxed);
     let now = crate::now_ms();
     let mut flying = 0;
     for (look, _) in state.looks.values_mut() {

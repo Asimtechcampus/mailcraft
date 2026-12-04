@@ -9113,6 +9113,12 @@ msgid "Keep Both"
 msgstr "Tartsd meg mindkettőt"
 
 #. command label
+#: crates/ui-egui/src/lib.rs
+#, fuzzy
+msgid "Keep Downloaded Pictures on This Computer"
+msgstr "A letöltött képek megtartása ezen a számítógépen"
+
+#. command label
 #: crates/engine/src/cmd/device_limits.rs
 #, fuzzy
 msgid "Keep Mail Within This Device's Limits"
@@ -9153,6 +9159,12 @@ msgstr "Fiók megtartása"
 #, fuzzy
 msgid "Keep data"
 msgstr "Adatok megtartása"
+
+#. interface
+#: crates/ui-egui/src/reading/remote.rs
+#, fuzzy
+msgid "Keep downloaded pictures on this computer"
+msgstr "A letöltött képek megtartása ezen a számítógépen"
 
 #. command label, interface
 #: crates/ui-egui/src/lib.rs crates/ui-egui/src/server_sync.rs
@@ -12895,6 +12907,12 @@ msgstr "október"
 #, fuzzy
 msgid "Off"
 msgstr "Ki"
+
+#. interface
+#: crates/ui-egui/src/reading/remote.rs
+#, fuzzy
+msgid "Off: each time a message is opened, its pictures are downloaded again, and their server sees each opening."
+msgstr "Ki: az üzenet minden megnyitásakor a képei újra letöltődnek, és a szervere minden megnyitást lát."
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/Freshness.kt
@@ -23877,6 +23895,12 @@ msgstr "Ablakok tanúsítványboltja"
 #, fuzzy
 msgid "Windows keeps the certificate and its private key in your certificate store, and asks you before MailCraft uses it."
 msgstr "A Windows a tanúsítvány-boltban tartja a tanúsítványt és a privát kulcsát, és még a MailCraft használata előtt kéri Önt."
+
+#. interface
+#: crates/ui-egui/src/reading/remote.rs
+#, fuzzy
+msgid "With this off, a picture from the web is held in memory only while it is shown, and nothing is written to this computer's disk. The same picture is then downloaded again each time you open the message, so its server learns about each opening, not just the first. Pictures already kept stay until you clear them."
+msgstr "Kikapcsolva a weben lévő képet csak a memóriában tartja, amíg látható, és semmi nem kerül a számítógép lemezére. Ugyanazt a képet ilyenkor az üzenet minden megnyitásakor újra letölti, így a szervere minden megnyitásról tud, nem csak az elsőről. A már megtartott képek megmaradnak, amíg nem törli őket."
 
 #. interface
 #: crates/ui-egui/src/calendar_view.rs
