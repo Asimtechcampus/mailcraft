@@ -332,7 +332,11 @@ impl Transport {
             max_response: request.max_response_bytes(),
             trusted: &self.trusted,
         };
-        connection.send_streaming(&ask, poll, total, stop, on_data).map(Self::response).map_err(|error| self.judged_for(error, request))
+        connection.send_streaming(&ask, poll, total, stop, on_data).map(Self::response).map_err(|error| {
+            // A wait that `stop` ended, or that ran out its time, is the caller's own doing: no word of the server's,
+            // and nothing to warn of.
+            if mailcraft_net::https::is_too_slow(&error) { TransportError::Other } else { self.judged_for(error, request) }
+        })
     }
 
     /// A request on the held connection, opened and signed in when there is none. A connection that

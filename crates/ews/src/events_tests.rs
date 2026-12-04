@@ -45,6 +45,8 @@ fn the_requests_are_the_schema_s() {
     );
     let events = GetEvents::new(&sub).element().write();
     assert!(events.contains("<m:SubscriptionId>SUB</m:SubscriptionId>") && events.contains("<m:Watermark>W1</m:Watermark>"), "{events}");
+    let end = Unsubscribe::new(&sub).element().write();
+    assert!(end.contains("m:Unsubscribe") && end.contains("<m:SubscriptionId>SUB</m:SubscriptionId>"), "{end}");
 }
 
 #[test]

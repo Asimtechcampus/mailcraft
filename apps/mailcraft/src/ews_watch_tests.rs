@@ -39,6 +39,10 @@ impl Wire for Scripted {
         self.asked.push(format!("events from {}", subscription.watermark));
         self.events.pop_front().unwrap_or(Err(Error::Transport(TransportError::Unreachable)))
     }
+
+    fn unsubscribe(&mut self, _: &Subscription) {
+        self.asked.push("unsubscribe".into());
+    }
 }
 
 fn sub(watermark: &str) -> Subscription {
@@ -53,6 +57,7 @@ fn quick() -> Timing {
         backoff_most: Duration::from_millis(4),
         attempts: 12,
         shortest: Duration::ZERO,
+        silence: Duration::from_secs(60),
     }
 }
 
@@ -85,8 +90,8 @@ fn new_mail_in_the_stream_is_news_and_the_server_ending_it_is_asked_again() {
     wire.streams.push_back(Says(vec![Heard::Alive, Heard::NewMail], Ok(())));
     let notes = run(&mut wire, quick(), 2);
     assert_eq!(notes, vec![IdleNote::Arrived, IdleNote::Arrived, ended(IdleEnd::Stopped)]);
-    // One subscription, asked of twice.
-    assert_eq!(wire.asked, ["subscribe streaming", "stream", "stream"]);
+    // One subscription, asked of twice, and ended when the watch is told to stop.
+    assert_eq!(wire.asked, ["subscribe streaming", "stream", "stream", "unsubscribe"]);
 }
 
 #[test]
@@ -97,7 +102,20 @@ fn a_subscription_the_server_forgot_is_made_again() {
     wire.streams.push_back(Says(vec![Heard::NewMail], Ok(())));
     let notes = run(&mut wire, quick(), 1);
     assert_eq!(notes, vec![IdleNote::Arrived, ended(IdleEnd::Stopped)]);
-    assert_eq!(wire.asked, ["subscribe streaming", "stream", "subscribe streaming", "stream"]);
+    // (Nothing to end of the one the server forgot; the second is ended at the stop.)
+    assert_eq!(wire.asked, ["subscribe streaming", "stream", "subscribe streaming", "stream", "unsubscribe"]);
+}
+
+#[test]
+fn a_failed_connection_asks_for_the_same_subscription_again_and_a_stop_while_waiting_ends_it() {
+    let mut wire = Scripted::default();
+    wire.subscribes.push_back(Ok(sub("")));
+    wire.streams.push_back(Says(vec![], Err(Error::Transport(TransportError::Unreachable))));
+    wire.streams.push_back(Says(vec![Heard::NewMail], Ok(())));
+    let notes = run(&mut wire, quick(), 1);
+    assert_eq!(notes, vec![IdleNote::Arrived, ended(IdleEnd::Stopped)]);
+    // One subscription for both connections: no second one is made after the failure.
+    assert_eq!(wire.asked, ["subscribe streaming", "stream", "stream", "unsubscribe"]);
 }
 
 #[test]
@@ -109,7 +127,7 @@ fn a_server_without_streaming_is_asked_now_and_then_from_the_watermark_it_gave()
     wire.events.push_back(Ok(Events { new_mail: true, watermark: "W3".into() }));
     let notes = run(&mut wire, quick(), 1);
     assert_eq!(notes, vec![IdleNote::Arrived, ended(IdleEnd::Stopped)]);
-    assert_eq!(wire.asked, ["subscribe streaming", "subscribe pull", "events from W1", "events from W2"]);
+    assert_eq!(wire.asked, ["subscribe streaming", "subscribe pull", "events from W1", "events from W2", "unsubscribe"]);
 }
 
 #[test]
@@ -121,7 +139,7 @@ fn a_pull_subscription_the_server_forgot_is_made_again() {
     wire.events.push_back(Ok(Events { new_mail: true, watermark: String::new() }));
     let notes = run(&mut wire, quick(), 1);
     assert_eq!(notes, vec![IdleNote::Arrived, ended(IdleEnd::Stopped)]);
-    assert_eq!(wire.asked, ["subscribe streaming", "subscribe pull", "events from W1", "subscribe pull", "events from W9"]);
+    assert_eq!(wire.asked, ["subscribe streaming", "subscribe pull", "events from W1", "subscribe pull", "events from W9", "unsubscribe"]);
 }
 
 #[test]

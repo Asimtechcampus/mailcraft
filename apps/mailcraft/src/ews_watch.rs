@@ -18,13 +18,19 @@
 //!   seconds to five minutes, no more than [`Timing::attempts`] times an hour, after which the
 //!   watch gives up ([`IdleEnd::TooOften`]) and the window decides when to try again. What the
 //!   server sends is read as hostile ([`mailcraft_ews::events::StreamScan`]).
-//! - **Stopped** within a second by the flag.
+//!   A connection that has heard nothing for [`Timing::silence`] is taken for dead and made
+//!   again; after a failure the subscription is asked for again before another is made.
+//! - **Stopped** within a second by the flag; the subscription is then ended at the server
+//!   (`Unsubscribe`, once, best effort), which counts the subscriptions of each user.
 
+use std::cell::Cell;
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use mailcraft_ews::events::{Events, GetEvents, GetStreamingEvents, Heard, STREAM_MINUTES, StreamScan, Subscribe, Subscription, is_gone};
+use mailcraft_ews::events::{
+    Events, GetEvents, GetStreamingEvents, Heard, STREAM_MINUTES, StreamScan, Subscribe, Subscription, Unsubscribe, is_gone,
+};
 use mailcraft_ews::{Client, Error, Reply, ResponseCode};
 use mailcraft_model::sync::{IdleEnd, IdleNote, SyncRequest};
 
@@ -44,6 +50,10 @@ pub(crate) struct Timing {
     pub attempts: usize,
     /// A streaming connection that the server ends sooner than this is a failure.
     pub shortest: Duration,
+    /// A streaming connection that has heard nothing for this long is taken for dead (a server
+    /// says something every minute or so, "still here"; a network that dropped the connection
+    /// without a word says nothing), and is made again.
+    pub silence: Duration,
 }
 
 impl Default for Timing {
@@ -55,6 +65,7 @@ impl Default for Timing {
             backoff_most: Duration::from_secs(5 * 60),
             attempts: 12,
             shortest: Duration::from_secs(5),
+            silence: Duration::from_secs(4 * 60),
         }
     }
 }
@@ -68,6 +79,8 @@ pub(crate) trait Wire {
     fn stream(&mut self, subscription: &Subscription, stop: &dyn Fn() -> bool, on_heard: &mut dyn FnMut(Heard) -> bool) -> Result<(), Error>;
     /// What happened to a pull subscription since its watermark.
     fn events(&mut self, subscription: &Subscription) -> Result<Events, Error>;
+    /// Tell the server it may forget `subscription` (once; whether it did is of no matter).
+    fn unsubscribe(&mut self, subscription: &Subscription);
 }
 
 /// The real server.
@@ -75,6 +88,7 @@ struct Live {
     client: Client,
     transport: Transport,
     poll: Duration,
+    silence: Duration,
 }
 
 impl Wire for Live {
@@ -86,12 +100,17 @@ impl Wire for Live {
     fn stream(&mut self, subscription: &Subscription, stop: &dyn Fn() -> bool, on_heard: &mut dyn FnMut(Heard) -> bool) -> Result<(), Error> {
         let request = self.client.request(&GetStreamingEvents::new(subscription).element())?;
         // The server ends its answer at its own time; a little more is given before it is called late.
-        let total = Duration::from_secs(u64::from(STREAM_MINUTES) * 60 + 90);
+        let total = Duration::from_secs(u64::from(STREAM_MINUTES).saturating_mul(60).saturating_add(90));
         let mut scan = StreamScan::new();
         let mut unreadable = false;
+        // The wait ends when told to stop, and when the server has said nothing for too long.
+        let last_heard = Cell::new(Instant::now());
+        let silence = self.silence;
+        let stopped_or_silent = || stop() || last_heard.get().elapsed() > silence;
         let response = self
             .transport
-            .stream(&request, self.poll, total, stop, &mut |bytes| {
+            .stream(&request, self.poll, total, &stopped_or_silent, &mut |bytes| {
+                last_heard.set(Instant::now());
                 // (A server that never leaves a read waiting long enough for `stop` to be looked at
                 // between reads is asked here as well.)
                 if stop() {
@@ -122,6 +141,13 @@ impl Wire for Live {
         let reply = crate::block_on::block_on(self.client.call(&self.transport, &get.element()))?;
         get.answer(&reply)
     }
+
+    fn unsubscribe(&mut self, subscription: &Subscription) {
+        let end = Unsubscribe::new(subscription);
+        if let Err(error) = crate::block_on::block_on(self.client.call(&self.transport, &end.element())) {
+            log::debug!("exchange watch: the subscription was not ended ({error}); the server lets it lapse");
+        }
+    }
 }
 
 /// Watch the Inbox of `request`'s account until `stop` is set or the watch gives up, telling `note`
@@ -142,7 +168,7 @@ pub(crate) fn watch_timed(request: &SyncRequest, stop: &AtomicBool, timing: Timi
         return;
     };
     let transport = Transport::new(&server.trusted).with_ntlm(ntlm_key(&server.username, email, &request.password));
-    let mut wire = Live { client, transport, poll: timing.poll };
+    let mut wire = Live { client, transport, poll: timing.poll, silence: timing.silence };
     watch_with(&mut wire, stop, timing, note);
 }
 
@@ -162,6 +188,9 @@ pub(crate) fn watch_with(wire: &mut dyn Wire, stop: &AtomicBool, timing: Timing,
     let mut tried: VecDeque<Instant> = VecDeque::new();
     let mut wait = timing.backoff;
     let mut streaming = true;
+    // The subscription a failed connection leaves: the next try asks for it again before making
+    // another (a server counts them, and keeps one until it lapses).
+    let mut kept: Option<Subscription> = None;
     let end = loop {
         if stop.load(Ordering::Relaxed) {
             break IdleEnd::Stopped;
@@ -174,34 +203,42 @@ pub(crate) fn watch_with(wire: &mut dyn Wire, stop: &AtomicBool, timing: Timing,
             break IdleEnd::TooOften;
         }
         tried.push_back(now);
-        let kind = if streaming { Subscribe::streaming() } else { Subscribe::pull() };
-        let subscription = match wire.subscribe(kind) {
-            Ok(subscription) => subscription,
-            Err(Error::Unauthorized | Error::Forbidden | Error::Blocked(_)) => break IdleEnd::Refused,
-            // A server that doesn't know streaming says so as a refusal of the request; pull is the
-            // way it has. One that knows neither has no notifications: the timer brings the mail.
-            Err(Error::Server(code)) if not_supported(&code) => {
-                if streaming {
-                    log::info!("exchange watch: the server has no streaming notifications; asking now and then instead");
-                    streaming = false;
+        let mut subscription = match kept.take() {
+            Some(subscription) => subscription,
+            None => match wire.subscribe(if streaming { Subscribe::streaming() } else { Subscribe::pull() }) {
+                Ok(subscription) => subscription,
+                Err(Error::Unauthorized | Error::Forbidden | Error::Blocked(_)) => break IdleEnd::Refused,
+                // A server that doesn't know streaming says so as a refusal of the request; pull is the
+                // way it has. One that knows neither has no notifications: the timer brings the mail.
+                Err(Error::Server(code)) if not_supported(&code) => {
+                    if streaming {
+                        log::info!("exchange watch: the server has no streaming notifications; asking now and then instead");
+                        streaming = false;
+                        continue;
+                    }
+                    break IdleEnd::NoIdle;
+                }
+                Err(error) => {
+                    log::debug!("exchange watch: no subscription ({error}); trying again after a wait");
+                    if !sleep(wait, stop) {
+                        break IdleEnd::Stopped;
+                    }
+                    wait = wait.saturating_mul(2).min(timing.backoff_most);
                     continue;
                 }
-                break IdleEnd::NoIdle;
-            }
-            Err(error) => {
-                log::debug!("exchange watch: no subscription ({error}); trying again after a wait");
-                if !sleep(wait, stop) {
-                    break IdleEnd::Stopped;
-                }
-                wait = wait.saturating_mul(2).min(timing.backoff_most);
-                continue;
-            }
+            },
         };
         let began = Instant::now();
-        let turn = if streaming { stream_turn(wire, &subscription, stop, timing, note) } else { pull_turn(wire, subscription, stop, timing, note) };
+        let turn =
+            if streaming { stream_turn(wire, &subscription, stop, timing, note) } else { pull_turn(wire, &mut subscription, stop, timing, note) };
         match turn {
-            Turn::Stopped => break IdleEnd::Stopped,
+            Turn::Stopped => {
+                // (Once, and not waited for long: the watch is over, and the server would let it lapse.)
+                wire.unsubscribe(&subscription);
+                break IdleEnd::Stopped;
+            }
             Turn::Refused => break IdleEnd::Refused,
+            // The server has no such subscription any more: a new one is made.
             Turn::Again => {
                 // A turn that lasted is a healthy connection: the wait starts over.
                 if began.elapsed() >= timing.shortest {
@@ -210,7 +247,12 @@ pub(crate) fn watch_with(wire: &mut dyn Wire, stop: &AtomicBool, timing: Timing,
             }
             Turn::Failed => {
                 log::debug!("exchange watch: the connection is gone; trying again after a wait");
+                kept = Some(subscription);
                 if !sleep(wait, stop) {
+                    // (Told to stop while waiting: the subscription is ended as well.)
+                    if let Some(subscription) = kept.take() {
+                        wire.unsubscribe(&subscription);
+                    }
                     break IdleEnd::Stopped;
                 }
                 wait = wait.saturating_mul(2).min(timing.backoff_most);
@@ -274,12 +316,12 @@ fn stream_turn(wire: &mut dyn Wire, subscription: &Subscription, stop: &AtomicBo
 }
 
 /// Ask `subscription` for news every [`Timing::pull_every`], while the server has it.
-fn pull_turn(wire: &mut dyn Wire, mut subscription: Subscription, stop: &AtomicBool, timing: Timing, note: &mut dyn FnMut(IdleNote)) -> Turn {
+fn pull_turn(wire: &mut dyn Wire, subscription: &mut Subscription, stop: &AtomicBool, timing: Timing, note: &mut dyn FnMut(IdleNote)) -> Turn {
     loop {
         if !sleep(timing.pull_every, stop) {
             return Turn::Stopped;
         }
-        match wire.events(&subscription) {
+        match wire.events(subscription) {
             Ok(events) => {
                 if events.new_mail {
                     note(IdleNote::Arrived);
@@ -300,12 +342,12 @@ fn pull_turn(wire: &mut dyn Wire, mut subscription: Subscription, stop: &AtomicB
 
 /// Wait `how_long` unless told to stop (looked at every tenth of a second): whether it was waited out.
 fn sleep(how_long: Duration, stop: &AtomicBool) -> bool {
-    let end = Instant::now() + how_long;
-    while Instant::now() < end {
+    let began = Instant::now();
+    while let Some(left) = how_long.checked_sub(began.elapsed()).filter(|left| !left.is_zero()) {
         if stop.load(Ordering::Relaxed) {
             return false;
         }
-        std::thread::sleep(Duration::from_millis(100).min(end.saturating_duration_since(Instant::now())));
+        std::thread::sleep(Duration::from_millis(100).min(left));
     }
     !stop.load(Ordering::Relaxed)
 }

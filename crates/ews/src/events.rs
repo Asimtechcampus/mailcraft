@@ -90,6 +90,26 @@ fn bounded(text: &str) -> Result<String, Error> {
     if text.is_empty() || text.len() > MAX_ID || text.chars().any(char::is_control) { Err(Error::Unexpected) } else { Ok(text.to_owned()) }
 }
 
+/// `Unsubscribe`: the server forgets a subscription at once, instead of keeping it until it
+/// expires (a server counts the subscriptions of each user, and refuses more than it allows).
+#[derive(Clone, PartialEq, Eq)]
+pub struct Unsubscribe {
+    id: String,
+}
+
+impl Unsubscribe {
+    /// The request for `subscription`.
+    pub fn new(subscription: &Subscription) -> Self {
+        Self { id: subscription.id.clone() }
+    }
+
+    /// The operation as the schema has it. Its answer says nothing that matters: a subscription
+    /// that was gone already is as good as one that was ended.
+    pub fn element(&self) -> Element {
+        Element::new("m:Unsubscribe").child(Element::new("m:SubscriptionId").text(&self.id))
+    }
+}
+
 /// `GetStreamingEvents` of a subscription, to be answered little by little for [`STREAM_MINUTES`].
 #[derive(Clone, PartialEq, Eq)]
 pub struct GetStreamingEvents {
@@ -259,10 +279,10 @@ fn read_message(fragment: &[u8]) -> Result<Vec<Heard>, Error> {
         heard.push(if is_gone(&code) { Heard::Gone } else { Heard::Refused(code) });
         return Ok(heard);
     }
-    if let Some(notifications) = message.child_in(MESSAGES, "Notifications") {
-        if notifications.children.iter().any(|n| has_new_mail(n)) {
-            heard.push(Heard::NewMail);
-        }
+    if let Some(notifications) = message.child_in(MESSAGES, "Notifications")
+        && notifications.children.iter().any(has_new_mail)
+    {
+        heard.push(Heard::NewMail);
     }
     match message.text_of("ConnectionStatus") {
         "Closed" => heard.push(Heard::Over),
