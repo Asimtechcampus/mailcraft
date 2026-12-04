@@ -32,7 +32,7 @@ const LAPTOP_MIDDLE: egui::Pos2 = egui::pos2(360.0, 140.0);
 #[test]
 fn records_the_window_and_restores_it() {
     let rect = egui::Rect::from_min_size(egui::pos2(100.0, 50.0), egui::vec2(1200.0, 800.0));
-    let g = WindowGeometry::track(None, &info(rect, egui::vec2(1920.0, 1080.0)), egui::Vec2::ZERO);
+    let g = WindowGeometry::track(None, &info(rect, egui::vec2(1920.0, 1080.0)), egui::Vec2::ZERO, 1.0);
     assert_eq!(g, Some(saved()));
     let b = saved().apply(egui::ViewportBuilder::default());
     assert_eq!(b.inner_size, Some(egui::vec2(1200.0, 800.0)));
@@ -41,11 +41,18 @@ fn records_the_window_and_restores_it() {
 }
 
 #[test]
+fn tracking_scales_before_clamping_to_the_native_minimum() {
+    let rect = monitor(50.0, 25.0, 400.0, 260.0);
+    let g = WindowGeometry::track(None, &info(rect, egui::vec2(960.0, 540.0)), egui::Vec2::ZERO, 2.0);
+    assert_eq!(g, Some(WindowGeometry { width: 800.0, height: 520.0, ..saved() }));
+}
+
+#[test]
 fn maximized_keeps_the_normal_size_and_position() {
     let full = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1920.0, 1040.0));
     let mut i = info(full, egui::vec2(1920.0, 1080.0));
     i.maximized = Some(true);
-    let g = WindowGeometry::track(Some(saved()), &i, egui::Vec2::ZERO);
+    let g = WindowGeometry::track(Some(saved()), &i, egui::Vec2::ZERO, 1.0);
     if cfg!(target_os = "macos") {
         // The zoomed frame is saved as the size; the window never reopens "maximized".
         assert_eq!(g.map(|g| (g.position, g.width, g.height, g.maximized)), Some((Some([0.0, 0.0]), 1920.0, 1040.0, false)));
@@ -55,17 +62,17 @@ fn maximized_keeps_the_normal_size_and_position() {
     // Minimized or full screen: nothing changes.
     i.maximized = Some(false);
     i.minimized = Some(true);
-    assert_eq!(WindowGeometry::track(Some(saved()), &i, egui::Vec2::ZERO), Some(saved()));
+    assert_eq!(WindowGeometry::track(Some(saved()), &i, egui::Vec2::ZERO, 2.0), Some(saved()));
     i.minimized = None;
     i.fullscreen = Some(true);
-    assert_eq!(WindowGeometry::track(Some(saved()), &i, egui::Vec2::ZERO), Some(saved()));
+    assert_eq!(WindowGeometry::track(Some(saved()), &i, egui::Vec2::ZERO, 2.0), Some(saved()));
 }
 
 #[test]
 fn without_a_position_the_content_size_is_kept() {
     // Wayland reports neither rect.
     let i = egui::ViewportInfo::default();
-    let g = WindowGeometry::track(None, &i, egui::vec2(1000.0, 700.0));
+    let g = WindowGeometry::track(None, &i, egui::vec2(1000.0, 700.0), 1.0);
     assert_eq!(g, Some(WindowGeometry { position: None, width: 1000.0, height: 700.0, maximized: false, monitor: None }));
     assert_eq!(g.map(|g| g.apply(egui::ViewportBuilder::default()).position), Some(None));
 }
@@ -172,16 +179,15 @@ fn the_rescue_waits_for_something_to_check_against() {
     let off = at(2100.0, 100.0);
     // The first frame knows neither the monitors nor the monitor's size: the geometry is kept.
     let mut pending = Some(off);
-    assert_eq!(take_rescue(&mut pending, &egui::ViewportInfo::default(), &[]), None);
+    assert_eq!(take_rescue(&mut pending, &[], None), None);
     assert_eq!(pending, Some(off));
     // Then the monitors: centred on the main one, and the check is done.
-    assert_eq!(take_rescue(&mut pending, &egui::ViewportInfo::default(), &[laptop()]), Some(LAPTOP_MIDDLE));
+    assert_eq!(take_rescue(&mut pending, &[laptop()], None), Some(LAPTOP_MIDDLE));
     assert_eq!(pending, None);
-    assert_eq!(take_rescue(&mut pending, &egui::ViewportInfo::default(), &[laptop()]), None);
+    assert_eq!(take_rescue(&mut pending, &[laptop()], None), None);
     // Only the monitor's size, the same as before: no move, and the check is done as well.
-    let rect = egui::Rect::from_min_size(egui::pos2(2100.0, 100.0), egui::vec2(1200.0, 800.0));
     let mut pending = Some(off);
-    assert_eq!(take_rescue(&mut pending, &info(rect, egui::vec2(1920.0, 1080.0)), &[]), None);
+    assert_eq!(take_rescue(&mut pending, &[], Some(laptop().size())), None);
     assert_eq!(pending, None);
 }
 
