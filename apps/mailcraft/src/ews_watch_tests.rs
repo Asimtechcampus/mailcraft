@@ -186,6 +186,7 @@ fn a_stream_the_server_ends_at_once_is_no_stream() {
     wire.streams.extend([Says(vec![], Ok(())), Says(vec![], Ok(()))]);
     let timing = Timing { attempts: 2, shortest: Duration::from_secs(60), ..quick() };
     assert_eq!(run(&mut wire, timing, 1), vec![ended(IdleEnd::TooOften)]);
+    assert_eq!(wire.asked.last().map(String::as_str), Some("unsubscribe"), "the subscription it kept is ended when it gives up: {:?}", wire.asked);
 }
 
 #[test]

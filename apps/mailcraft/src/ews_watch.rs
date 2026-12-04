@@ -204,6 +204,10 @@ pub(crate) fn watch_with(wire: &mut dyn Wire, stop: &AtomicBool, timing: Timing,
             tried.pop_front();
         }
         if tried.len() >= timing.attempts {
+            // (Giving up: the subscription a failed connection left is ended, not left for the server to keep.)
+            if let Some(subscription) = kept.take() {
+                wire.unsubscribe(&subscription);
+            }
             break IdleEnd::TooOften;
         }
         tried.push_back(now);
