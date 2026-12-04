@@ -254,8 +254,7 @@ impl eframe::App for App {
     }
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
         // Use the zoom that measured the viewport, before the pass applies a pending zoom change.
-        let size = raw.screen_rect.map_or(egui::Vec2::ZERO, |rect| rect.size());
-        self.0.ui.window = WindowGeometry::track(self.0.ui.window, raw.viewport(), size, ctx.zoom_factor());
+        self.0.ui.window = WindowGeometry::track(self.0.ui.window, raw, ctx.zoom_factor());
         // On Linux and the BSDs, the desktop's light or dark preference (`desktop_theme`), for
         // "Use system setting": winit has none there.
         #[cfg(any(target_os = "linux", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd", target_os = "dragonfly"))]

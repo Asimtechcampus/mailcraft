@@ -36,11 +36,14 @@ pub struct WindowGeometry {
 }
 
 impl WindowGeometry {
-    /// The geometry to save, given the last saved one and the window as it is now. While the
-    /// window is minimized, full screen or maximized, the last un-maximized size and position are
-    /// kept, so un-maximizing after the next launch returns to them.
-    /// `zoom` is the egui zoom used to measure `info` and `content_size`.
-    pub fn track(prev: Option<Self>, info: &egui::ViewportInfo, content_size: egui::Vec2, zoom: f32) -> Option<Self> {
+    /// Update the saved main window from raw input measured at `zoom`. Child viewports,
+    /// minimized windows, and fullscreen windows leave it alone. Keep the last normal size
+    /// and position when the platform reports reliable maximization state.
+    pub fn track(prev: Option<Self>, raw: &egui::RawInput, zoom: f32) -> Option<Self> {
+        if raw.viewport_id != egui::ViewportId::ROOT {
+            return prev;
+        }
+        let Some(info) = raw.viewports.get(&egui::ViewportId::ROOT) else { return prev };
         if info.minimized == Some(true) || info.fullscreen == Some(true) {
             return prev;
         }
@@ -52,6 +55,7 @@ impl WindowGeometry {
             return Some(Self { maximized, ..prev });
         }
         let rect = if cfg!(target_os = "macos") { info.inner_rect } else { info.outer_rect };
+        let content_size = raw.screen_rect.map_or(egui::Vec2::ZERO, |rect| rect.size());
         let size = info.inner_rect.map_or(content_size, |r| r.size());
         let position = rect.map(|r| [r.min.x, r.min.y]);
         let monitor = info.monitor_size.map(|s| [s.x, s.y]);
