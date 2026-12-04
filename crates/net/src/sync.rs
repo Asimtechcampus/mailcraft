@@ -295,12 +295,18 @@ impl Run<'_> {
                 for line in &mut piece.errors {
                     *line = blank_all(line, &hidden);
                 }
+                for (_, why) in &mut piece.refused {
+                    *why = blank_all(why, &hidden);
+                }
                 piece.said =
                     std::mem::take(&mut piece.said).into_iter().map(|said| said.map_plain(&|text: String| blank_all(&text, &hidden))).collect();
             }
             None => {
                 for line in &mut piece.errors {
                     *line = scrub(&scrub(line, password), token);
+                }
+                for (_, why) in &mut piece.refused {
+                    *why = scrub(&scrub(why, password), token);
                 }
                 piece.said = std::mem::take(&mut piece.said)
                     .into_iter()

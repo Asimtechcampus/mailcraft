@@ -770,6 +770,28 @@ fn a_refusal_for_want_of_a_sign_in_holds_nothing() {
 }
 
 #[test]
+fn a_policy_refusal_from_a_relay_without_sign_in_is_held() {
+    let smtp = Fake::smtp(SmtpWorld { auth: false, after_data: "550 5.7.1 Message rejected by policy".into(), ..smtp_world() });
+    let mut relay = account(None, Some(&smtp));
+    relay.outgoing_without_sign_in = true;
+    let mut asked = request(relay, local_folders());
+    asked.outbox = vec![hello()];
+    let result = sync(&asked);
+    assert_eq!(result.refused.len(), 1, "{result:?}");
+    assert!(result.sent.is_empty());
+}
+
+#[test]
+fn a_refusal_that_repeats_the_password_is_scrubbed() {
+    let smtp = Fake::smtp(SmtpWorld { after_data: format!("550 refused for {PASSWORD}"), ..smtp_world() });
+    let mut asked = request(account(None, Some(&smtp)), local_folders());
+    asked.outbox = vec![hello()];
+    let result = sync(&asked);
+    assert_eq!(result.refused.len(), 1, "{result:?}");
+    assert!(!result.refused[0].1.contains(PASSWORD), "{:?}", result.refused);
+}
+
+#[test]
 fn an_outbox_without_a_server_says_so() {
     let mut request = request(account(None, None), local_folders());
     request.outbox = vec![Message { id: 1, to: vec![Address::new("", "bob@example.org")], ..Default::default() }];
