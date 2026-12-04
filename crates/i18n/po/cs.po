@@ -22482,6 +22482,12 @@ msgid "This phone"
 msgstr "Tento telefon"
 
 #. interface
+#: crates/ui-egui/src/reading/select.rs
+#, fuzzy
+msgid "This picture can't be copied"
+msgstr "Tento obrázek nelze zkopírovat"
+
+#. interface
 #: crates/ui-egui/src/reading/view.rs
 #, fuzzy
 msgid "This picture couldn't be downloaded: {why}."

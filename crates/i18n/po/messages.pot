@@ -18603,6 +18603,11 @@ msgid "This phone"
 msgstr ""
 
 #. interface
+#: crates/ui-egui/src/reading/select.rs
+msgid "This picture can't be copied"
+msgstr ""
+
+#. interface
 #: crates/ui-egui/src/reading/view.rs
 msgid "This picture couldn't be downloaded: {why}."
 msgstr ""
