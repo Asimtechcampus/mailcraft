@@ -210,7 +210,10 @@ pub(crate) fn watch_with(wire: &mut dyn Wire, stop: &AtomicBool, timing: Timing,
         let mut subscription = match kept.take() {
             Some(subscription) => subscription,
             None => match wire.subscribe(if streaming { Subscribe::streaming() } else { Subscribe::pull() }) {
-                Ok(subscription) => subscription,
+                Ok(subscription) => {
+                    log::info!("exchange watch: listening for new mail ({})", if streaming { "streaming" } else { "asking now and then" });
+                    subscription
+                }
                 Err(Error::Unauthorized | Error::Forbidden | Error::Blocked(_)) => break IdleEnd::Refused,
                 // A server that doesn't know streaming says so as a refusal of the request; pull is the
                 // way it has. One that knows neither has no notifications: the timer brings the mail.
@@ -282,6 +285,7 @@ fn stream_turn(wire: &mut dyn Wire, subscription: &Subscription, stop: &AtomicBo
         let mut outcome = None;
         let result = wire.stream(subscription, &|| stop.load(Ordering::Relaxed), &mut |heard| match heard {
             Heard::NewMail => {
+                log::info!("exchange watch: the server says there is new mail");
                 note(IdleNote::Arrived);
                 true
             }
