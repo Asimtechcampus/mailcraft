@@ -446,6 +446,17 @@ fn send_outbox(run: &mut Run) -> Vec<Message> {
                     run.out.blind_sent.push((message.id, went));
                 }
                 run.note_auth_error(&e);
+                // Refused for good (5xx): held in the Outbox with why, never tried again by itself,
+                // so that it is said once (#2347). A refusal to try again later (4xx) is retried.
+                if crate::send::refused_for_good(&smtp, &request.account, &e) {
+                    run.out.refused.push((message.id, e.said().to_string()));
+                    run.out.problem(said!(
+                        "Couldn't send '{subject}': {why}. It is held in the Outbox.",
+                        subject = subject_said(&message),
+                        why = Arg::said(e.said())
+                    ));
+                    continue;
+                }
                 run.out.problem(said!("Couldn't send \"{subject}\": {error}", subject = subject_said(&message), error = Arg::said(e.said())));
                 // Cut off once it was handed over: whether it went is not known (AU3-26). A
                 // refusal the server answered with is known not to have gone.

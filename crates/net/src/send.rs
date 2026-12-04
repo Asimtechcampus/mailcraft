@@ -198,6 +198,19 @@ pub(crate) fn relay_hint(account: &Account, e: NetError) -> NetError {
     }
 }
 
+/// Whether `e`, from handing a message to `smtp`, says the server will never take that message
+/// as it is (#2347): it refused it with a 5xx ([`Smtp::refused_for_good`]). Not when a relay told
+/// "no sign-in" wants one after all (#836): that is the account's to put right, and the message
+/// goes once it is.
+pub(crate) fn refused_for_good(smtp: &Smtp<Stream<'_>>, account: &Account, e: &NetError) -> bool {
+    match e {
+        NetError::Proto(ProtoError::Rejected(why)) => {
+            smtp.refused_for_good() && !(account.outgoing_without_sign_in && wants_sign_in(&why.to_string()))
+        }
+        _ => false,
+    }
+}
+
 /// Hand one message to an open session.
 pub(crate) fn deliver(smtp: &mut Smtp<Stream<'_>>, envelope: &Envelope, message: &Message) -> Result<(), NetError> {
     let message = dated(message);
