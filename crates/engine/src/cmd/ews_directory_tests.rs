@@ -508,6 +508,45 @@ fn a_book_the_server_dropped_goes_and_a_pending_change_stays() {
     assert!(answer["errors"].as_array().is_some_and(|e| !e.is_empty()), "the owner is told of the kept one");
 }
 
+/// A contact on its way into a book the server dropped goes back where it came from, and the
+/// original's deletion, which waited for it, is not sent.
+#[test]
+fn a_move_into_a_book_the_server_dropped_goes_back() {
+    let (mut s, account) = session();
+    let one = RemoteContact { id: "r-1".into(), display_name: "Grace H.".into(), ..Default::default() };
+    let main = ContactsDownload { account, email: ME.into(), complete: true, contacts: vec![one], ..Default::default() };
+    let book = RemoteContactFolder { id: "ab-2".into(), name: "Second".into(), writable: true, ..Default::default() };
+    let second = ContactsDownload { account, email: ME.into(), complete: true, folder: Some(book), ..Default::default() };
+    apply_ews_directory(
+        &mut s,
+        &EwsDirectoryResult { account, email: ME.into(), url: URL.into(), contacts: vec![main, second], ..Default::default() },
+    )
+    .unwrap();
+    let to = s.mailbox.contact_folders.iter().find(|f| f.remote == "ab-2").expect("the second book is here").id;
+    let original = s.mailbox.contacts.values().find(|c| c.origin.id == "r-1").unwrap().id;
+    let home = s.mailbox.contact(original).unwrap().folder;
+    s.run("people.moveToFolder", &json!({"ids": [original], "folder": to})).unwrap();
+    assert!(s.mailbox.contact_changes.iter().any(|c| c.kind == ContactChangeKind::Delete), "the original waits to go");
+    let place = mailcraft_model::sync::JmapContactPlace {
+        owner: mailcraft_model::contact_sync::FolderOwner::Own,
+        state: String::new(),
+        books: vec![String::new()],
+    };
+    let answer = apply_ews_directory(
+        &mut s,
+        &EwsDirectoryResult { account, email: ME.into(), url: URL.into(), contact_listed: vec![place], ..Default::default() },
+    )
+    .unwrap();
+    let back = s.mailbox.contacts.values().find(|c| c.origin.id == "r-1").expect("the server's copy is kept");
+    assert_eq!(back.folder, home);
+    assert_eq!(back.moved_from, 0);
+    assert!(
+        !s.mailbox.contact_changes.iter().any(|c| matches!(c.kind, ContactChangeKind::Delete | ContactChangeKind::Create)),
+        "neither the original's deletion nor the create waits any longer"
+    );
+    assert!(answer["errors"].as_array().is_some_and(|e| !e.is_empty()), "the owner is told");
+}
+
 /// What the server said of the contact changes comes back through the directory: a new one gets
 /// the server's name, and one whose answer said nothing of a name waits for a whole list rather
 /// than going up twice.
