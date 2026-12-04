@@ -558,7 +558,9 @@ impl Cache {
     /// The folder is not made for it: keeping a picture makes it, and an index of a folder
     /// that is gone (cleared, or taken away under us) names nothing worth writing down.
     fn write_index(&self, now: bool) -> bool {
-        if self.is_stopped() {
+        // Keeping turned off (#1346): nothing is written; `dirty` stays, so the index is written
+        // once keeping is on again.
+        if self.is_stopped() || self.is_memory_only() {
             return true;
         }
         let _writing = self.writing.lock().unwrap_or_else(|e| e.into_inner());

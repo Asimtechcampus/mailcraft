@@ -47,3 +47,21 @@ fn a_sender_image_that_arrives_after_turning_keeping_off_is_not_kept() {
     cache.flush();
     assert!(!dir.exists());
 }
+
+#[test]
+fn an_index_write_pending_when_keeping_is_turned_off_waits_for_it_to_come_on() {
+    let (dir, cache) = folder("index");
+    let switch = cache.memory_only_switch();
+    assert!(cache.put("https://img.example/a.png", PNG));
+    // A second picture within the write interval leaves the index to be written later.
+    assert!(cache.put("https://img.example/b.png", PNG));
+    let index = dir.join(FOLDER).join("index");
+    let before = std::fs::read(&index).ok();
+    switch.store(true, Ordering::SeqCst);
+    cache.flush();
+    assert_eq!(std::fs::read(&index).ok(), before, "no index written while keeping is off");
+    switch.store(false, Ordering::SeqCst);
+    cache.flush();
+    assert_ne!(std::fs::read(&index).ok(), before, "the pending index is written once keeping is on");
+    let _ = std::fs::remove_dir_all(&dir);
+}
