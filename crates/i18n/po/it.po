@@ -4133,11 +4133,23 @@ msgstr "Hai chiuso la pagina? Questo riapre da capo la pagina di accesso del pro
 msgid "Closes this window. Nothing is kept."
 msgstr "Chiude questa finestra. Non viene conservato nulla."
 
+#. command label, interface
+#: crates/engine/src/cmd/view.rs crates/ui-egui/src/ribbon.rs
+#, fuzzy
+msgid "Collapse All Groups"
+msgstr "Comprimi tutti i gruppi"
+
 #. command label
 #: crates/engine/src/cmd/mail.rs
 #, fuzzy
 msgid "Collapse Conversation"
 msgstr "Comprimi conversazione"
+
+#. command label, interface
+#: crates/engine/src/cmd/view.rs crates/ui-egui/src/ribbon.rs
+#, fuzzy
+msgid "Collapse This Group"
+msgstr "Comprimi questo gruppo"
 
 #. command label
 #: crates/ui-egui/src/lib.rs
@@ -6440,11 +6452,23 @@ msgstr "Server Exchange {host}"
 msgid "Exchange server · no usable server address"
 msgstr "Server Exchange · nessun indirizzo di server utilizzabile"
 
+#. command label, interface
+#: crates/engine/src/cmd/view.rs crates/ui-egui/src/ribbon.rs
+#, fuzzy
+msgid "Expand All Groups"
+msgstr "Espandi tutti i gruppi"
+
 #. command label
 #: crates/engine/src/cmd/mail.rs
 #, fuzzy
 msgid "Expand Conversation"
 msgstr "Espandi conversazione"
+
+#. command label, interface
+#: crates/engine/src/cmd/view.rs crates/ui-egui/src/ribbon.rs
+#, fuzzy
+msgid "Expand This Group"
+msgstr "Espandi questo gruppo"
 
 #. command label
 #: crates/ui-egui/src/lib.rs
@@ -9773,7 +9797,7 @@ msgid "Made in another program or on the web, with parts MailCraft can't show"
 msgstr "Creata in un altro programma o sul web, con parti che MailCraft non può mostrare"
 
 #. android, command label, interface, name, ribbon location
-#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/MainActivity.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/Navigation.kt crates/engine/src/cmd/compose.rs crates/engine/src/cmd/graph_send.rs crates/engine/src/cmd/mail.rs crates/engine/src/cmd/send_later.rs crates/engine/src/cmd/view.rs crates/engine/src/session.rs crates/ui-egui/src/backstage.rs crates/ui-egui/src/lib.rs
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/MainActivity.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/Navigation.kt crates/engine/src/cmd/compose.rs crates/engine/src/cmd/graph_send.rs crates/engine/src/cmd/mail.rs crates/engine/src/cmd/send_later.rs crates/engine/src/cmd/view.rs crates/engine/src/session.rs crates/ui-egui/src/backstage.rs crates/ui-egui/src/lib.rs crates/ui-egui/src/start_view.rs
 #, fuzzy
 msgid "Mail"
 msgstr "Posta"
@@ -9933,6 +9957,12 @@ msgstr "Posta, calendario, persone e attività, scritti da zero in Rust."
 #, fuzzy
 msgid "Mail, calendar, people and tasks, written from scratch in Rust. It runs natively on macOS, Windows, Linux and BSD, and in the browser."
 msgstr "Posta, calendario, persone e attività, scritti da zero in Rust. Funziona in modo nativo su macOS, Windows, Linux e BSD, e nel browser."
+
+#. interface
+#: crates/ui-egui/src/backstage.rs
+#, fuzzy
+msgid "Mail, or the module that was open when MailCraft was closed: Mail, Calendar, People or Tasks."
+msgstr "Posta, o il modulo aperto alla chiusura di MailCraft: Posta, Calendario, Contatti o Attività."
 
 #. interface
 #: crates/ui-egui/src/graph_switch.rs
@@ -12877,6 +12907,12 @@ msgstr "Offline"
 #, fuzzy
 msgid "Older"
 msgstr "Meno recenti"
+
+#. command label, interface
+#: crates/engine/src/cmd/view.rs crates/ui-egui/src/ribbon.rs
+#, fuzzy
+msgid "Older Mail by Month and Year"
+msgstr "Posta meno recente per mese e anno"
 
 #. interface
 #: crates/ui-egui/src/mail_view.rs
@@ -18174,6 +18210,12 @@ msgstr "Affianca questo calendario agli altri"
 msgid "Start"
 msgstr "Inizio"
 
+#. command label
+#: crates/ui-egui/src/lib.rs
+#, fuzzy
+msgid "Start In"
+msgstr "Avvia in"
+
 #. interface
 #: crates/ui-egui/src/opening.rs
 #, fuzzy
@@ -22060,7 +22102,7 @@ msgid "This mailbox was opened from a file. Its accounts connect to:"
 msgstr "Questa cassetta postale è stata aperta da un file. I suoi account si connettono a:"
 
 #. interface
-#: crates/ui-egui/src/lib.rs
+#: crates/ui-egui/src/dav_settings.rs crates/ui-egui/src/lib.rs
 #, fuzzy
 msgid "This mailbox was opened from a file: confirm its servers first"
 msgstr "Questa cassetta postale è stata aperta da un file: conferma prima i suoi server"
@@ -22352,6 +22394,12 @@ msgstr "Non è stato possibile leggere questo contatto."
 #, fuzzy
 msgid "This phone"
 msgstr "Questo telefono"
+
+#. interface
+#: crates/ui-egui/src/reading/select.rs
+#, fuzzy
+msgid "This picture can't be copied"
+msgstr "Questa immagine non può essere copiata"
 
 #. interface
 #: crates/ui-egui/src/reading/view.rs
@@ -23620,6 +23668,12 @@ msgstr "Ciò che è stato copiato o tagliato non ha un orario a cui incollarlo"
 msgid "What was cut has changed since; cut it again to paste it"
 msgstr "Ciò che è stato tagliato è cambiato nel frattempo; tagliarlo di nuovo per incollarlo"
 
+#. name
+#: crates/ui-egui/src/start_view.rs
+#, fuzzy
+msgid "What was open when it was closed"
+msgstr "Ciò che era aperto alla chiusura"
+
 #. interface
 #: crates/ui-egui/src/graph_fetch.rs
 #, fuzzy
@@ -23687,6 +23741,12 @@ msgstr "Novità e come ottenerle:"
 #, fuzzy
 msgid "When"
 msgstr "Quando"
+
+#. interface
+#: crates/ui-egui/src/backstage.rs
+#, fuzzy
+msgid "When MailCraft starts, show"
+msgstr "All'avvio di MailCraft, mostra"
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ReadingPrefs.kt
@@ -25939,6 +25999,12 @@ msgstr "nessuna cartella con id {p}"
 msgid "no free name for the folder {name}"
 msgstr "nessun nome libero per la cartella {name}"
 
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "no group of this folder is collapsed"
+msgstr "nessun gruppo di questa cartella è compresso"
+
 #. interface
 #: crates/ui-egui/src/backstage.rs
 #, fuzzy
@@ -25964,7 +26030,7 @@ msgid "no message being written has the id {id}"
 msgstr "nessun messaggio in fase di scrittura ha l'ID {id}"
 
 #. what a command says, why a command can't run
-#: crates/engine/src/cmd/compose.rs crates/engine/src/cmd/edit.rs crates/engine/src/cmd/encrypting.rs crates/engine/src/cmd/ews_mail.rs crates/engine/src/cmd/followup.rs crates/engine/src/cmd/format.rs crates/engine/src/cmd/mod.rs crates/engine/src/cmd/picture.rs crates/engine/src/cmd/send_later.rs crates/engine/src/cmd/signing.rs crates/engine/src/cmd/writing_tools.rs
+#: crates/engine/src/cmd/compose.rs crates/engine/src/cmd/edit.rs crates/engine/src/cmd/encrypting.rs crates/engine/src/cmd/ews_mail.rs crates/engine/src/cmd/followup.rs crates/engine/src/cmd/format.rs crates/engine/src/cmd/mod.rs crates/engine/src/cmd/pasted_pictures.rs crates/engine/src/cmd/picture.rs crates/engine/src/cmd/send_later.rs crates/engine/src/cmd/signing.rs crates/engine/src/cmd/writing_tools.rs
 #, fuzzy
 msgid "no message is being written"
 msgstr "nessun messaggio in fase di scrittura"
@@ -26401,6 +26467,12 @@ msgstr "salvare o chiudere prima la firma in fase di modifica"
 msgid "save the mailbox to a file first: the switch keeps a copy of it beside that file"
 msgstr "salvare prima la cassetta postale in un file: il passaggio ne conserva una copia accanto a quel file"
 
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "select a collapsed group first"
+msgstr "seleziona prima un gruppo compresso"
+
 #. what a command says, why a command can't run
 #: crates/engine/src/cmd/contacts_move.rs crates/engine/src/cmd/people.rs
 #, fuzzy
@@ -26418,6 +26490,12 @@ msgstr "seleziona prima una conversazione nella visualizzazione per conversazion
 #, fuzzy
 msgid "select a message first"
 msgstr "selezionare prima un messaggio"
+
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "select a message in a list arranged in groups first"
+msgstr "seleziona prima un messaggio in un elenco disposto in gruppi"
 
 #. what a command says, why a command can't run
 #: crates/engine/src/cmd/tasks.rs crates/engine/src/cmd/tasks/status.rs
@@ -27095,6 +27173,29 @@ msgstr "le cartelle di questo account non sono ancora state lette"
 msgid "the font to print in can't be read"
 msgstr "non è possibile leggere il carattere per la stampa"
 
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "the group is collapsed"
+msgstr "il gruppo è compresso"
+
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "the group is open"
+msgstr "il gruppo è espanso"
+
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "the groups of a list arranged by category don't collapse"
+msgstr "i gruppi di un elenco disposto per categorie non si comprimono"
+
+#. what a command says
+#: crates/engine/src/cmd/view.rs
+msgid "the heading \"{group}\" is longer than 254 characters"
+msgstr "l'intestazione \"{group}\" supera i 254 caratteri"
+
 #. what a command says
 #: crates/engine/src/import_pst.rs
 #, fuzzy
@@ -27130,6 +27231,12 @@ msgstr "l'ultimo Invia/Ricevi ha avuto problemi"
 #, fuzzy
 msgid "the last calendar can't be deleted"
 msgstr "l'ultimo calendario non può essere eliminato"
+
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "the list isn't shown in groups"
+msgstr "l'elenco non è mostrato in gruppi"
 
 #. what a command says
 #: crates/engine/src/cmd/folder.rs
@@ -28390,6 +28497,12 @@ msgstr "che ne invia la posta: rispondere all'invito lì, oppure qui senza invia
 msgid "which sends its mail: send this message from another account, or save it as a draft to send it from that version"
 msgstr "che ne invia la posta: inviare questo messaggio da un altro account, oppure salvarlo come bozza per inviarlo da quella versione"
 
+#. why a command can't run
+#: crates/engine/src/cmd/view.rs
+#, fuzzy
+msgid "while something is searched for, every group shows whole"
+msgstr "durante una ricerca, ogni gruppo è mostrato per intero"
+
 #. interface
 #: crates/ui-egui/src/auto_replies.rs
 #, fuzzy
@@ -28867,6 +28980,14 @@ msgstr "{names} e altri {n}"
 #, fuzzy
 msgid "{names} are still being sent to their servers: try again shortly."
 msgstr "{names} sono ancora in fase di invio ai loro server: riprova tra poco."
+
+#. interface
+#: crates/ui-egui/src/mail_view.rs
+#, fuzzy
+msgid "{name} ({n} message)"
+msgid_plural "{name} ({n} messages)"
+msgstr[0] "{name} ({n} messaggio)"
+msgstr[1] "{name} ({n} messaggi)"
 
 #. interface
 #: crates/ui-egui/src/reading/invitation.rs
@@ -29587,6 +29708,14 @@ msgid "{n} group of contacts was merged."
 msgid_plural "{n} groups of contacts were merged."
 msgstr[0] "{n} gruppo di contatti è stato unito."
 msgstr[1] "{n} gruppi di contatti sono stati uniti."
+
+#. interface
+#: crates/ui-egui/src/lib.rs
+#, fuzzy
+msgid "{n} group stayed open: it can't be kept collapsed"
+msgid_plural "{n} groups stayed open: they can't be kept collapsed"
+msgstr[0] "{n} gruppo è rimasto espanso: non può restare compresso"
+msgstr[1] "{n} gruppi sono rimasti espansi: non possono restare compressi"
 
 #. date and time, interface
 #: crates/i18n/src/date.rs crates/ui-egui/src/reminders.rs
