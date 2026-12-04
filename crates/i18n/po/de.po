@@ -21229,6 +21229,12 @@ msgid "This phone"
 msgstr "Dieses Telefon"
 
 #. interface
+#: crates/ui-egui/src/reading/select.rs
+#, fuzzy
+msgid "This picture can't be copied"
+msgstr "Dieses Bild kann nicht kopiert werden"
+
+#. interface
 #: crates/ui-egui/src/reading/view.rs
 #, fuzzy
 msgid "This picture couldn't be downloaded: {why}."

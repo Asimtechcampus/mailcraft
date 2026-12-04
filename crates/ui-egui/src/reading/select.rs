@@ -646,6 +646,14 @@ impl PlaceState {
         self.menu_link = link;
     }
 
+    /// The picture at `seg` is what is selected in the body (a right click on a picture that is
+    /// not in what is selected): Copy then takes that picture alone.
+    pub(super) fn select_picture(&mut self, seg: usize) {
+        self.selection = Some(Selection::new(Zone::Body, Point { seg, at: 0 }, Point { seg, at: 1 }));
+        (self.pressed, self.dragging, self.extending) = (None, None, false);
+        self.seen = self.extent();
+    }
+
     /// The message that is shown has no body to select in: nothing of it is selected, and no
     /// copy of it is waited for.
     pub(super) fn no_body(&mut self) {
@@ -1215,9 +1223,18 @@ fn copy(app: &mut MailApp, p: &Value) -> Result<Value, String> {
         state.copy_when_laid = true;
         return Ok(json!({"pending": true}));
     };
+    // A selection that is one picture and no words is copied as that picture, for a program that
+    // takes pictures (what is pasted is the picture, not its HTML); where the system has no place for
+    // one, the picture goes as HTML like any other.
+    let picture = if text.trim().is_empty() { selected_picture(&ctx, state) } else { None };
+    if let Some(bytes) = &picture
+        && app.services.clipboard.as_ref().is_some_and(|board| board.put_image(bytes).is_ok())
+    {
+        return Ok(json!({"picture": true, "bytes": bytes.len()}));
+    }
     // A selection of pictures alone has no text, but its HTML carries them.
     let html = selected_html(&ctx, state);
-    if text.is_empty() && html.is_none() {
+    if text.is_empty() && html.is_none() && picture.is_none() {
         return Err(nothing());
     }
     let chars = text.chars().count();
@@ -1226,7 +1243,9 @@ fn copy(app: &mut MailApp, p: &Value) -> Result<Value, String> {
     // document); a system that can't take HTML gets the text alone, as before.
     match (html, app.services.clipboard.as_ref()) {
         (Some(html), Some(board)) if board.put(&html, &plain).is_ok() => {}
-        _ if text.is_empty() => return Err(nothing()),
+        // A picture that could not be put anywhere has no text to leave on the clipboard in its place.
+        _ if plain.is_empty() && picture.is_some() => return Err(tl!("This picture can't be copied").to_string()),
+        _ if plain.is_empty() => return Err(nothing()),
         _ => ctx.copy_text(plain),
     }
     Ok(json!({"chars": chars}))
@@ -1240,6 +1259,17 @@ fn selected_html(ctx: &egui::Context, state: &PlaceState) -> Option<String> {
     super::view::with_laid(ctx, state.place, state.message, |laid| {
         let (lo, hi) = range(laid, selection)?;
         super::copy_html::copied_html(laid, lo, hi)
+    })
+    .flatten()
+}
+
+/// The picture that is all of what is selected in the body at `place`, as its own bytes
+/// ([`super::copy_html::lone_picture`]); `None` when it is anything else.
+fn selected_picture(ctx: &egui::Context, state: &PlaceState) -> Option<std::sync::Arc<Vec<u8>>> {
+    let selection = state.selection.as_ref().filter(|selection| selection.zone == Zone::Body && state.body_visible)?;
+    super::view::with_laid(ctx, state.place, state.message, |laid| {
+        let (lo, hi) = range(laid, selection)?;
+        super::copy_html::lone_picture(laid, lo, hi)
     })
     .flatten()
 }
