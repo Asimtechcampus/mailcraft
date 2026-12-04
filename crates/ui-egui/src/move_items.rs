@@ -50,12 +50,14 @@ pub enum Outcome {
 impl MoveItems {
     /// Move Items (`copy` false) or Copy Items for the messages selected; `None` when none is.
     pub fn open(app: &MailApp, copy: bool) -> Option<MoveItems> {
-        if app.session.sel.messages.is_empty() {
+        // A collapsed group's row stands for no message (#929), so there is nothing to move.
+        if app.session.sel.messages.is_empty() || app.session.on_collapsed_group() {
             return None;
         }
         // (The mailbox in view's folders first, then those of every other account: a message
         // reaches another account too. Built in one pass, as the Move to Folder menu builds it.)
-        let (rows, _) = crate::ribbon::folder_rows(app, FolderScope::EveryAccount);
+        let scope = if copy { FolderScope::CopyTargets } else { FolderScope::EveryAccount };
+        let (rows, _) = crate::ribbon::folder_rows(app, scope);
         Some(MoveItems { copy, query: String::new(), rows, marked: None, error: String::new() })
     }
 
@@ -117,7 +119,8 @@ impl MoveItems {
         crate::text_menu::hold(&resp);
         let wanted = mailcraft_model::words::fold(&self.query);
         // (Every folder is searched; the rows drawn stop at the most a list shows.)
-        let shown: Vec<usize> = (0..self.rows.len()).filter(|i| wanted.is_empty() || self.rows[*i].fold.contains(&wanted)).take(ROWS_MAX).collect();
+        let words = mailcraft_model::words::words(&self.query);
+        let shown: Vec<usize> = (0..self.rows.len()).filter(|i| wanted.is_empty() || self.rows[*i].matches(&wanted, &words)).take(ROWS_MAX).collect();
         let choosable: Vec<Id> = shown.iter().map(|i| self.rows[*i].id).filter(|f| Some(*f) != here).collect();
         // A search marks its first match; a folder that is no longer listed isn't marked.
         if resp.changed() {

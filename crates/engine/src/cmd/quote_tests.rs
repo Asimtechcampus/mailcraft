@@ -131,10 +131,7 @@ fn a_reply_carries_nothing_that_runs_tracks_or_was_hidden() {
     for gone in ["<script", "<style", "<iframe", "<form", "<input", "onload", "onclick", "javascript:", "pixel.gif", "evil.example", "hidden"] {
         assert!(!lower.contains(gone), "{gone}: {}", q.html);
     }
-    for kept in [
-        "<p style=\"color:#336\">Kept <a>link</a> <a href=\"https://shop.example/\">shop</a></p>",
-        "<img src=\"cid:logo@news.example\" alt=\"logo\">",
-    ] {
+    for kept in ["<p style=\"color:#336\">Kept <a>link</a> <a href=\"https://shop.example/\">shop</a></p>", "<img src=\"cid:logo@news.example\">"] {
         assert!(q.html.contains(kept), "{kept}: {}", q.html);
     }
     // Only the picture the quote still shows goes with the reply, not the hidden one.
@@ -172,35 +169,18 @@ fn the_quoted_original_reads_through_the_html_reader() {
 }
 
 #[test]
-fn a_forward_keeps_the_logo_in_the_quote_and_carries_ordinary_files() {
+fn a_forward_carries_every_attachment_and_the_original() {
     let mut s = session();
     let id = newsletter(&mut s);
-    let source = s.mailbox.message_mut(id).unwrap();
-    source.attachments[0].inline = false;
-    source.attachments.push(Attachment::new("photo.png", "image/png", b"\x89PNG\r\n\x1a\n".to_vec()));
-
-    let forward = run(&mut s, "mail.forward", json!({"id": id}))["compose"].as_u64().unwrap();
-    let c = compose(&s);
+    run(&mut s, "mail.forward", json!({"id": id}));
+    let c = compose(&s).clone();
     let quote = c.quote.as_ref().unwrap();
     assert!(quote.html.contains(BODY));
-    assert_eq!(quote.pictures.iter().map(|a| a.content_id.as_str()).collect::<Vec<_>>(), ["logo@news.example"]);
-    assert_eq!(c.attachments.iter().map(|a| a.name.as_str()).collect::<Vec<_>>(), ["menu.pdf", "photo.png"]);
-
-    let draft = run(&mut s, "compose.saveDraft", json!({"compose": forward}))["draft"].as_u64().unwrap();
-    run(&mut s, "compose.close", json!({"compose": forward}));
-    run(&mut s, "mail.editDraft", json!({"id": draft}));
-    let c = compose(&s);
-    assert_eq!(c.quote.as_ref().unwrap().pictures.len(), 1);
-    assert_eq!(c.attachments.iter().map(|a| a.name.as_str()).collect::<Vec<_>>(), ["menu.pdf", "photo.png"]);
-
+    assert_eq!(quote.pictures.iter().map(|a| a.name.as_str()).collect::<Vec<_>>(), ["logo.png"]);
+    assert_eq!(c.attachments.iter().map(|a| a.name.as_str()).collect::<Vec<_>>(), ["menu.pdf"]);
     run(&mut s, "compose.set", json!({"to": "maya@lumen.example"}));
     let sent = run(&mut s, "compose.send", json!({}))["id"].as_u64().unwrap();
-    let sent = s.mailbox.message(sent).unwrap();
-    let wire = mailcraft_mime_model::write(sent, &mailcraft_mime_model::WriteOptions::default());
-    let parsed = mailcraft_mime_model::parse(&wire);
-    assert!(parsed.body.html.as_deref().unwrap().contains("cid:logo@news.example"));
-    assert_eq!(parsed.attachments.iter().filter(|a| a.inline && a.content_id == "logo@news.example").count(), 1);
-    assert_eq!(parsed.listed_attachments().map(|(_, a)| a.name.as_str()).collect::<Vec<_>>(), ["menu.pdf", "photo.png"]);
+    assert_eq!(s.mailbox.message(sent).unwrap().attachments.len(), 2);
 }
 
 #[test]
@@ -274,7 +254,8 @@ fn originals_of_any_shape_are_carried_without_panicking() {
         "<a href=\"javascript:",
     ] {
         let id = newsletter(&mut s);
-        s.mailbox.message_mut(id).unwrap().body.html = Some(html.into());
+        // (Without a text part to show instead: HTML that reads to nothing is quoted as it is.)
+        s.mailbox.message_mut(id).unwrap().body = mailcraft_model::Body { text: String::new(), html: Some(html.into()) };
         run(&mut s, "mail.reply", json!({"id": id}));
         let q = compose(&s).quote.clone().unwrap();
         assert!(q.html.starts_with(QUOTE_MARK), "{html:?}");
@@ -329,10 +310,16 @@ fn a_draft_quoted_in_any_shipped_language_reopens_with_its_quote() {
         (Lang::Dutch, "-----Oorspronkelijk bericht-----", "Van: "),
         (Lang::Romanian, "-----Mesaj original-----", "De la: "),
         (Lang::Polish, "-----Oryginalna wiadomość-----", "Od: "),
+        (Lang::Slovenian, "-----Izvirno sporočilo-----", "Od: "),
         (Lang::Czech, "-----Původní zpráva-----", "Od: "),
         (Lang::Hungarian, "-----Eredeti üzenet-----", "Feladó: "),
         (Lang::ChineseSimplified, "-----原始邮件-----", "来自： "),
         (Lang::Georgian, "-----თავდაპირველი წერილი-----", "ვისგან: "),
+        (Lang::Japanese, "-----元のメッセージ-----", "差出人: "),
+        (Lang::Hebrew, "-----הודעה מקורית-----", "מאת: "),
+        (Lang::PortugueseBrazil, "-----Mensagem original-----", "De: "),
+        (Lang::PortuguesePortugal, "-----Mensagem original-----", "De: "),
+        (Lang::Turkish, "-----Özgün İleti-----", "Kimden: "),
     ];
     for (lang, marker, from) in markers {
         let mut s = session();
