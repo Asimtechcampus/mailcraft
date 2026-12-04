@@ -67,7 +67,7 @@ fn details_open_their_own_window_with_the_summary_above_the_header_lines() {
     m.headers.push(("Return-Path".into(), "sender@example.org".into()));
     m.headers.push(("Received".into(), "from relay.example.net (203.0.113.7) by mx.example.org".into()));
     let mut h = window(a);
-    h.state_mut().run("mail.viewSource", json!({"id": id, "details": true})).unwrap();
+    h.state_mut().run("mail.details", json!({"id": id})).unwrap();
     h.run_steps(3);
     let Some(Dialog::ViewSource(source)) = h.state().dialog.as_ref() else { panic!("Details isn't open") };
     assert!(source.details);

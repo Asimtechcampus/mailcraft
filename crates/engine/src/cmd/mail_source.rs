@@ -22,12 +22,17 @@ pub const MAX_SOURCE: usize = 1 << 20;
 
 /// `mail.viewSource`.
 pub(super) fn view_source(s: &mut Session, v: &Value) -> CmdResult {
-    p::only(v, &["id", "details"])?;
-    let details = match v.get("details") {
-        None | Some(Value::Null) => false,
-        Some(Value::Bool(on)) => *on,
-        Some(_) => return Err(fail("details is true or false")),
-    };
+    p::only(v, &["id"])?;
+    source_of(s, v, false)
+}
+
+/// `mail.details`: the header lines alone, and what they say of where the message came from.
+pub(super) fn details(s: &mut Session, v: &Value) -> CmdResult {
+    p::only(v, &["id"])?;
+    source_of(s, v, true)
+}
+
+fn source_of(s: &mut Session, v: &Value, details: bool) -> CmdResult {
     let id = p::id_strict(v, "id")?.or(s.reading()).ok_or_else(|| fail("select a message first"))?;
     let m = s.mailbox.messages.get(&id).ok_or_else(|| failed!("no message with id {id}", id))?;
     // Every header line, the block kept outside memory read in (HS).

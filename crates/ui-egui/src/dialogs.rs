@@ -530,11 +530,10 @@ pub(crate) fn open_dialog(app: &mut MailApp, name: &str, params: &Value) -> Opti
     }
     if name == "viewSource" {
         // (The engine reads the source; when it refuses, there is no dialog.)
-        let mut named = params.get("id").map_or_else(|| json!({}), |id| json!({"id": id}));
-        if params.get("details").and_then(Value::as_bool) == Some(true) {
-            named["details"] = json!(true);
-        }
-        let answer = app.session.run("mail.viewSource", &named).ok()?;
+        let named = params.get("id").map_or_else(|| json!({}), |id| json!({"id": id}));
+        // (The details of a message are a command of their own.)
+        let command = if params.get("details").and_then(Value::as_bool) == Some(true) { "mail.details" } else { "mail.viewSource" };
+        let answer = app.session.run(command, &named).ok()?;
         return crate::view_source::Source::from_answer(&answer).map(|s| Dialog::ViewSource(Box::new(s)));
     }
     if name == "print" {

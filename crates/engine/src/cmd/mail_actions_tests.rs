@@ -156,7 +156,7 @@ fn details_are_the_header_lines_and_what_they_say_of_the_way_it_came() {
         ..Default::default()
     };
     let id = s.mailbox.add_message(traced).unwrap();
-    let r = s.run("mail.viewSource", &json!({"id": id, "details": true})).unwrap();
+    let r = s.run("mail.details", &json!({"id": id})).unwrap();
     assert_eq!(r["details"], true);
     let source = r["source"].as_str().unwrap();
     // The header lines, and none of the body.
@@ -186,11 +186,12 @@ fn details_are_the_header_lines_and_what_they_say_of_the_way_it_came() {
     assert!(!summary.iter().any(|(key, _)| ["authAs", "dkim", "dmarc"].contains(&key.as_str())), "{summary:?}");
     // A message with no such lines has an empty summary, not a guess.
     let plain = message(&mut s, Vec::new(), None);
-    let r = s.run("mail.viewSource", &json!({"id": plain, "details": true})).unwrap();
+    let r = s.run("mail.details", &json!({"id": plain})).unwrap();
     assert!(r["summary"].as_array().unwrap().is_empty());
-    // Without `details` it is the source as before; a value that isn't true or false is refused.
-    assert!(s.run("mail.viewSource", &json!({"id": id, "details": false})).unwrap().get("summary").is_none());
-    assert!(s.run("mail.viewSource", &json!({"id": id, "details": "yes"})).is_err());
+    // View Source is the source as before, and takes no `details`: that is its own command.
+    assert!(s.run("mail.viewSource", &json!({"id": id})).unwrap().get("summary").is_none());
+    assert!(s.run("mail.viewSource", &json!({"id": id, "details": true})).is_err());
+    assert!(s.run("mail.details", &json!({"id": id, "details": true})).is_err());
 }
 
 #[test]
@@ -228,7 +229,7 @@ fn details_keep_the_server_a_line_came_from_when_the_line_before_names_another()
         ..Default::default()
     };
     let id = s.mailbox.add_message(traced).unwrap();
-    let r = s.run("mail.viewSource", &json!({"id": id, "details": true})).unwrap();
+    let r = s.run("mail.details", &json!({"id": id})).unwrap();
     assert_eq!(
         r["route"],
         json!([
@@ -327,7 +328,7 @@ fn stamp_keys(kind: AccountKind, fresh: bool, on_server: bool) -> Vec<String> {
         ..Default::default()
     };
     let id = s.mailbox.add_message(m).unwrap();
-    let r = s.run("mail.viewSource", &json!({"id": id, "details": true})).unwrap();
+    let r = s.run("mail.details", &json!({"id": id})).unwrap();
     r["summary"].as_array().unwrap().iter().map(|e| e["key"].as_str().unwrap().to_string()).collect()
 }
 

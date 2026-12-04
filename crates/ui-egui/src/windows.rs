@@ -1580,7 +1580,7 @@ fn actions(app: &mut MailApp, ui: &mut Ui, m: &Arc<Message>, id: u64, own_keys: 
     let (icon, label, command) =
         if m.read { ("markUnread", "Mark as unread", "mail.markUnread") } else { ("markRead", "Mark as read", "mail.markRead") };
     row.push((icon, label, command, Action::Read, "windowUnread"));
-    row.push(("info", "Details", "mail.viewSource", Action::Details, "windowDetails"));
+    row.push(("info", "Details", "mail.details", Action::Details, "windowDetails"));
     let mut asked = None;
     // The keys the main window has for these, when this window has the keyboard to itself.
     if own_keys && !ui.ctx().egui_wants_keyboard_input() {
@@ -1636,7 +1636,7 @@ fn actions(app: &mut MailApp, ui: &mut Ui, m: &Arc<Message>, id: u64, own_keys: 
         }
         // Its window opens in the main window, where the dialogs are: looked at there.
         Action::Details => {
-            let _ = app.run("mail.viewSource", json!({"id": m.id, "details": true}));
+            let _ = app.run("mail.details", json!({"id": m.id}));
             to_main(&ctx);
             false
         }
