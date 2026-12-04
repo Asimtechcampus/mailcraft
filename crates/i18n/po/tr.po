@@ -10635,6 +10635,11 @@ msgstr ""
 "İleti\n"
 "Önizleme"
 
+#. command label
+#: crates/engine/src/cmd/mail.rs
+msgid "Message Details"
+msgstr ""
+
 #. command label, ribbon
 #: crates/engine/src/cmd/view.rs crates/ui-egui/src/ribbon.rs
 #, fuzzy
@@ -25365,12 +25370,6 @@ msgstr "gün"
 msgid "delete it"
 msgstr "sil"
 
-#. what a command says
-#: crates/engine/src/cmd/mail_source.rs
-#, fuzzy
-msgid "details is true or false"
-msgstr "details true veya false olmalıdır"
-
 #. interface
 #: crates/ui-egui/src/forms.rs
 #, fuzzy
@@ -30932,6 +30931,10 @@ msgstr "−İkili"
 #, fuzzy
 msgid "−Lines"
 msgstr "−Satır"
+
+#, fuzzy
+#~ msgid "details is true or false"
+#~ msgstr "details true veya false olmalıdır"
 
 #, fuzzy
 #~ msgid "New rule"

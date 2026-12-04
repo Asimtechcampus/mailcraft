@@ -10612,6 +10612,11 @@ msgstr ""
 "メッセージの\n"
 "プレビュー"
 
+#. command label
+#: crates/engine/src/cmd/mail.rs
+msgid "Message Details"
+msgstr ""
+
 #. command label, ribbon
 #: crates/engine/src/cmd/view.rs crates/ui-egui/src/ribbon.rs
 #, fuzzy
@@ -25305,12 +25310,6 @@ msgstr "日"
 msgid "delete it"
 msgstr "削除する"
 
-#. what a command says
-#: crates/engine/src/cmd/mail_source.rs
-#, fuzzy
-msgid "details is true or false"
-msgstr "details は true または false です"
-
 #. interface
 #: crates/ui-egui/src/forms.rs
 #, fuzzy
@@ -30730,6 +30729,10 @@ msgstr "−バイナリ"
 #, fuzzy
 msgid "−Lines"
 msgstr "−行"
+
+#, fuzzy
+#~ msgid "details is true or false"
+#~ msgstr "details は true または false です"
 
 #, fuzzy
 #~ msgid "Signatures are kept on this computer. They can't be kept in step with Outlook: on another device set them up there, or paste one from Outlook on the web (Settings › Signatures)."

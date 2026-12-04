@@ -10650,6 +10650,11 @@ msgstr ""
 "Previzualizare\n"
 "mesaj"
 
+#. command label
+#: crates/engine/src/cmd/mail.rs
+msgid "Message Details"
+msgstr ""
+
 #. command label, ribbon
 #: crates/engine/src/cmd/view.rs crates/ui-egui/src/ribbon.rs
 #, fuzzy
@@ -25419,12 +25424,6 @@ msgstr "zi"
 msgid "delete it"
 msgstr "șterge"
 
-#. what a command says
-#: crates/engine/src/cmd/mail_source.rs
-#, fuzzy
-msgid "details is true or false"
-msgstr "details este true sau false"
-
 #. interface
 #: crates/ui-egui/src/forms.rs
 #, fuzzy
@@ -31126,6 +31125,10 @@ msgstr "−Bin"
 #, fuzzy
 msgid "−Lines"
 msgstr "−Linii"
+
+#, fuzzy
+#~ msgid "details is true or false"
+#~ msgstr "details este true sau false"
 
 #, fuzzy
 #~ msgid "Signatures are kept on this computer. They can't be kept in step with Outlook: on another device set them up there, or paste one from Outlook on the web (Settings › Signatures)."

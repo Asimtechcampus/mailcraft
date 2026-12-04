@@ -10042,6 +10042,11 @@ msgstr ""
 "Nachrichten-\n"
 "vorschau"
 
+#. command label
+#: crates/engine/src/cmd/mail.rs
+msgid "Message Details"
+msgstr ""
+
 #. command label, ribbon
 #: crates/engine/src/cmd/view.rs crates/ui-egui/src/ribbon.rs
 msgid "Message Preview"
@@ -24023,12 +24028,6 @@ msgstr "Tag"
 msgid "delete it"
 msgstr "löschen"
 
-#. what a command says
-#: crates/engine/src/cmd/mail_source.rs
-#, fuzzy
-msgid "details is true or false"
-msgstr "details ist true oder false"
-
 #. interface
 #: crates/ui-egui/src/forms.rs
 #, fuzzy
@@ -29339,6 +29338,10 @@ msgstr "−Bin"
 #, fuzzy
 msgid "−Lines"
 msgstr "−Zeilen"
+
+#, fuzzy
+#~ msgid "details is true or false"
+#~ msgstr "details ist true oder false"
 
 #~ msgid "New rule"
 #~ msgstr "Neue Regel"

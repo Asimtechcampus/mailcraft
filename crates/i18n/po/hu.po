@@ -10614,6 +10614,11 @@ msgstr ""
 "Üzenetek\n"
 "előnézete"
 
+#. command label
+#: crates/engine/src/cmd/mail.rs
+msgid "Message Details"
+msgstr ""
+
 #. command label, ribbon
 #: crates/engine/src/cmd/view.rs crates/ui-egui/src/ribbon.rs
 #, fuzzy
@@ -25327,12 +25332,6 @@ msgstr "nap"
 msgid "delete it"
 msgstr "törlés"
 
-#. what a command says
-#: crates/engine/src/cmd/mail_source.rs
-#, fuzzy
-msgid "details is true or false"
-msgstr "A details értéke true vagy false"
-
 #. interface
 #: crates/ui-egui/src/forms.rs
 #, fuzzy
@@ -30894,6 +30893,10 @@ msgstr "−Bin"
 #, fuzzy
 msgid "−Lines"
 msgstr "−Sorok"
+
+#, fuzzy
+#~ msgid "details is true or false"
+#~ msgstr "A details értéke true vagy false"
 
 #, fuzzy
 #~ msgid "New rule"

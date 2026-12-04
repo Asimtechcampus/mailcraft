@@ -8815,6 +8815,11 @@ msgid ""
 "Preview"
 msgstr ""
 
+#. command label
+#: crates/engine/src/cmd/mail.rs
+msgid "Message Details"
+msgstr ""
+
 #. command label, ribbon
 #: crates/engine/src/cmd/view.rs crates/ui-egui/src/ribbon.rs
 msgid "Message Preview"
@@ -21027,11 +21032,6 @@ msgstr ""
 #. interface
 #: crates/ui-egui/src/forms.rs
 msgid "delete it"
-msgstr ""
-
-#. what a command says
-#: crates/engine/src/cmd/mail_source.rs
-msgid "details is true or false"
 msgstr ""
 
 #. interface
