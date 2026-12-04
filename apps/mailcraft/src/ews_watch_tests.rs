@@ -107,6 +107,17 @@ fn a_subscription_the_server_forgot_is_made_again() {
 }
 
 #[test]
+fn a_subscription_the_server_forgot_is_made_again_when_it_says_so_as_a_fault_too() {
+    let mut wire = Scripted::default();
+    wire.subscribes.extend([Ok(sub("")), Ok(sub(""))]);
+    wire.streams.push_back(Says(vec![], Err(Error::Server(ResponseCode::Other("ErrorInvalidSubscription".into())))));
+    wire.streams.push_back(Says(vec![Heard::NewMail], Ok(())));
+    let notes = run(&mut wire, quick(), 1);
+    assert_eq!(notes, vec![IdleNote::Arrived, ended(IdleEnd::Stopped)]);
+    assert_eq!(wire.asked, ["subscribe streaming", "stream", "subscribe streaming", "stream", "unsubscribe"]);
+}
+
+#[test]
 fn a_failed_connection_asks_for_the_same_subscription_again_and_a_stop_while_waiting_ends_it() {
     let mut wire = Scripted::default();
     wire.subscribes.push_back(Ok(sub("")));

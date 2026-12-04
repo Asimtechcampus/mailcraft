@@ -16,11 +16,18 @@ enum Step {
 struct Script {
     steps: VecDeque<Step>,
     sent: Vec<u8>,
+    /// When the steps are done: wait for ever (a server that says nothing) instead of hanging up.
+    quiet: bool,
 }
 
 impl Script {
     fn new(steps: Vec<Step>) -> Self {
-        Self { steps: steps.into(), sent: Vec::new() }
+        Self { steps: steps.into(), sent: Vec::new(), quiet: false }
+    }
+
+    /// A server that takes the request and says nothing, ever.
+    fn quiet() -> Self {
+        Self { steps: VecDeque::new(), sent: Vec::new(), quiet: true }
     }
 }
 
@@ -36,6 +43,7 @@ impl Read for Script {
                 Ok(n)
             }
             Some(Step::Wait) => Err(std::io::ErrorKind::TimedOut.into()),
+            None if self.quiet => Err(std::io::ErrorKind::TimedOut.into()),
             None => Ok(0),
         }
     }
@@ -121,6 +129,15 @@ fn the_wait_ends_when_the_caller_says_stop() {
     let (pieces, result, _) = run(steps, || false, |_| true);
     assert!(result.is_err(), "a stopped wait is an error the caller knows");
     assert_eq!(pieces, vec!["a".to_string()], "what came before the stop was handed over, what would have come after was not");
+}
+
+#[test]
+fn a_server_that_takes_the_request_and_says_nothing_is_given_up_on_at_the_requests_patience_not_the_streams() {
+    let mut script = Script::quiet();
+    let request = Request { patience: Duration::from_millis(30), ..ask() };
+    // (`tick` says "go on" for ever: it is the patience of the request that ends the wait.)
+    let result = exchange_streaming(&mut script, &url(), &request, Duration::from_secs(3600), &mut || true, &mut |_| true);
+    assert!(is_too_slow(&result.unwrap_err()));
 }
 
 #[test]

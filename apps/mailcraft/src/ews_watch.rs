@@ -116,13 +116,17 @@ impl Wire for Live {
                 if stop() {
                     return false;
                 }
-                match scan.push(bytes) {
-                    Ok(heard) => heard.into_iter().all(&mut *on_heard),
-                    Err(_) => {
+                for heard in scan.push(bytes) {
+                    // (What came before a message that can't be read has been told, as it should be.)
+                    if heard == Heard::Garbled {
                         unreadable = true;
-                        false
+                        return false;
+                    }
+                    if !on_heard(heard) {
+                        return false;
                     }
                 }
+                true
             })
             .map_err(Error::Transport)?;
         if unreadable {
@@ -293,12 +297,16 @@ fn stream_turn(wire: &mut dyn Wire, subscription: &Subscription, stop: &AtomicBo
                 outcome = Some(Turn::Failed);
                 false
             }
+            // (The wire says it itself, as an error, and tells nothing after it.)
+            Heard::Garbled => false,
         });
         if stop.load(Ordering::Relaxed) {
             return Turn::Stopped;
         }
         match result {
             Err(Error::Unauthorized | Error::Forbidden | Error::Blocked(_)) => return Turn::Refused,
+            // A server that says it as a fault (an HTTP error) and not in the stream: the same.
+            Err(Error::Server(code)) if is_gone(&code) => return Turn::Again,
             Err(error) => {
                 log::debug!("exchange watch: the stream ended with an error ({error})");
                 return Turn::Failed;

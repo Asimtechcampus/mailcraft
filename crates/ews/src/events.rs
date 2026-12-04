@@ -195,6 +195,9 @@ pub enum Heard {
     Gone,
     /// The server refused, with this code.
     Refused(ResponseCode),
+    /// What the server said can't be read (or one message of it is too long): the answer is not
+    /// to be trusted any further.
+    Garbled,
 }
 
 /// Reads a streaming answer as it comes: whole response messages (`GetStreamingEventsResponseMessage`)
@@ -212,22 +215,32 @@ impl StreamScan {
         Self::default()
     }
 
-    /// Takes what arrived and says what the messages it completes say. An answer that cannot be
-    /// read, or a message that does not end within [`MAX_MESSAGE`], is [`Error::Malformed`].
-    pub fn push(&mut self, bytes: &[u8]) -> Result<Vec<Heard>, Error> {
+    /// Takes what arrived and says what the messages it completes say, in order. An answer that
+    /// cannot be read, or a message that does not end within [`MAX_MESSAGE`], is [`Heard::Garbled`],
+    /// after what was heard before it (a `NewMailEvent` that came with a bad message is not lost);
+    /// nothing is read after that.
+    pub fn push(&mut self, bytes: &[u8]) -> Vec<Heard> {
         self.buf.extend_from_slice(bytes);
         let mut heard = Vec::new();
         while let Some((from, to)) = self.next_message() {
             let fragment = self.buf.get(from..to).unwrap_or_default().to_vec();
             self.buf.drain(..to);
-            heard.extend(read_message(&fragment)?);
+            match read_message(&fragment) {
+                Ok(said) => heard.extend(said),
+                Err(_) => {
+                    self.buf.clear();
+                    heard.push(Heard::Garbled);
+                    return heard;
+                }
+            }
         }
         // What is left is the start of the next message, or the envelope around them: the part
         // before the first message's opening is dropped, so that it never counts as one.
         if self.buf.len() > MAX_MESSAGE {
-            return Err(Error::Malformed);
+            self.buf.clear();
+            heard.push(Heard::Garbled);
         }
-        Ok(heard)
+        heard
     }
 
     /// The first complete message in the buffer: where its opening tag starts and where its

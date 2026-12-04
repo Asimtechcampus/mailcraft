@@ -103,7 +103,7 @@ fn a_stream_is_read_message_by_message_however_it_is_cut() {
         let mut scan = StreamScan::new();
         let mut heard = Vec::new();
         for piece in whole.as_bytes().chunks(size) {
-            heard.extend(scan.push(piece).unwrap());
+            heard.extend(scan.push(piece));
         }
         assert_eq!(heard, expected, "pieces of {size}");
     }
@@ -114,36 +114,45 @@ fn the_start_of_a_message_waits_for_its_end() {
     let mut scan = StreamScan::new();
     let first = format!("{HEAD}{}", mail());
     let (a, b) = first.split_at(first.len() - 20);
-    assert!(scan.push(a.as_bytes()).unwrap().is_empty(), "nothing is heard of half a message");
-    assert_eq!(scan.push(b.as_bytes()).unwrap(), vec![Heard::NewMail]);
+    assert!(scan.push(a.as_bytes()).is_empty(), "nothing is heard of half a message");
+    assert_eq!(scan.push(b.as_bytes()), vec![Heard::NewMail]);
 }
 
 #[test]
 fn a_refusal_in_the_stream_is_told_and_a_forgotten_subscription_is_gone() {
     let mut scan = StreamScan::new();
-    let heard = scan.push(format!("{HEAD}{}{}", error("ErrorInvalidSubscription"), error("ErrorServerBusy")).as_bytes()).unwrap();
+    let heard = scan.push(format!("{HEAD}{}{}", error("ErrorInvalidSubscription"), error("ErrorServerBusy")).as_bytes());
     assert_eq!(heard, vec![Heard::Gone, Heard::Refused(ResponseCode::ServerBusy)]);
 }
 
 #[test]
-fn a_message_that_never_ends_or_is_no_document_is_malformed() {
+fn a_message_that_never_ends_or_is_no_document_is_garbled() {
     let mut scan = StreamScan::new();
-    scan.push(format!("{HEAD}<m:GetStreamingEventsResponseMessage ResponseClass=\"Success\">").as_bytes()).unwrap();
-    let mut failed = false;
+    assert!(scan.push(format!("{HEAD}<m:GetStreamingEventsResponseMessage ResponseClass=\"Success\">").as_bytes()).is_empty());
+    let mut garbled = false;
     for _ in 0..=(MAX_MESSAGE / 1024) {
-        if scan.push(&[b'a'; 1024]).is_err() {
-            failed = true;
+        if scan.push(&[b'a'; 1024]).contains(&Heard::Garbled) {
+            garbled = true;
             break;
         }
     }
-    assert!(failed, "a message that does not end within the limit is refused");
+    assert!(garbled, "a message that does not end within the limit is refused");
     let mut scan = StreamScan::new();
-    assert!(matches!(scan.push(b"<m:GetStreamingEventsResponseMessage><oops></m:GetStreamingEventsResponseMessage>"), Err(Error::Malformed)));
+    assert_eq!(scan.push(b"<m:GetStreamingEventsResponseMessage><oops></m:GetStreamingEventsResponseMessage>"), vec![Heard::Garbled]);
+}
+
+#[test]
+fn new_mail_that_came_with_a_bad_message_is_still_heard_first() {
+    let mut scan = StreamScan::new();
+    let heard =
+        scan.push(format!("{HEAD}{}<m:GetStreamingEventsResponseMessage><oops></m:GetStreamingEventsResponseMessage>{}", mail(), mail()).as_bytes());
+    // The mail before the bad message is heard; nothing after the bad one is read.
+    assert_eq!(heard, vec![Heard::NewMail, Heard::Garbled]);
 }
 
 #[test]
 fn the_envelope_around_the_messages_is_not_one() {
     let mut scan = StreamScan::new();
-    assert!(scan.push(HEAD.as_bytes()).unwrap().is_empty());
-    assert!(scan.push(TAIL.as_bytes()).unwrap().is_empty());
+    assert!(scan.push(HEAD.as_bytes()).is_empty());
+    assert!(scan.push(TAIL.as_bytes()).is_empty());
 }

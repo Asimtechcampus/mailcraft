@@ -421,10 +421,13 @@ fn write_request<S: Read + Write>(stream: &mut S, url: &Url, request: &Request<'
 pub(crate) const MAX_STREAM_CHUNK: usize = 64 * 1024;
 
 /// A reader that, when a read waits out its time (the stream was told to wait a little at a
-/// time), asks `tick` whether to go on waiting.
+/// time), asks `tick` whether to go on waiting, and goes on only while `limit` has not gone by
+/// since `started`.
 struct Ticking<'a, R> {
     inner: &'a mut R,
     tick: &'a mut dyn FnMut() -> bool,
+    started: Instant,
+    limit: &'a std::cell::Cell<Duration>,
 }
 
 impl<R: Read> Read for Ticking<'_, R> {
@@ -432,7 +435,7 @@ impl<R: Read> Read for Ticking<'_, R> {
         loop {
             match self.inner.read(buf) {
                 Err(e) if matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => {
-                    if !(self.tick)() {
+                    if !(self.tick)() || self.started.elapsed() >= self.limit.get() {
                         return Err(e);
                     }
                 }
@@ -458,9 +461,12 @@ pub(crate) fn exchange_streaming<S: Read + Write>(
     tick: &mut dyn FnMut() -> bool,
     on_data: &mut dyn FnMut(&[u8]) -> bool,
 ) -> Result<Reply, NetError> {
-    let (started, _) = write_request(stream, url, request, true)?;
-    let mut ticking = Ticking { inner: stream, tick };
-    let mut reader = Reader { stream: &mut ticking, buf: Vec::new(), start: 0, ended: false, started, patience: total };
+    let (started, head_patience) = write_request(stream, url, request, true)?;
+    // The head of the answer has the time any request has; a server that takes the request and
+    // says nothing is not waited on for as long as a stream lasts.
+    let limit = std::cell::Cell::new(head_patience);
+    let mut ticking = Ticking { inner: stream, tick, started, limit: &limit };
+    let mut reader = Reader { stream: &mut ticking, buf: Vec::new(), start: 0, ended: false, started, patience: head_patience };
     let mut head = read_head(&mut reader)?;
     for _ in 0..4 {
         if !(100..200).contains(&head.status) {
@@ -484,6 +490,9 @@ pub(crate) fn exchange_streaming<S: Read + Write>(
         return Ok(reply);
     }
     let broken = || nonsense("the server's answer is garbled");
+    // The head is here, and it is a stream: it may go on for `total` from the request.
+    limit.set(total);
+    reader.patience = total;
     // A chunk is at least a byte, and the time bounds the rounds as well.
     loop {
         let line = reader.line(256)?.ok_or_else(closed)?;
