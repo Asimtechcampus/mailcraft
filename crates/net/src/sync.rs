@@ -965,8 +965,9 @@ fn exchange<'a>(run: &mut Run<'a>, sent: &[Message], host: Host) -> Option<Imap<
     // never kept, #2036), handed over in the list's piece and taken in before the list, so that
     // the list doesn't give that mailbox a new folder of its own. One the server says is for a
     // standard folder's job is the list's to give, unless it holds the waiting folder's own mail.
-    // When the connection goes while that is looked for, neither the list nor any of them is
-    // handed over: the next run decides.
+    // Another that two waiting folders would be made as is the first's whose mail it holds, or
+    // else the first's. When the connection goes while either is looked for, neither the list
+    // nor any of them is handed over: the next run decides.
     let standard = plan.iter().filter(|(mailbox, kind)| kinds::designated(mailbox, *kind)).map(|(mailbox, _)| kinds::remote_name(mailbox)).collect();
     let made = match crate::push::already_made(&mut imap, request, &mailboxes, personal.as_ref(), standard) {
         Ok(made) => made,

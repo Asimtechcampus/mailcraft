@@ -155,9 +155,10 @@ pub(crate) fn push(run: &mut Run, imap: &mut Imap<Stream<'_>>, mailboxes: &[Mail
 /// the moves by the mailbox they leave, each in the order it is first spoken of, then the places,
 /// then the moves out of a mailbox the server doesn't list (the push makes none of them). A
 /// mailbox that more than one folder here would be made as (two names here can make one there) is
-/// the first one's. That is the folder the run that made it made it for, when that run had the
-/// same moves and places and found their messages where they were; the push tells the others that
-/// the server has another folder of that name.
+/// the first one's whose mail it holds ([`Push::holds_mail_of`]): the run that made it made it
+/// for the first folder whose mail it came to, which can be a later one, when the messages moved
+/// into an earlier one had gone from where they were, say. When it holds none of theirs, it is
+/// the first one's. The push tells the others that the server has another folder of that name.
 ///
 /// A mailbox the server says is for a standard folder's job (`standard`, [`kinds::designated`]),
 /// such as its junk, is the list's to give (to the folder of that kind here, when that one follows
@@ -166,7 +167,8 @@ pub(crate) fn push(run: &mut Run, imap: &mut Imap<Stream<'_>>, mailboxes: &[Mail
 /// there, and the server took the name for that job (as a server that marks well-known names
 /// does): it is the folder's, as when that run's answer is kept, and the mail is not taken in a
 /// second time by the folder of that kind.
-/// That is the only time the server is asked anything here. `Err`: the connection went while
+/// Only these looks ask the server anything here: in a standard folder's mailbox, and in one the
+/// server lists that more than one folder here would be made as. `Err`: the connection went while
 /// looking, with the name of the mailbox being read; nothing is decided then.
 pub(crate) fn already_made(
     imap: &mut Imap<Stream<'_>>,
@@ -188,23 +190,51 @@ pub(crate) fn already_made(
     let (made_now, waiting): (Vec<&RemoteOp>, Vec<&RemoteOp>) = in_push_order(request).into_iter().partition(|op| push.changes_in(op.mailbox()));
     let places = request.places.iter().take(MAX_PLACES).map(|place| (place.to.as_str(), place.to_folder, place.create.as_slice()));
     let mut seen: HashSet<Id> = HashSet::new();
-    let mut made = AlreadyMade::default();
+    // The folders, in that order, with the mailbox each would be made as, and the name here of
+    // the one the server lists under that name.
+    let mut waiting_folders: Vec<(Id, String, String, Option<String>)> = Vec::new();
     for (to, folder, create) in made_now.into_iter().filter_map(moved).chain(places).chain(waiting.into_iter().filter_map(moved)) {
         if create.is_empty() || !unmade.contains(&folder) || !seen.insert(folder) {
             continue;
         }
         let Ok((raw, remote)) = push.name_below(to, create) else { continue };
+        let listed = push.listed_under(&raw, &remote).map(kinds::remote_name);
+        waiting_folders.push((folder, raw, remote, listed));
+    }
+    let mut made = AlreadyMade::default();
+    for (at, (folder, raw, remote, _)) in waiting_folders.iter().enumerate() {
+        // Given already: the mailbox an earlier folder here would be made as holds this one's mail.
+        if push.destinations.contains_key(folder) {
+            continue;
+        }
         // A standard folder's mailbox that holds this folder's mail is this folder's.
-        if let Some(there) = push.standard_for(&raw, &remote, folder)
-            && push.holds_mail_of(imap, folder, &there)?
+        let mut holds = false;
+        if let Some(there) = push.standard_for(raw, remote, *folder)
+            && push.holds_mail_of(imap, *folder, &there)?
         {
             push.standard.remove(&there.remote);
+            holds = true;
         }
         // One that an earlier folder of these has is another's ([`Push::taken`]).
-        if let Some(Ok(there)) = push.already_there(&raw, &remote, folder) {
-            made.created.push(Created { folder, remote: there.remote.clone() });
-            push.destinations.insert(folder, Some(there));
+        let Some(Ok(there)) = push.already_there(raw, remote, *folder) else { continue };
+        // Of the folders that would be made as it, the first whose mail it holds; the first when
+        // it holds none of theirs.
+        let after: Vec<Id> = waiting_folders[at + 1..]
+            .iter()
+            .filter(|(.., listed)| listed.as_deref() == Some(there.remote.as_str()))
+            .map(|(folder, ..)| *folder)
+            .collect();
+        let mut owner = *folder;
+        if !holds && !after.is_empty() {
+            for candidate in std::iter::once(*folder).chain(after) {
+                if push.holds_mail_of(imap, candidate, &there)? {
+                    owner = candidate;
+                    break;
+                }
+            }
         }
+        made.created.push(Created { folder: owner, remote: there.remote.clone() });
+        push.destinations.insert(owner, Some(there));
     }
     made.destinations = push.destinations.into_iter().filter_map(|(folder, there)| Some((folder, there?))).collect();
     made.standard = push.standard;
@@ -883,9 +913,10 @@ impl<'a> Push<'a> {
     }
 
     /// See [`destination`](Self::destination). `Err` is what to tell the owner, and whether the
-    /// connection is still good.
+    /// connection is still good. A mailbox made is the folder's from then on
+    /// ([`Push::destinations`]), also when the connection is lost after that.
     fn find_destination(
-        &self,
+        &mut self,
         imap: &mut Imap<Stream<'_>>,
         to: &str,
         to_folder: Id,
@@ -921,13 +952,17 @@ impl<'a> Push<'a> {
             return Err((because(said!("Couldn't make the folder \"{name}\" on the server", name = shown(&remote)), &e), !e.is_fatal()));
         }
         result.created.push(Created { folder: to_folder, remote: remote.clone() });
+        let made = Destination { raw, remote };
+        // Given now, so that a folder waiting for the same name is told even when the connection
+        // goes next ([`Push::tell_given`]).
+        self.destinations.insert(to_folder, Some(made.clone()));
         // So that other mail programs list it too. A server that keeps no such list loses nothing.
-        if let Err(e) = imap.subscribe(&raw)
+        if let Err(e) = imap.subscribe(&made.raw)
             && NetError::from(e.clone()).is_fatal()
         {
-            return Err((because(said!("Couldn't make the folder \"{name}\" on the server", name = shown(&remote)), &e.into()), false));
+            return Err((because(said!("Couldn't make the folder \"{name}\" on the server", name = shown(&made.remote)), &e.into()), false));
         }
-        Ok(Destination { raw, remote })
+        Ok(made)
     }
 
     /// Where the messages archived here go at Gmail when the local folder `to_folder` is the
@@ -955,6 +990,12 @@ impl<'a> Push<'a> {
         self.mailboxes.iter().find(|m| kinds::remote_name(m) == remote)
     }
 
+    /// The mailbox the server lists under the name one would be made with ([`Push::name_below`]):
+    /// `raw` as the server writes it, `remote` as it is known here.
+    fn listed_under(&self, raw: &str, remote: &str) -> Option<&'a Mailbox> {
+        self.mailboxes.iter().find(|m| m.raw == raw || kinds::remote_name(m) == remote)
+    }
+
     /// Whether the push makes changes in mailbox `remote`, as far as the list says: it lists it,
     /// and not as one that can't be opened. ([`Push::mailbox`] can still find it can't be opened,
     /// or has started a new life.)
@@ -969,7 +1010,7 @@ impl<'a> Push<'a> {
     fn standard_above(&self, to: &str, create: &[String]) -> Option<String> {
         (1..create.len()).find_map(|levels| {
             let (raw, remote) = self.name_below(to, &create[..levels]).ok()?;
-            let existing = self.mailboxes.iter().find(|m| m.raw == raw || kinds::remote_name(m) == remote)?;
+            let existing = self.listed_under(&raw, &remote)?;
             Some(kinds::remote_name(existing)).filter(|name| self.standard.contains(name))
         })
     }
@@ -1016,7 +1057,7 @@ impl<'a> Push<'a> {
     /// another folder here has it ([`Push::taken`]), or it is a standard folder's
     /// ([`Push::standard`]) and `to_folder` is an ordinary one.
     fn already_there(&self, raw: &str, remote: &str, to_folder: Id) -> Option<Result<Destination, (Text, bool)>> {
-        let existing = self.mailboxes.iter().find(|m| m.raw == raw || kinds::remote_name(m) == remote)?;
+        let existing = self.listed_under(raw, remote)?;
         let remote = kinds::remote_name(existing);
         let standard = self.standard.contains(&remote) && self.request.folders.iter().any(|f| f.id == to_folder && f.kind == FolderKind::Custom);
         if !kinds::selectable(existing) || standard || self.taken(&remote, to_folder) {
@@ -1040,7 +1081,7 @@ impl<'a> Push<'a> {
     /// The mailbox [`Push::already_there`] finds for ordinary folder `to_folder` when only its
     /// being a standard folder's ([`Push::standard`]) keeps it from the folder.
     fn standard_for(&self, raw: &str, remote: &str, to_folder: Id) -> Option<Destination> {
-        let existing = self.mailboxes.iter().find(|m| m.raw == raw || kinds::remote_name(m) == remote)?;
+        let existing = self.listed_under(raw, remote)?;
         let remote = kinds::remote_name(existing);
         let ordinary = self.request.folders.iter().any(|f| f.id == to_folder && f.kind == FolderKind::Custom);
         (ordinary && kinds::selectable(existing) && self.standard.contains(&remote) && !self.taken(&remote, to_folder))
@@ -1063,7 +1104,8 @@ impl<'a> Push<'a> {
     ///   for ([`searchable`]: not plain ASCII, or too long), can't be looked for.
     ///
     /// A message another program put there (one the owner moved there on a phone, say) can't be
-    /// told from one that run put there.
+    /// told from one that run put there, nor can one moved into another folder here that has the
+    /// same Message-ID (the copies in the Inbox and in Sent of a message sent to oneself).
     ///
     /// `Err`: the connection went, with the name of the mailbox being read.
     fn holds_mail_of(&mut self, imap: &mut Imap<Stream<'_>>, folder: Id, there: &Destination) -> Result<bool, (String, NetError)> {
