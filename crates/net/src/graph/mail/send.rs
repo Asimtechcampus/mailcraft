@@ -337,13 +337,14 @@ fn stamp_receipt(graph: &Graph<'_>, id: &str, marker: &str, done: &mut SendDone)
     match reply.status {
         200..=299 => Ok(true),
         401 | 429 | 503 => Err(graph.refusal(Doing::Sending, &reply, "")),
-        400 | 403 | 404 | 413 | 415 => {
+        // A timeout or a 5xx is not a send. `refusal` of a 500 is `Rejected`, which the
+        // Outbox reads as "it may have gone". Nothing was sent: the message waits.
+        408 | 500..=599 => Err(flag_not_set_yet()),
+        // Another answer, a 4xx included, is a refusal. The message is held with the reason.
+        _ => {
             hold_refused_reply(graph, &reply, done, "a delivery receipt could not be set");
             Ok(false)
         }
-        // Not a send. `refusal` turns a 500 into `Rejected`, which the Outbox reads as
-        // "it may have gone". Nothing was sent: the message waits for the next run.
-        _ => Err(flag_not_set_yet()),
     }
 }
 
@@ -456,9 +457,9 @@ fn send_made(graph: &Graph<'_>, id: &str, receipt: bool, done: &mut SendDone) ->
                 }
                 Err(e) => Err(e),
                 Ok(reply) if matches!(reply.status, 401 | 429 | 503) => Err(graph.refusal(Doing::Sending, &reply, "")),
-                // A 500, 502 or 504 on this mark is not a send. Retry it; do not hold the
+                // A timeout or a 5xx on this mark is not a send. Retry it. Do not hold the
                 // message as refused, and do not say it may have gone.
-                Ok(reply) if matches!(reply.status, 500 | 502 | 504) => Err(flag_not_set_yet()),
+                Ok(reply) if reply.status == 408 || (500..600).contains(&reply.status) => Err(flag_not_set_yet()),
                 Ok(reply) => {
                     hold_refused_reply(graph, &reply, done, "a delivery receipt could not be set");
                     Ok(())

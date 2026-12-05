@@ -219,6 +219,39 @@ fn a_create_the_server_does_not_answer_as_a_draft_is_not_said_to_have_been_sent(
 }
 
 #[test]
+fn a_receipt_the_server_refuses_for_good_is_held() {
+    let server = StandIn::start().unwrap();
+    server.state().fail_next.push(("PATCH".into(), 422, "ErrorInvalidRequest".into()));
+    let all = run(&server, vec![SendUp { message: 9, draft: None, mime: Some(Box::new(going(true))), discard: String::new() }]);
+    assert!(
+        matches!(all.sent.as_slice(), [done] if done.message == 9 && matches!(done.outcome, SendOutcome::Held { lost: false, .. })),
+        "{:?}",
+        all.sent
+    );
+    assert!(server.state().sent.is_empty());
+    assert_eq!(drafts_left(&server), 0, "the draft that never got the flag is removed");
+    server.state().fail_next.push(("PATCH".into(), 422, "ErrorInvalidRequest".into()));
+    let mut message = going(true);
+    message.id = 9;
+    let err = crate::graph::send_recording_at(&server.url(), TOKEN, &message, &Default::default(), &mut Vec::new()).unwrap_err();
+    assert!(matches!(err, crate::NetError::Config(_)), "a refusal is held with its reason: {err:?}");
+    assert!(!crate::graph::send_unsure(&err), "{err:?}");
+    assert!(server.state().sent.is_empty());
+}
+
+#[test]
+fn a_receipt_the_server_times_out_on_waits_to_be_tried_again() {
+    let server = StandIn::start().unwrap();
+    server.state().fail_next.push(("PATCH".into(), 408, "RequestTimeout".into()));
+    let mut message = going(true);
+    message.id = 9;
+    let err = crate::graph::send_recording_at(&server.url(), TOKEN, &message, &Default::default(), &mut Vec::new()).unwrap_err();
+    assert!(matches!(err, crate::NetError::Busy { .. }), "a timeout waits for the next run: {err:?}");
+    assert!(!crate::graph::send_unsure(&err), "{err:?}");
+    assert!(server.state().sent.is_empty());
+}
+
+#[test]
 fn a_receipt_the_server_does_not_set_is_not_taken_for_sent() {
     let server = StandIn::start().unwrap();
     server.state().fail_next.push(("PATCH".into(), 500, "ServiceUnavailable".into()));
