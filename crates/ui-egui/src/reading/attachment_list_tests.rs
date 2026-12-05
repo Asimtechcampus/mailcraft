@@ -3,11 +3,13 @@
 //! A message with more attachments than its header has room for: the list scrolls in a part of
 //! the pane of its own, and the body keeps the rest of the pane (#2386).
 
+use egui::accesskit::Role;
 use egui::{Event, Modifiers, MouseWheelSource, MouseWheelUnit, TouchPhase};
+use egui_kittest::kittest::Queryable as _;
 use mailcraft_model::Attachment;
 
-use super::attachment_key;
 use super::tests::{app_with, select, web_message, window};
+use super::{attachment_key, attachment_pictures, attachments_room};
 use crate::people_view::testing::Window;
 
 const HEIGHT: f32 = 800.0;
@@ -69,4 +71,30 @@ fn a_few_attachments_take_only_their_room_and_nothing_scrolls() {
     let after: Vec<egui::Rect> = (0..3).map(|i| item(&h, id, i)).collect();
     assert_eq!(before, after, "a short list has nothing to scroll");
     assert!(before.iter().all(|r| r.max.y < HEIGHT / 2.0), "{before:?}");
+}
+
+/// The keyboard brings a file below the list's part into sight, its chip and its `▾` alike.
+#[test]
+fn a_file_the_keyboard_comes_to_is_scrolled_into_sight() {
+    let n = 40;
+    // (Named as it is saved: the comma is not kept in a file name.)
+    for (label, kind) in [("Quarterly report_ part 39.pdf", "attachment"), ("Attachment options for Quarterly report_ part 39.pdf", "attachmentMenu")]
+    {
+        let (mut h, id) = window_with(n);
+        let first = item(&h, id, 0);
+        let hidden = h.state().hit.rect(kind, attachment_key(id, n - 1)).unwrap();
+        assert!(hidden.min.y > HEIGHT - 300.0, "{kind}: the last file starts out of sight: {hidden:?}");
+        h.get_by_role_and_label(Role::Button, label).focus();
+        h.run_steps(30);
+        let shown = h.state().hit.rect(kind, attachment_key(id, n - 1)).unwrap();
+        assert!(shown.min.y >= first.min.y && shown.max.y <= HEIGHT - 300.0, "{kind}: it is brought into the list's part: {shown:?}");
+    }
+}
+
+/// However low the pane, a row of pictures is seen whole, names and all, before the list scrolls.
+#[test]
+fn a_row_of_pictures_with_their_names_always_has_room() {
+    for pane in [200.0, 450.0, 600.0] {
+        assert!(attachments_room(pane) >= attachment_pictures::TILE_H, "{pane}");
+    }
 }
