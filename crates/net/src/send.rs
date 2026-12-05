@@ -213,9 +213,11 @@ pub(crate) fn refused_for_good(smtp: &Smtp<Stream<'_>>, account: &Account, e: &N
 
 /// Whether a refusal asks for a sign-in in so many words: a 530, or one that names
 /// authentication or relaying ("554 5.7.1 Relay access denied"). Not when it asks for STARTTLS.
-fn asks_for_sign_in(said: &str) -> bool {
-    let lower = said.to_ascii_lowercase();
-    !lower.contains("starttls") && (said.split_whitespace().any(|word| word == "530") || lower.contains("authenticat") || lower.contains("relay"))
+/// Only the server's reply is read, from its code on: never the address put in front of it.
+pub(crate) fn asks_for_sign_in(said: &str) -> bool {
+    let reply: Vec<&str> = said.split_whitespace().skip_while(|word| !(word.len() == 3 && word.bytes().all(|b| b.is_ascii_digit()))).collect();
+    let lower = reply.join(" ").to_ascii_lowercase();
+    !lower.contains("starttls") && (reply.first() == Some(&"530") || lower.contains("authenticat") || lower.contains("relay"))
 }
 
 /// Hand one message to an open session.

@@ -779,6 +779,10 @@ fn a_policy_refusal_from_a_relay_without_sign_in_is_held() {
     let result = sync(&asked);
     assert_eq!(result.refused.len(), 1, "{result:?}");
     assert!(result.sent.is_empty());
+    // An address that names relaying is no ask for a sign-in.
+    assert!(!crate::send::asks_for_sign_in("relay-desk@example.org: 550 5.1.1 No such user"));
+    assert!(crate::send::asks_for_sign_in("bob@example.org: 554 5.7.1 Relay access denied"));
+    assert!(crate::send::asks_for_sign_in("530 5.7.0 sign in first"));
 }
 
 #[test]
