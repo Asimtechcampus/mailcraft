@@ -1245,6 +1245,22 @@ pub(crate) fn still_left_out(gaps: &[(u32, u32)], present: &BTreeMap<u32, &Fetch
     Some(left)
 }
 
+/// What a message that came this run leaves of the stretches [`still_left_out`] gives (#2384):
+/// it ends the stretch it was in, which goes on, if at all, from the messages the server lists on
+/// either side of it. One search for each message, so the gaps of mail that comes down batch by
+/// batch aren't gone through again for every batch.
+pub(crate) fn came_down(left: &mut Option<Vec<(u32, u32)>>, present: &BTreeMap<u32, &Fetched>, uid: u32) {
+    let Some(left) = left else { return };
+    let at = left.partition_point(|&(_, last)| last < uid);
+    let Some(&(first, last)) = left.get(at) else { return };
+    if uid < first {
+        return;
+    }
+    let below = present.range(first..uid).next_back().map(|(&below, _)| (first, below));
+    let above = if uid < last { present.range(uid + 1..=last).next().map(|(&above, _)| (above, last)) } else { None };
+    left.splice(at..=at, below.into_iter().chain(above));
+}
+
 /// Tell Gmail's API of the moves between Gmail's categories made here ([`SyncRequest::gmail_moves`],
 /// #911), [`MAX_GMAIL_MOVES`] at most, in one `batchModify` for each category moved to: the moves
 /// of each batch it takes go back as moved (Gmail answers a batch as a whole, so a message it no
@@ -1638,8 +1654,8 @@ impl FolderSync<'_> {
         let mut refused: Vec<u32> = Vec::new();
         let mut suspects: Vec<u32> = Vec::new();
         let mut handed = false;
-        // What came this run, which no gap holds any more.
-        let mut came: BTreeSet<u32> = BTreeSet::new();
+        // What of the gaps the limit still leaves out: each message that comes ends a stretch.
+        let mut left = still_left_out(&gaps, &present, |uid| known.contains(&uid));
         let sizes = if alive { self.sizes(imap, &wanted, run, &mut alive) } else { BTreeMap::new() };
         let total = wanted.len();
         // The bytes of the messages waiting to be handed over.
@@ -1680,7 +1696,7 @@ impl FolderSync<'_> {
                         message.gmail_category = sorted.get(&uid).copied();
                         message.gmail_id = present.get(&uid).and_then(|m| m.gmail_id).unwrap_or(0);
                     }
-                    came.insert(uid);
+                    came_down(&mut left, &present, uid);
                     delta.new.push(message);
                 }
                 // Gone between the listing and now, as a rule (looked into below).
@@ -1728,7 +1744,7 @@ impl FolderSync<'_> {
                     ..Default::default()
                 };
                 let mut batch = std::mem::replace(&mut delta, rest);
-                batch.uid_gaps = still_left_out(&gaps, &present, |uid| known.contains(&uid) || came.contains(&uid));
+                batch.uid_gaps = left.clone();
                 batch.new.sort_by_key(|m| m.uid);
                 run.out.folders.push(batch);
                 run.hand_over_in(imap, SyncStep::new(SyncStage::Reading, &label, at + 1, total));
@@ -1774,7 +1790,7 @@ impl FolderSync<'_> {
             (_, Some(oldest)) if uid_from == 0 || oldest < uid_from => oldest,
             _ => uid_from,
         };
-        delta.uid_gaps = still_left_out(&gaps, &present, |uid| known.contains(&uid) || came.contains(&uid));
+        delta.uid_gaps = left;
         // Everything wanted came: the folder is read whole (an empty one at its first reading).
         delta.complete = alive && missed.is_none();
         // What the server said of it is kept with a reading that came to the end, if the folder
