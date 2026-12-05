@@ -3930,10 +3930,12 @@ const SHARED_TASK: &str = ", which is in a To Do list shared with other people: 
 
 /// Said after a folder's path when the folder is an online archive's (#1818), whose address is
 /// its owner's: whose archive it is, so that its folder isn't taken for the owner's own folder
-/// of that name (#2276). Nothing for any other folder.
+/// of that name (#2276), the owner named by the address, or by name without one. Nothing for any
+/// other folder.
 fn in_archive(s: &Session, folder: Id) -> String {
     let archive = s.mailbox.folder(folder).and_then(|f| s.mailbox.account(f.account)).filter(|a| a.is_archive());
-    archive.map(|a| format!(" in the online archive of {}", clip(&a.email, 80))).unwrap_or_default()
+    let owner = archive.map(|a| s.mailbox.archive_owner(a.id).unwrap_or(a));
+    owner.map(|o| format!(" in the online archive of {}", clip(if o.email.is_empty() { &o.name } else { &o.email }, 80))).unwrap_or_default()
 }
 
 /// A rule as it would be made, in words, naming the folders by their paths.

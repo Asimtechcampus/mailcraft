@@ -127,3 +127,31 @@ fn run_rules_nows_yes_over_the_archive_doesnt_hold_for_mail_that_reads_otherwise
     s.mailbox.message_mut(m).unwrap().subject = "Tax return".into();
     assert!(shown.check(&s, "rules.run", &params).is_err(), "the rule now matches mail it matched none of when asked");
 }
+
+/// Edit Rule with the archive named as `account` edits the owner's rule, as `rules.add` and
+/// `rules.list` take the archive for its owner; another account named is still refused.
+#[test]
+fn edit_rule_takes_the_archive_named_for_its_owner() {
+    let (mut s, owner, archive, _, _, _) = session();
+    let rule =
+        json!({"name": "Read", "account": owner, "conditions": [{"type": "subjectContains", "value": "Budget"}], "actions": [{"type": "markRead"}]});
+    let rule = s.run("rules.add", &rule).unwrap()["id"].as_u64().unwrap();
+    s.run("rules.edit", &json!({"id": rule, "account": archive, "name": "Read it"})).unwrap();
+    assert!(s.mailbox.rules.iter().any(|r| r.id == rule && r.account == owner && r.name == "Read it"));
+    let other = s.run("account.add", &json!({"email": "noor@example.org", "kind": "microsoft"})).unwrap()["id"].as_u64().unwrap();
+    assert!(s.run("rules.edit", &json!({"id": rule, "account": other, "name": "Theirs"})).is_err());
+}
+
+/// An agent's question names the archive of an owner with no address by the owner's name, as it
+/// names any other account without one.
+#[test]
+fn an_agents_question_names_the_archive_of_an_owner_with_no_address_by_name() {
+    let (mut s, owner, _, old, _, _) = session();
+    let rule =
+        json!({"name": "Read", "account": owner, "conditions": [{"type": "subjectContains", "value": "Budget"}], "actions": [{"type": "markRead"}]});
+    s.run("rules.add", &rule).unwrap();
+    let o = s.mailbox.account_mut(owner).unwrap();
+    (o.email, o.name) = (String::new(), "Ada at work".into());
+    let said = describe(&s, "rules.run", &json!({"folder": old}));
+    assert!(said.contains("in the online archive of Ada at work"), "{said}");
+}
