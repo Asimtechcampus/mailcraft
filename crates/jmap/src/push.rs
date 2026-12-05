@@ -22,11 +22,12 @@
 //! - **Silence.** A stream that says nothing (not a ping, not a comment) for twice its ping interval and ten
 //!   seconds more is taken for gone ([`silence_limit`]).
 //! - **Reopened.** A stream that ends, goes silent or breaks a limit is opened again after a wait that
-//!   doubles from five seconds to five minutes, or the longer reconnection time the stream asked for; one
-//!   that had lasted five minutes starts the wait afresh. No more than [`Timing::attempts`] openings that
-//!   didn't last go in an hour; then the watch gives up ([`IdleEnd::TooOften`]) and the window decides when
-//!   to try again ([`Reopen`]). Every opening, the first too, says [`IdleNote::Arrived`] once it is open,
-//!   so that what came while the stream was down, or before it was first opened, is read.
+//!   doubles from five seconds to five minutes, or the longer reconnection time the stream asked for, five
+//!   minutes at most too; one that had lasted five minutes starts the wait afresh. No more than
+//!   [`Timing::attempts`] openings that didn't last go in an hour; then the watch gives up
+//!   ([`IdleEnd::TooOften`]) and the window decides when to try again ([`Reopen`]). Every opening, the first
+//!   too, says [`IdleNote::Arrived`] once it is open, so that what came while the stream was down, or before
+//!   it was first opened, is read.
 //! - **Refused.** When the server turns the credential down (401), the host is asked for the credential
 //!   once more, so that a page that holds a renewed token hands it over, and the stream is opened again at
 //!   once; the same credential, none, one that can't be sent, or a second refusal ends the watch (a host
@@ -246,7 +247,8 @@ impl Reopen {
     }
 
     /// A stream that was open ended after `lasted` seconds (it ended, went silent or broke a limit), and
-    /// asked for a reconnection time of `retry_ms`: how many seconds to wait before the next opening.
+    /// asked for a reconnection time of `retry_ms`: how many seconds to wait before the next opening (the
+    /// time asked for when it is longer, to [`Timing::backoff_most`]).
     pub fn ended(&mut self, lasted: i64, retry_ms: Option<u64>) -> u32 {
         if lasted >= i64::from(self.timing.lasting) {
             // It did its job: its opening doesn't count, and the wait starts afresh.
