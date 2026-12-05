@@ -29,11 +29,12 @@
 //!   so that what came while the stream was down, or before it was first opened, is read.
 //! - **Refused.** When the server turns the credential down (401), the host is asked for the credential
 //!   once more, so that a page that holds a renewed token hands it over, and the stream is opened again at
-//!   once; the same credential, or none, ends the watch. Turned down by the session, it ends as
-//!   [`IdleEnd::Refused`]: the owner's credential is wrong, and the account waits for the owner. Turned
-//!   down by the event source alone, when the session had just let the same credential in, it ends as
-//!   [`IdleEnd::NoIdle`]: the mail is still read with it, and the account keeps to its timer. A busy
-//!   server (429, 503) is waited out as long as its `Retry-After` says (an hour at most).
+//!   once; the same credential, none, or one that can't be sent ends the watch. Turned down by the
+//!   session, it ends as [`IdleEnd::Refused`]: the owner's credential is wrong, and the account waits for
+//!   the owner. Turned down by the event source alone, when the session had just let the same credential
+//!   in, it ends as [`IdleEnd::NoIdle`]: the mail is still read with it, and the account keeps to its
+//!   timer, also when the host hands over nothing the second time. A busy server (429, 503) is waited
+//!   out as long as its `Retry-After` says (an hour at most).
 //! - **No push.** A session with no usable event source, one that answers with anything but an event
 //!   stream, and a server that sends the request elsewhere end the watch ([`IdleEnd::NoIdle`]): the
 //!   account keeps to its timer.
@@ -333,7 +334,12 @@ async fn watching<H: PushHost>(host: &H, request: &JmapMailRequest, stop: &Atomi
         if let Some(end) = reopen.attempt(host.now()) {
             return end;
         }
-        let Some(secret) = host.secret().await.filter(|secret| !secret.is_empty()) else { return IdleEnd::Refused };
+        // No credential, or one that can't be sent: the watch ends as the last refusal said, as refused
+        // when there was none. A page's hook may hand over nothing the second time (it timed out while the
+        // tab woke up), and that says nothing new of a credential the session had just let in.
+        let Some(secret) = host.secret().await.filter(|secret| !secret.is_empty()) else {
+            return turned_down.map_or(IdleEnd::Refused, |(_, end)| end);
+        };
         if stop.load(Ordering::Relaxed) {
             return IdleEnd::Stopped;
         }
@@ -341,7 +347,7 @@ async fn watching<H: PushHost>(host: &H, request: &JmapMailRequest, stop: &Atomi
             return *end;
         }
         let credentials = if request.bearer { Credentials::bearer(&secret) } else { Credentials::basic(&request.email, &secret) };
-        let Ok(credentials) = credentials else { return IdleEnd::Refused };
+        let Ok(credentials) = credentials else { return turned_down.map_or(IdleEnd::Refused, |(_, end)| end) };
         let wait = match open(host, request, credentials, timing).await {
             Err(Unopened::NoPush) => return IdleEnd::NoIdle,
             Err(Unopened::Failed(Error::CredentialsRefused)) => {

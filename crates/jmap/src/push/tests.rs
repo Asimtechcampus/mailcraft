@@ -32,8 +32,10 @@ enum Then {
 
 struct Host {
     server: StandIn,
-    /// The credentials handed over before each opening, the last one again and again.
+    /// The credentials handed over before each opening, the last one again and again, or none once they
+    /// are all handed over when `run_out` is set (a page's hook that times out).
     secrets: RefCell<VecDeque<String>>,
+    run_out: bool,
     clock: Rc<Cell<i64>>,
     /// The waits it was asked for, and the `within` of every read.
     paused: RefCell<Vec<u32>>,
@@ -58,6 +60,7 @@ impl Host {
         Host {
             server: server.clone(),
             secrets: RefCell::new(VecDeque::from([TOKEN.to_string()])),
+            run_out: false,
             clock: Rc::new(Cell::new(1_000_000)),
             paused: RefCell::default(),
             withins: Rc::default(),
@@ -132,7 +135,7 @@ impl PushHost for Host {
 
     async fn secret(&self) -> Option<String> {
         let mut secrets = self.secrets.borrow_mut();
-        if secrets.len() > 1 { secrets.pop_front() } else { secrets.front().cloned() }
+        if secrets.len() > 1 || self.run_out { secrets.pop_front() } else { secrets.front().cloned() }
     }
 
     async fn open(&self, request: &HttpRequest, within: u32) -> Result<(HttpResponse, Chunks), TransportError> {
@@ -511,6 +514,29 @@ fn a_credential_the_event_source_turned_down_is_asked_for_again_and_one_the_sess
     assert_eq!(host.watch(), [IdleNote::Ended(IdleEnd::Refused)]);
     assert_eq!(host.opened.borrow().len(), 1, "the renewed credential got no further than the session");
     assert!(host.paused.borrow().is_empty(), "no wait before the renewed credential goes");
+}
+
+#[test]
+fn no_credential_or_an_unusable_one_after_the_event_source_alone_turned_it_down_ends_the_watch_without_push() {
+    // The page's hook hands over the credential the session takes, and then nothing (it timed out while
+    // the tab woke up), an empty one, or one that can't be sent: the event source's refusal still decides.
+    for (secrets, run_out) in [(&[TOKEN][..], true), (&[TOKEN, ""], false), (&[TOKEN, "not a token"], false)] {
+        let server = StandIn::new();
+        server.with(|d| d.refuse_event_source = true);
+        let mut host = Host::new(&server);
+        host.secrets = RefCell::new(secrets.iter().map(ToString::to_string).collect());
+        host.run_out = run_out;
+        assert_eq!(host.watch(), [IdleNote::Ended(IdleEnd::NoIdle)], "{secrets:?}, then none: {run_out}");
+        assert_eq!(host.opened.borrow().len(), 1);
+        assert!(host.paused.borrow().is_empty());
+    }
+    // After the session turned the credential down, nothing more is refused, as before.
+    let server = StandIn::new();
+    server.with(|d| d.token = Some("another".into()));
+    let mut host = Host::new(&server);
+    host.run_out = true;
+    assert_eq!(host.watch(), [IdleNote::Ended(IdleEnd::Refused)]);
+    assert!(host.opened.borrow().is_empty());
 }
 
 #[test]
