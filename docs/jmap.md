@@ -36,7 +36,9 @@ to its server, and sends mail through it. The command line has no way to reach a
   stream, for a day (both until then, or until the account's server, address or password changes); one
   whose session turns the password or token down, until you press Send/Receive or change the account.
   An event source that alone turns it down, while the session takes the same one, counts as no push: the
-  account is left alone for a day, and its mail is read with it as before. Without push, or while it is left
+  account is left alone for a day, and its mail is read with it as before. So is a page that hands over no
+  password or token once a stream has been open (its hook failed while the network was down, say): only
+  before the first opening does that count as turned down. Without push, or while it is left
   alone, the timer reads the account as before. It is the same rule as for an IMAP account's IDLE: only with the password
   or token in memory (or held by the page), never while Send/Receive is off or you work offline, and
   stopped when the account changes, is removed or another mailbox is opened. The desktop app has no

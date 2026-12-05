@@ -35,8 +35,11 @@
 //!   session, it ends as [`IdleEnd::Refused`]: the owner's credential is wrong, and the account waits for
 //!   the owner. Turned down by the event source alone, when the session had just let the same credential
 //!   in, it ends as [`IdleEnd::NoIdle`]: the mail is still read with it, and the account keeps to its
-//!   timer, also when the host hands over nothing the second time. A busy server (429, 503) is waited
-//!   out as long as its `Retry-After` says, in seconds or as a date (an hour at most).
+//!   timer, also when the host hands over nothing the second time. None at all is refused only before a
+//!   stream has opened: once one has, the credential was let in, and a host that hands over nothing later
+//!   (a page's hook that failed while the network was down) ends the watch as [`IdleEnd::NoIdle`]. A busy
+//!   server (429, 503) is waited out as long as its `Retry-After` says, in seconds or as a date (an hour
+//!   at most).
 //! - **No push.** A session with no usable event source, one that answers with anything but an event
 //!   stream, and a server that sends the request elsewhere end the watch ([`IdleEnd::NoIdle`]): the
 //!   account keeps to its timer.
@@ -335,6 +338,14 @@ async fn watching<H: PushHost>(host: &H, request: &JmapMailRequest, stop: &Atomi
     // refused when the session turned it down, without push when only the event source did. It is asked
     // for again once: a second refusal before a stream opens ends the watch, whatever the credential.
     let mut turned_down: Option<(String, IdleEnd)> = None;
+    // Whether a stream has opened in this watch: the credential was let in, and none coming now (the
+    // page's hook failed while the network was down) says nothing against it.
+    let mut opened = false;
+    let unanswered = |turned_down: Option<(String, IdleEnd)>, opened: bool| match turned_down {
+        Some((_, end)) => end,
+        None if opened => IdleEnd::NoIdle,
+        None => IdleEnd::Refused,
+    };
     loop {
         if stop.load(Ordering::Relaxed) {
             return IdleEnd::Stopped;
@@ -342,11 +353,12 @@ async fn watching<H: PushHost>(host: &H, request: &JmapMailRequest, stop: &Atomi
         if let Some(end) = reopen.attempt(host.now()) {
             return end;
         }
-        // No credential, or one that can't be sent: the watch ends as the last refusal said, as refused
-        // when there was none. A page's hook may hand over nothing the second time (it timed out while the
-        // tab woke up), and that says nothing new of a credential the session had just let in.
+        // No credential, or one that can't be sent: the watch ends as the last refusal said; without push
+        // when a stream has opened, as refused when nothing has been let in yet. A page's hook may hand over
+        // nothing the second time (it timed out while the tab woke up, or the network is down), and that
+        // says nothing new of a credential the server had just let in.
         let Some(secret) = host.secret().await.filter(|secret| !secret.is_empty()) else {
-            return turned_down.map_or(IdleEnd::Refused, |(_, end)| end);
+            return unanswered(turned_down, opened);
         };
         if stop.load(Ordering::Relaxed) {
             return IdleEnd::Stopped;
@@ -355,7 +367,7 @@ async fn watching<H: PushHost>(host: &H, request: &JmapMailRequest, stop: &Atomi
             return *end;
         }
         let credentials = if request.bearer { Credentials::bearer(&secret) } else { Credentials::basic(&request.email, &secret) };
-        let Ok(credentials) = credentials else { return turned_down.map_or(IdleEnd::Refused, |(_, end)| end) };
+        let Ok(credentials) = credentials else { return unanswered(turned_down, opened) };
         let wait = match open(host, request, credentials, timing).await {
             Err(Unopened::NoPush) => return IdleEnd::NoIdle,
             Err(Unopened::Failed(Error::CredentialsRefused)) if turned_down.is_some() => return IdleEnd::Refused,
@@ -377,6 +389,7 @@ async fn watching<H: PushHost>(host: &H, request: &JmapMailRequest, stop: &Atomi
             },
             Ok((client, stream)) => {
                 turned_down = None;
+                opened = true;
                 // The catch-up run, for what came while the stream was closed.
                 note(IdleNote::Arrived);
                 let began = host.now();

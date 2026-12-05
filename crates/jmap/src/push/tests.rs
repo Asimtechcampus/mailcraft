@@ -555,6 +555,21 @@ fn no_credential_or_an_unusable_one_after_the_event_source_alone_turned_it_down_
 }
 
 #[test]
+fn no_credential_after_a_stream_opened_ends_the_watch_without_push_not_as_refused() {
+    // A stream opened and ended; asked again before the next opening, the page's hook hands over nothing
+    // (its token refresh failed while the network was down), an empty one, or one that can't be sent.
+    for (secrets, run_out) in [(&[TOKEN][..], true), (&[TOKEN, ""], false), (&[TOKEN, "not a token"], false)] {
+        let mut host = Host::new(&StandIn::new());
+        host.secrets = RefCell::new(secrets.iter().map(ToString::to_string).collect());
+        host.run_out = run_out;
+        let notes = host.watch();
+        assert_eq!(notes.last(), Some(&IdleNote::Ended(IdleEnd::NoIdle)), "{secrets:?}, then none: {run_out}");
+        assert_eq!(host.opened.borrow().len(), 1);
+        assert_eq!(host.paused.borrow().len(), 1, "the stream ended and was waited on before the ask");
+    }
+}
+
+#[test]
 fn a_new_credential_on_every_ask_is_asked_for_once_and_a_second_refusal_ends_the_watch() {
     // The event source turns down every credential the session lets in.
     let server = StandIn::new();
