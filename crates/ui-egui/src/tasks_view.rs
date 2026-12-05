@@ -19,7 +19,7 @@ use mailcraft_engine::cmd::todo::{self, Flagged, Item};
 use mailcraft_engine::cmd::{tasks, tasks_remote};
 use mailcraft_engine::{TaskFilter, TaskSort};
 use mailcraft_model::{AccountChoice, Id, Importance, Task};
-use mailcraft_time::{Date, Weekday};
+use mailcraft_time::{Date, Weekday, Zone};
 use serde_json::json;
 
 use crate::people_view::{
@@ -185,7 +185,7 @@ fn filter_icon(filter: TaskFilter) -> &'static str {
 /// What the panes show, kept between frames with what it was made from.
 #[derive(Clone)]
 struct Lists {
-    key: (u64, usize, i64, TaskFilter, Weekday, TaskSort, AccountChoice, bool),
+    key: (u64, usize, i64, (Zone, i32), TaskFilter, Weekday, TaskSort, AccountChoice, bool),
     /// How many tasks each filter shows, in `TaskFilter::ALL` order.
     counts: [usize; 5],
     /// The list for the filter in view.
@@ -217,7 +217,9 @@ impl Heading {
 }
 
 /// The counts beside the filters and the list in view. Sorting every task five times is the slow
-/// part, so the result is kept until the mailbox, the day or the filter changes.
+/// part, so the result is kept until the mailbox, the day, the zone or the filter changes. (A
+/// flagged message's due day is read on this computer's clock: another zone can move it to
+/// another day when nothing in the mailbox changes.)
 fn lists(app: &MailApp, ctx: &egui::Context) -> Lists {
     let slot = egui::Id::unique("task_lists");
     let today = app.session.today();
@@ -226,7 +228,9 @@ fn lists(app: &MailApp, ctx: &egui::Context) -> Lists {
     let sort = app.session.view.task_sort;
     let account = tasks::shown_account(&app.session);
     let with_mail = todo::shows_mail(&app.session);
-    let key = (app.session.rev(), app.session.mailbox.tasks.len(), today.to_days(), filter, week_start, sort, account, with_mail);
+    // The zone, and its offset now, for a clock that has no zone's name but the system's offset.
+    let zone = (app.session.zone(), app.session.offset_at(app.session.now()));
+    let key = (app.session.rev(), app.session.mailbox.tasks.len(), today.to_days(), zone, filter, week_start, sort, account, with_mail);
     if let Some(cached) = ctx.data(|d| d.get_temp::<Lists>(slot)).filter(|c| c.key == key) {
         return cached;
     }
@@ -306,24 +310,43 @@ fn keyboard(app: &mut MailApp, ui: &Ui, lists: &Lists) {
     }
 }
 
-/// The task's row `step` rows from `at`, past the rows of flagged messages, which aren't selected
-/// (their tick, menu and double click act on the message straight away); `at` itself when there
-/// are only messages that way.
+/// The task's row `step` task rows from `at`, past the rows of flagged messages, which aren't
+/// selected (their tick, menu and double click act on the message straight away): each step goes
+/// to the next task's row, so two presses go two tasks on whatever lies between. Where only
+/// messages lie further that way, it stops at the last task's row; `at` itself when there is none.
 fn task_row_from(lists: &Lists, at: Option<(Id, u16)>, step: i64) -> Option<(Id, u16)> {
+    let mut row = at;
+    // At most one step for each row: there are no more tasks to go to.
+    for _ in 0..step.unsigned_abs().min(lists.layout.rows.len() as u64) {
+        match next_task_row(lists, row, step.signum()) {
+            Some(next) => row = Some(next),
+            None => break,
+        }
+    }
+    row
+}
+
+/// The next task's row from `at` in direction `dir` (1 or -1), past the rows of flagged messages;
+/// `None` when no task lies that way.
+fn next_task_row(lists: &Lists, at: Option<(Id, u16)>, dir: i64) -> Option<(Id, u16)> {
     let layout = &lists.layout;
-    let mut row = layout.neighbour_row(at, step)?;
+    let mut row = layout.neighbour_row(at, dir)?;
     // At most once over every row: the list ends where `neighbour_row` stops moving.
     for _ in 0..layout.rows.len() {
+        if Some(row) == at {
+            // The end of the list.
+            return None;
+        }
         if !lists.mail.contains_key(&row.0) {
             return Some(row);
         }
-        let next = layout.neighbour_row(Some(row), step.signum())?;
+        let next = layout.neighbour_row(Some(row), dir)?;
         if next == row {
             break;
         }
         row = next;
     }
-    at
+    None
 }
 
 /// Ticks a flagged message off, or back on: Mark Complete, or flagged again.
