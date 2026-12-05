@@ -388,8 +388,10 @@ impl<H: HttpExchange> Run<'_, H> {
     }
 
     /// `Calendar/get` of `owner`'s account: the calendars to show, in the server's order (`sortOrder`,
-    /// then the name, then the id), the default one first in the user's own account; and whether the list
-    /// is all of them (every entry read).
+    /// then the name, then the id), the default one first in the user's own account, [`MAX_REMOTE_CALENDARS`]
+    /// at the most; and whether the list is all of them (every entry read, none to show left out for the
+    /// cap). Those not to be shown are left out before the cap, so that they take no room (the answer is
+    /// held to [`LIST_BYTES`]).
     async fn calendar_list(&self, owner: &Owner) -> Result<(Vec<Listed>, bool), Stop> {
         let args = arguments(&get(&owner.account, None, &CALENDAR_PROPERTIES))?;
         let answer = self.calendars_call("Calendar/get", args, LIST_BYTES).await?;
@@ -397,9 +399,9 @@ impl<H: HttpExchange> Run<'_, H> {
             return Err(Stop::Failed(crate::connection::unusable("the answer has no list of calendars").into()));
         };
         let mut seen: BTreeSet<String> = BTreeSet::new();
-        let mut whole = list.len() <= MAX_REMOTE_CALENDARS;
+        let mut whole = true;
         let mut calendars: Vec<Listed> = Vec::new();
-        for value in list.iter().take(MAX_REMOTE_CALENDARS) {
+        for value in list {
             match event::calendar(value, owner.owner.as_ref()) {
                 Some(l) if seen.insert(l.id.clone()) => {
                     // (Not subscribed to: the user has not asked to see it. Not readable: nothing to show.)
@@ -417,6 +419,8 @@ impl<H: HttpExchange> Run<'_, H> {
             let default = calendars.remove(at);
             calendars.insert(0, default);
         }
+        whole &= calendars.len() <= MAX_REMOTE_CALENDARS;
+        calendars.truncate(MAX_REMOTE_CALENDARS);
         Ok((calendars, whole))
     }
 

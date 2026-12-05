@@ -179,10 +179,10 @@ fn an_account_with_no_calendar_of_its_own_shows_the_shared_ones() {
     assert_eq!(titles(of(&got, "")), ["Zoe's trip".to_string()].into(), "its events are the main one's");
     assert_eq!(got.len(), 2);
 
-    // Its own list cut off at the cap, with none shown of what was read: not known to have none, so
-    // no shared one stands in for its main one.
+    // More calendars of its own than the cap, all but the last not subscribed to: those are left out
+    // before the cap, and the last is its main one.
+    let most = mailcraft_model::remote::MAX_REMOTE_CALENDARS;
     stand_in.with(|d| {
-        let most = mailcraft_model::remote::MAX_REMOTE_CALENDARS;
         for n in 0..=most {
             let id = d.calendars.calendar(ACCOUNT, &format!("Quiet {n}"), false);
             if n < most {
@@ -191,7 +191,15 @@ fn an_account_with_no_calendar_of_its_own_shows_the_shared_ones() {
         }
     });
     let listed = list(&run_stand_in(&stand_in, &ask(stretch())));
-    assert!(!listed.complete && listed.calendars.iter().all(|c| !c.main), "{:?}", listed.calendars);
+    let shown: Vec<(&str, bool)> = listed.calendars.iter().map(|c| (c.name.as_str(), c.main)).collect();
+    assert!(listed.complete, "{shown:?}");
+    assert_eq!(shown, vec![("Quiet 100", true), ("Zoe's", false), ("Zoe's travel", false)]);
+
+    // More to show than the cap: as many as it allows, its own first, and the list is not complete.
+    stand_in.with(|d| d.calendars.calendars.iter_mut().for_each(|c| c.subscribed = true));
+    let listed = list(&run_stand_in(&stand_in, &ask(stretch())));
+    assert!(!listed.complete && listed.calendars.len() == most, "{}", listed.calendars.len());
+    assert!(listed.calendars[0].main && listed.calendars.iter().all(|c| c.owner.is_none()));
 }
 
 #[test]
