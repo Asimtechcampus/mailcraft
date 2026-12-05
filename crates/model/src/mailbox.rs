@@ -151,7 +151,8 @@ pub struct Folder {
     /// to Microsoft Graph (R3.7): it is the server's folder of its kind, or of its name in the
     /// same place, in Graph's first complete listing, and takes that folder's server id there
     /// (so what is kept of it here, its favourite mark and the rules that file into it, stays).
-    /// It is never made on the server: one that complete listing doesn't have goes.
+    /// It is never made on the server: one that complete listing doesn't have goes, as does one
+    /// whose name is more than one folder's in its place, there or here (#454).
     #[serde(skip_serializing_if = "is_false", deserialize_with = "crate::sync::lenient_or_default")]
     pub awaiting_listing: bool,
     /// Its place among the folders that share its parent, where the owner put it (#1514): kept
@@ -5451,12 +5452,13 @@ impl Mailbox {
         told
     }
 
-    /// Of the folders `cleaned` (not on their server yet, named by an earlier version that kept
-    /// two spaces in a row or a character that shows nothing), each that now has the name of a
-    /// folder beside it (`Team  Projects` beside `Team Projects`) is `Team Projects (2)`, as an
-    /// import names one: made on the server by that name, it would meet the other there and be
-    /// taken for it, and what was moved into it would go there (#454). How many were renamed.
-    fn name_apart(&mut self, cleaned: &[Id]) -> usize {
+    /// Of the folders at `cleaned` (their places in [`Mailbox::folders`]: not on their server
+    /// yet, named by an earlier version that kept two spaces in a row or a character that shows
+    /// nothing), each that now has the name of a folder beside it (`Team  Projects` beside
+    /// `Team Projects`) is `Team Projects (2)`, as an import names one: made on the server by
+    /// that name, it would meet the other there and be taken for it, and what was moved into it
+    /// would go there (#454). How many were renamed.
+    fn name_apart(&mut self, cleaned: &[usize]) -> usize {
         if cleaned.is_empty() {
             return 0;
         }
@@ -5470,8 +5472,8 @@ impl Mailbox {
         // The number to try next for a name taken in a place, so that each is tried once.
         let mut next: HashMap<(Id, Option<Id>, String), usize> = HashMap::new();
         let mut renamed = 0usize;
-        for &id in cleaned {
-            let Some((place, name)) = self.folder(id).map(|f| ((f.account, f.parent), f.name.clone())) else { continue };
+        for &at in cleaned {
+            let Some((place, name)) = self.folders.get(at).map(|f| ((f.account, f.parent), f.name.clone())) else { continue };
             let lowered = name.to_lowercase();
             let Some(names) = places.get_mut(&place) else { continue };
             if names.get(&lowered).copied().unwrap_or(0) < 2 {
@@ -5494,7 +5496,7 @@ impl Mailbox {
             }
             let count = names.entry(named.to_lowercase()).or_default();
             *count = count.saturating_add(1);
-            if let Ok(f) = self.folder_mut(id) {
+            if let Some(f) = self.folders.get_mut(at) {
                 f.name = named;
                 renamed += 1;
             }
@@ -5883,9 +5885,10 @@ impl Mailbox {
         if self.folders.len() != before {
             fixed.push(format!("{} folder(s) of unknown accounts removed", before - self.folders.len()));
         }
-        // Folders not on their server yet whose names the cleaning changed.
-        let mut cleaned: Vec<Id> = Vec::new();
-        for f in &mut self.folders {
+        // Folders not on their server yet whose names the cleaning changed, by their places in
+        // the list (none is taken away before they are named apart).
+        let mut cleaned: Vec<usize> = Vec::new();
+        for (at, f) in self.folders.iter_mut().enumerate() {
             if f.id == 0 || !sane(&f.id) || !seen.insert(f.id) {
                 f.id = self.next_id;
                 self.next_id = self.next_id.saturating_add(1);
@@ -5897,10 +5900,10 @@ impl Mailbox {
             let servers = f.server.as_ref().is_some_and(|server| server.name == f.name);
             let name = clean_name(&f.name).unwrap_or_else(|| f.kind.default_name().into());
             // (One waiting for its first listing since the account was switched to Microsoft is on
-            // the server already, and is found there by its name; a special folder by what it is,
-            // #454.)
+            // the server already, and is found there by its name, when that is one folder's; a
+            // special folder by what it is, #454.)
             if name != f.name && f.server.is_none() && f.remote.is_empty() && !f.awaiting_listing && f.kind == FolderKind::Custom {
-                cleaned.push(f.id);
+                cleaned.push(at);
             }
             f.name = name;
             if servers && let Some(server) = f.server.as_mut() {

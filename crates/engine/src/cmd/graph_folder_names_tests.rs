@@ -126,6 +126,37 @@ fn a_folder_an_earlier_version_made_here_beside_one_of_its_name_once_cleaned_is_
 }
 
 #[test]
+fn folders_kept_from_before_a_switch_one_name_once_cleaned_take_no_server_folder() {
+    // An earlier version kept IMAP's `Team  Projects` and `Team Projects` as they were. Cleaned,
+    // they are one name: which of them the server's `Team Projects` is can't be told (#454).
+    let (mut s, account) = session();
+    let mut kept = |name: &str| {
+        let id = s.mailbox.alloc_id();
+        s.mailbox.folders.push(Folder { id, account, name: name.into(), awaiting_listing: true, ..Default::default() });
+        id
+    };
+    let (spaced, plain) = (kept("Team  Projects"), kept("Team Projects"));
+    s.mailbox.repair();
+    take(&mut s, account, vec![folder("tp", "Team Projects")]);
+    assert!(s.mailbox.folder_by_server(account, "tp").is_some_and(|tp| tp != spaced && tp != plain));
+    assert!(s.mailbox.folder(spaced).is_none() && s.mailbox.folder(plain).is_none());
+}
+
+#[test]
+fn a_folder_kept_from_before_a_switch_takes_neither_of_two_of_its_name_at_the_top() {
+    // One in a folder this account doesn't have is at the top here, beside the server's own of
+    // that name once cleaned: which of them a folder kept from before the switch is can't be told
+    // either (#454).
+    let (mut s, account) = session();
+    let kept = s.mailbox.alloc_id();
+    s.mailbox.folders.push(Folder { id: kept, account, name: "Reports".into(), awaiting_listing: true, ..Default::default() });
+    let elsewhere = GraphFolder { parent: "calendar".into(), name_cleaned: true, ..folder("rs", "Reports") };
+    take(&mut s, account, vec![folder("rp", "Reports"), elsewhere]);
+    assert!(s.mailbox.folder(kept).is_none());
+    assert!(["rp", "rs"].iter().all(|id| s.mailbox.folder_by_server(account, id).is_some_and(|f| f != kept)));
+}
+
+#[test]
 fn thousands_of_folders_of_one_name_once_cleaned_are_named_apart_at_once() {
     // A file is outside input: one with thousands of folders side by side that are one name
     // once cleaned opens as quickly as any.
