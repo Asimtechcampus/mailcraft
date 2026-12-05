@@ -1828,6 +1828,21 @@ mod two_way {
         assert_eq!((m.uid, m.vanished), (9, false));
     }
 
+    /// Read to its end with older messages left out by the limit (#1884): the copy may be among
+    /// them, so the message waits, and comes together with it once the limit is raised.
+    #[test]
+    fn a_copy_the_limit_left_out_is_waited_for() {
+        let (mut s, a, inbox, two) = put_back_and_gone();
+        let mut cut = whole_inbox(inbox, a, vec![]);
+        cut.folders[0].left_out = true;
+        assert_eq!(apply(&mut s, cut)["errors"], json!([]));
+        let m = s.mailbox.message(two).unwrap();
+        assert!(m.synced.is_some() && m.vanished);
+        let r = apply(&mut s, whole_inbox(inbox, a, vec![Message { uid: 9, ..from_server(2, "Two") }]));
+        assert_eq!((r["matched"].as_u64(), r["errors"].clone()), (Some(1), json!([])));
+        assert_eq!(s.mailbox.messages.values().filter(|m| m.subject == "Two").count(), 1, "no second copy");
+    }
+
     /// Its copy came down into the same folder before the run that found it gone: nothing is lost,
     /// and the owner isn't told that the server doesn't have it.
     #[test]

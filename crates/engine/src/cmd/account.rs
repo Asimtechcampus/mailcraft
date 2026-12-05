@@ -3238,7 +3238,10 @@ fn take_in(
     }
     if delta.complete {
         waited_for(mb, account, on_server, folder, &delta.remote, counts);
-        keep_vanished(mb, on_server, folder, counts);
+        // (A copy may be among what the limit left out: the message waits for it to be raised.)
+        if !delta.left_out {
+            keep_vanished(mb, on_server, folder, counts);
+        }
     }
     if let Ok(f) = mb.folder_mut(folder) {
         if delta.complete {

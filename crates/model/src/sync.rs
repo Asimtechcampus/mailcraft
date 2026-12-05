@@ -618,6 +618,10 @@ pub struct FolderDelta {
     /// the folder has been read whole once ([`crate::Folder::read_whole`]).
     #[serde(skip_serializing_if = "is_false")]
     pub complete: bool,
+    /// Older messages were left out by the limit of how many to have here: one the server has may
+    /// be missing from what was read even when it is `complete` (#1884).
+    #[serde(skip_serializing_if = "is_false")]
+    pub left_out: bool,
     /// With the piece that ends a folder's reading whole: what the server's STATUS said of it
     /// before it was read ([`crate::Folder::imap_status`], #276).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1023,6 +1027,7 @@ impl SyncResult {
                         flags,
                         removed,
                         complete,
+                        left_out,
                         status,
                         refetched,
                         refetch_done,
@@ -1051,6 +1056,7 @@ impl SyncResult {
                     folder.gmail.extend(gmail);
                     folder.gmail_labels.extend(gmail_labels);
                     folder.complete |= complete;
+                    folder.left_out |= left_out;
                     if status.is_some() {
                         folder.status = status;
                     }
