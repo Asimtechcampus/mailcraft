@@ -48,7 +48,7 @@ good, without that being allowed, is undone and refused, whichever way it got th
 
 **Files.** An agent never names a file on this computer. A param that does (`path` of
 `file.open`, `file.import`, `file.save`, `file.saveAs`, the `file.export…` commands,
-`mail.saveAttachment`, `compose.attach`, `signature.picture.add`; `ui.screenshot`'s `path`) is
+`mail.saveAttachment`, `mail.savePicture`, `compose.attach`, `signature.picture.add`; `ui.screenshot`'s `path`) is
 refused, and so is the folder `mail.saveAllAttachments` would save into, `--files` or not: without
 it, every file comes back as `data` in `files`. Content goes in as base64 `data` (with `name`), and comes out as `data` when no path is
 given. With `--files DIR`, an agent may name files inside DIR: the server reads and writes them
@@ -271,7 +271,7 @@ app's Send/Receive) delivers it.
 | `list_messages` | a folder's list, optionally searched (`from:`, `has:attachment`, `is:unread`, dates…); the window's folder, search and selection stay as they are. The folder is an id, a standard folder's kind (`inbox`, `sent`, `drafts`, `deleted`, `junk`, `archive`, `outbox`), which works whatever the mailbox's language calls it, or a path of the names `list_folders` shows. A kind is of the account `account` names, else of the account the window shows, and comes before a folder of the owner's own called that, which is still reached by its id or its full path. A path without `account` is looked for in the account the window shows before any other. `account` goes with `folder`: an account that is there, whose folder it has to be, and on its own it is refused rather than left unused (#1200). `unsearched` counts the messages a search had no time to read the text of: not listed, and not known not to match; a narrower search reads them. A row whose `snippet` there was no time to read has `snippetUnread` |
 | `read_message` | one message in full, with `authentication` (SPF, DKIM, DMARC as its server says) |
 | `send_message` | write and send a new message (`confirmed`, `moveToBcc`: past a send warning, headless only) |
-| `list_events` / `list_contacts` / `list_tasks` | the calendar between two days; people and to-dos of every account, whichever one the window shows, unless `account` names one (`all`, `here` or an account's id: for people, one whose contacts are read from its server; for to-dos, one with To Do; another is refused) |
+| `list_events` / `list_contacts` / `list_tasks` | the calendar between two days (`calendars` names which calendars, shown or not; an event's `uid` is text from an invitation, framed as untrusted); people and to-dos of every account, whichever one the window shows, unless `account` names one (`all`, `here` or an account's id: for people, one whose contacts are read from its server; for to-dos, one with To Do; another is refused) |
 | `parity` | feature coverage |
 | `status` | whether the mailbox is open; while the window still opens it at launch, every other tool is answered "the mailbox is still opening" |
 | `screenshot`, `click`, `key`, `ui_inspect` | the window (with `--connect` only) |
