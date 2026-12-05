@@ -592,6 +592,9 @@ enum Passed {
     /// The same, and the one put there has the Message-ID of the one "J. Smith" waited for: the
     /// marker on it says whose it is.
     PlacedSameId,
+    /// The same, on a server that flags `J_ Smith` as its junk once it is made (as one set up to
+    /// mark well-known names does).
+    PlacedSameIdJunk,
     /// "J_ Smith" first: the first of its two messages moved from the Inbox had gone, and
     /// "J. Smith"'s, moved between them, is the first still there.
     Between,
@@ -603,14 +606,15 @@ fn of_two_waiting_folders_the_one_whose_mail_the_cut_off_run_put_there_has_it() 
     // before the run that was cut off makes no mailbox, so that run made `J_ Smith` for the
     // folder whose mail it came to next, and put that mail there. That folder has the mailbox,
     // though the push comes to the other first, and the other is told: once, or at every run
-    // while a message of its own still waits.
-    for case in [Passed::Moved, Passed::Placed, Passed::PlacedSameId, Passed::Between] {
+    // while a message of its own still waits. The same when the server flags `J_ Smith` as its
+    // junk: the mail in it is that folder's, so it isn't the account's Junk folder's.
+    for case in [Passed::Moved, Passed::Placed, Passed::PlacedSameId, Passed::PlacedSameIdJunk, Passed::Between] {
         let mut world = dotted();
         world.mailboxes[0].messages = match case {
             Passed::Moved => vec![on_server(1, "Hello"), on_server(2, "Other")],
             Passed::Placed => vec![on_server(1, "Hello")],
             // The Message-ID of "Other", which is moved into "J_ Smith" from this computer.
-            Passed::PlacedSameId => vec![with_id(on_server(1, "Hello"), "other@example.org")],
+            Passed::PlacedSameId | Passed::PlacedSameIdJunk => vec![with_id(on_server(1, "Hello"), "other@example.org")],
             Passed::Between => vec![on_server(1, "Hello"), on_server(2, "Other"), on_server(3, "Third")],
         };
         let mut r = Rig::with(world);
@@ -625,7 +629,7 @@ fn of_two_waiting_folders_the_one_whose_mail_the_cut_off_run_put_there_has_it() 
                 let other = id(&r, "Other");
                 mv(&mut r, other, plain);
             }
-            Passed::Placed | Passed::PlacedSameId => {
+            Passed::Placed | Passed::PlacedSameId | Passed::PlacedSameIdJunk => {
                 mv(&mut r, hello, dotted_name);
                 r.moved_into(plain, "Other");
             }
@@ -639,6 +643,10 @@ fn of_two_waiting_folders_the_one_whose_mail_the_cut_off_run_put_there_has_it() 
         r.imap.world().mailbox("INBOX").messages.retain(|m| !String::from_utf8_lossy(&m.body).contains("Subject: Hello"));
         r.lost_run();
         assert_eq!(r.on_server("J_ Smith"), 1);
+        if case == Passed::PlacedSameIdJunk {
+            r.imap.world().mailboxes.iter_mut().find(|m| m.raw == "J_ Smith").unwrap().flags = "\\HasNoChildren \\Junk".into();
+        }
+        let junk = r.s.mailbox.folder_of_kind(r.account, FolderKind::Junk).unwrap();
         let (owner, other) = if case == Passed::Between { (dotted_name, plain) } else { (plain, dotted_name) };
         for run in 0..2 {
             let said = run_in_pieces(&mut r.s, r.account);
@@ -647,6 +655,7 @@ fn of_two_waiting_folders_the_one_whose_mail_the_cut_off_run_put_there_has_it() 
             assert!(said.iter().all(|line| line.contains("another folder of that name")), "{said:?}");
             assert_eq!(r.following("J_ Smith"), [owner], "{case:?}");
             assert_eq!(r.s.mailbox.folder(other).map(|f| f.remote.clone()), Some(String::new()));
+            assert_eq!(r.s.mailbox.folder(junk).map(|f| f.remote.clone()), Some(String::new()), "{case:?}");
             assert_eq!(r.where_is("Other"), [if case == Passed::Between { dotted_name } else { plain }], "{case:?}");
             assert_eq!(r.where_is("Hello"), [if case == Passed::Between { plain } else { dotted_name }], "{case:?}");
             if case == Passed::Between {

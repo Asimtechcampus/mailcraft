@@ -166,11 +166,11 @@ pub(crate) fn push(run: &mut Run, imap: &mut Imap<Stream<'_>>, mailboxes: &[Mail
 ///
 /// A mailbox the server says is for a standard folder's job (`standard`, [`kinds::designated`]),
 /// such as its junk, is the list's to give (to the folder of that kind here, when that one follows
-/// no other mailbox), unless it holds mail of the folder made here that it would be made for
-/// ([`Push::holds_mail_of`]). Then a run that was cut off made it for that folder and put the mail
-/// there, and the server took the name for that job (as a server that marks well-known names
-/// does): it is the folder's, as when that run's answer is kept, and the mail is not taken in a
-/// second time by the folder of that kind.
+/// no other mailbox), unless it holds mail of a folder made here that it would be made for. Then a
+/// run that was cut off made it for that folder and put the mail there, and the server took the
+/// name for that job (as a server that marks well-known names does): it is that folder's, found as
+/// above when more than one would be made as it ([`Push::holds_mail_of`]), as when that run's
+/// answer is kept, and the mail is not taken in a second time by the folder of that kind.
 /// Only these looks ask the server anything here: in a standard folder's mailbox, and in one the
 /// server lists that more than one folder here would be made as. `Err`: the connection went while
 /// looking, with the name of the mailbox being read; nothing is decided then.
@@ -213,46 +213,45 @@ pub(crate) fn already_made(
             by_listed.entry(listed.as_str()).or_default().push(at);
         }
     }
+    // The standard folders' mailboxes that hold none of the mail of the folders that would be made
+    // as them: the list's.
+    let mut left: HashSet<String> = HashSet::new();
     let mut made = AlreadyMade::default();
     for (at, (folder, raw, remote, _)) in waiting_folders.iter().enumerate() {
         // Given already: the mailbox an earlier folder here would be made as holds this one's mail.
         if push.destinations.contains_key(folder) {
             continue;
         }
-        // A standard folder's mailbox that holds this folder's mail is this folder's.
-        let mut holds = false;
-        if let Some(there) = push.standard_for(raw, remote, *folder)
-            && push.holds_mail_of(imap, *folder, &there)?
-        {
+        // This folder and the ones after it that would be made as the mailbox the server lists as
+        // `listed`, in their order.
+        let candidates = |listed: &str| -> Vec<Id> {
+            let after = by_listed.get(listed).into_iter().flatten().filter(|&&i| i > at).map(|&i| waiting_folders[i].0);
+            std::iter::once(*folder).chain(after).collect()
+        };
+        // A standard folder's mailbox is the first of these folders' whose mail it holds.
+        let mut owner = None;
+        if let Some(there) = push.standard_for(raw, remote, *folder) {
+            if left.contains(&there.remote) {
+                continue;
+            }
+            let Some(holder) = push.holds_mail_of(imap, &candidates(&there.remote), &there)? else {
+                left.insert(there.remote);
+                continue;
+            };
             push.standard.remove(&there.remote);
-            holds = true;
+            owner = Some(holder);
         }
         // One that an earlier folder of these has is another's ([`Push::taken`]).
         let Some(Ok(there)) = push.already_there(raw, remote, *folder) else { continue };
-        // Of the folders that would be made as it, the first whose copy put there it holds (by
-        // the marker it carries, which only that folder's copy can); else the first whose moved
-        // message it holds; the first when it holds none of theirs.
-        let after: Vec<Id> = by_listed.get(there.remote.as_str()).into_iter().flatten().filter(|&&i| i > at).map(|&i| waiting_folders[i].0).collect();
-        let mut owner = *folder;
-        if !holds && !after.is_empty() {
-            let candidates: Vec<Id> = std::iter::once(*folder).chain(after).collect();
-            let mut found = None;
-            for candidate in &candidates {
-                if push.holds_placed(imap, *candidate, &there)? {
-                    found = Some(*candidate);
-                    break;
-                }
+        // Any other is the first of these folders' whose mail it holds, when more than one would be
+        // made as it; this one's when it holds none of theirs.
+        let owner = match owner {
+            Some(owner) => owner,
+            None => {
+                let candidates = candidates(&there.remote);
+                if candidates.len() > 1 { push.holds_mail_of(imap, &candidates, &there)?.unwrap_or(*folder) } else { *folder }
             }
-            if found.is_none() {
-                for candidate in &candidates {
-                    if push.holds_moved(imap, *candidate, &there)? {
-                        found = Some(*candidate);
-                        break;
-                    }
-                }
-            }
-            owner = found.unwrap_or(owner);
-        }
+        };
         made.created.push(Created { folder: owner, remote: there.remote.clone() });
         push.destinations.insert(owner, Some(there));
     }
@@ -1131,8 +1130,9 @@ impl<'a> Push<'a> {
             .then(|| Destination { raw: existing.raw.clone(), remote })
     }
 
-    /// Whether mailbox `there` holds mail of local folder `folder` that waits to go up, put there
-    /// by a run whose answer was never kept. It is looked for in `there`:
+    /// Of local folders `folders`, in that order, the first whose mail mailbox `there` holds: mail
+    /// that waits to go up, put there by a run whose answer was never kept. `None` when it holds
+    /// none of theirs. A folder's mail is looked for in `there`:
     /// - the copy of a message placed into the folder, by the marker it carries ([`Push::copies`],
     ///   [`Push::carrying`]): the first few places into the folder, in the order the push puts
     ///   them;
@@ -1148,14 +1148,23 @@ impl<'a> Push<'a> {
     ///
     /// A message another program put there (one the owner moved there on a phone, say) can't be
     /// told from one that run put there, nor can one moved into another folder here that has the
-    /// same Message-ID (the copies in the Inbox and in Sent of a message sent to oneself). So when
-    /// more than one folder here would be made as `there`, [`already_made`] looks for each one's
-    /// placed copies first ([`Push::holds_placed`]), and for their moved messages only when it
-    /// holds none ([`Push::holds_moved`]).
+    /// same Message-ID (the copies in the Inbox and in Sent of a message sent to oneself). So every
+    /// folder's placed copies are looked for first ([`Push::holds_placed`]), and their moved
+    /// messages only when it holds none of them ([`Push::holds_moved`]).
     ///
     /// `Err`: the connection went, with the name of the mailbox being read.
-    fn holds_mail_of(&mut self, imap: &mut Imap<Stream<'_>>, folder: Id, there: &Destination) -> Result<bool, (String, NetError)> {
-        Ok(self.holds_placed(imap, folder, there)? || self.holds_moved(imap, folder, there)?)
+    fn holds_mail_of(&mut self, imap: &mut Imap<Stream<'_>>, folders: &[Id], there: &Destination) -> Result<Option<Id>, (String, NetError)> {
+        for folder in folders {
+            if self.holds_placed(imap, *folder, there)? {
+                return Ok(Some(*folder));
+            }
+        }
+        for folder in folders {
+            if self.holds_moved(imap, *folder, there)? {
+                return Ok(Some(*folder));
+            }
+        }
+        Ok(None)
     }
 
     /// The first half of [`Push::holds_mail_of`]: a copy of a message placed into `folder`, by
