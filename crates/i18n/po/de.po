@@ -26075,6 +26075,12 @@ msgid "the online archive has changes that haven't reached the server yet: Send/
 msgstr "das Onlinearchiv hat Änderungen, die den Server noch nicht erreicht haben: zuerst Senden/Empfangen, dann angeben, dass es in Exchange Online liegt"
 
 #. what a command says
+#: crates/engine/src/cmd/quote_edit.rs
+#, fuzzy
+msgid "the original is too large to edit as text"
+msgstr "das Original ist zu groß, um es als Text zu bearbeiten"
+
+#. what a command says
 #: crates/model/src/mailbox.rs
 #, fuzzy
 msgid "the parent folder belongs to another account"

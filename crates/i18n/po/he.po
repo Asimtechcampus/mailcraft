@@ -27516,6 +27516,12 @@ msgid "the online archive has changes that haven't reached the server yet: Send/
 msgstr "בארכיון המקוון יש שינויים שטרם הגיעו לשרת: בצע שלח/קבל תחילה ואז ציין שהוא נשמר ב-Exchange Online"
 
 #. what a command says
+#: crates/engine/src/cmd/quote_edit.rs
+#, fuzzy
+msgid "the original is too large to edit as text"
+msgstr "המקור גדול מדי מכדי לערוך אותו כטקסט"
+
+#. what a command says
 #: crates/model/src/mailbox.rs
 #, fuzzy
 msgid "the parent folder belongs to another account"

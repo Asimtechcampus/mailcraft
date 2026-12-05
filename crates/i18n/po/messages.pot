@@ -22822,6 +22822,11 @@ msgid "the online archive has changes that haven't reached the server yet: Send/
 msgstr ""
 
 #. what a command says
+#: crates/engine/src/cmd/quote_edit.rs
+msgid "the original is too large to edit as text"
+msgstr ""
+
+#. what a command says
 #: crates/model/src/mailbox.rs
 msgid "the parent folder belongs to another account"
 msgstr ""

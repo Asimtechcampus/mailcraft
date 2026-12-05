@@ -207,6 +207,29 @@ fn nothing_to_edit_without_an_original_in_html() {
 }
 
 #[test]
+fn an_original_too_large_to_take_in_whole_is_left_unchanged() {
+    let mut s = session();
+    // Past the block cap the read stops, so the tail would never be sent. One paragraph more
+    // than the cap, and a marker in that tail.
+    let mut html = "<p>x</p>".repeat(mailcraft_html::MAX_BLOCKS);
+    html.push_str("<p>NOT-WHOLE</p>");
+    let id = thread(&mut s, &format!("<html><body>{html}</body></html>"), Vec::new());
+    run(&mut s, "mail.reply", json!({"id": id}));
+    let before = compose(&s).clone();
+    let err = s.run("compose.editQuote", &json!({}));
+    assert!(err.is_err(), "{err:?}");
+    assert_eq!(err.unwrap_err().to_string(), "the original is too large to edit as text");
+    let c = compose(&s);
+    assert_eq!(c.quote.as_ref().map(|q| q.html.as_str()), before.quote.as_ref().map(|q| q.html.as_str()));
+    assert_eq!(names(&c.attachments), names(&before.attachments));
+    assert_eq!(c.body.plain(), before.body.plain());
+    assert_eq!(c.body.undo_len(), before.body.undo_len());
+    assert_eq!(c.dirty, before.dirty);
+    assert_eq!(c.pictures, before.pictures);
+    assert_eq!(c.picture_seq, before.picture_seq);
+}
+
+#[test]
 fn a_hostile_original_is_edited_without_hanging_or_copying_what_can_t_go() {
     let mut s = session();
     let mut big = b"\x89PNG\r\n\x1a\n".to_vec();

@@ -560,6 +560,12 @@ pub struct CellText {
 }
 
 impl PastedTable {
+    /// What this table costs against [`MAX_CHARS`] when rich text keeps it: its grid and the
+    /// bytes of its cells.
+    pub fn size(&self) -> usize {
+        self.size
+    }
+
     pub fn new(columns: u16, mut rows: Vec<Vec<TableCell>>) -> Option<Self> {
         let width = usize::from(columns);
         let height = rows.len();

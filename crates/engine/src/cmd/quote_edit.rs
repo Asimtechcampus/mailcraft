@@ -8,7 +8,8 @@
 //! The original is received mail made fit to quote (`mailcraft_html::quotable`): it is read as a
 //! paste is, its links held to what a reader follows, its own pictures (`cid:`) put in the text
 //! within a message's caps. A picture that can't be (on the web, past the caps, not there) is
-//! left out of the text and counted in the answer; a forward's file stays a file then.
+//! left out of the text and counted in the answer; a forward's file stays a file then. An original
+//! the read cannot take in whole is refused, and the message is left as it was.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -34,7 +35,7 @@ pub fn specs() -> Vec<CommandSpec> {
     vec![
         CommandSpec::new("compose.editQuote", "Edit Original", "Message", edit_quote)
             .pure()
-            .params(r#"{} — the original a reply or forward in HTML carries below the text becomes text of the message, after it, to be edited, cut and deleted in part as any other; its pictures (cid:) become pictures of the text within the caps (at most 5 MB each, 20 MB and 30 together), and a forward's file it draws goes as that picture, no longer as a file. Pictures from the web and past the caps are left out of the text. One step of the message's undo (compose.undo), which puts the original back as it was. Answers {"picturesLeftOut": number}"#)
+            .params(r#"{} — the original a reply or forward in HTML carries below the text becomes text of the message, after it, to be edited, cut and deleted in part as any other; its pictures (cid:) become pictures of the text within the caps (at most 5 MB each, 20 MB and 30 together), and a forward's file it draws goes as that picture, no longer as a file. Pictures from the web and past the caps are left out of the text. Fails, and changes nothing, when the original is too large to take in whole. One step of the message's undo (compose.undo), which puts the original back as it was. Answers {"picturesLeftOut": number}"#)
             .when_writing(needs_quote),
         CommandSpec::new("compose.removeQuote", "Remove Original", "Message", remove_quote)
             .pure()
@@ -98,7 +99,7 @@ fn edit_quote(s: &mut Session, _: &Value) -> CmdResult {
     let mut looked: HashMap<String, Option<u32>> = HashMap::new();
     let mut taken: HashSet<usize> = HashSet::new();
     let mut kept_tags = 0usize;
-    let rich: RichText = mailcraft_mime_model::rich::from_quote_with_pictures(&quote.html, &mut |img| {
+    let rich = match mailcraft_mime_model::rich::from_quote_with_pictures(&quote.html, &mut |img| {
         let id = match looked.get(&img.cid) {
             Some(id) => *id,
             None if looked.len() >= MAX_LOOKED => None,
@@ -124,7 +125,11 @@ fn edit_quote(s: &mut Session, _: &Value) -> CmdResult {
         };
         kept_tags = kept_tags.saturating_add(usize::from(id.is_some()));
         id
-    });
+    }) {
+        Some(rich) => rich,
+        // The closure only filled locals. The message is still as it was.
+        None => return Err(fail("the original is too large to edit as text")),
+    };
     let left_out = img_tags(&quote.html).saturating_sub(kept_tags);
     // A blank line between the owner's text and the original.
     let mut fragment = RichText::from_paragraphs(vec![Default::default()]);
