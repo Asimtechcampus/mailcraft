@@ -341,8 +341,8 @@ pub struct JmapMailResult {
     /// The events read: one download for each calendar listed, for the stretch asked for.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub calendar_events: Vec<EventsDownload>,
-    /// The calendars part of the run was done (whatever came of it): it is not asked again for a
-    /// while. Said by the last piece.
+    /// The calendars part of the run was done (whatever came of it, but for a stop, a refused sign-in
+    /// and a busy server): it is not asked again for a while. Said by the last piece.
     #[serde(skip_serializing_if = "is_false")]
     pub calendars_read: bool,
 }

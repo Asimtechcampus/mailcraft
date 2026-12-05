@@ -360,6 +360,7 @@ fn a_busy_server_ends_the_calendars_with_what_was_read() {
     });
     let pieces = run_fake(&fake, &JmapMailRequest { calendars: Some(stretch()), ..asks(super::changes_tests::FAKE_SESSION) });
     assert!(last(&pieces).busy_for.is_some() && !last(&pieces).whole);
+    assert!(!last(&pieces).calendars_read, "asked for again after the wait, not a quarter of an hour on");
     assert_eq!(list(&pieces).calendars.len(), 1);
     let got = all_events(&pieces);
     assert!(got.iter().all(|d| !d.complete && d.events.is_empty()), "{got:?}");
