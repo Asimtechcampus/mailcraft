@@ -70,6 +70,9 @@ fn to_be_encrypted(m: &Message) -> bool {
 pub fn draft_up(m: &Message) -> Option<DraftUp> {
     let sd = m.server_draft.as_ref()?;
     let id = m.server.as_ref().filter(|s| !s.gone).map(|s| s.id.clone()).unwrap_or_default();
+    // A draft already on the server can be turned off before its baseline is stored. One the
+    // server has never had, that asks for none, still says nothing of the flag.
+    let on_server = !id.is_empty();
     let now = DraftState::of(m);
     let synced = sd.synced.as_ref();
     let differs = |same: &dyn Fn(&DraftState) -> bool| !synced.is_some_and(same);
@@ -106,7 +109,7 @@ pub fn draft_up(m: &Message) -> Option<DraftUp> {
         // (Nor of a delivery receipt, for a draft the server never had that asks for none.)
         delivery_receipt: differs(&|was| was.delivery_receipt == now.delivery_receipt)
             .then_some(m.delivery_receipt)
-            .filter(|on| synced.is_some() || *on),
+            .filter(|on| synced.is_some() || *on || on_server),
         attachments,
     })
 }

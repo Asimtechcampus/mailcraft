@@ -219,6 +219,17 @@ fn a_create_the_server_does_not_answer_as_a_draft_is_not_said_to_have_been_sent(
 }
 
 #[test]
+fn a_receipt_the_server_does_not_set_is_not_taken_for_sent() {
+    let server = StandIn::start().unwrap();
+    server.state().fail_next.push(("PATCH".into(), 500, "ServiceUnavailable".into()));
+    let mut message = going(true);
+    message.id = 9;
+    let err = crate::graph::send_recording_at(&server.url(), TOKEN, &message, &Default::default(), &mut Vec::new()).unwrap_err();
+    assert!(!crate::graph::send_unsure(&err), "nothing was sent: {err:?}");
+    assert!(server.state().sent.is_empty());
+}
+
+#[test]
 fn the_outbox_send_asks_for_a_delivery_receipt_on_the_copy_it_files() {
     let server = StandIn::start().unwrap();
     let mut message = going(true);

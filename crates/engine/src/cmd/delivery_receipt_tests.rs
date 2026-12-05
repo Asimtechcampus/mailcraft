@@ -177,4 +177,8 @@ fn a_draft_of_a_microsoft_account_takes_it_up() {
     m.delivery_receipt = true;
     assert_eq!(super::graph_drafts::draft_up(&m).unwrap().delivery_receipt, Some(true));
     assert_eq!(super::graph_drafts::draft_up_whole(&m).unwrap().delivery_receipt, Some(true));
+    // Already on the server, with no stored baseline: turning it off still goes up.
+    m.delivery_receipt = false;
+    m.server = Some(mailcraft_model::sync::ServerMessage { id: "AAMk".into(), ..Default::default() });
+    assert_eq!(super::graph_drafts::draft_up(&m).unwrap().delivery_receipt, Some(false));
 }

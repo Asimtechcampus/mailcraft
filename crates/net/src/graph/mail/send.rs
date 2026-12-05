@@ -307,6 +307,11 @@ fn make_mime_draft(graph: &Graph<'_>, body: &str, done: &mut SendDone) -> Result
     }
 }
 
+/// The receipt flag was not set, and the message was not sent. It waits for the next run.
+fn flag_not_set_yet() -> NetError {
+    NetError::Busy { text: "Microsoft Graph is busy; try again later".into(), retry_after: None }
+}
+
 /// Set the delivery-receipt flag and the marker on the draft `id`. False when that was refused
 /// and `done` says so: the message is not sent without the flag.
 fn stamp_receipt(graph: &Graph<'_>, id: &str, marker: &str, done: &mut SendDone) -> Result<bool, NetError> {
@@ -336,9 +341,9 @@ fn stamp_receipt(graph: &Graph<'_>, id: &str, marker: &str, done: &mut SendDone)
             hold_refused_reply(graph, &reply, done, "a delivery receipt could not be set");
             Ok(false)
         }
-        // Not a send. An answer that doesn't say the flag was set leaves the message in the
-        // Outbox, rather than telling the owner it may have gone.
-        _ => Err(graph.refusal(Doing::Sending, &reply, "")),
+        // Not a send. `refusal` turns a 500 into `Rejected`, which the Outbox reads as
+        // "it may have gone". Nothing was sent: the message waits for the next run.
+        _ => Err(flag_not_set_yet()),
     }
 }
 
@@ -451,6 +456,9 @@ fn send_made(graph: &Graph<'_>, id: &str, receipt: bool, done: &mut SendDone) ->
                 }
                 Err(e) => Err(e),
                 Ok(reply) if matches!(reply.status, 401 | 429 | 503) => Err(graph.refusal(Doing::Sending, &reply, "")),
+                // A 500, 502 or 504 on this mark is not a send. Retry it; do not hold the
+                // message as refused, and do not say it may have gone.
+                Ok(reply) if matches!(reply.status, 500 | 502 | 504) => Err(flag_not_set_yet()),
                 Ok(reply) => {
                     hold_refused_reply(graph, &reply, done, "a delivery receipt could not be set");
                     Ok(())

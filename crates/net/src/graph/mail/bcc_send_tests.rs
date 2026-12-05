@@ -103,6 +103,23 @@ fn an_encrypted_message_that_asks_for_a_delivery_receipt_still_sends_each_bcc_re
 }
 
 #[test]
+fn a_bcc_copy_whose_receipt_the_server_does_not_set_waits_to_be_tried_again() {
+    let server = StandIn::start().unwrap();
+    server.state().fail_next.push(("PATCH".into(), 500, "ServiceUnavailable".into()));
+    let mut message = encrypted(&["zoe@example.org"], &["erin@example.org"], &[]);
+    message.delivery_receipt = true;
+    let all = run(&server, send(message.clone()));
+    assert!(all.sent.is_empty(), "a 500 on the flag is tried again, not held as sent: {:?}", all.sent);
+    assert!(all.errors.iter().any(|e| e.contains("Couldn't send")), "{:?}", all.errors);
+    assert!(server.state().sent.is_empty());
+    server.state().fail_next.push(("PATCH".into(), 500, "ServiceUnavailable".into()));
+    let mut went = Vec::new();
+    let err = crate::graph::send_recording_at(&server.url(), TOKEN, &message, &Default::default(), &mut went).unwrap_err();
+    assert!(!crate::graph::send_unsure(&err), "nothing was sent: {err:?}");
+    assert!(went.is_empty() && server.state().sent.is_empty());
+}
+
+#[test]
 fn a_bcc_copy_is_not_sent_when_its_delivery_receipt_cannot_be_set() {
     let server = StandIn::start().unwrap();
     server.state().fail_next.push(("PATCH".into(), 403, "ErrorAccessDenied".into()));
