@@ -436,10 +436,49 @@ fn own_results<'a>(account: Option<&Account>, m: &'a Message, for_failure: bool)
     own.then_some(results)
 }
 
-/// The clauses of the topmost `Authentication-Results` header of `m`, as [`own_results`] has it.
+/// The clauses of every `Authentication-Results` header of `m` the server wrote ([`own_block`]).
 fn own_clauses(account: Option<&Account>, m: &Message) -> Option<Vec<Vec<String>>> {
-    let results = own_results(account, m, true)?;
-    Some(clauses(results.first()?).0)
+    let block = own_block(account, m, true)?;
+    Some(block.iter().flat_map(|value| clauses(value).0).collect())
+}
+
+/// The `Authentication-Results` headers of `m` the account's server wrote, the topmost first:
+/// the topmost ([`own_results`]) and those directly below it that carry another id of the same
+/// provider ([`provider::authserv_ids`]), each id once.
+///
+/// A provider may write one header per check instead of one for all: iCloud writes `bimi`,
+/// `arc`, `dmarc`, `dkim-verifier` and `spf` each under an id of its own, so the verdict that
+/// matters (its `dmarc`) is never in the topmost one, and only the block says what one header
+/// says elsewhere. The server's headers stand together, so the block ends at the first header
+/// that is not one of them: a header a sender added carries an id already used, or none of the
+/// provider's, or stands apart from the block — and is not read.
+fn own_block<'a>(account: Option<&Account>, m: &'a Message, for_failure: bool) -> Option<Vec<&'a str>> {
+    let results = own_results(account, m, for_failure)?;
+    let top = results.first().copied()?;
+    let ids = account.and_then(incoming_host).map(|host| provider::authserv_ids(&host)).unwrap_or_default();
+    if ids.is_empty() {
+        return Some(vec![top]);
+    }
+    let mut block: Vec<&str> = Vec::new();
+    let mut used: Vec<String> = Vec::new();
+    for (name, value) in m.headers.iter().take(MAX_HEADERS_READ) {
+        if !name.eq_ignore_ascii_case(RESULTS) {
+            if !block.is_empty() {
+                break;
+            }
+            continue;
+        }
+        if block.is_empty() && value.as_str() != top {
+            break;
+        }
+        let Some(id) = authserv_id(value).filter(|id| ids.contains(&id.as_str())) else { break };
+        if used.iter().any(|used| used.eq_ignore_ascii_case(&id)) {
+            break;
+        }
+        used.push(id);
+        block.push(value.as_str());
+    }
+    (!block.is_empty()).then_some(block)
 }
 
 /// The value of the property `key` (`header.from`, `smtp.mailfrom`) in a clause's words, with any
@@ -476,26 +515,27 @@ pub fn vouched(account: Option<&Account>, m: &Message) -> bool {
         return failed_check(account, m).is_none()
             && own_results(account, m, true).is_none_or(|results| results.first().is_none_or(|v| clauses(v).1));
     }
-    let Some(results) = own_results(account, m, false) else { return false };
-    let Some((value, below)) = results.split_first() else { return false };
+    let Some(block) = own_block(account, m, false) else { return false };
     let Some(sender_domain) = sender(&m.from.email).and_then(|address| domain(&address)) else { return false };
-    let id = authserv_id(value);
-    // A header below with the server's id may be forged, but it can only take the signature away.
-    let verdict_given = dmarc_verdict(value) || below.iter().any(|other| authserv_id(other) == id && dmarc_verdict(other));
-    let (parsed, _) = clauses(value);
-    parsed.iter().any(|words| {
-        let Some(result) = words.first() else { return false };
-        let names = |wanted: &str| words.iter().any(|word| word.split_once('=').is_some_and(|(key, _)| key.eq_ignore_ascii_case(wanted)));
-        let property = if result.eq_ignore_ascii_case("dmarc=pass") || result.eq_ignore_ascii_case("compauth=pass") {
-            "header.from"
-        } else if !verdict_given && result.eq_ignore_ascii_case("dkim=pass") {
-            if names("header.d") { "header.d" } else { "header.i" }
-        } else {
-            return false;
-        };
-        words.iter().skip(1).any(|word| {
-            word.split_once('=').is_some_and(|(key, name)| {
-                key.eq_ignore_ascii_case(property) && domain(name.trim_matches('"')).is_some_and(|judged| judged_for(&judged, &sender_domain))
+    // A header below with an id of the provider's may be forged, but it can only take the
+    // signature away.
+    let verdict_given = block.iter().any(|value| dmarc_verdict(value));
+    block.iter().any(|value| {
+        let (parsed, _) = clauses(value);
+        parsed.iter().any(|words| {
+            let Some(result) = words.first() else { return false };
+            let names = |wanted: &str| words.iter().any(|word| word.split_once('=').is_some_and(|(key, _)| key.eq_ignore_ascii_case(wanted)));
+            let property = if result.eq_ignore_ascii_case("dmarc=pass") || result.eq_ignore_ascii_case("compauth=pass") {
+                "header.from"
+            } else if !verdict_given && result.eq_ignore_ascii_case("dkim=pass") {
+                if names("header.d") { "header.d" } else { "header.i" }
+            } else {
+                return false;
+            };
+            words.iter().skip(1).any(|word| {
+                word.split_once('=').is_some_and(|(key, name)| {
+                    key.eq_ignore_ascii_case(property) && domain(name.trim_matches('"')).is_some_and(|judged| judged_for(&judged, &sender_domain))
+                })
             })
         })
     })

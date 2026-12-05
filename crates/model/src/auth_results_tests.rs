@@ -832,3 +832,48 @@ fn a_message_saved_before_reads_as_not_split_by_this_version() {
     // Not written when false: a file for a version before stays as it was.
     assert!(!serde_json::to_string(&Message::default()).unwrap().contains("hopsKept"));
 }
+
+/// iCloud Mail writes one `Authentication-Results` header per check, each under an id of its own
+/// (`bimi.icloud.com`, `arc.icloud.com`, `dmarc.icloud.com`, …): the DMARC verdict stands in a
+/// header below the topmost, and the block together vouches for the sender — as it does at a
+/// provider that writes one header for all its checks.
+#[test]
+fn icloud_results_in_one_header_per_check_vouch_for_the_sender() {
+    let icloud = Account {
+        kind: AccountKind::Imap,
+        email: "ada@icloud.example".into(),
+        incoming: Some(Server { host: "imap.mail.me.com".into(), port: 993, security: Security::Tls }),
+        ..Account::default()
+    };
+    let message = |headers: Vec<(String, String)>| Message {
+        uid: 7,
+        from: Address { name: String::new(), email: "notifications@github.example".into() },
+        headers,
+        ..Message::default()
+    };
+    let block = || {
+        vec![
+            h("Authentication-Results", "bimi.icloud.com; bimi=none"),
+            h("Authentication-Results", "arc.icloud.com; arc=none"),
+            h("Authentication-Results", "dmarc.icloud.com; dmarc=pass header.from=github.example"),
+            h("Authentication-Results", "dkim-verifier.icloud.com; dkim=pass header.d=github.example header.i=@github.example header.b=AAAA"),
+            h("Authentication-Results", "spf.icloud.com; spf=pass smtp.mailfrom=notifications@github.example"),
+        ]
+    };
+    assert!(vouched(Some(&icloud), &message(block())));
+    // A DMARC failure of the same server's is read where it stands too, and warns.
+    let mut failed = block();
+    failed[2].1 = "dmarc.icloud.com; dmarc=fail header.from=github.example".into();
+    assert!(!vouched(Some(&icloud), &message(failed.clone())));
+    assert_eq!(failed_check(Some(&icloud), &message(failed)), Some(Failed::Dmarc));
+    // Another provider's account doesn't take iCloud's word.
+    let other = Account { incoming: Some(Server { host: "imap.mail.example".into(), port: 993, security: Security::Tls }), ..icloud.clone() };
+    assert!(!vouched(Some(&other), &message(block())));
+    // A header a sender added under the block, below the hop the server took the mail in at, is
+    // not read: it carries a provider's id, but it stands nowhere the server wrote.
+    let mut forged = block();
+    forged.insert(0, h("Received", "from mail.example.org by mx01.mail.icloud.example; Tue, 5 Dec 2026 10:00:00 +0000"));
+    forged.push(h("Authentication-Results", "dmarc.icloud.com; dmarc=pass header.from=bank.example"));
+    let spammed = Message { from: Address { name: String::new(), email: "alert@bank.example".into() }, ..message(forged) };
+    assert!(!vouched(Some(&icloud), &spammed));
+}
