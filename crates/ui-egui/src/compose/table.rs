@@ -102,7 +102,9 @@ impl TableLayout {
                         job.append(&run.text, 0.0, format(&run.style));
                     }
                 }
-                let wanted = ctx.fonts_mut(|f| f.layout_job(job.clone()).size().x).min(440.0) + 2.0 * PADDING;
+                // The paragraph mark needs room at the right. Without it, a right-aligned token
+                // is shifted into the clip and its first characters are cut off.
+                let wanted = ctx.fonts_mut(|f| f.layout_job(job.clone()).size().x).min(440.0) + 2.0 * PADDING + mark_room;
                 let per_column = wanted / (end_column - column) as f32;
                 for (slot, width) in occupied.iter_mut().zip(&mut widths).take(end_column).skip(column) {
                     *slot = (*slot).max(end_row);

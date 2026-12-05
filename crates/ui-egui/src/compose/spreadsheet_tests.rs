@@ -78,6 +78,30 @@ fn centered_and_right_aligned_text_stay_inside_their_cells() {
 }
 
 #[test]
+fn a_right_aligned_token_stays_whole_when_marks_are_on() {
+    let fragment = mailcraft_mime_model::rich::from_html_for_compose(r#"<table><tr><td align="right">1234567890</td></tr></table>"#);
+    let source = fragment.paragraphs()[0].runs[0].table.as_deref().unwrap();
+    let ctx = egui::Context::default();
+    let mut frame = ctx.run_ui(egui::RawInput::default(), |ui| {
+        let tokens = Tokens::light();
+        table::TableLayout::new(ui.ctx(), source, &tokens, 240.0, true).paint(ui.painter(), pos2(40.0, 40.0), &tokens, Some(tokens.text));
+    });
+    frame.textures_delta.clear();
+    let (bounds, cell) = frame
+        .shapes
+        .iter()
+        .find_map(|clipped| match &clipped.shape {
+            egui::Shape::Text(text) if text.galley.text() == "1234567890" => {
+                Some((text.galley.rect.translate(text.pos.to_vec2()), clipped.clip_rect))
+            }
+            _ => None,
+        })
+        .unwrap();
+    assert!(cell.contains_rect(bounds), "{bounds:?} in {cell:?}");
+    assert!((bounds.right() - (cell.right() - 4.0 - 16.0)).abs() < 1.0, "{bounds:?} in {cell:?}");
+}
+
+#[test]
 fn paste_save_reopen_copy_remove_and_undo_keep_the_grid() {
     let mut a = app();
     a.services.clipboard = Some(Box::new(SpreadsheetClipboard));
