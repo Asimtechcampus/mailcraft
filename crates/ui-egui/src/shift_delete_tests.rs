@@ -3,7 +3,8 @@
 //! Shift+Delete (#1438): on Windows the window layer turns the press into a cut (the
 //! system's cut key), so the permanent delete's shortcut arrives as a cut rather than a
 //! key; and a Delete in the ribbon pressed with Shift held runs as Delete Permanently,
-//! as in Outlook. Its question puts the keyboard on Delete, so Enter confirms it (#1905).
+//! as in Outlook. Its question puts the keyboard on Delete once, so Enter confirms it and Tab can
+//! reach Cancel (#1905).
 
 use egui::{Event, Key, Modifiers, PointerButton};
 use egui_kittest::kittest::Queryable;
@@ -83,6 +84,20 @@ fn enter_confirms_the_permanent_delete_question() {
     w.run_steps(2);
     assert_eq!(testing::dialog(&w), None, "Enter answered the question");
     assert!(w.state().session.mailbox.message(id).is_none(), "Enter permanently deleted the message");
+}
+
+#[test]
+fn tab_leaves_delete_for_cancel_and_does_not_delete() {
+    let (mut w, id) = selected();
+    shift_delete_key(&mut w);
+    assert!(w.query_all_by_label("Delete").any(|button| button.is_focused()), "Delete starts with the keyboard");
+    testing::key(&mut w, Key::Tab);
+    w.run_steps(2);
+    assert!(w.query_all_by_label("Cancel").any(|button| button.is_focused()), "Tab leaves the keyboard on Cancel");
+    testing::key(&mut w, Key::Enter);
+    w.run_steps(2);
+    assert_eq!(testing::dialog(&w), None, "Enter answers Cancel");
+    assert!(w.state().session.mailbox.message(id).is_some(), "cancelling keeps the message");
 }
 
 #[test]
