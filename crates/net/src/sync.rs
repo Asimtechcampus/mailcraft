@@ -295,12 +295,18 @@ impl Run<'_> {
                 for line in &mut piece.errors {
                     *line = blank_all(line, &hidden);
                 }
+                for (_, why) in &mut piece.refused {
+                    *why = blank_all(why, &hidden);
+                }
                 piece.said =
                     std::mem::take(&mut piece.said).into_iter().map(|said| said.map_plain(&|text: String| blank_all(&text, &hidden))).collect();
             }
             None => {
                 for line in &mut piece.errors {
                     *line = scrub(&scrub(line, password), token);
+                }
+                for (_, why) in &mut piece.refused {
+                    *why = scrub(&scrub(why, password), token);
                 }
                 piece.said = std::mem::take(&mut piece.said)
                     .into_iter()
@@ -454,6 +460,17 @@ fn send_outbox(run: &mut Run) -> Vec<Message> {
                     run.out.blind_sent.push((message.id, went));
                 }
                 run.note_auth_error(&e);
+                // Refused for good (5xx): held in the Outbox with why, never tried again by itself,
+                // so that it is said once (#2347). A refusal to try again later (4xx) is retried.
+                if crate::send::refused_for_good(&smtp, &request.account, &e) {
+                    run.out.refused.push((message.id, e.said().to_string()));
+                    run.out.problem(said!(
+                        "Couldn't send '{subject}': {why}. It is held in the Outbox.",
+                        subject = subject_said(&message),
+                        why = Arg::said(e.said())
+                    ));
+                    continue;
+                }
                 run.out.problem(said!("Couldn't send \"{subject}\": {error}", subject = subject_said(&message), error = Arg::said(e.said())));
                 // Cut off once it was handed over: whether it went is not known (AU3-26). A
                 // refusal the server answered with is known not to have gone.
@@ -950,12 +967,12 @@ fn exchange<'a>(run: &mut Run<'a>, sent: &[Message], host: Host) -> Option<Imap<
         }
     };
     // Which of them are others' (RFC 2342): another user's Inbox is not this account's.
-    let others = match imap.namespaces() {
-        Ok(namespaces) => Others::of(&namespaces),
+    let (others, personal) = match imap.namespaces() {
+        Ok(namespaces) => (Others::of(&namespaces), namespaces.personal.into_iter().next()),
         // As a server without NAMESPACE: every folder listed is taken for the account's own.
         Err(ProtoError::Rejected(_)) => {
             log::debug!("NAMESPACE refused: without the server's namespaces, every folder listed is taken as the account's own, as before");
-            Others::default()
+            (Others::default(), None)
         }
         Err(e) => {
             let alive = run.failed(said!("Couldn't ask the server which folders are other people's"), &e.into());
@@ -971,6 +988,11 @@ fn exchange<'a>(run: &mut Run<'a>, sent: &[Message], host: Host) -> Option<Imap<
     }
     // The whole tree first: the folders are there to see before their mail is.
     run.out.listed = listed(&plan, &others);
+    // And, in the same piece, the folders here that wait for a mailbox it lists (made by a run
+    // whose answer was never kept, #2036): taken in before the list, so that the list doesn't
+    // give that mailbox a new folder of its own.
+    let made = crate::push::already_made(request, &mailboxes, personal.as_ref());
+    run.out.created.extend(made.created.iter().cloned());
     if !run.out.listed.is_empty() {
         let found = if run.out.listed.len() == 1 { 1 } else { plan.len().min(MAX_FOLDERS) };
         run.hand_over_in(&imap, SyncStep::new(SyncStage::Listed, "", 0, found));
@@ -988,7 +1010,7 @@ fn exchange<'a>(run: &mut Run<'a>, sent: &[Message], host: Host) -> Option<Imap<
     if run.cancelled() {
         return Some(imap);
     }
-    let arrived = push(run, &mut imap, &mailboxes)?;
+    let arrived = push(run, &mut imap, &mailboxes, made)?;
     // Moves between Gmail's categories made here (#911), through Gmail's API: before anything is
     // read, so that what the Inbox's reading says of them agrees.
     gmail_moves(run, host);

@@ -4748,8 +4748,8 @@ msgstr "לא ניתן לשמור את תיבת הדואר: {error}"
 msgid "Couldn't send \"{subject}\": {error}"
 msgstr "לא ניתן היה לשלוח את \"{subject}\": {error}"
 
-#. what a command says
-#: crates/engine/src/cmd/graph_send.rs
+#. what a command says, why a mail server couldn't be used
+#: crates/engine/src/cmd/graph_send.rs crates/net/src/sync.rs
 #, fuzzy
 msgid "Couldn't send '{subject}': {why}. It is held in the Outbox."
 msgstr "לא ניתן לשלוח את '{subject}': {why}. ההודעה נשמרת בתיבת הדואר היוצא."
@@ -9137,6 +9137,12 @@ msgid "Keep Both"
 msgstr "שמירת שניהם"
 
 #. command label
+#: crates/ui-egui/src/lib.rs
+#, fuzzy
+msgid "Keep Downloaded Pictures on This Computer"
+msgstr "שמור תמונות שהורדו במחשב זה"
+
+#. command label
 #: crates/engine/src/cmd/device_limits.rs
 #, fuzzy
 msgid "Keep Mail Within This Device's Limits"
@@ -9177,6 +9183,12 @@ msgstr "שמירת חשבון"
 #, fuzzy
 msgid "Keep data"
 msgstr "שמירת נתונים"
+
+#. interface
+#: crates/ui-egui/src/reading/remote.rs
+#, fuzzy
+msgid "Keep downloaded pictures on this computer"
+msgstr "שמור תמונות שהורדו במחשב זה"
 
 #. command label, interface
 #: crates/ui-egui/src/lib.rs crates/ui-egui/src/server_sync.rs
@@ -9821,7 +9833,7 @@ msgid "Made in another program or on the web, with parts MailCraft can't show"
 msgstr "נוצר בתוכנה אחרת או באינטרנט, וכולל חלקים ש־MailCraft אינו יכול להציג"
 
 #. android, command label, interface, name, ribbon location
-#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/MainActivity.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/Navigation.kt crates/engine/src/cmd/compose.rs crates/engine/src/cmd/graph_send.rs crates/engine/src/cmd/mail.rs crates/engine/src/cmd/send_later.rs crates/engine/src/cmd/view.rs crates/engine/src/session.rs crates/ui-egui/src/backstage.rs crates/ui-egui/src/lib.rs
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/MainActivity.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/Navigation.kt crates/engine/src/cmd/compose.rs crates/engine/src/cmd/graph_send.rs crates/engine/src/cmd/mail.rs crates/engine/src/cmd/send_later.rs crates/engine/src/cmd/view.rs crates/engine/src/session.rs crates/ui-egui/src/backstage.rs crates/ui-egui/src/lib.rs crates/ui-egui/src/start_view.rs
 #, fuzzy
 msgid "Mail"
 msgstr "דואר"
@@ -9981,6 +9993,12 @@ msgstr "דואר, לוח שנה, אנשי קשר ומשימות, שנכתבו מ
 #, fuzzy
 msgid "Mail, calendar, people and tasks, written from scratch in Rust. It runs natively on macOS, Windows, Linux and BSD, and in the browser."
 msgstr "דואר, לוח שנה, אנשי קשר ומשימות, שנכתבו מאפס ב־Rust. היישום פועל באופן טבעי ב־macOS, Windows, Linux ו־BSD, וכן בדפדפן."
+
+#. interface
+#: crates/ui-egui/src/backstage.rs
+#, fuzzy
+msgid "Mail, or the module that was open when MailCraft was closed: Mail, Calendar, People or Tasks."
+msgstr "דואר, או המודול שהיה פתוח כש-MailCraft נסגר: דואר, לוח שנה, אנשי קשר או משימות."
 
 #. interface
 #: crates/ui-egui/src/graph_switch.rs
@@ -12917,6 +12935,12 @@ msgstr "אוקטובר"
 #, fuzzy
 msgid "Off"
 msgstr "כבוי"
+
+#. interface
+#: crates/ui-egui/src/reading/remote.rs
+#, fuzzy
+msgid "Off: pictures are kept in memory only, and downloaded again when next needed, so their server may see more openings."
+msgstr "כבוי: תמונות נשמרות בזיכרון בלבד ויורדות שוב כשצריך אותן בפעם הבאה, ולכן השרת שלהן עשוי לראות יותר פתיחות."
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/Freshness.kt
@@ -16012,6 +16036,18 @@ msgstr "שמירת הודעה בשם…"
 msgid "Save Message File As"
 msgstr "שמירת קובץ הודעה בשם"
 
+#. command label
+#: crates/engine/src/cmd/mail.rs
+#, fuzzy
+msgid "Save Picture As"
+msgstr "שמירת תמונה בשם"
+
+#. interface
+#: crates/ui-egui/src/reading/select.rs
+#, fuzzy
+msgid "Save Picture As…"
+msgstr "שמירת תמונה בשם…"
+
 #. ribbon
 #: crates/ui-egui/src/ribbon.rs
 #, fuzzy
@@ -18251,6 +18287,12 @@ msgstr "הצגת לוח שנה זה לצד האחרים"
 #, fuzzy
 msgid "Start"
 msgstr "התחלה"
+
+#. command label
+#: crates/ui-egui/src/lib.rs
+#, fuzzy
+msgid "Start In"
+msgstr "התחל ב"
 
 #. interface
 #: crates/ui-egui/src/opening.rs
@@ -22145,7 +22187,7 @@ msgid "This mailbox was opened from a file. Its accounts connect to:"
 msgstr "תיבת דואר זו נפתחה מקובץ. החשבונות שבה מתחברים אל:"
 
 #. interface
-#: crates/ui-egui/src/lib.rs
+#: crates/ui-egui/src/dav_settings.rs crates/ui-egui/src/lib.rs
 #, fuzzy
 msgid "This mailbox was opened from a file: confirm its servers first"
 msgstr "תיבת דואר זו נפתחה מקובץ: יש לאשר תחילה את השרתים שלה"
@@ -22437,6 +22479,12 @@ msgstr "לא ניתן היה לקרוא איש קשר זה."
 #, fuzzy
 msgid "This phone"
 msgstr "טלפון זה"
+
+#. interface
+#: crates/ui-egui/src/reading/select.rs
+#, fuzzy
+msgid "This picture can't be copied"
+msgstr "לא ניתן להעתיק את התמונה הזו"
 
 #. interface
 #: crates/ui-egui/src/reading/view.rs
@@ -23712,6 +23760,12 @@ msgstr "למה שהועתק או נגזר אין שעה שבה ניתן להדב
 msgid "What was cut has changed since; cut it again to paste it"
 msgstr "מה שנגזר השתנה מאז; יש לגזור אותו שוב כדי להדביק"
 
+#. name
+#: crates/ui-egui/src/start_view.rs
+#, fuzzy
+msgid "What was open when it was closed"
+msgstr "מה שהיה פתוח בעת הסגירה"
+
 #. interface
 #: crates/ui-egui/src/graph_fetch.rs
 #, fuzzy
@@ -23781,6 +23835,12 @@ msgstr "מה חדש וכיצד לקבל זאת:"
 #, fuzzy
 msgid "When"
 msgstr "מתי"
+
+#. interface
+#: crates/ui-egui/src/backstage.rs
+#, fuzzy
+msgid "When MailCraft starts, show"
+msgstr "בעת הפעלת MailCraft, הצג"
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ReadingPrefs.kt
@@ -23889,6 +23949,12 @@ msgstr "מאגר האישורים של Windows"
 #, fuzzy
 msgid "Windows keeps the certificate and its private key in your certificate store, and asks you before MailCraft uses it."
 msgstr "מערכת Windows שומרת את האישור ואת המפתח הפרטי שלו במאגר האישורים שלך, ושואלת אותך לפני ש־MailCraft משתמש בו."
+
+#. interface
+#: crates/ui-egui/src/reading/remote.rs
+#, fuzzy
+msgid "With this off, nothing about pictures from the web is written to this computer's disk. They are held in memory only while MailCraft runs, and dropped when the window is hidden or you clear pictures. A picture is then downloaded again when it is next needed, so its server may see more openings. Pictures already kept stay until you clear them."
+msgstr "כשהאפשרות כבויה, שום דבר מתמונות מהאינטרנט לא נכתב לדיסק של מחשב זה. הן נשמרות בזיכרון בלבד כל עוד MailCraft פועל, ונזרקות כשהחלון מוסתר או כשמנקים תמונות. לאחר מכן תמונה יורדת שוב כשצריך אותה בפעם הבאה, ולכן השרת שלה עשוי לראות יותר פתיחות. תמונות שכבר נשמרו נשארות עד שתנקו אותן."
 
 #. interface
 #: crates/ui-egui/src/calendar_view.rs
@@ -24837,6 +24903,12 @@ msgstr "תמונה בהודעה היא קובץ PNG, JPEG, GIF או WebP"
 #, fuzzy
 msgid "a picture in a message is at most {mb} MB"
 msgstr "גודל תמונה בהודעה הוא לכל היותר {mb} מ״ב"
+
+#. what a command says
+#: crates/engine/src/cmd/save_picture.rs
+#, fuzzy
+msgid "a picture is at most {mb} MB"
+msgstr "תמונה יכולה להיות עד {mb} MB"
 
 #. what a command says
 #: crates/engine/src/cmd/react.rs
@@ -26066,13 +26138,13 @@ msgid "no message being written has the id {id}"
 msgstr "אין הודעה בכתיבה עם המזהה {id}"
 
 #. what a command says, why a command can't run
-#: crates/engine/src/cmd/compose.rs crates/engine/src/cmd/edit.rs crates/engine/src/cmd/encrypting.rs crates/engine/src/cmd/ews_mail.rs crates/engine/src/cmd/followup.rs crates/engine/src/cmd/format.rs crates/engine/src/cmd/mod.rs crates/engine/src/cmd/picture.rs crates/engine/src/cmd/send_later.rs crates/engine/src/cmd/signing.rs crates/engine/src/cmd/writing_tools.rs
+#: crates/engine/src/cmd/compose.rs crates/engine/src/cmd/edit.rs crates/engine/src/cmd/encrypting.rs crates/engine/src/cmd/ews_mail.rs crates/engine/src/cmd/followup.rs crates/engine/src/cmd/format.rs crates/engine/src/cmd/mod.rs crates/engine/src/cmd/pasted_pictures.rs crates/engine/src/cmd/picture.rs crates/engine/src/cmd/send_later.rs crates/engine/src/cmd/signing.rs crates/engine/src/cmd/writing_tools.rs
 #, fuzzy
 msgid "no message is being written"
 msgstr "אין הודעה שנמצאת כעת בכתיבה"
 
 #. what a command says
-#: crates/engine/src/cmd/attach_item.rs crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar/invitation.rs crates/engine/src/cmd/check_again.rs crates/engine/src/cmd/compose.rs crates/engine/src/cmd/file.rs crates/engine/src/cmd/graph_send.rs crates/engine/src/cmd/item_from_message.rs crates/engine/src/cmd/mail.rs crates/engine/src/cmd/mail_source.rs crates/engine/src/cmd/mod.rs crates/engine/src/cmd/people.rs crates/engine/src/cmd/react.rs crates/engine/src/cmd/rules.rs crates/engine/src/cmd/save_all.rs crates/engine/src/cmd/send_later.rs crates/engine/src/cmd/tasks.rs crates/engine/src/print.rs crates/engine/src/session.rs
+#: crates/engine/src/cmd/attach_item.rs crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar/invitation.rs crates/engine/src/cmd/check_again.rs crates/engine/src/cmd/compose.rs crates/engine/src/cmd/file.rs crates/engine/src/cmd/graph_send.rs crates/engine/src/cmd/item_from_message.rs crates/engine/src/cmd/mail.rs crates/engine/src/cmd/mail_source.rs crates/engine/src/cmd/mod.rs crates/engine/src/cmd/people.rs crates/engine/src/cmd/react.rs crates/engine/src/cmd/rules.rs crates/engine/src/cmd/save_all.rs crates/engine/src/cmd/save_picture.rs crates/engine/src/cmd/send_later.rs crates/engine/src/cmd/tasks.rs crates/engine/src/print.rs crates/engine/src/session.rs
 #, fuzzy
 msgid "no message with id {id}"
 msgstr "אין הודעה עם המזהה {id}"
@@ -26522,7 +26594,7 @@ msgid "select a conversation in conversation view first"
 msgstr "יש לבחור תחילה שיחה בתצוגת שיחות"
 
 #. what a command says, why a command can't run
-#: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar/invitation.rs crates/engine/src/cmd/check_again.rs crates/engine/src/cmd/compose.rs crates/engine/src/cmd/file.rs crates/engine/src/cmd/item_from_message.rs crates/engine/src/cmd/mail.rs crates/engine/src/cmd/mail_source.rs crates/engine/src/cmd/mod.rs crates/engine/src/cmd/people.rs crates/engine/src/cmd/react.rs crates/engine/src/cmd/rules.rs crates/engine/src/cmd/save_all.rs crates/engine/src/cmd/tasks.rs crates/engine/src/cmd/unsubscribe.rs crates/engine/src/print.rs
+#: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar/invitation.rs crates/engine/src/cmd/check_again.rs crates/engine/src/cmd/compose.rs crates/engine/src/cmd/file.rs crates/engine/src/cmd/item_from_message.rs crates/engine/src/cmd/mail.rs crates/engine/src/cmd/mail_source.rs crates/engine/src/cmd/mod.rs crates/engine/src/cmd/people.rs crates/engine/src/cmd/react.rs crates/engine/src/cmd/rules.rs crates/engine/src/cmd/save_all.rs crates/engine/src/cmd/save_picture.rs crates/engine/src/cmd/tasks.rs crates/engine/src/cmd/unsubscribe.rs crates/engine/src/print.rs
 #, fuzzy
 msgid "select a message first"
 msgstr "יש לבחור תחילה הודעה"
@@ -26704,6 +26776,12 @@ msgstr "החשבון הזה אינו ארכיון מקוון"
 #, fuzzy
 msgid "that event doesn't repeat"
 msgstr "אירוע זה אינו חוזר"
+
+#. what a command says
+#: crates/engine/src/cmd/save_picture.rs
+#, fuzzy
+msgid "that is not a PNG, JPEG, GIF or WebP picture"
+msgstr "זו אינה תמונת PNG‏, JPEG‏, GIF או WebP"
 
 #. what a command says
 #: crates/mobile/src/message.rs
@@ -27346,6 +27424,12 @@ msgstr "להודעה אין קבצים מצורפים לשמירה"
 #, fuzzy
 msgid "the message has no recipients"
 msgstr "להודעה אין נמענים"
+
+#. what a command says
+#: crates/engine/src/cmd/save_picture.rs
+#, fuzzy
+msgid "the message has no such picture"
+msgstr "אין בהודעה תמונה כזו"
 
 #. why a mail server couldn't be used
 #: crates/proto/src/smtp.rs
@@ -30820,6 +30904,14 @@ msgstr "−בינארי"
 #, fuzzy
 msgid "−Lines"
 msgstr "−שורות"
+
+#, fuzzy
+#~ msgid "Off: each time a message is opened, its pictures are downloaded again, and their server sees each opening."
+#~ msgstr "כבוי: בכל פתיחה של הודעה התמונות שלה מורדות שוב, והשרת שלהן רואה כל פתיחה."
+
+#, fuzzy
+#~ msgid "With this off, a picture from the web is held in memory only while it is shown, and nothing is written to this computer's disk. The same picture is then downloaded again each time you open the message, so its server learns about each opening, not just the first. Pictures already kept stay until you clear them."
+#~ msgstr "כשזה כבוי, תמונה מהאינטרנט נשמרת בזיכרון בלבד כל עוד היא מוצגת, ושום דבר אינו נכתב לדיסק של מחשב זה. אותה תמונה מורדת אז שוב בכל פעם שפותחים את ההודעה, ולכן השרת שלה לומד על כל פתיחה ולא רק על הראשונה. תמונות שכבר נשמרו נשארות עד שתנקו אותן."
 
 #, fuzzy
 #~ msgid "Signatures are kept on this computer. They can't be kept in step with Outlook: on another device set them up there, or paste one from Outlook on the web (Settings › Signatures)."
