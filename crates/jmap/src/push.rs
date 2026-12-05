@@ -35,7 +35,7 @@
 //!   the owner. Turned down by the event source alone, when the session had just let the same credential
 //!   in, it ends as [`IdleEnd::NoIdle`]: the mail is still read with it, and the account keeps to its
 //!   timer, also when the host hands over nothing the second time. A busy server (429, 503) is waited
-//!   out as long as its `Retry-After` says (an hour at most).
+//!   out as long as its `Retry-After` says, in seconds or as a date (an hour at most).
 //! - **No push.** A session with no usable event source, one that answers with anything but an event
 //!   stream, and a server that sends the request elsewhere end the watch ([`IdleEnd::NoIdle`]): the
 //!   account keeps to its timer.
@@ -54,14 +54,14 @@ use serde_json::Value;
 
 use crate::classify::{judge_response, media_type_is, parse_json};
 use crate::client::Client;
-use crate::connection::{Connection, busy_seconds};
+use crate::connection::Connection;
 use crate::credentials::Credentials;
 use crate::error::{Error, Unusable};
 use crate::http::{EVENT_SOURCE_RESPONSE_LIMIT, HttpExchange, HttpRequest, HttpResponse, TransportError};
 use crate::id::Id;
 use crate::mail::contacts::CAPABILITY_CONTACTS;
 use crate::redact::Redactor;
-use crate::retry::MAX_RETRY_DELAY;
+use crate::retry::{MAX_RETRY_DELAY, UnixTime};
 use crate::session::{MAX_ACCOUNTS, MAX_STATE_LEN};
 
 pub mod events;
@@ -223,14 +223,18 @@ impl Reopen {
         None
     }
 
-    /// The opening failed with `error`: how many seconds to wait before the next, or the end of the watch.
-    pub fn failed(&mut self, error: &Error) -> Result<u32, IdleEnd> {
+    /// The opening failed with `error` at `now` (seconds): how many seconds to wait before the next, or the
+    /// end of the watch.
+    pub fn failed(&mut self, error: &Error, now: i64) -> Result<u32, IdleEnd> {
         match error {
             Error::CredentialsRefused => Err(IdleEnd::Refused),
-            Error::Busy { .. } => {
+            Error::Busy { retry_after } => {
                 let most = u32::try_from(MAX_RETRY_DELAY.as_secs()).unwrap_or(u32::MAX);
                 let wait = self.next_wait();
-                Ok(busy_seconds(error).map_or(wait, |asked| asked.max(wait)).min(most))
+                // A number of seconds, or a date: as long as from now until then.
+                let now = UnixTime::from_secs(u64::try_from(now).unwrap_or(0));
+                let asked = retry_after.map_or(0, |asked| u32::try_from(asked.delay_from(now).as_secs()).unwrap_or(u32::MAX));
+                Ok(asked.max(wait).min(most))
             }
             Error::Transport(TransportError::Aborted) => Err(IdleEnd::Stopped),
             Error::Transport(TransportError::RedirectRefused) => Err(IdleEnd::NoIdle),
@@ -365,7 +369,7 @@ async fn watching<H: PushHost>(host: &H, request: &JmapMailRequest, stop: &Atomi
                 continue;
             }
             Err(Unopened::Failed(_)) if stop.load(Ordering::Relaxed) => return IdleEnd::Stopped,
-            Err(Unopened::Failed(error)) => match reopen.failed(&error) {
+            Err(Unopened::Failed(error)) => match reopen.failed(&error, host.now()) {
                 Ok(wait) => wait,
                 Err(end) => return end,
             },

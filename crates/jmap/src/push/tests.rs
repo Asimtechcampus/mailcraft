@@ -359,16 +359,17 @@ fn twelve_openings_that_didnt_last_in_an_hour_are_too_often() {
 
 #[test]
 fn a_failed_opening_is_waited_out_or_ends_the_watch() {
+    let now = 1_000_000;
     let mut reopen = Reopen::new(Timing::default());
-    assert_eq!(reopen.failed(&Error::Transport(TransportError::Unreachable)), Ok(5));
-    assert_eq!(reopen.failed(&Error::Http { status: 502, detail: None }), Ok(10));
+    assert_eq!(reopen.failed(&Error::Transport(TransportError::Unreachable), now), Ok(5));
+    assert_eq!(reopen.failed(&Error::Http { status: 502, detail: None }, now), Ok(10));
     let busy = |seconds: u64| Error::Busy { retry_after: Some(crate::RetryAfter::Delay(std::time::Duration::from_secs(seconds))) };
-    assert_eq!(reopen.failed(&busy(120)), Ok(120));
-    assert_eq!(reopen.failed(&busy(1)), Ok(40), "never less than the wait");
-    assert_eq!(reopen.failed(&busy(100_000)), Ok(3600), "an hour at most");
-    assert_eq!(reopen.failed(&Error::Busy { retry_after: None }), Ok(160));
-    assert_eq!(reopen.failed(&Error::CredentialsRefused), Err(IdleEnd::Refused));
-    assert_eq!(reopen.failed(&Error::Transport(TransportError::Aborted)), Err(IdleEnd::Stopped));
+    assert_eq!(reopen.failed(&busy(120), now), Ok(120));
+    assert_eq!(reopen.failed(&busy(1), now), Ok(40), "never less than the wait");
+    assert_eq!(reopen.failed(&busy(100_000), now), Ok(3600), "an hour at most");
+    assert_eq!(reopen.failed(&Error::Busy { retry_after: None }, now), Ok(160));
+    assert_eq!(reopen.failed(&Error::CredentialsRefused, now), Err(IdleEnd::Refused));
+    assert_eq!(reopen.failed(&Error::Transport(TransportError::Aborted), now), Err(IdleEnd::Stopped));
     for no_push in [
         Error::NotFound,
         Error::NoMailAccount,
@@ -376,7 +377,7 @@ fn a_failed_opening_is_waited_out_or_ends_the_watch() {
         Error::Http { status: 418, detail: None },
         Error::Unusable(crate::Unusable::WrongContentType),
     ] {
-        assert_eq!(reopen.failed(&no_push), Err(IdleEnd::NoIdle), "{no_push:?}");
+        assert_eq!(reopen.failed(&no_push, now), Err(IdleEnd::NoIdle), "{no_push:?}");
     }
 }
 
@@ -571,6 +572,18 @@ fn a_new_credential_on_every_ask_is_asked_for_once_and_a_second_refusal_ends_the
     assert_eq!(host.watch(), [IdleNote::Ended(IdleEnd::Refused)]);
     assert_eq!(host.minted.get(), 2);
     assert!(host.opened.borrow().is_empty());
+}
+
+#[test]
+fn a_busy_server_that_names_a_date_is_waited_out_until_then() {
+    // Sun, 06 Nov 1994 08:49:37 GMT.
+    let now = 784_111_777;
+    let at = |date: &str| Error::Busy { retry_after: crate::RetryAfter::parse(date) };
+    let mut reopen = Reopen::new(Timing::default());
+    assert_eq!(reopen.failed(&at("Sun, 06 Nov 1994 08:51:37 GMT"), now), Ok(120));
+    assert_eq!(reopen.failed(&at("Sun, 06 Nov 1994 08:49:00 GMT"), now), Ok(10), "a date gone by: the wait");
+    assert_eq!(reopen.failed(&at("Mon, 07 Nov 1994 08:49:37 GMT"), now), Ok(3600), "an hour at most");
+    assert_eq!(reopen.failed(&at("Sunday, 06-Nov-94 08:59:37 GMT"), now), Ok(600), "the RFC 850 form too");
 }
 
 #[test]
