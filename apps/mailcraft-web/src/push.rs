@@ -167,18 +167,22 @@ async fn sleep(ms: f64) {
 }
 
 /// A promise that resolves to nothing (`undefined`) `seconds` from now, on the browser's timer, raced
-/// against an answer or a chunk. Dropped, its timer is cleared: one whose race the other side won does
-/// not stay with the browser for the rest of its time, a chunk after another.
-struct Later {
+/// against an answer, a chunk or the page's credential. Dropped, its timer is cleared: one whose race
+/// the other side won does not stay with the browser for the rest of its time, a chunk after another.
+pub(crate) struct Later {
     window: web_sys::Window,
-    promise: js_sys::Promise,
+    pub(crate) promise: js_sys::Promise,
     /// The browser's handle of the timer, when it was set.
     handle: Option<i32>,
 }
 
 impl Later {
     fn new(window: &web_sys::Window, seconds: u32) -> Later {
-        let ms = i32::try_from(u64::from(seconds).saturating_mul(1000)).unwrap_or(i32::MAX);
+        Later::ms(window, i32::try_from(u64::from(seconds).saturating_mul(1000)).unwrap_or(i32::MAX))
+    }
+
+    /// The same, `ms` milliseconds from now.
+    pub(crate) fn ms(window: &web_sys::Window, ms: i32) -> Later {
         let mut handle = None;
         let promise = js_sys::Promise::new(&mut |resolve, _| {
             handle = window.set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, ms).ok();
