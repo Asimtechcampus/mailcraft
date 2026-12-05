@@ -589,6 +589,9 @@ enum Passed {
     Moved,
     /// The same, and that of "J_ Smith" is put there from this computer.
     Placed,
+    /// The same, and the one put there has the Message-ID of the one "J. Smith" waited for: the
+    /// marker on it says whose it is.
+    PlacedSameId,
     /// "J_ Smith" first: the first of its two messages moved from the Inbox had gone, and
     /// "J. Smith"'s, moved between them, is the first still there.
     Between,
@@ -601,11 +604,13 @@ fn of_two_waiting_folders_the_one_whose_mail_the_cut_off_run_put_there_has_it() 
     // folder whose mail it came to next, and put that mail there. That folder has the mailbox,
     // though the push comes to the other first, and the other is told: once, or at every run
     // while a message of its own still waits.
-    for case in [Passed::Moved, Passed::Placed, Passed::Between] {
+    for case in [Passed::Moved, Passed::Placed, Passed::PlacedSameId, Passed::Between] {
         let mut world = dotted();
         world.mailboxes[0].messages = match case {
             Passed::Moved => vec![on_server(1, "Hello"), on_server(2, "Other")],
             Passed::Placed => vec![on_server(1, "Hello")],
+            // The Message-ID of "Other", which is moved into "J_ Smith" from this computer.
+            Passed::PlacedSameId => vec![with_id(on_server(1, "Hello"), "other@example.org")],
             Passed::Between => vec![on_server(1, "Hello"), on_server(2, "Other"), on_server(3, "Third")],
         };
         let mut r = Rig::with(world);
@@ -620,7 +625,7 @@ fn of_two_waiting_folders_the_one_whose_mail_the_cut_off_run_put_there_has_it() 
                 let other = id(&r, "Other");
                 mv(&mut r, other, plain);
             }
-            Passed::Placed => {
+            Passed::Placed | Passed::PlacedSameId => {
                 mv(&mut r, hello, dotted_name);
                 r.moved_into(plain, "Other");
             }
@@ -649,6 +654,84 @@ fn of_two_waiting_folders_the_one_whose_mail_the_cut_off_run_put_there_has_it() 
             }
             assert_eq!(r.on_server("J_ Smith"), 1, "{case:?}");
         }
+    }
+}
+
+/// Who has `J_ Smith`, the mailbox "J. Smith" made here would be made as, when a message is put
+/// into "2026" under "J. Smith".
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Above {
+    /// "J_ Smith", which follows it.
+    Follows,
+    /// "J_ Smith", made here too, which this run makes it for (its message, moved from the Inbox,
+    /// goes before the one put there from this computer).
+    MadeNow,
+    /// The same, made by a run that was cut off.
+    Lost,
+}
+
+#[test]
+fn a_folder_is_never_made_inside_the_mailbox_another_folder_here_has() {
+    // On a server that parts levels with `.`, "J. Smith" would be made as `J_ Smith`, which
+    // another folder here has. "2026", made under "J. Smith", would be made as `J_ Smith.2026`,
+    // inside that folder's mailbox, where it isn't "J. Smith"'s: it waits instead, as "J. Smith"
+    // would, and the owner is told why at every run while its message waits.
+    for case in [Above::Follows, Above::MadeNow, Above::Lost] {
+        let mut world = dotted();
+        world.mailboxes[0].messages = vec![on_server(1, "Hello")];
+        if case == Above::Follows {
+            world.mailboxes.push(mailbox("J_ Smith", "\\HasNoChildren", 61));
+        }
+        let mut r = Rig::with(world);
+        let plain = if case == Above::Follows { r.following("J_ Smith")[0] } else { r.made_at_top("J_ Smith") };
+        let dotted_name = r.made_at_top("J. Smith");
+        let year = r.made_here(dotted_name, "2026");
+        if case != Above::Follows {
+            let hello = r.s.mailbox.messages.values().find(|m| m.subject == "Hello").map(|m| m.id).unwrap();
+            r.s.run("mail.move", &json!({"ids": [hello], "folder": plain})).unwrap();
+        }
+        r.moved_into(year, "Report");
+        if case == Above::Lost {
+            r.lost_run();
+        }
+        for run in 0..2 {
+            let said = run_in_pieces(&mut r.s, r.account);
+            assert_eq!(said.len(), 1, "{case:?}, run {run}: {said:?}");
+            assert!(said[0].contains("another folder of that name") && said[0].contains("J_ Smith"), "{case:?}: {said:?}");
+            assert_eq!(r.following("J_ Smith"), [plain], "{case:?}");
+            let inside: Vec<String> = r.imap.world().mailboxes.iter().map(|m| m.raw.clone()).filter(|raw| raw.starts_with("J_ Smith.")).collect();
+            assert_eq!(inside, Vec::<String>::new(), "{case:?}, run {run}");
+            assert_eq!(r.s.mailbox.folder(year).map(|f| f.remote.clone()), Some(String::new()), "{case:?}");
+            assert_eq!(r.where_is("Report"), [year], "{case:?}");
+        }
+    }
+}
+
+#[test]
+fn a_folder_is_made_inside_the_mailbox_this_run_gives_the_folder_above_it() {
+    // The other side of the one above: this run makes `J_ Smith` for "J. Smith" (its message,
+    // moved from the Inbox, goes first), so "2026" is made inside it, as `J_ Smith.2026`. Also
+    // when "J_ Smith", made here too, waits for the same mailbox: that one is told.
+    for rival in [false, true] {
+        let mut world = dotted();
+        world.mailboxes[0].messages = vec![on_server(1, "Hello")];
+        let mut r = Rig::with(world);
+        let dotted_name = r.made_at_top("J. Smith");
+        let year = r.made_here(dotted_name, "2026");
+        let hello = r.s.mailbox.messages.values().find(|m| m.subject == "Hello").map(|m| m.id).unwrap();
+        r.s.run("mail.move", &json!({"ids": [hello], "folder": dotted_name})).unwrap();
+        r.moved_into(year, "Report");
+        let plain = rival.then(|| r.made_at_top("J_ Smith"));
+        if let Some(plain) = plain {
+            r.moved_into(plain, "Brief");
+        }
+        let said = run_in_pieces(&mut r.s, r.account);
+        assert_eq!(said.len(), usize::from(rival), "rival: {rival}: {said:?}");
+        assert!(said.iter().all(|line| line.contains("another folder of that name")), "{said:?}");
+        assert_eq!(r.following("J_ Smith"), [dotted_name], "rival: {rival}");
+        assert_eq!(r.following("J_ Smith.2026"), [year], "rival: {rival}");
+        assert_eq!((r.on_server("J_ Smith"), r.on_server("J_ Smith.2026")), (1, 1), "rival: {rival}");
+        assert_eq!(r.where_is("Report"), [year]);
     }
 }
 
