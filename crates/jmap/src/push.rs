@@ -29,7 +29,8 @@
 //!   so that what came while the stream was down, or before it was first opened, is read.
 //! - **Refused.** When the server turns the credential down (401), the host is asked for the credential
 //!   once more, so that a page that holds a renewed token hands it over, and the stream is opened again at
-//!   once; the same credential, none, or one that can't be sent ends the watch. Turned down by the
+//!   once; the same credential, none, one that can't be sent, or a second refusal ends the watch (a host
+//!   that hands over a new credential every time is asked once, as a run asks once). Turned down by the
 //!   session, it ends as [`IdleEnd::Refused`]: the owner's credential is wrong, and the account waits for
 //!   the owner. Turned down by the event source alone, when the session had just let the same credential
 //!   in, it ends as [`IdleEnd::NoIdle`]: the mail is still read with it, and the account keeps to its
@@ -325,7 +326,8 @@ pub async fn watch<H: PushHost>(host: &H, request: &JmapMailRequest, stop: &Atom
 async fn watching<H: PushHost>(host: &H, request: &JmapMailRequest, stop: &AtomicBool, timing: Timing, note: &mut dyn FnMut(IdleNote)) -> IdleEnd {
     let mut reopen = Reopen::new(timing);
     // The credential the server turned down last, and how the watch ends if the same comes again: as
-    // refused when the session turned it down, without push when only the event source did.
+    // refused when the session turned it down, without push when only the event source did. It is asked
+    // for again once: a second refusal before a stream opens ends the watch, whatever the credential.
     let mut turned_down: Option<(String, IdleEnd)> = None;
     loop {
         if stop.load(Ordering::Relaxed) {
@@ -350,6 +352,8 @@ async fn watching<H: PushHost>(host: &H, request: &JmapMailRequest, stop: &Atomi
         let Ok(credentials) = credentials else { return turned_down.map_or(IdleEnd::Refused, |(_, end)| end) };
         let wait = match open(host, request, credentials, timing).await {
             Err(Unopened::NoPush) => return IdleEnd::NoIdle,
+            Err(Unopened::Failed(Error::CredentialsRefused)) if turned_down.is_some() => return IdleEnd::Refused,
+            Err(Unopened::EventsRefused) if turned_down.is_some() => return IdleEnd::NoIdle,
             Err(Unopened::Failed(Error::CredentialsRefused)) => {
                 log::debug!("jmap push: the server turned the credential down; asking for it once more");
                 turned_down = Some((secret, IdleEnd::Refused));

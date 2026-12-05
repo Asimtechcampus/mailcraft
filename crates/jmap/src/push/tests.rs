@@ -36,6 +36,10 @@ struct Host {
     /// are all handed over when `run_out` is set (a page's hook that times out).
     secrets: RefCell<VecDeque<String>>,
     run_out: bool,
+    /// Set: a new credential on every ask instead (a page that renews its token each time), the stand-in
+    /// told of it when `true`; and how many it made.
+    mints: Option<bool>,
+    minted: Cell<u32>,
     clock: Rc<Cell<i64>>,
     /// The waits it was asked for, and the `within` of every read.
     paused: RefCell<Vec<u32>>,
@@ -61,6 +65,8 @@ impl Host {
             server: server.clone(),
             secrets: RefCell::new(VecDeque::from([TOKEN.to_string()])),
             run_out: false,
+            mints: None,
+            minted: Cell::new(0),
             clock: Rc::new(Cell::new(1_000_000)),
             paused: RefCell::default(),
             withins: Rc::default(),
@@ -134,6 +140,14 @@ impl PushHost for Host {
     }
 
     async fn secret(&self) -> Option<String> {
+        if let Some(known) = self.mints {
+            self.minted.set(self.minted.get() + 1);
+            let token = format!("minted-{}", self.minted.get());
+            if known {
+                self.server.with(|d| d.token = Some(token.clone()));
+            }
+            return Some(token);
+        }
         let mut secrets = self.secrets.borrow_mut();
         if secrets.len() > 1 || self.run_out { secrets.pop_front() } else { secrets.front().cloned() }
     }
@@ -536,6 +550,26 @@ fn no_credential_or_an_unusable_one_after_the_event_source_alone_turned_it_down_
     let mut host = Host::new(&server);
     host.run_out = true;
     assert_eq!(host.watch(), [IdleNote::Ended(IdleEnd::Refused)]);
+    assert!(host.opened.borrow().is_empty());
+}
+
+#[test]
+fn a_new_credential_on_every_ask_is_asked_for_once_and_a_second_refusal_ends_the_watch() {
+    // The event source turns down every credential the session lets in.
+    let server = StandIn::new();
+    server.with(|d| d.refuse_event_source = true);
+    let mut host = Host::new(&server);
+    host.mints = Some(true);
+    assert_eq!(host.watch(), [IdleNote::Ended(IdleEnd::NoIdle)], "not twelve openings and TooOften");
+    assert_eq!(host.minted.get(), 2);
+    assert_eq!(host.opened.borrow().len(), 2);
+    assert!(host.paused.borrow().is_empty());
+    // The session turns every one down.
+    let server = StandIn::new();
+    let mut host = Host::new(&server);
+    host.mints = Some(false);
+    assert_eq!(host.watch(), [IdleNote::Ended(IdleEnd::Refused)]);
+    assert_eq!(host.minted.get(), 2);
     assert!(host.opened.borrow().is_empty());
 }
 
