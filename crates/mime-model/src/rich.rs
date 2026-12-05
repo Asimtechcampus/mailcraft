@@ -24,8 +24,8 @@
 
 use mailcraft_html::{Block, BlockKind, Marker, Span};
 use mailcraft_model::rich::{
-    Align, CellAlignment, CellText, Font, LINE_BREAK, ListKind, MAX_LEVEL, MAX_PASTED_CELLS, MAX_PASTED_COLUMNS, MAX_PASTED_ROWS, MAX_PASTED_SPANS,
-    MAX_SIZE, MIN_SIZE, OBJECT, Paragraph, PastedTable, RichText, Run, Style, TableCell, safe_color, safe_link,
+    Align, CellAlignment, CellText, Font, LINE_BREAK, ListKind, MAX_LEVEL, MAX_PARAGRAPHS, MAX_PASTED_CELLS, MAX_PASTED_COLUMNS, MAX_PASTED_ROWS,
+    MAX_PASTED_SPANS, MAX_SIZE, MIN_SIZE, OBJECT, Paragraph, PastedTable, RichText, Run, Style, TableCell, safe_color, safe_link,
 };
 use mailcraft_model::signature::{Layout, Picture, Signature};
 
@@ -612,7 +612,7 @@ fn read(html: &str, claimed: Vec<u32>, tables: bool, own_links: bool, keep_break
     let blocks = if tables { mailcraft_html::parse_text_with_tables(html, own_links.then_some(safe_link)) } else { mailcraft_html::parse_text(html) };
     let read = html.len().min(mailcraft_html::MAX_INPUT_WITH_PICTURES);
     let copies = read.saturating_mul(COPY_ALLOWANCE).saturating_add(COPY_FLOOR);
-    let mut reader = Reader { out: Vec::new(), claimed, copies, tables, keep_breaks };
+    let mut reader = Reader { out: Vec::new(), claimed, copies, tables, keep_breaks, lines: 0 };
     reader.blocks(&blocks);
     let (lead, trail) = edge_blank_lines(html);
     let found = !reader.out.is_empty();
@@ -668,6 +668,11 @@ struct Reader {
     /// A `<br>` inside a block stays [`LINE_BREAK`] in that paragraph. A table's cells always
     /// split on `<br>`, because that is how one cell holds several lines.
     keep_breaks: bool,
+    /// Visual lines kept while `keep_breaks`. A manual break starts a line and does not open a
+    /// paragraph, so the paragraph cap does not count it. The same cap applies to the whole
+    /// document: each paragraph may keep [`MAX_PARAGRAPHS`] lines, and the document may keep
+    /// that many in total. Past it, a later line is not made into a run.
+    lines: usize,
 }
 
 impl Reader {
@@ -730,7 +735,7 @@ impl Reader {
             let mut cells = Vec::with_capacity(row.cells.len());
             for cell in &row.cells {
                 // (A picture in a cell leaves the table out, and the cells are read again as text.)
-                let mut reader = Reader { out: Vec::new(), claimed: self.claimed.clone(), copies, tables: false, keep_breaks: false };
+                let mut reader = Reader { out: Vec::new(), claimed: self.claimed.clone(), copies, tables: false, keep_breaks: false, lines: 0 };
                 reader.blocks(&cell.blocks);
                 copies = reader.copies;
                 spans += reader.out.iter().map(|p| p.runs.len()).sum::<usize>();
@@ -769,8 +774,14 @@ impl Reader {
         // Visual lines in this paragraph. The first line is one. A later span that continues
         // that line does not count again; only a manual break starts another. A break does not
         // open a paragraph, so the paragraph cap would not apply. This many lines is the most
-        // the paragraph keeps.
+        // the paragraph keeps, and (`self.lines`) the most the document keeps.
         let mut lines = 1usize;
+        if self.keep_breaks {
+            if self.lines >= MAX_PARAGRAPHS {
+                return;
+            }
+            self.lines = self.lines.saturating_add(1);
+        }
         for span in spans {
             let style = Style {
                 bold: span.bold,
@@ -792,11 +803,12 @@ impl Reader {
                 let mut full = false;
                 for line in text.split('\n') {
                     if started {
-                        if lines >= mailcraft_model::rich::MAX_PARAGRAPHS {
+                        if lines >= MAX_PARAGRAPHS || self.lines >= MAX_PARAGRAPHS {
                             full = true;
                             break;
                         }
                         lines += 1;
+                        self.lines = self.lines.saturating_add(1);
                     }
                     if started {
                         push_text(&mut cur, &LINE_BREAK.to_string(), &self.charged(&style));

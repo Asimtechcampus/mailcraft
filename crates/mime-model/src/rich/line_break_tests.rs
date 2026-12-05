@@ -118,6 +118,33 @@ fn breaks_in_adjacent_spans_share_the_paragraph_cap() {
     assert!(breaks > EACH && breaks <= mailcraft_model::rich::MAX_PARAGRAPHS, "{breaks}");
 }
 
+/// Breaks spread across paragraphs share one document budget. Each paragraph on its own is under
+/// the paragraph cap; together they are not. A draft of a few mebibytes of `<br>` must not become
+/// a run per break.
+#[test]
+fn manual_breaks_across_paragraphs_stay_within_the_document_budget() {
+    const EACH: usize = 40_000;
+    const PARAGRAPHS: usize = 3;
+    let mut html = String::with_capacity(PARAGRAPHS * (EACH * 4 + 16));
+    for _ in 0..PARAGRAPHS {
+        html.push_str("<div>x");
+        for _ in 0..EACH {
+            html.push_str("<br>");
+        }
+        html.push_str("y</div>");
+    }
+    let draft = from_html_with_pictures(&html, &mut |_| None);
+    // Same-style lines join into one run afterwards. What the budget limited is the lines kept:
+    // one line per break, plus the first line of each paragraph that was started.
+    let breaks: Vec<usize> = draft.paragraphs().iter().map(|p| p.text().chars().filter(|c| *c == LINE_BREAK).count()).collect();
+    let total: usize = breaks.iter().sum();
+    let lines = total + draft.paragraphs().len();
+    assert_eq!(lines, mailcraft_model::rich::MAX_PARAGRAPHS, "{breaks:?}");
+    assert_eq!(breaks.first().copied().unwrap_or(0), EACH, "{breaks:?}");
+    assert!(total > EACH && total < EACH * 2, "{breaks:?}");
+    assert!(draft.paragraphs().len() < PARAGRAPHS, "{breaks:?}");
+}
+
 /// A style change on the last line the cap allows is still that line. It must not be counted as another.
 #[test]
 fn a_style_change_on_the_last_kept_line_keeps_that_line() {
