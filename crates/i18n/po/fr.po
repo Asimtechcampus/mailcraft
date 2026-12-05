@@ -544,7 +544,7 @@ msgstr "Une boîte de dialogue de sélection de fichier est déjà ouverte."
 #. interface
 #: crates/ui-egui/src/security.rs
 msgid "A key is marked Verified only in the dialog that shows its fingerprint, by you"
-msgstr "Une clé n'est marquée comme  Vérifiée  que dans la boîte de dialogue affichant son empreinte, et uniquement par vous"
+msgstr "Une clé n'est marquée comme Vérifiée que dans la boîte de dialogue affichant son empreinte, et uniquement par vous"
 
 #. interface
 #: crates/ui-egui/src/graph_switch.rs
