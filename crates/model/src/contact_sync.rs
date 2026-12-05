@@ -510,7 +510,8 @@ impl GraphPlaces {
 
 /// Where an Exchange server keeps a contact's lists (#962): three e-mail addresses; phone numbers
 /// under its own keys — one mobile, two home and two business ones, and one each for a pager, an
-/// assistant, the company's main number, a car number and three kinds of fax; one business, one
+/// assistant, the company's main number, a car number, three kinds of fax, and a callback, ISDN,
+/// primary, radio, telex and TTY number; one business, one
 /// home and one other postal address; one web page. A number whose label names one of those kinds
 /// takes that key; the rest follow Graph's rule, home first, the others as business numbers.
 /// What has no place stays on this computer ([`keep_ews_overflow`]).
@@ -580,6 +581,18 @@ fn ews_phone_key(label: &str) -> Option<&'static str> {
         Some("CompanyMainPhone")
     } else if is(&["car"]) {
         Some("CarPhone")
+    } else if is(&["callback"]) {
+        Some("Callback")
+    } else if is(&["isdn"]) {
+        Some("Isdn")
+    } else if is(&["primary"]) {
+        Some("PrimaryPhone")
+    } else if is(&["radio"]) {
+        Some("RadioPhone")
+    } else if is(&["telex"]) {
+        Some("Telex")
+    } else if is(&["tty", "tty/tdd"]) {
+        Some("TtyTddPhone")
     } else {
         None
     }

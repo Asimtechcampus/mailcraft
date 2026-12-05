@@ -375,14 +375,14 @@ fn a_run_reads_no_more_contact_notes_than_one_run_may_hold() {
             if body.contains("<m:GetItem") {
                 // One response message per contact asked for, as a server answers: the reader
                 // takes one contact from each message.
-                let messages: String = (1..=50)
+                let messages: String = (1..=500)
                     .filter(|n| body.contains(&format!(r#"Id="c-{n}""#)))
                     .map(|n| format!(r#"<m:GetItemResponseMessage ResponseClass="Success"><m:ResponseCode>NoError</m:ResponseCode><m:Items><t:Contact><t:ItemId Id="c-{n}" ChangeKey="k-{n}"/><t:DisplayName>Big {n}</t:DisplayName><t:Body BodyType="Text">{}</t:Body></t:Contact></m:Items></m:GetItemResponseMessage>"#, "x".repeat(100_000)))
                     .collect();
                 return reply("GetItem", &messages);
             }
             if body.contains("<m:FindItem") && !body.contains("<m:CalendarView") {
-                let ids: String = (1..=50).map(|n| format!(r#"<t:Contact><t:ItemId Id="c-{n}" ChangeKey="k-{n}"/></t:Contact>"#)).collect();
+                let ids: String = (1..=500).map(|n| format!(r#"<t:Contact><t:ItemId Id="c-{n}" ChangeKey="k-{n}"/></t:Contact>"#)).collect();
                 return reply(
                     "FindItem",
                     &format!(
@@ -410,11 +410,71 @@ fn a_run_reads_no_more_contact_notes_than_one_run_may_hold() {
         .iter()
         .find(|list| !list.contacts.is_empty() || list.folder.as_ref().is_some_and(|f| f.name == "Contacts"))
         .expect("the contacts folder was read");
-    assert!(list.contacts.len() >= 25, "a whole batch was read before the budget spent: {}", list.contacts.len());
-    assert!(list.contacts.len() < 50, "the run stopped at its budget, not at the server's list: {}", list.contacts.len());
+    assert!(list.contacts.len() >= 250, "whole batches were read before the budget spent: {}", list.contacts.len());
+    assert!(list.contacts.len() < 500, "the run stopped at its budget, not at the server's list: {}", list.contacts.len());
     assert!(!list.complete, "what it didn't read is not taken for read");
     // Every contact it kept is whole of itself: the budget stops reads, it doesn't cut them.
     assert!(list.contacts.iter().all(|c| c.notes.chars().all(|x| x == 'x')), "kept contacts are complete");
+}
+
+/// The budget counts everything kept of a contact, not its notes alone: full dictionaries spend
+/// it too, so a server can't make one run hold them without end.
+#[test]
+fn a_run_counts_full_dictionaries_against_its_budget() {
+    const LISTED: usize = 300;
+    struct BigDictionaries(crate::standin::StandIn);
+    impl crate::http::HttpExchange for BigDictionaries {
+        async fn exchange(&self, request: &crate::http::HttpRequest) -> Result<crate::http::HttpResponse, crate::http::TransportError> {
+            let body = String::from_utf8_lossy(request.body());
+            let reply =
+                |operation: &str, message: &str| Ok(crate::http::HttpResponse::new(200, crate::standin::response(operation, message).into_bytes()));
+            if body.contains("<m:GetItem") {
+                let long = "x".repeat(500);
+                let entries: String = (0..50).map(|k| format!(r#"<t:Entry Key="k{k}">{long}</t:Entry>"#)).collect();
+                let addresses: String = (0..50)
+                    .map(|_| format!(r#"<t:Entry Key="Home"><t:Street>{long}</t:Street><t:City>{long}</t:City><t:State>{long}</t:State></t:Entry>"#))
+                    .collect();
+                let messages: String = (1..=LISTED)
+                    .filter(|n| body.contains(&format!(r#"Id="c-{n}""#)))
+                    .map(|n| format!(r#"<m:GetItemResponseMessage ResponseClass="Success"><m:ResponseCode>NoError</m:ResponseCode><m:Items><t:Contact><t:ItemId Id="c-{n}" ChangeKey="k-{n}"/><t:EmailAddresses>{entries}</t:EmailAddresses><t:PhoneNumbers>{entries}</t:PhoneNumbers><t:PhysicalAddresses>{addresses}</t:PhysicalAddresses></t:Contact></m:Items></m:GetItemResponseMessage>"#))
+                    .collect();
+                return reply("GetItem", &messages);
+            }
+            if body.contains("<m:FindItem") && !body.contains("<m:CalendarView") {
+                let ids: String = (1..=LISTED).map(|n| format!(r#"<t:Contact><t:ItemId Id="c-{n}" ChangeKey="k-{n}"/></t:Contact>"#)).collect();
+                return reply(
+                    "FindItem",
+                    &format!(
+                        r#"<m:FindItemResponseMessage ResponseClass="Success"><m:ResponseCode>NoError</m:ResponseCode><m:RootFolder IncludesLastItemInRange="true"><t:Items>{ids}</t:Items></m:RootFolder></m:FindItemResponseMessage>"#
+                    ),
+                );
+            }
+            self.0.exchange(request).await
+        }
+    }
+    let exchange = BigDictionaries(crate::standin::StandIn::new());
+    let client = crate::Client::new("http://127.0.0.1/EWS/Exchange.asmx", crate::Secret::new(crate::standin::AUTHORIZATION)).unwrap();
+    let request = mailcraft_model::sync::EwsDirectoryRequest {
+        account: 1,
+        email: "ada@example.org".into(),
+        calendars: false,
+        contacts: true,
+        read_at: 1,
+        ..Default::default()
+    };
+    let cancel = std::sync::atomic::AtomicBool::new(false);
+    let result = crate::standin::block_on(sync_directory(&client, &exchange, &request, &cancel, &mut |_| true)).unwrap();
+    let list = result.contacts.iter().find(|list| !list.contacts.is_empty()).expect("the contacts folder was read");
+    assert!(list.contacts.len() < LISTED, "the dictionaries spent the budget: {}", list.contacts.len());
+    assert!(!list.complete, "what it didn't read is not taken for read");
+    let held: usize = list
+        .contacts
+        .iter()
+        .flat_map(|c| {
+            c.emails.iter().chain(&c.phones).map(|e| e.value.len()).chain(c.addresses.iter().map(|a| a.street.len() + a.city.len() + a.region.len()))
+        })
+        .sum();
+    assert!(held <= 32 * 1024 * 1024, "{held}");
 }
 
 /// A run that listed the address books whole carries the whole set along — a book whose

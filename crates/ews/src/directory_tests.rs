@@ -311,6 +311,27 @@ fn a_contact_is_read_with_the_labels_its_keys_stand_for() {
     assert!(contact.modified > 0);
 }
 
+/// Every phone key the server has keeps a label of its own, so an edit writes each number back
+/// under the key it was read from: a callback number never takes the place of the "other" one.
+#[test]
+fn phone_numbers_keep_their_server_keys_across_an_edit() {
+    let keys = ["Callback", "Isdn", "OtherTelephone", "PrimaryPhone", "RadioPhone", "Telex", "TtyTddPhone"];
+    let entries: String = keys.iter().enumerate().map(|(n, k)| format!(r#"<t:Entry Key="{k}">+1 555 02{n:02}</t:Entry>"#)).collect();
+    let reply = answer(
+        "GetItem",
+        &format!(r#"<m:Items><t:Contact><t:ItemId Id="c-1" ChangeKey="k-9"/><t:PhoneNumbers>{entries}</t:PhoneNumbers></t:Contact></m:Items>"#),
+    );
+    let got = GetContactItems::new(&[("c-1".to_string(), String::new())]).answer(&reply).unwrap();
+    let GotContact::Item(contact) = &got[0] else { panic!("the contact was read: {got:?}") };
+    let mut contact = contact.clone();
+    contact.phones.push(Labeled::new("mobile", "+1 555 0300"));
+    let fields = [ContactField::Phones].into_iter().collect();
+    let written = update_contact(&fields, &contact, "c-1", "k-9").expect("a version is named").write();
+    for (n, key) in keys.iter().enumerate() {
+        assert!(written.contains(&format!(r#"<t:Entry Key="{key}">+1 555 02{n:02}</t:Entry>"#)), "{key}: {written}");
+    }
+}
+
 /// Of a `GetItem` answered one item at a time: the gone one says so, any other trouble fails
 /// that one alone, and answers for fewer than were asked leave the rest unread.
 #[test]

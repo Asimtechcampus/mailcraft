@@ -50,32 +50,32 @@ const MAX_GET_BATCHES: usize = mailcraft_model::remote::MAX_EVENTS.div_ceil(dire
 const MAX_CONTACT_BATCHES: usize = mailcraft_model::remote::MAX_CONTACTS.div_ceil(directory::GET_BATCH);
 
 /// What one run may hold of the contacts it reads: their number across all its folders, and
-/// the length of their notes together. What a broken or hostile server can make a run read, it
+/// the bytes of everything kept of them together. What a broken or hostile server can make a run read, it
 /// would otherwise make it hold; a person's own address books stay far below this. Once a
 /// budget is spent, what is left is not read and no folder's list is taken as whole.
 const MAX_CONTACTS_RUN: usize = 10_000;
-const MAX_CONTACT_NOTES_RUN: usize = 4 * 1024 * 1024;
+const MAX_CONTACT_BYTES_RUN: usize = 32 * 1024 * 1024;
 
 /// What a run still has room for, spent as contacts come in.
 #[derive(Clone, Copy)]
 struct ContactsRoom {
     contacts: usize,
-    notes: usize,
+    bytes: usize,
 }
 
 impl ContactsRoom {
     fn new() -> ContactsRoom {
-        ContactsRoom { contacts: MAX_CONTACTS_RUN, notes: MAX_CONTACT_NOTES_RUN }
+        ContactsRoom { contacts: MAX_CONTACTS_RUN, bytes: MAX_CONTACT_BYTES_RUN }
     }
 
     /// Take one contact's room: false when the run has read enough.
     fn spend(&mut self, contact: &RemoteContact) -> bool {
-        let notes = contact.notes.len();
-        if self.contacts == 0 || notes > self.notes {
+        let bytes = kept_bytes(contact);
+        if self.contacts == 0 || bytes > self.bytes {
             return false;
         }
         self.contacts = self.contacts.saturating_sub(1);
-        self.notes = self.notes.saturating_sub(notes);
+        self.bytes = self.bytes.saturating_sub(bytes);
         true
     }
 
@@ -83,6 +83,14 @@ impl ContactsRoom {
     fn spent(&self) -> bool {
         self.contacts == 0
     }
+}
+/// The bytes a contact holds: every string kept of it, each with what a string itself takes.
+fn kept_bytes(c: &RemoteContact) -> usize {
+    let names = [&c.id, &c.change_key, &c.display_name, &c.first, &c.middle, &c.last, &c.nickname, &c.company, &c.title, &c.department, &c.notes];
+    let labeled = c.emails.iter().chain(&c.phones).flat_map(|e| [&e.label, &e.value]);
+    let addresses = c.addresses.iter().flat_map(|a| [&a.label, &a.street, &a.city, &a.region, &a.postal_code, &a.country]);
+    let lists = c.websites.iter().chain(c.categories.iter().flatten());
+    names.into_iter().chain(labeled).chain(addresses).chain(lists).fold(0, |sum, s| sum.saturating_add(s.len()).saturating_add(size_of::<String>()))
 }
 /// Most changes one run carries of each kind.
 const MAX_CHANGES: usize = 5_000;
@@ -529,6 +537,9 @@ impl<E: HttpExchange> Run<'_, E> {
                             }
                             Err(Asked::Stop(stop)) => return Err(Asked::Stop(stop)),
                             Err(_) => whole = false,
+                        }
+                        if out_of_room {
+                            break;
                         }
                     }
                     if !any {

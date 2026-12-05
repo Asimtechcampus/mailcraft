@@ -543,6 +543,12 @@ fn read_contact(node: &Node) -> Option<RemoteContact> {
             "AssistantPhone" => "assistant",
             "CompanyMainPhone" => "company",
             "CarPhone" => "car",
+            "Callback" => "callback",
+            "Isdn" => "isdn",
+            "PrimaryPhone" => "primary",
+            "RadioPhone" => "radio",
+            "Telex" => "telex",
+            "TtyTddPhone" => "tty",
             _ => "other",
         }
         .to_string()
@@ -1411,6 +1417,12 @@ const PHONE_KEYS: &[&str] = &[
     "AssistantPhone",
     "CompanyMainPhone",
     "CarPhone",
+    "Callback",
+    "Isdn",
+    "PrimaryPhone",
+    "RadioPhone",
+    "Telex",
+    "TtyTddPhone",
 ];
 /// The keys an Exchange server has for one contact's e-mail addresses.
 const EMAIL_KEYS: &[&str] = &["EmailAddress1", "EmailAddress2", "EmailAddress3"];
