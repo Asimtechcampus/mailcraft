@@ -406,3 +406,64 @@ fn a_rule_made_for_the_archive_is_its_owners_once_the_mailbox_is_opened() {
     assert!(mb.rules_in_order(owner).iter().any(|i| mb.rules[*i].id == id), "it runs on the owner's new mail");
     assert!(mb.repair().iter().all(|f| !f.contains("rules")), "once");
 }
+
+/// #2276, CodeRabbit on #2308: the owner's rule that looks for words in the header runs over the
+/// archive's mail too (Run Rules Now), so the archive's mail keeps its header as it came, as it
+/// did when the rule was the archive's. Another account's doesn't.
+#[test]
+fn the_owners_header_rule_keeps_the_archives_headers_as_they_came() {
+    let (mut mb, owner) = mailbox();
+    let archive = mb.add_archive(owner).unwrap();
+    let other = exchange(&mut mb, "grace@corp.example.org");
+    let folder = mb.add_folder(archive, None, "2019").unwrap();
+    let rule = mb.alloc_id();
+    mb.rules.push(Rule {
+        id: rule,
+        name: "Lists".into(),
+        enabled: true,
+        conditions: vec![Condition::HeaderContains(vec!["List-Id".into()])],
+        actions: vec![Action::MarkRead],
+        account: owner,
+        ..Default::default()
+    });
+    assert!(mb.keeps_header_as_it_came(owner) && mb.keeps_header_as_it_came(archive));
+    assert!(!mb.keeps_header_as_it_came(other));
+    let lines = "List-Id: <budget.corp.example.org>\n";
+    let id = mb.add_message(Message { folder, subject: "Budget 2019".into(), read_header: lines.into(), ..Default::default() }).unwrap();
+    assert_eq!(mb.message(id).unwrap().read_header, lines);
+    let clock = RuleClock { now: 0, zone: crate::time::Zone::fixed(0).unwrap(), due_hour: 17 };
+    assert_eq!(mb.run_rules(id, true, &clock), ["Lists"], "Run Rules Now finds the word in the header");
+}
+
+/// CodeRabbit on #2308: a file may number an account 0, which a rule's account 0 means every
+/// account by. Opened, no rule of the archive's becomes every account's, and no rule of every
+/// account's becomes one account's.
+#[test]
+fn an_account_a_file_numbers_0_gives_no_rule_away() {
+    let rule = |id, account| Rule {
+        id,
+        name: "Old".into(),
+        enabled: true,
+        conditions: vec![Condition::HasAttachment],
+        actions: vec![Action::MarkRead],
+        account,
+        ..Default::default()
+    };
+    // The owner numbered 0.
+    let (mut mb, owner) = mailbox();
+    let archive = mb.add_archive(owner).unwrap();
+    let id = mb.alloc_id();
+    mb.rules.push(rule(id, archive));
+    mb.account_mut(archive).unwrap().archive_of = Some(0);
+    mb.account_mut(owner).unwrap().id = 0;
+    mb.repair();
+    assert!(mb.rules.iter().all(|r| r.account != 0), "{:?}", mb.rules.iter().map(|r| r.account).collect::<Vec<_>>());
+    // The archive numbered 0.
+    let (mut mb, owner) = mailbox();
+    let archive = mb.add_archive(owner).unwrap();
+    let id = mb.alloc_id();
+    mb.rules.push(rule(id, 0));
+    mb.account_mut(archive).unwrap().id = 0;
+    mb.repair();
+    assert_eq!(mb.rules.iter().map(|r| r.account).collect::<Vec<_>>(), [0], "every account's still");
+}

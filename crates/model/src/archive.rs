@@ -176,7 +176,14 @@ impl Mailbox {
     /// (#2276): an older MailCraft made them so, and they were in no list the Rules window shows
     /// and ran on no mail as it arrived. Whether there was one.
     pub(crate) fn give_archive_rules_to_owners(&mut self) -> bool {
-        let owners: Vec<(Id, Id)> = self.archives().into_iter().filter_map(|a| self.archive_owner(a).map(|o| (a, o.id))).collect();
+        // (Not with an account a file numbers 0, which a rule's account 0 means every account by:
+        // no rule becomes every account's, nor one of every account's one account's.)
+        let owners: Vec<(Id, Id)> = self
+            .archives()
+            .into_iter()
+            .filter_map(|a| self.archive_owner(a).map(|o| (a, o.id)))
+            .filter(|(archive, owner)| *archive != 0 && *owner != 0)
+            .collect();
         let mut changed = false;
         for rule in &mut self.rules {
             if let Some((_, owner)) = owners.iter().find(|(archive, _)| *archive == rule.account) {

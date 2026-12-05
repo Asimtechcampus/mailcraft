@@ -239,6 +239,24 @@ fn always_move_from_an_online_archives_mail_fills_in_its_owners_rule() {
     assert_eq!(s.run("rules.run", &json!({"folder": old, "id": rule})).unwrap()["matched"], 1);
 }
 
+/// #2276, CodeRabbit on #2308: the Rules window's Run Rules Now, showing the rules of an online
+/// archive's owner, runs them over the archive's folder in view, as they run there from the
+/// ribbon; over another account's, its own Inbox.
+#[test]
+fn run_rules_now_in_the_rules_window_runs_the_owners_rules_over_the_archive_in_view() {
+    let mut s = Session::empty();
+    let ews = json!({"url": "https://mail.corp.example/EWS/Exchange.asmx"});
+    let owner = s.run("account.add", &json!({"email": "ada@corp.example", "kind": "exchange", "ews": ews})).unwrap()["id"].as_u64().unwrap();
+    let other = s.run("account.add", &json!({"email": "kit@corp.example", "kind": "exchange", "ews": ews})).unwrap()["id"].as_u64().unwrap();
+    let archive = s.mailbox.add_archive(owner).unwrap();
+    let old = s.mailbox.add_folder(archive, None, "2019").unwrap();
+    let mb = &s.mailbox;
+    let (inbox, theirs) = (mb.folder_of_kind(owner, FolderKind::Inbox), mb.folder_of_kind(other, FolderKind::Inbox));
+    assert_eq!(RulesForm::run_rules_now_over(mb, owner, old), Some(old));
+    assert_eq!(RulesForm::run_rules_now_over(mb, other, old), theirs);
+    assert_eq!(RulesForm::run_rules_now_over(mb, owner, theirs.unwrap()), inbox);
+}
+
 #[test]
 fn a_rule_opened_to_edit_is_saved_as_it_was_with_its_exceptions_and_alert() {
     let mut s = session();

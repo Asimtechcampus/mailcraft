@@ -3664,13 +3664,15 @@ impl Mailbox {
     /// kept as it came ([`crate::Message::read_header`], up to 64 KB a message), so that the
     /// mailbox doesn't grow with it for the mail of an account no such rule reads: never a shared
     /// mailbox's, which the rules leave alone ([`Mailbox::rules_reach`]). Of mail that came before
-    /// such a rule, a word not found can't be told ([`crate::Condition::unread_in`]).
+    /// such a rule, a word not found can't be told ([`crate::Condition::unread_in`]). Of an online
+    /// archive's mail, its owner's rules, which Run Rules Now runs over it (#2276).
     pub fn keeps_header_as_it_came(&self, account: Id) -> bool {
+        let owner = self.rules_owner(account);
         self.rules_reach(account)
-            && self
-                .rules
-                .iter()
-                .any(|r| r.is_for(account) && r.conditions.iter().chain(&r.exceptions).any(|c| matches!(c, crate::Condition::HeaderContains(_))))
+            && self.rules.iter().any(|r| {
+                (r.is_for(account) || r.is_for(owner))
+                    && r.conditions.iter().chain(&r.exceptions).any(|c| matches!(c, crate::Condition::HeaderContains(_)))
+            })
     }
 
     /// Whether the rule reads the words of a sender or a recipient in their addresses alone: one
