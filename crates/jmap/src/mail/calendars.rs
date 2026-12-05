@@ -23,7 +23,11 @@
 //!    §5.11), so that a repeating event comes as its occurrences, each an event of its own, filtered by
 //!    `after` and `before` in the zone a floating event is read in ([`window`]), widened so that every
 //!    event shown without a time in a zone of its own is found, a page at a time, then
-//!    `CalendarEvent/get` of the ids found; an event outside the stretch as it is read here is left out. A server that expands only so long a stretch at once
+//!    `CalendarEvent/get` of the ids found; an event outside the stretch as it is read here is left out. A
+//!    `CalendarEvent/get` whose answer is too large (an occurrence repeats the whole of the series'
+//!    `participants`, so a page of a meeting with hundreds of people may be) is asked again in halves, down
+//!    to one event, [`MAX_SPLITS`] times for one account at the most; an event too large on its own is left
+//!    out, and what was read is not complete. A server that expands only so long a stretch at once
 //!    (`maxExpandedQueryDuration`) is asked for it in parts of that length, [`MAX_PARTS`] at the most.
 //!    An event in several calendars is put in the first of them in the order of the list.
 //!    [`MAX_EVENTS`] for one account at the most, and so many queries that a server listing ids for
@@ -59,7 +63,7 @@ use serde_json::{Map, Value, json};
 use super::event::{self, CALENDAR_PROPERTIES, EVENT_PROPERTIES, Listed, Reading};
 use super::{Run, Stop, arguments, get};
 use crate::response::{CallFailure, MethodErrorKind};
-use crate::{ApiRequest, BuildError, Failure, HttpExchange, Id};
+use crate::{ApiRequest, BuildError, Error, Failure, HttpExchange, Id, Unusable};
 
 /// The capability of calendars (draft-ietf-jmap-calendars §1.5.1).
 pub const CAPABILITY_CALENDARS: &str = "urn:ietf:params:jmap:calendars";
@@ -79,6 +83,9 @@ const QUERY_BYTES: usize = 1 << 20;
 const EVENTS_BYTES: usize = 8 << 20;
 /// The most the events of one run may come to, every account's together, as [`size`] counts them.
 pub(super) const MAX_BYTES: usize = 64 << 20;
+/// Most times one account's `CalendarEvent/get` is asked again in halves for an answer too large: a
+/// server whose every answer is too large is asked so much and no more.
+pub(super) const MAX_SPLITS: usize = 128;
 
 /// What the calendars part of a run came to.
 #[derive(Default)]
@@ -121,6 +128,8 @@ struct Read {
     spent: bool,
     /// The server refused the properties asked for: every one of them is asked for since.
     every_property: bool,
+    /// The times a `CalendarEvent/get` may still be asked again in halves ([`MAX_SPLITS`]).
+    splits: usize,
     /// The stretch asked for: an event that is not in it, as it is read here, is left out.
     stretch: (Timestamp, Timestamp),
 }
@@ -420,6 +429,7 @@ impl<H: HttpExchange> Run<'_, H> {
             left,
             spent,
             every_property: false,
+            splits: MAX_SPLITS,
             stretch: (asked.from, asked.to),
         };
         if spent {
@@ -562,7 +572,9 @@ impl<H: HttpExchange> Run<'_, H> {
     }
 
     /// `CalendarEvent/get` of `ids`, each cut to size and put in the first of `calendars` it is in, as
-    /// long as the bytes left last.
+    /// long as the bytes left last. Ids whose answer is too large are asked for in halves, down to one: one
+    /// that is too large on its own (or once no more halves may be asked for) is left out, and is not asked
+    /// for again in the run.
     #[allow(clippy::too_many_arguments)]
     async fn read_some(
         &self,
@@ -574,10 +586,41 @@ impl<H: HttpExchange> Run<'_, H> {
         count: &mut usize,
         read: &mut Read,
     ) -> Result<(), Stop> {
-        if ids.is_empty() {
-            return Ok(());
+        // (What is still to be asked for, the next last.)
+        let mut work: Vec<&[&str]> = vec![ids];
+        while let Some(some) = work.pop() {
+            if some.is_empty() {
+                continue;
+            }
+            match self.events_got(owner, some, read).await {
+                Ok(answer) => {
+                    take_events(owner, calendars, some, &answer, (floating, &self.request.email), seen, count, read);
+                    if read.spent {
+                        return Ok(());
+                    }
+                }
+                Err(stop) if too_large(&stop) => {
+                    if let (true, Some(left)) = (some.len() > 1, read.splits.checked_sub(1)) {
+                        read.splits = left;
+                        let (first, second) = some.split_at(some.len() / 2);
+                        work.push(second);
+                        work.push(first);
+                    } else {
+                        log::debug!("jmap calendars: {} events too large to be read are left out", some.len());
+                        read.complete = false;
+                        seen.extend(some.iter().map(|id| (*id).to_string()));
+                    }
+                }
+                Err(stop) => return Err(stop),
+            }
         }
-        let answer = match self.events_get(owner, ids, read.every_property).await {
+        Ok(())
+    }
+
+    /// `CalendarEvent/get` of `ids`, asked again for every property when the server refuses those asked
+    /// for, and so from then on.
+    async fn events_got(&self, owner: &Owner, ids: &[&str], read: &mut Read) -> Result<Value, Stop> {
+        match self.events_get(owner, ids, read.every_property).await {
             // A property the server does not know may be refused as invalid (RFC 8620 §5.1): one of
             // draft-35 by an older server, one it reserves by a newer. Asked again for every property
             // (the draft's /get without `properties`), which every server answers, and so from then on.
@@ -585,50 +628,74 @@ impl<H: HttpExchange> Run<'_, H> {
                 if !read.every_property && *error.kind() == MethodErrorKind::InvalidArguments =>
             {
                 read.every_property = true;
-                self.events_get(owner, ids, true).await?
+                self.events_get(owner, ids, true).await
             }
-            answer => answer?,
-        };
-        // The events changed while they were read (RFC 8620 §5.1: the state of all of them).
-        let state = answer.get("state").and_then(Value::as_str).unwrap_or("").to_string();
-        if state.is_empty() || read.state.get_or_insert_with(|| state.clone()) != &state {
-            read.complete = false;
+            answer => answer,
         }
-        let asked: BTreeSet<&str> = ids.iter().copied().collect();
-        let mut answered: BTreeSet<String> = BTreeSet::new();
-        for value in answer.get("list").and_then(Value::as_array).map(Vec::as_slice).unwrap_or_default().iter().take(ids.len()) {
-            let Some(id) = event::id_of(value).filter(|id| asked.contains(id.as_str()) && !answered.contains(id)) else { continue };
-            answered.insert(id.clone());
-            seen.insert(id.clone());
-            // (In none of the calendars read: one not subscribed to, or not readable.)
-            let Some(at) = calendars.iter().position(|c| event::is_in(value, &c.id)) else { continue };
-            let Some(l) = calendars.get(at) else { continue };
-            let reading = Reading { floating, email: &self.request.email, own: owner.own, defaults: l.defaults };
-            let Some(mut e) = event::read(value, &format!("{}{id}", owner.prefix), &reading).filter(|_| *count < MAX_EVENTS) else {
-                read.complete = false;
-                continue;
-            };
-            // (Found by the queries' wider reach, and not in the stretch as it is read here.)
-            if e.start >= read.stretch.1 || e.end.max(e.start.saturating_add(1)) <= read.stretch.0 {
-                continue;
-            }
-            // Cut to the size the mailbox keeps at once, not after the run has held all of it.
-            e.tidy();
-            let bytes = size(&e);
-            if e.id.is_empty() {
-                read.complete = false;
-            } else if bytes > read.left {
-                // The run has read all it may: nothing more is.
-                (read.complete, read.spent, read.left) = (false, true, 0);
-                break;
-            } else if let Some(list) = read.events.get_mut(at) {
-                list.push(e);
-                read.left = read.left.saturating_sub(bytes);
-                *count = count.saturating_add(1);
-            }
-        }
-        // One listed and not read (gone meanwhile, or left out): this read is not all of it.
-        read.complete &= ids.iter().all(|id| answered.contains(*id));
-        Ok(())
     }
+}
+
+/// Whether a call failed with `stop` for its size: its answer too large to be read (or too complex), its
+/// request too large for the server, or more ids than the server takes at once (RFC 8620 §5.1). Fewer ids
+/// may then be asked for.
+fn too_large(stop: &Stop) -> bool {
+    match stop {
+        Stop::Failed(Failure::Request(error)) => matches!(
+            error,
+            Error::TooLarge { .. } | Error::Build(BuildError::TooLarge { .. }) | Error::Unusable(Unusable::BodyTooLarge | Unusable::TooComplex)
+        ),
+        Stop::Failed(Failure::Call(CallFailure::Method(error))) => *error.kind() == MethodErrorKind::RequestTooLarge,
+        _ => false,
+    }
+}
+
+/// The events of `answer`, a `CalendarEvent/get` of `ids`: each cut to size and put in the first of
+/// `calendars` it is in (a floating one read in `floating`, the account's address `email`), as long as the
+/// bytes left last.
+#[allow(clippy::too_many_arguments)]
+fn take_events(
+    owner: &Owner,
+    calendars: &[Listed],
+    ids: &[&str],
+    answer: &Value,
+    (floating, email): (Zone, &str),
+    seen: &mut BTreeSet<String>,
+    count: &mut usize,
+    read: &mut Read,
+) {
+    let asked: BTreeSet<&str> = ids.iter().copied().collect();
+    let mut answered: BTreeSet<String> = BTreeSet::new();
+    for value in answer.get("list").and_then(Value::as_array).map(Vec::as_slice).unwrap_or_default().iter().take(ids.len()) {
+        let Some(id) = event::id_of(value).filter(|id| asked.contains(id.as_str()) && !answered.contains(id)) else { continue };
+        answered.insert(id.clone());
+        seen.insert(id.clone());
+        // (In none of the calendars read: one not subscribed to, or not readable.)
+        let Some(at) = calendars.iter().position(|c| event::is_in(value, &c.id)) else { continue };
+        let Some(l) = calendars.get(at) else { continue };
+        let reading = Reading { floating, email, own: owner.own, defaults: l.defaults };
+        let Some(mut e) = event::read(value, &format!("{}{id}", owner.prefix), &reading).filter(|_| *count < MAX_EVENTS) else {
+            read.complete = false;
+            continue;
+        };
+        // (Found by the queries' wider reach, and not in the stretch as it is read here.)
+        if e.start >= read.stretch.1 || e.end.max(e.start.saturating_add(1)) <= read.stretch.0 {
+            continue;
+        }
+        // Cut to the size the mailbox keeps at once, not after the run has held all of it.
+        e.tidy();
+        let bytes = size(&e);
+        if e.id.is_empty() {
+            read.complete = false;
+        } else if bytes > read.left {
+            // The run has read all it may: nothing more is.
+            (read.complete, read.spent, read.left) = (false, true, 0);
+            break;
+        } else if let Some(list) = read.events.get_mut(at) {
+            list.push(e);
+            read.left = read.left.saturating_sub(bytes);
+            *count = count.saturating_add(1);
+        }
+    }
+    // One listed and not read (gone meanwhile, or left out): this read is not all of it.
+    read.complete &= ids.iter().all(|id| answered.contains(*id));
 }

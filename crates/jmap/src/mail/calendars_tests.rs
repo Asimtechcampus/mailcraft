@@ -15,7 +15,7 @@ use mailcraft_time::{Date, DateTime, Zone};
 use proptest::prelude::*;
 use serde_json::{Value, json};
 
-use super::calendars::{CAPABILITY_CALENDARS, MAX_ACCOUNTS, MAX_BYTES, MAX_PARTS, parts, size, window};
+use super::calendars::{CAPABILITY_CALENDARS, MAX_ACCOUNTS, MAX_BYTES, MAX_PARTS, MAX_SPLITS, parts, size, window};
 use super::changes_tests::{Answer, Fake, ME, api_reply, asks, json_reply, last, run_fake, run_over, run_stand_in};
 use crate::connection::tests::any_json;
 use crate::standin::{ACCOUNT, SESSION, StandIn, TOKEN};
@@ -726,6 +726,111 @@ fn the_events_of_a_run_are_held_to_a_budget_of_bytes() {
     assert_eq!(gets, main.events.len() / 50 + 1, "{gets} for {} events", main.events.len());
     assert_eq!(fake.args_of("CalendarEvent/query").len(), gets);
     assert!(last(&pieces).errors.is_empty() && last(&pieces).calendars_read, "{:?}", last(&pieces).errors);
+}
+
+/// A scripted server with calendars that lists `listed` events (fifty at once, as `maxObjectsInGet`
+/// says), each as `made` makes it of its number.
+fn listing_events(listed: usize, made: impl Fn(usize) -> Value + 'static) -> Fake {
+    Fake::new(move |req, _| {
+        if req.method() == Method::Get {
+            return session_with_calendars("P400D");
+        }
+        api_reply(req, |name, args| match name {
+            "Calendar/get" => {
+                Answer::Is(json!({"accountId": "A1", "state": "1", "notFound": [], "list": [{"id": "K1", "name": "Mine", "isDefault": true}]}))
+            }
+            "CalendarEvent/query" => {
+                let at = args["position"].as_u64().unwrap_or(0) as usize;
+                let ids: Vec<String> = (at..(at + 50).min(listed)).map(|n| format!("E{n}")).collect();
+                Answer::Is(json!({"accountId": "A1", "queryState": "q", "position": at, "ids": ids, "total": listed}))
+            }
+            "CalendarEvent/get" => {
+                let list: Vec<Value> = args["ids"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|id| {
+                        let mut e = made(id.as_str().unwrap()[1..].parse().unwrap());
+                        e["id"] = id.clone();
+                        e
+                    })
+                    .collect();
+                Answer::Is(json!({"accountId": "A1", "state": "s", "list": list, "notFound": []}))
+            }
+            _ => super::changes_tests::reading(name, args),
+        })
+    })
+}
+
+#[test]
+fn a_page_of_events_too_large_at_once_is_read_in_halves() {
+    let request = JmapMailRequest { calendars: Some(stretch()), ..asks(super::changes_tests::FAKE_SESSION) };
+    let long = |n: usize, bytes: usize| {
+        let mut e = event(&format!("Long {n}"), "2026-10-05T09:00:00", &["K1"]);
+        e["description"] = json!("d".repeat(bytes));
+        e
+    };
+    // Forty events of 300 kB: more than an answer may be at once, and each half less.
+    let fake = listing_events(40, move |n| long(n, 300_000));
+    let pieces = run_fake(&fake, &request);
+    assert!(last(&pieces).errors.is_empty(), "{:?}", last(&pieces).errors);
+    let main = of(&events(&pieces), "").clone();
+    assert!(main.complete && main.events.len() == 40, "{} events", main.events.len());
+    let asked: Vec<usize> = fake.args_of("CalendarEvent/get").iter().map(|a| a["ids"].as_array().unwrap().len()).collect();
+    assert_eq!(asked, vec![40, 20, 20]);
+
+    // A meeting whose every occurrence repeats its many people: too many objects at once, in fewer
+    // bytes than an answer may be.
+    let crowded = |n: usize| {
+        let mut e = event(&format!("Crowded {n}"), "2026-10-05T09:00:00", &["K1"]);
+        let people: serde_json::Map<String, Value> =
+            (0..2_500).map(|p| (format!("p{p}"), json!({"@type": "Participant", "email": format!("p{p}@example.org")}))).collect();
+        e["participants"] = Value::Object(people);
+        e
+    };
+    let pieces = run_fake(&listing_events(50, crowded), &request);
+    assert!(last(&pieces).errors.is_empty(), "{:?}", last(&pieces).errors);
+    let main = of(&events(&pieces), "").clone();
+    assert!(main.complete && main.events.len() == 50, "{} events", main.events.len());
+
+    // One event larger than an answer may be, on its own: left out, the rest read, and not complete.
+    let fake = listing_events(41, move |n| long(n, if n == 40 { 9 << 20 } else { 300_000 }));
+    let pieces = run_fake(&fake, &request);
+    assert!(last(&pieces).errors.is_empty(), "{:?}", last(&pieces).errors);
+    let main = of(&events(&pieces), "").clone();
+    assert!(!main.complete, "nothing is taken as gone");
+    assert_eq!(main.events.len(), 40);
+    assert!(main.events.iter().all(|e| e.title != "Long 40"));
+}
+
+#[test]
+fn a_server_that_takes_no_page_of_events_is_asked_in_halves_so_much_and_no_more() {
+    // Every `CalendarEvent/get` refused for asking too many at once, down to one (RFC 8620 §5.1).
+    let fake = Fake::new(|req, _| {
+        if req.method() == Method::Get {
+            return session_with_calendars("P400D");
+        }
+        api_reply(req, |name, args| match name {
+            "Calendar/get" => {
+                Answer::Is(json!({"accountId": "A1", "state": "1", "notFound": [], "list": [{"id": "K1", "name": "Mine", "isDefault": true}]}))
+            }
+            "CalendarEvent/query" => {
+                let at = args["position"].as_u64().unwrap_or(0) as usize;
+                let ids: Vec<String> = (at..(at + 50).min(500)).map(|n| format!("E{n}")).collect();
+                Answer::Is(json!({"accountId": "A1", "queryState": "q", "position": at, "ids": ids, "total": 500}))
+            }
+            "CalendarEvent/get" => Answer::Error("requestTooLarge", "too many".into()),
+            _ => super::changes_tests::reading(name, args),
+        })
+    });
+    let pieces = run_fake(&fake, &JmapMailRequest { calendars: Some(stretch()), ..asks(super::changes_tests::FAKE_SESSION) });
+    assert!(last(&pieces).errors.is_empty(), "{:?}", last(&pieces).errors);
+    let main = of(&events(&pieces), "").clone();
+    assert!(!main.complete && main.events.is_empty());
+    // Each of the ten pages asked for once, and two halves for each time one is halved, as often as
+    // the cap allows.
+    assert_eq!(fake.args_of("CalendarEvent/get").len(), 10 + MAX_SPLITS * 2);
+    assert_eq!(fake.args_of("CalendarEvent/query").len(), 10);
 }
 
 #[test]
