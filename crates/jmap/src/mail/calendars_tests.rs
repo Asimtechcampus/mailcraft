@@ -195,6 +195,37 @@ fn an_account_with_no_calendar_of_its_own_shows_the_shared_ones() {
 }
 
 #[test]
+fn no_calendar_at_all_takes_the_main_one_s_events_away() {
+    let (stand_in, [work, ..]) = served();
+    stand_in.with(|d| {
+        d.calendars.event(ACCOUNT, event("Standup", "2026-10-05T09:00:00", &[&work]));
+        d.calendars.calendars.iter_mut().for_each(|c| c.subscribed = false);
+    });
+    let pieces = run_stand_in(&stand_in, &ask(stretch()));
+    assert!(last(&pieces).errors.is_empty(), "{:?}", last(&pieces).errors);
+    let listed = list(&pieces);
+    assert!(listed.complete && listed.calendars.is_empty(), "{listed:?}");
+    // The main calendar's events, none of them, and all of them: what it had in the stretch goes.
+    let got = events(&pieces);
+    assert_eq!(got.len(), 1, "{got:?}");
+    let main = of(&got, "");
+    assert!(main.complete && main.events.is_empty() && (main.from, main.to) == (stretch().from, stretch().to), "{main:?}");
+
+    // A list that could not be read whole says nothing of the main calendar's events.
+    let fake = Fake::new(|req, _| {
+        if req.method() == Method::Get {
+            return session_with_calendars("P400D");
+        }
+        api_reply(req, |name, args| match name {
+            "Calendar/get" => Answer::Is(json!({"accountId": "A1", "state": "1", "notFound": [], "list": [{"id": "not an id!"}]})),
+            _ => super::changes_tests::reading(name, args),
+        })
+    });
+    let pieces = run_fake(&fake, &JmapMailRequest { calendars: Some(stretch()), ..asks(super::changes_tests::FAKE_SESSION) });
+    assert!(!list(&pieces).complete && events(&pieces).is_empty(), "{:?}", events(&pieces));
+}
+
+#[test]
 fn a_server_without_calendars_is_asked_nothing_and_no_request_leaves_them_alone() {
     let stand_in = StandIn::new();
     stand_in.with(|d| d.mailbox("Inbox", None, Some("inbox")));

@@ -42,7 +42,9 @@
 //! What comes back is one [`CalendarsDownload`], complete when every account's list was read whole, and
 //! one [`EventsDownload`] for each calendar listed, complete when its account's events were read in full:
 //! the queries and the state of the events stayed the same while they were read, every event listed was
-//! read, nothing was cut.
+//! read, nothing was cut. When every list was read whole and there is no calendar to show at all, the
+//! main calendar's comes all the same, with no events and complete: the engine keeps the account's main
+//! calendar then, and what it had in the stretch goes.
 //!
 //! `/changes` is not asked: the ids of occurrences a server expands do not appear in
 //! `CalendarEvent/changes` (draft §5.8), so a stretch of occurrences is read whole each time.
@@ -316,6 +318,18 @@ impl<H: HttpExchange> Run<'_, H> {
         }
         download.complete = complete;
         let main = download.calendars.first().filter(|c| c.main).map(|c| c.id.clone());
+        // No calendar at all, every list read whole: the main one stays in the engine, and its events go.
+        if complete && download.calendars.is_empty() {
+            out.events.push(EventsDownload {
+                account: self.request.account,
+                email: self.request.email.clone(),
+                from: asked.from,
+                to: asked.to,
+                complete: true,
+                has_categories: true,
+                ..Default::default()
+            });
+        }
         out.list = Some(download);
         let floating = Zone::named(&asked.zone).unwrap_or(Zone::LOCAL);
         // (What the events may still come to, every account's together, and whether that ran out.)

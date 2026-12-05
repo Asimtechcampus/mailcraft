@@ -110,13 +110,19 @@ fn a_whole_list_of_no_calendars_takes_away_those_that_came_from_the_server() {
         CalendarsDownload { complete: true, calendars: vec![RemoteCalendar { main: false, ..listed().calendars[1].clone() }], ..partial.clone() };
     super::super::remote::apply_calendars(&mut s, &headless).unwrap();
     assert_eq!(ours(&s).len(), 2);
-    // Every calendar unsubscribed from: the shared one goes with its events, the main one stays.
+    // Every calendar unsubscribed from: the shared one goes with its events; the main one stays, and
+    // its events go with the download of none the run sends for it then.
     let none = CalendarsDownload { complete: true, ..partial };
     let answer = super::super::remote::apply_calendars(&mut s, &none).unwrap();
     assert_eq!(answer["removed"], 1, "{answer}");
     assert_eq!(ours(&s), vec![String::new()]);
     let titles: Vec<&str> = s.mailbox.events.values().map(|e| e.title.as_str()).collect();
     assert!(titles.contains(&"Standup") && !titles.contains(&"Trip"), "{titles:?}");
+    let emptied = EventsDownload { account, events: Vec::new(), ..read("", "Standup") };
+    apply_jmap_mail(&mut s, JmapMailResult { calendar_list: Some(none), calendar_events: vec![emptied], ..piece(account) }).unwrap();
+    assert_eq!(ours(&s), vec![String::new()]);
+    let titles: Vec<&str> = s.mailbox.events.values().map(|e| e.title.as_str()).collect();
+    assert!(!titles.contains(&"Standup") && !titles.contains(&"Trip"), "{titles:?}");
 }
 
 #[test]

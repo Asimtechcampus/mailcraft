@@ -149,3 +149,18 @@ fn a_server_without_calendars_leaves_the_calendar_as_it_was() {
     assert_eq!(before, after);
     assert!(rig.server.calls().iter().all(|c| !c.starts_with("Calendar")));
 }
+
+#[test]
+fn every_calendar_unsubscribed_from_takes_every_event_away_and_the_main_calendar_stays() {
+    let mut rig = Rig::new();
+    rig.run();
+    assert_eq!((rig.events("Review").len(), rig.events("Swim").len(), rig.events("Trip").len()), (1, 3, 1));
+    rig.server.with(|d| d.calendars.calendars.iter_mut().for_each(|c| c.subscribed = false));
+    rig.s.clock.now = Some(NOW + CALENDARS_EVERY + 1);
+    let answers = rig.run();
+    assert_eq!(answers.last().unwrap()["errors"], json!([]), "{answers:?}");
+    let ours: Vec<&Calendar> = rig.s.mailbox.calendars.iter().filter(|c| c.origin.account == rig.account).collect();
+    assert_eq!(ours.len(), 1, "the main one stays: {ours:?}");
+    assert!(ours[0].origin.id.is_empty());
+    assert!(rig.events("Review").is_empty() && rig.events("Swim").is_empty() && rig.events("Trip").is_empty());
+}
