@@ -1042,3 +1042,26 @@ fn the_original_of_a_reply_is_edited_or_removed_from_the_links_above_it() {
     click(&mut h, remove.center());
     assert!(!quote(&h) && plain(&h) == before);
 }
+
+/// After Edit original or Remove original, Ctrl+Z (the body's undo) puts the original back.
+/// The links are clicked: a link can be focused from the keyboard, but the harness has no
+/// practical way to land on that widget and press Enter.
+#[test]
+fn the_keyboard_puts_the_original_back_after_edit_or_remove() {
+    for link in ["composeEditQuote", "composeRemoveQuote"] {
+        let mut a = app();
+        let id = a.session.mailbox.messages.values().find(|m| m.body.html.is_some()).map(|m| m.id).unwrap();
+        a.execute("mail.reply", json!({"id": id})).unwrap();
+        let mut h = window(a);
+        h.run_steps(2);
+        let before = plain(&h);
+        assert!(h.state().session.compose.as_ref().unwrap().quote.is_some(), "{link}");
+        let at = h.state().hit.rect(link, 0).unwrap();
+        click(&mut h, at.center());
+        h.run_steps(2);
+        key_with(&mut h, Modifiers::COMMAND, Key::Z);
+        h.run_steps(2);
+        assert!(h.state().session.compose.as_ref().unwrap().quote.is_some(), "{link}");
+        assert_eq!(plain(&h), before, "{link}");
+    }
+}
