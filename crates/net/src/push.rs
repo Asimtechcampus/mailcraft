@@ -225,7 +225,7 @@ pub(crate) fn already_made(
         // This folder and the ones after it that would be made as the mailbox the server lists as
         // `listed`, in their order.
         let candidates = |listed: &str| -> Vec<Id> {
-            let after = by_listed.get(listed).into_iter().flatten().filter(|&&i| i > at).map(|&i| waiting_folders[i].0);
+            let after = by_listed.get(listed).into_iter().flatten().filter(|&&i| i > at).filter_map(|&i| waiting_folders.get(i).map(|w| w.0));
             std::iter::once(*folder).chain(after).collect()
         };
         // A standard folder's mailbox is the first of these folders' whose mail it holds.

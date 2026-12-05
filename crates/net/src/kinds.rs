@@ -169,6 +169,10 @@ pub(crate) fn plan_for<'a>(mailboxes: &'a [Mailbox], tied: &[(&str, FolderKind)]
 }
 
 #[cfg(test)]
+#[path = "kinds_tests.rs"]
+mod kinds_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -226,22 +230,6 @@ mod tests {
         // A server that separates with dots.
         let dotted = Mailbox { name: "INBOX.Trash".into(), raw: "INBOX.Trash".into(), delimiter: Some('.'), flags: Vec::new() };
         assert_eq!(plan(&[dotted], &[])[0].1, FolderKind::Deleted);
-    }
-
-    #[test]
-    fn only_the_inbox_and_a_flagged_mailbox_are_the_servers_word_for_a_job() {
-        let list = [
-            mailbox("INBOX", &[]),
-            mailbox("Spam", &["\\HasNoChildren", "\\Junk"]),
-            mailbox("Sent", &[]),
-            mailbox("Ablage", &["\\ARCHIVE"]),
-            mailbox("Projects", &[]),
-        ];
-        let theirs: Vec<(&str, bool)> = plan(&list, &[]).into_iter().map(|(m, kind)| (m.name.as_str(), designated(m, kind))).collect();
-        assert_eq!(theirs, [("INBOX", true), ("Spam", true), ("Sent", false), ("Ablage", true), ("Projects", false)]);
-        // A flag for another job than the one the plan gave isn't it either.
-        assert!(!designated(&mailbox("Spam", &["\\Junk"]), FolderKind::Archive));
-        assert!(!designated(&mailbox("Spam", &["\\Junk"]), FolderKind::Custom));
     }
 
     #[test]
