@@ -25721,6 +25721,11 @@ msgid "“{subject}” came from its server but couldn't be kept on this compute
 msgstr ""
 
 #. what a command says
+#: crates/engine/src/print.rs
+msgid "“{subject}” is Encrypted: what it says is held in memory only, so it isn't printed or saved as a PDF"
+msgstr ""
+
+#. what a command says
 #: crates/engine/src/cmd/compose.rs
 msgid "“{subject}” is kept Encrypted and its Encrypted message isn't on this computer, so it can't be forwarded as an attachment"
 msgstr ""
