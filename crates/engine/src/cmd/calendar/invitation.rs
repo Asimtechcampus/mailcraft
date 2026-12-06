@@ -328,6 +328,67 @@ fn shown_occurrence(s: &Session, found: &[&Event], written: &str, day: Date, eve
     shown.iter().find(|e| on(e) == day).map(|e| e.id)
 }
 
+/// Take away what answering an invitation to a JMAP account (#1072) put on this computer before
+/// its server's calendar showed the meeting, now that the server's copy is here: the meeting would
+/// be there twice. A copy of the whole meeting is the one with the server's `UID`; one of an
+/// occurrence (`<uid>#<recurrence-id>`) is the occurrence the server shows ([`shown_occurrence`]).
+/// Only a meeting somebody else organizes that the owner is invited to, and when the server names
+/// its organizer, the same one. The server's copy stays as it is; the answer the owner gave is the
+/// one noted on the invitation, which says it ([`invitation`]). What the owner changed in the copy
+/// here (a reminder, categories) goes with it: the server's copy can't be changed from here.
+/// Returns how many went.
+pub(crate) fn merge_answered_copies(s: &mut Session, account: Id) -> usize {
+    let mut theirs: std::collections::HashMap<String, Vec<&Event>> = std::collections::HashMap::new();
+    for event in s.mailbox.events.values().map(Arc::as_ref) {
+        let uid = event.uid.trim();
+        if event.origin.account == account && !uid.is_empty() && only_read(s, event) {
+            let shown = theirs.entry(uid.to_lowercase()).or_default();
+            if shown.len() < 1_000 {
+                shown.push(event);
+            }
+        }
+    }
+    if theirs.is_empty() {
+        return 0;
+    }
+    let here = remote::offset_of(s);
+    let invited = |event: &Event| {
+        remote::keeper(&s.mailbox, &event.origin).is_none()
+            && !s.mailbox.calendar(event.calendar).is_some_and(|c| c.is_subscribed())
+            && event.organizer.as_ref().is_some_and(|who| !who.email.trim().is_empty() && !is_mine(s, who))
+            && event.attendees.iter().any(|who| is_mine(s, &who.address))
+    };
+    let same = |copy: &Event, shown: &Event| shown.organizer.as_ref().is_none_or(|who| who.email.trim().is_empty()) || same_organizer(copy, shown);
+    let gone: Vec<Id> = s
+        .mailbox
+        .events
+        .values()
+        .map(Arc::as_ref)
+        .filter(|copy| invited(copy))
+        .filter(|copy| {
+            let uid = copy.uid.trim();
+            if let Some(shown) = theirs.get(&uid.to_lowercase()) {
+                return shown.iter().any(|shown| same(copy, shown));
+            }
+            let Some((series, written)) = uid.rsplit_once('#') else { return false };
+            let (Some(day), Some(shown)) = (instance_day(written, &here), theirs.get(&series.trim().to_lowercase())) else { return false };
+            shown_occurrence(s, shown, written.trim(), day, copy).and_then(|id| s.mailbox.event(id)).is_some_and(|shown| same(copy, shown))
+        })
+        .map(|copy| copy.id)
+        .collect();
+    for id in &gone {
+        let _ = s.mailbox.remove_event(*id);
+        if s.sel.event == Some(*id) {
+            (s.sel.event, s.sel.event_day) = (None, None);
+        }
+    }
+    if !gone.is_empty() {
+        log::debug!("calendar: {} meetings answered here before their server showed them now show from there only", gone.len());
+        s.mailbox_changed();
+    }
+    gone.len()
+}
+
 /// Whether an account's server keeps the event, and takes answers to it there.
 fn on_server(s: &Session, id: Id) -> bool {
     s.mailbox.event(id).is_some_and(|event| answered_there(s, &event.origin))

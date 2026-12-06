@@ -4,7 +4,8 @@
 //! `mailcraft_jmap`'s run in between, against the crate's JMAP server in the process (`stand-in`). The
 //! calendars come in as a Microsoft account's do, read only, a shared person's among them; a repeating
 //! event comes as its occurrences; a change here is refused; an event deleted on the server goes; and the
-//! calendars are read again only a quarter of an hour on. Nothing here leaves the process; every person
+//! calendars are read again only a quarter of an hour on; a meeting answered before the server showed it is
+//! there once when the server's copy comes. Nothing here leaves the process; every person
 //! and event is invented.
 #![cfg(not(target_arch = "wasm32"))]
 
@@ -14,11 +15,12 @@ use mailcraft_engine::Session;
 use mailcraft_engine::cmd::jmap_mail::{CALENDARS_EVERY, apply_jmap_mail, jmap_mail_request};
 use mailcraft_jmap::standin::{ACCOUNT, SESSION, StandIn, TOKEN};
 use mailcraft_jmap::{Connection, Credentials, block_on, sync_mail};
-use mailcraft_model::{Calendar, Event, Id, Mailbox, Rights};
+use mailcraft_model::{Address, Attachment, Calendar, Event, FolderKind, Id, Mailbox, Message, Rights};
 use serde_json::{Value, json};
 
 const ME: &str = "ada@example.org";
 const ZOE: &str = "zoe@example.org";
+const BO: &str = "bo@example.org";
 /// 2027-01-15 08:00 UTC.
 const NOW: i64 = 1_800_000_000;
 
@@ -163,4 +165,67 @@ fn every_calendar_unsubscribed_from_takes_every_event_away_and_the_main_calendar
     assert_eq!(ours.len(), 1, "the main one stays: {ours:?}");
     assert!(ours[0].origin.id.is_empty());
     assert!(rig.events("Review").is_empty() && rig.events("Swim").is_empty() && rig.events("Trip").is_empty());
+}
+
+#[test]
+fn a_meeting_answered_before_the_server_showed_it_is_there_once_when_it_comes() {
+    let mut rig = Rig::new();
+    rig.run();
+    // Bo's invitations to a meeting and to one occurrence of a weekly one, answered here first.
+    let inbox = rig.s.mailbox.folder_of_kind(rig.account, FolderKind::Inbox).unwrap();
+    let invite = |rig: &mut Rig, uid: &str, times: &str| -> Id {
+        let ics = format!(
+            "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:{uid}\r\nSUMMARY:Planning\r\n{times}\
+             ORGANIZER;CN=Bo Marsh:mailto:{BO}\r\nATTENDEE;PARTSTAT=NEEDS-ACTION;CN=Ada:mailto:{ME}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+        );
+        let message = Message {
+            folder: inbox,
+            message_id: format!("{}@example.org", times.len()),
+            from: Address::new("Bo Marsh", BO),
+            to: vec![Address::new("Ada", ME)],
+            subject: "Planning".into(),
+            attachments: vec![Attachment::new("invite.ics", "text/calendar", ics.into_bytes())],
+            ..Default::default()
+        };
+        rig.s.mailbox.add_message(message).unwrap()
+    };
+    let whole = invite(&mut rig, "urn:uuid:Planning", "DTSTART:20270210T100000Z\r\nDTEND:20270210T110000Z\r\n");
+    let one = invite(&mut rig, "urn:uuid:Weekly", "RECURRENCE-ID:20270217T090000Z\r\nDTSTART:20270217T090000Z\r\nDTEND:20270217T100000Z\r\n");
+    for message in [whole, one] {
+        let answered = rig.s.run("calendar.respond", &json!({"message": message, "response": "accept", "send": false})).unwrap();
+        assert_eq!(answered["onServer"], json!(false), "{answered}");
+    }
+    assert_eq!(rig.events("Planning").len(), 2, "both on this computer");
+
+    // The meetings reach the server's calendar, the weekly one with four occurrences.
+    let work = rig.ids[0].clone();
+    rig.server.with(|d| {
+        let people = json!({
+            "bo": {"@type": "Participant", "calendarAddress": format!("mailto:{BO}"), "roles": {"owner": true}},
+            "ada": {"@type": "Participant", "calendarAddress": format!("mailto:{ME}"), "roles": {"attendee": true}, "participationStatus": "needs-action"}
+        });
+        let mut planning = event("Planning", "2027-02-10T10:00:00", &work);
+        planning["participants"] = people.clone();
+        d.calendars.event(ACCOUNT, planning);
+        let mut weekly = event("Planning", "2027-02-03T09:00:00", &work);
+        weekly["uid"] = json!("urn:uuid:Weekly");
+        weekly["participants"] = people;
+        weekly["recurrenceRule"] = json!({"@type": "RecurrenceRule", "frequency": "weekly", "count": 4});
+        d.calendars.event(ACCOUNT, weekly);
+    });
+    rig.s.clock.now = Some(NOW + CALENDARS_EVERY + 1);
+    let answers = rig.run();
+    assert_eq!(answers.last().unwrap()["errors"], json!([]), "{answers:?}");
+
+    // Once each: the server's copies, and none made here beside them.
+    let planning = rig.events("Planning");
+    assert_eq!(planning.len(), 5, "{planning:?}");
+    assert!(planning.iter().all(|e| e.origin.account == rig.account), "{planning:?}");
+    // The invitations still say what was answered here.
+    for message in [whole, one] {
+        let said = rig.s.run("calendar.invitation", &json!({"message": message})).unwrap();
+        assert_eq!(said["answered"]["response"], json!("accepted"), "{said}");
+        let about = said["event"].as_u64().and_then(|id| rig.s.mailbox.event(id)).map(|e| e.origin.account);
+        assert_eq!(about, Some(rig.account), "{said}");
+    }
 }

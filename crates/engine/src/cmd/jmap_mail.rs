@@ -504,6 +504,11 @@ fn take_calendars(s: &mut Session, account: Id, result: &JmapMailResult, refused
             refused.push(e.to_string());
         }
     }
+    // A meeting answered here before the server showed it was put on this computer: now that the
+    // server's copy is here, that one goes, and the meeting is there once.
+    if !result.calendar_events.is_empty() {
+        super::calendar::merge_answered_copies(s, account);
+    }
     // (Not when the sign-in was refused: they are read again as soon as the owner has signed in.)
     if result.calendars_read && !result.auth_refused {
         let now = s.now();

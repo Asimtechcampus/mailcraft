@@ -3,6 +3,8 @@
 //! Invitations to a JMAP account whose calendars are read (#1072): answered by mail, the meeting
 //! shown from its calendar left as the server has it, and the answer given here the one said.
 
+use mailcraft_model::remote::EventsDownload;
+use mailcraft_model::sync::JmapMailResult;
 use mailcraft_model::{Id, Response};
 use serde_json::{Value, json};
 
@@ -138,4 +140,67 @@ fn an_answer_to_a_meeting_a_jmap_calendar_shows_is_what_the_message_says() {
     assert_eq!(response(&run(&mut s, "calendar.invitation", json!({"message": request}))).as_deref(), Some("accepted"));
     run(&mut s, "calendar.respond", json!({"message": request, "response": "decline", "send": true}));
     assert_eq!(response(&run(&mut s, "calendar.invitation", json!({"message": request}))).as_deref(), Some("declined"));
+}
+
+/// A meeting the owner answered while the JMAP calendar didn't show it yet went into a calendar on
+/// this computer (#1072). When the server's copy comes with a later read, the copy made here goes and
+/// the meeting is there once: the whole meeting, and one occurrence of a series, which the server
+/// shows as an event of its own with the series' `UID`. The invitation, opened again, is about the
+/// server's copy and says the answer given here. An occurrence the server doesn't show stays here.
+#[test]
+fn a_meeting_answered_before_its_jmap_calendar_showed_it_is_there_once_when_it_comes() {
+    let mut s = Session::at(crate::sample::mailbox(now(), 0), now(), 0);
+    let account = jmap_with_calendar(&mut s);
+    let copies = |s: &Session, uid: &str| {
+        let mut found: Vec<(bool, String)> = s
+            .mailbox
+            .events
+            .values()
+            .filter(|e| e.uid.split('#').next() == Some(uid))
+            .map(|e| (e.origin.account == account, e.uid.clone()))
+            .collect();
+        found.sort();
+        found
+    };
+    let whole = mail(&mut s, account, "REQUEST", "uid-later", "");
+    run(&mut s, "calendar.respond", json!({"message": whole, "response": "accept", "send": false}));
+    let one = "RECURRENCE-ID:20261022T140000Z\r\nDTSTART:20261022T140000Z\r\nDTEND:20261022T150000Z\r\n";
+    let occurrence = mail(&mut s, account, "REQUEST", "uid-weekly", one);
+    run(&mut s, "calendar.respond", json!({"message": occurrence, "response": "tentative", "send": false}));
+    let unshown = "RECURRENCE-ID:20261029T140000Z\r\nDTSTART:20261029T140000Z\r\nDTEND:20261029T150000Z\r\n";
+    let other = mail(&mut s, account, "REQUEST", "uid-weekly", unshown);
+    run(&mut s, "calendar.respond", json!({"message": other, "response": "accept", "send": false}));
+    assert_eq!(copies(&s, "uid-later").len(), 1);
+    assert_eq!(copies(&s, "uid-weekly").len(), 2);
+
+    // The next read brings the server's copies: the meeting, and the series as two occurrences.
+    let events =
+        vec![theirs("V1", "uid-later", clock(15, 14, 0)), theirs("V2", "uid-weekly", clock(15, 14, 0)), theirs("V3", "uid-weekly", clock(22, 14, 0))];
+    let download = EventsDownload {
+        account,
+        email: "ada@example.org".into(),
+        from: clock(1, 0, 0).to_timestamp(0),
+        to: clock(28, 0, 0).to_timestamp(0),
+        complete: true,
+        events,
+        ..Default::default()
+    };
+    let read = JmapMailResult { account, email: "ada@example.org".into(), partial: true, calendar_events: vec![download], ..Default::default() };
+    crate::cmd::jmap_mail::apply_jmap_mail(&mut s, read).unwrap();
+    assert_eq!(copies(&s, "uid-later"), vec![(true, "uid-later".to_string())]);
+    let weekly = copies(&s, "uid-weekly");
+    assert_eq!(weekly, vec![(false, "uid-weekly#20261029T140000Z".to_string()), (true, "uid-weekly".to_string()), (true, "uid-weekly".to_string())]);
+
+    // Opened again: about the server's copy, with the answer given here.
+    let shown = |s: &Session, id: &str| s.mailbox.events.values().find(|e| e.origin.id == id).map(|e| e.id);
+    let said = run(&mut s, "calendar.invitation", json!({"message": whole}));
+    assert_eq!((said["event"].as_u64(), said["answered"]["response"].as_str()), (shown(&s, "V1"), Some("accepted")), "{said}");
+    let said = run(&mut s, "calendar.invitation", json!({"message": occurrence}));
+    assert_eq!((said["event"].as_u64(), said["answered"]["response"].as_str()), (shown(&s, "V3"), Some("tentative")), "{said}");
+
+    // A meeting shown already, answered: still once (the occurrence shown is not put a second time).
+    let events = s.mailbox.events.len();
+    let again = mail(&mut s, account, "REQUEST", "uid-weekly", one);
+    run(&mut s, "calendar.respond", json!({"message": again, "response": "accept", "send": false}));
+    assert_eq!(s.mailbox.events.len(), events);
 }

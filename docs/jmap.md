@@ -103,7 +103,9 @@ to its server, and sends mail through it. The command line has no way to reach a
   to on the server aren't read. An invitation to the account is answered by mail, as before its
   calendars were read, never on the server: a meeting already shown from there (one occurrence of
   a series too) stays as the server has it, and the invitation says the answer you gave from here;
-  one that isn't there yet goes into a calendar on this computer.
+  one that isn't there yet goes into a calendar on this computer until the server's copy comes, which
+  then takes its place, so the meeting shows once (what you changed in the copy here, a reminder or
+  categories, goes with it).
 
 Not yet: what you change in an account's folders doesn't go up.
 Renaming, moving or deleting one of the server's mailboxes, deleting a folder that holds the
