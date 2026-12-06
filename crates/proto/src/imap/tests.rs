@@ -360,6 +360,34 @@ fn a_message_arrives_whole_whatever_is_in_it() {
 }
 
 #[test]
+fn body_batches_keep_only_requested_messages_and_merge_their_items() {
+    let mut s = Script::new(
+        "* 2 FETCH (BODY[] {4}\r\nmail UID 8)\r\n* 1 FETCH (UID 4 BODY[] {3}\r\nold)\r\n* 3 FETCH (UID 99 BODY[] {5}\r\nother)\r\n* 2 FETCH (UID 8 FLAGS (\\Seen))\r\nA0001 OK done\r\n",
+    );
+    let got = Imap::resume(&mut s).uid_fetch_messages(&[8, 4, 9], 12).unwrap();
+    assert_eq!(got.keys().copied().collect::<Vec<_>>(), [4, 8]);
+    assert_eq!(got[&4].body.as_deref(), Some(&b"old"[..]));
+    assert_eq!(got[&8].body.as_deref(), Some(&b"mail"[..]));
+    assert_eq!(got[&8].flags, ["\\Seen"]);
+}
+
+#[test]
+fn body_batches_obey_one_byte_budget_for_the_entire_command() {
+    for (answer, rejected) in [
+        ("* 1 FETCH (UID 4 BODY[] {3}\r\nold)\r\n* 2 FETCH (UID 8 BODY[] {4}\r\nmail)\r\nA0001 OK done\r\n", false),
+        ("* 1 FETCH (UID 4 BODY[] {3}\r\nold)\r\n* 2 FETCH (UID 8 BODY[] \"mail\")\r\nA0001 OK done\r\n", true),
+    ] {
+        let mut s = Script::new(answer);
+        let result = Imap::resume(&mut s).uid_fetch_messages(&[4, 8], 6);
+        if rejected {
+            assert!(matches!(result, Err(ProtoError::Rejected(_))));
+        } else {
+            assert!(matches!(result, Err(ProtoError::Protocol(_))));
+        }
+    }
+}
+
+#[test]
 fn fetch_items_come_in_any_order() {
     let body = b"From: ada@example.org\r\n\r\nBody\r\n";
     let mut server = with_literal(
