@@ -28,7 +28,7 @@ const ROW_H: f32 = 36.0;
 const ADD_H: f32 = 44.0;
 /// Where a row's title starts, right of the check box.
 const TITLE_X: f32 = 44.0;
-/// Where the values start in the details pane's field list.
+/// The least width of the details' name column; it grows to the widest name (and no further than 2/5 of the pane).
 const LABEL_W: f32 = 112.0;
 /// Characters of notes the details pane lays out; longer notes end with an ellipsis.
 const NOTES_MAX: usize = 20_000;
@@ -46,7 +46,7 @@ pub fn show(app: &mut MailApp, ui: &mut Ui) {
     let frame = egui::Frame::NONE.fill(t.surface).stroke(Stroke::new(1.0, t.border));
     if let Some(task) = app.session.sel.task.and_then(|id| app.session.mailbox.tasks.get(&id).cloned()) {
         let max = (ui.available_width() - 320.0).max(260.0);
-        egui::Panel::right("task_details")
+        crate::rtl::end_panel("task_details")
             .default_size(340.0f32.min(max))
             .size_range(260.0..=max)
             .resizable(true)
@@ -119,8 +119,11 @@ fn due_text(task: &Task, today: Date) -> String {
         return String::new();
     }
     let label = task.due_label(today);
-    // Words (`Today`, `Friday`) are interface text; a date stays as it is.
-    if label.chars().any(|c| c.is_ascii_digit()) { label } else { tl!(&label).to_string() }
+    // Words (`Today`, `Friday`) are interface text; a date is written in the language's own way.
+    match task.due {
+        Some(due) if label.chars().any(|c| c.is_ascii_digit()) => crate::dates::medium(due),
+        _ => tl!(&label).to_string(),
+    }
 }
 
 /// The line under the title in the details pane, and whether it is a warning. `completed_on` is
@@ -280,7 +283,7 @@ fn keyboard(app: &mut MailApp, ui: &Ui, layout: &Layout<Heading>) {
 fn filter_pane(app: &mut MailApp, ui: &mut Ui, counts: &[usize; 5]) {
     let t = Tokens::get(ui.ctx());
     let frame = egui::Frame::NONE.fill(t.panel).stroke(Stroke::new(1.0, t.border));
-    egui::Panel::left("task_filters").default_size(200.0).size_range(160.0..=320.0).resizable(true).frame(frame).show(ui, |ui| {
+    crate::rtl::start_panel("task_filters").default_size(200.0).size_range(160.0..=320.0).resizable(true).frame(frame).show(ui, |ui| {
         crate::nav::module_foot(app, ui);
         ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
         ui.add_space(6.0);
@@ -400,15 +403,14 @@ fn quick_add(app: &mut MailApp, ui: &mut Ui) {
     // What has been typed so far lives in egui's memory, not in the session.
     let mut text = ui.data(|d| d.get_temp::<String>(id)).unwrap_or_default();
     let hint = add_hint(app, filter == TaskFilter::Today);
-    let edit = egui::TextEdit::singleline(&mut text)
+    let edit = crate::rtl::singleline(&mut text)
         .id(id)
         .frame(egui::Frame::NONE)
         .hint_text(hint)
         .font(regular(12.5))
         .char_limit(500)
         .desired_width(edit_rect.width())
-        .min_size(vec2(0.0, edit_rect.height()))
-        .align(egui::Align2::LEFT_CENTER);
+        .min_size(vec2(0.0, edit_rect.height()));
     // In a child of its own, so the field doesn't move what is laid out after this row.
     let resp = crate::text_menu::field(ui.new_child(egui::UiBuilder::new().max_rect(edit_rect)).add(edit));
     // Enter and Escape both take the keyboard away from the field: Enter adds, Escape gives up.
@@ -632,19 +634,19 @@ fn details(app: &mut MailApp, ui: &mut Ui, task: &Task) {
         egui::Frame::NONE.inner_margin(egui::Margin { left: 18, right: 14, top: 12, bottom: 20 }).show(ui, |ui| {
             ui.spacing_mut().item_spacing = vec2(6.0, 4.0);
             // The title, with Close on the right.
-            ui.horizontal(|ui| {
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+            crate::rtl::horizontal(ui, |ui| {
+                ui.with_layout(crate::rtl::end_to_start(egui::Align::Min), |ui| {
                     if widgets::icon_button(ui, "close", tl!("Close"), 13.0, true).clicked() {
                         let _ = app.run("tasks.select", json!({"id": null}));
                     }
-                    ui.with_layout(egui::Layout::left_to_right(egui::Align::Min), |ui| {
+                    ui.with_layout(crate::rtl::start_to_end(egui::Align::Min), |ui| {
                         let title = RichText::new(shown_title(task)).font(semibold(16.0)).color(if done { t.text_dim } else { t.text });
                         ui.add(egui::Label::new(if done { title.strikethrough() } else { title }).wrap());
                     });
                 });
             });
             let (status, warn) = status_text(task, today, task.completed.map(|at| app.session.local(at).date));
-            ui.horizontal(|ui| {
+            crate::rtl::horizontal(ui, |ui| {
                 if done {
                     let (r, _) = ui.allocate_exact_size(vec2(14.0, 16.0), Sense::hover());
                     icons::paint(ui.painter(), Rect::from_center_size(r.center(), vec2(16.0, 16.0)), "complete", t.green, t.accent);
@@ -652,7 +654,7 @@ fn details(app: &mut MailApp, ui: &mut Ui, task: &Task) {
                 ui.label(RichText::new(status).font(regular(12.0)).color(if warn { t.red } else { t.text_dim }));
             });
             ui.add_space(8.0);
-            ui.horizontal_wrapped(|ui| {
+            crate::rtl::horizontal_wrapped(ui, |ui| {
                 ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
                 if widgets::primary_button(ui, if done { tl!("Mark Incomplete") } else { tl!("Mark Complete") }, true).clicked() {
                     let _ = app.run("tasks.complete", json!({"id": id}));
@@ -667,12 +669,24 @@ fn details(app: &mut MailApp, ui: &mut Ui, task: &Task) {
             });
 
             section(ui, tl!("Details"));
+            let label_w = [tl!("Account"), tl!("Start"), tl!("Due"), tl!("Importance"), tl!("Reminder"), tl!("Categories")]
+                .into_iter()
+                .map(|label| ui.painter().layout_no_wrap(label.to_owned(), regular(12.0), t.text_dim).size().x + 30.0)
+                .fold(LABEL_W, f32::max)
+                .min((ui.available_width() * 0.4).max(LABEL_W));
             if task.origin.is_remote() || !tasks_remote::task_accounts(&app.session.mailbox).is_empty() {
-                detail(ui, "account", tl!("Account"), &widgets::place_name(&app.session.mailbox, task.origin.account), t.text);
+                detail(ui, label_w, "account", tl!("Account"), &widgets::place_name(&app.session.mailbox, task.origin.account), t.text);
             }
             let none = tl!("None");
             let date = |day: Option<Date>| day.map(Date::medium);
-            detail(ui, "calendar", tl!("Start"), date(task.start).as_deref().unwrap_or(none), if task.start.is_some() { t.text } else { t.text_dim });
+            detail(
+                ui,
+                label_w,
+                "calendar",
+                tl!("Start"),
+                date(task.start).as_deref().unwrap_or(none),
+                if task.start.is_some() { t.text } else { t.text_dim },
+            );
             let due_color = if task.is_overdue(today) {
                 t.red
             } else if task.due.is_some() {
@@ -680,25 +694,32 @@ fn details(app: &mut MailApp, ui: &mut Ui, task: &Task) {
             } else {
                 t.text_dim
             };
-            detail(ui, "today", tl!("Due"), date(task.due).as_deref().unwrap_or(none), due_color);
+            detail(ui, label_w, "today", tl!("Due"), date(task.due).as_deref().unwrap_or(none), due_color);
             let importance_icon = match task.importance {
                 Importance::High => "highImportance",
                 Importance::Normal => "minus",
                 Importance::Low => "lowImportance",
             };
-            detail(ui, importance_icon, tl!("Importance"), tl!(importance_label(task.importance)), t.text);
+            detail(ui, label_w, importance_icon, tl!("Importance"), tl!(importance_label(task.importance)), t.text);
             let reminder = task.reminder.map(|at| {
                 let local = app.session.local(at);
                 crate::dates::medium_time(local, app.session.prefs.twelve_hour)
             });
-            detail(ui, "reminder", tl!("Reminder"), reminder.as_deref().unwrap_or(none), if reminder.is_some() { t.text } else { t.text_dim });
+            detail(
+                ui,
+                label_w,
+                "reminder",
+                tl!("Reminder"),
+                reminder.as_deref().unwrap_or(none),
+                if reminder.is_some() { t.text } else { t.text_dim },
+            );
             if task.categories.is_empty() {
-                detail(ui, "categorize", tl!("Categories"), none, t.text_dim);
+                detail(ui, label_w, "categorize", tl!("Categories"), none, t.text_dim);
             } else {
                 ui.horizontal_top(|ui| {
                     ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-                    let (r, _) = ui.allocate_exact_size(vec2(LABEL_W, 26.0), Sense::hover());
-                    detail_label(ui, r, "categorize", tl!("Categories"));
+                    let (r, _) = ui.allocate_exact_size(vec2(label_w, 26.0), Sense::hover());
+                    detail_label(ui, label_w, r, "categorize", tl!("Categories"));
                     ui.vertical(|ui| {
                         ui.add_space(4.0);
                         chips(app, ui, task.origin.account, &task.categories);
@@ -729,17 +750,17 @@ fn details(app: &mut MailApp, ui: &mut Ui, task: &Task) {
 }
 
 /// The icon and name of a field, at the left of its line.
-fn detail_label(ui: &Ui, r: Rect, icon: &str, label: &str) {
+fn detail_label(ui: &Ui, label_w: f32, r: Rect, icon: &str, label: &str) {
     let t = Tokens::get(ui.ctx());
     icons::paint(ui.painter(), Rect::from_center_size(pos2(r.min.x + 9.0, r.center().y), vec2(16.0, 16.0)), icon, t.text_dim, t.accent);
-    paint_clipped(ui.painter(), pos2(r.min.x + 26.0, r.center().y), LABEL_W - 30.0, label, regular(12.0), t.text_dim);
+    paint_clipped(ui.painter(), pos2(r.min.x + 26.0, r.center().y), label_w - 30.0, label, regular(12.0), t.text_dim);
 }
 
 /// One line of the field list: an icon, the field's name and its value.
-fn detail(ui: &mut Ui, icon: &str, label: &str, value: &str, color: Color32) {
+fn detail(ui: &mut Ui, label_w: f32, icon: &str, label: &str, value: &str, color: Color32) {
     let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 26.0), Sense::hover());
-    detail_label(ui, r, icon, label);
-    paint_clipped(ui.painter(), pos2(r.min.x + LABEL_W, r.center().y), (r.width() - LABEL_W).max(0.0), value, regular(12.5), color);
+    detail_label(ui, label_w, r, icon, label);
+    paint_clipped(ui.painter(), pos2(r.min.x + label_w, r.center().y), (r.width() - label_w).max(0.0), value, regular(12.5), color);
 }
 
 #[cfg(test)]

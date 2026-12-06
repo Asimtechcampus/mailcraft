@@ -38,6 +38,9 @@ pub struct EwsSetupJob {
     /// Only look at the certificate the server at `url` shows: nothing is signed in, so no
     /// password is sent ([`MailApp::review_ews_certificate`]).
     pub certificate_only: bool,
+    /// A search before this test (the one that stopped at the certificate) found the mailbox's
+    /// online archive kept in Exchange Online (#1818); false for an address the owner typed.
+    pub cloud_archive: bool,
     /// Set when the owner gives up: the host stops at the next safe place.
     pub cancel: Arc<AtomicBool>,
     /// The owner's answers to the questions the host asks ([`EwsSetupEvent::Consent`]): yes or no.
@@ -85,6 +88,9 @@ pub struct EwsCertificate {
     pub not_after: i64,
     /// It is not the first: the account trusted another one, and this is what the server shows now.
     pub changed: bool,
+    /// The search that found the server found the mailbox's online archive kept in Exchange
+    /// Online (#1818): the test made again once the certificate is trusted says so too.
+    pub cloud_archive: bool,
 }
 
 impl std::fmt::Debug for EwsCertificate {
@@ -153,6 +159,8 @@ pub enum EwsSetupEnd {
         url: String,
         /// How the sign-in went: `basic` or `ntlm`.
         signed_in_with: String,
+        /// The automatic setup found the mailbox's online archive kept in Exchange Online (#1818).
+        cloud_archive: bool,
     },
     /// The mailbox is in Microsoft 365. Nothing was sent there; it is a Microsoft account.
     ExchangeOnline,
@@ -201,7 +209,7 @@ pub(crate) fn info_rows(app: &mut MailApp, ui: &mut egui::Ui, t: &crate::theme::
     // (Close together: they belong to the card above.)
     ui.spacing_mut().item_spacing.y = 2.0;
     let line = |ui: &mut egui::Ui, text: String| {
-        ui.horizontal(|ui| {
+        crate::rtl::horizontal(ui, |ui| {
             ui.add_space(36.0);
             ui.label(egui::RichText::new(text).font(regular(11.5)).color(t.text_dim));
         });
@@ -212,7 +220,7 @@ pub(crate) fn info_rows(app: &mut MailApp, ui: &mut egui::Ui, t: &crate::theme::
     let how = app.ews_sign_in_words(a.id).map_or_else(|| tl!("not known until the first Send/Receive").to_string(), str::to_string);
     line(ui, crate::i18n::fmt(tl!("Signs in with: {how}"), &[("how", &how)]));
     if !server.trusted.is_empty() {
-        ui.horizontal(|ui| {
+        crate::rtl::horizontal(ui, |ui| {
             ui.add_space(36.0);
             ui.label(egui::RichText::new(tl!("Trusted certificate (SHA-256 fingerprint):")).font(regular(11.5)).color(t.text_dim));
             let tip = tl!(
@@ -222,7 +230,7 @@ pub(crate) fn info_rows(app: &mut MailApp, ui: &mut egui::Ui, t: &crate::theme::
                 let _ = app.run("account.forgetEwsCertificate", json!({"id": a.id}));
             }
         });
-        ui.horizontal(|ui| {
+        crate::rtl::horizontal(ui, |ui| {
             ui.add_space(36.0);
             // (A mailbox file can say anything: only 64 hexadecimal digits are set out in pairs.)
             let text = if mailcraft_model::EwsServer::check_fingerprint(&server.trusted).is_ok() {
@@ -234,7 +242,7 @@ pub(crate) fn info_rows(app: &mut MailApp, ui: &mut egui::Ui, t: &crate::theme::
         });
     }
     if app.ews_certificate.contains_key(&a.id) {
-        ui.horizontal(|ui| {
+        crate::rtl::horizontal(ui, |ui| {
             ui.add_space(36.0);
             ui.label(egui::RichText::new(tl!("The server shows a certificate that needs your say.")).font(regular(11.5)).color(t.orange));
             let tip = tl!("Look at the certificate the server shows now. Nothing is signed in while you decide.");

@@ -92,6 +92,19 @@ pub fn screen(app: &mut MailApp, req: &ControlRequest, allow: &[Class]) -> Optio
     // handled before the frame follows the zone, and the computer may have been carried to
     // another since the last one (#1674; `Session::run` settles it before anything else).
     app.follow_zone();
+    // What an Encrypted message opened to is for the owner's eyes: a picture of the window is not
+    // given to an agent while one is on screen (#30 part 6, R23).
+    if req.method == "ui.screenshot" && app.decrypted_on_screen() {
+        return Some(err(tl!(
+            "an Encrypted message is open in the window: its text isn't shown to agents, so there is no screenshot until it is closed"
+        )));
+    }
+    // Whatever an agent does is not the owner's choice of a message (`owner_chose`).
+    app.touch_control();
+    screen_request(app, req, allow)
+}
+
+fn screen_request(app: &mut MailApp, req: &ControlRequest, allow: &[Class]) -> Option<Outcome> {
     let p = &req.params;
     let given = |k: &str| p.get(k).is_some_and(|v| !v.is_null());
     match req.method.as_str() {
@@ -393,6 +406,8 @@ pub fn answer_with(app: &mut MailApp, said: Answer) {
     let Some(a) = app.asking.pop_front() else { return };
     // (Asked again of the mailbox the command will run on, as `screen` asks.)
     app.follow_zone();
+    // (What an agent asked for, run on the owner's yes, is still the agent's doing.)
+    app.touch_control();
     let out = if a.opening != app.session.openings() {
         err(format!("another mailbox was opened before the owner answered about `{}`: nothing was done", a.id))
     } else if said != Answer::No {
@@ -560,7 +575,7 @@ pub fn show(app: &mut MailApp, ctx: &egui::Context) {
             ui.label(egui::RichText::new(tln!(waiting - 1, "{n} more question is waiting.", "{n} more questions are waiting.")).color(t.text_dim));
         }
         ui.add_space(6.0);
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        ui.with_layout(crate::rtl::end_to_start(egui::Align::Center), |ui| {
             let no = primary_button(ui, no_label, true);
             let moved = bcc.then(|| ui.add(egui::Button::new(tl!("Move to Bcc")).min_size(vec2(72.0, 26.0))));
             let yes = ui.add(egui::Button::new(yes_label).min_size(vec2(72.0, 26.0)));
