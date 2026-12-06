@@ -423,13 +423,18 @@ fn secure<'a>(mut tcp: TcpStream, host: &str, tls: Option<Arc<ClientConfig>>, ha
         tcp.set_read_timeout(wait).and_then(|()| tcp.set_write_timeout(wait)).map_err(|_| failed(said!("the connection couldn't be set up")))
     };
     let deadline = Instant::now() + handshake;
-    while connection.is_handshaking() {
+    // (Its last words too: what is still to be sent when the handshake is over.)
+    while connection.is_handshaking() || connection.wants_write() {
         let left = deadline.saturating_duration_since(Instant::now());
         if left.is_zero() {
             return Err(failed(said!("the server took too long")));
         }
         waits(&tcp, io.min(left))?;
-        handshake_step(&mut connection, &mut tcp).map_err(|e| failed(handshake_problem(&e)))?;
+        match handshake_step(&mut connection, &mut tcp) {
+            // A signal came in between: once more, with the time that is left.
+            Err(e) if e.kind() == ErrorKind::Interrupted => {}
+            step => step.map_err(|e| failed(handshake_problem(&e)))?,
+        }
     }
     waits(&tcp, io)?;
     Ok(Stream::over(Io::Tls(Box::new(StreamOwned::new(connection, tcp)))))
