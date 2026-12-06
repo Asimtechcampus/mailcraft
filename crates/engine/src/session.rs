@@ -742,12 +742,17 @@ pub struct Quote {
 
 /// What Edit Original and Remove Original took out of the message being written (#1006): the
 /// original it carried, while it is out, and the files of a forward that went with it (those the
-/// original drew in its text). The step of the message's undo that did it puts them back, and its
-/// redo takes them out again. Not saved.
+/// original drew in its text). `added` is the pictures of a forward the text could not take,
+/// put among the files while the original is out; undo takes them off again, and redo puts them
+/// back. The step of the message's undo that did it puts the original back, and its redo takes
+/// it out again. Not saved: [`Compose::quote_away`] is skipped when a draft is written, so a
+/// field added here does not change a draft from an older build.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct QuoteAway {
     pub quote: Option<Quote>,
     pub files: Vec<Attachment>,
+    /// Pictures of a forward the text could not take, among the files while the original is out.
+    pub added: Vec<Attachment>,
 }
 
 /// One step of undo in the message being written: a body edit (the text keeps the snapshot) or a

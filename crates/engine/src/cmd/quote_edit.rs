@@ -8,7 +8,9 @@
 //! The original is received mail made fit to quote (`mailcraft_html::quotable`): it is read as a
 //! paste is, its links held to what a reader follows, its own pictures (`cid:`) put in the text
 //! within a message's caps. A picture that can't be (on the web, past the caps, not there) is
-//! left out of the text and counted in the answer; a forward's file stays a file then. An original
+//! left out of the text and counted in the answer. On a forward, one the original draws that the
+//! text cannot take is put among the files, so it still goes (since #1632 that picture lives on
+//! the quote, not among the files already). A reply never carried those as files. An original
 //! the read cannot take in whole is refused, and the message is left as it was.
 
 use std::collections::{HashMap, HashSet};
@@ -35,7 +37,7 @@ pub fn specs() -> Vec<CommandSpec> {
     vec![
         CommandSpec::new("compose.editQuote", "Edit Original", "Message", edit_quote)
             .pure()
-            .params(r#"{} — the original a reply or forward in HTML carries below the text becomes text of the message, after it, to be edited, cut and deleted in part as any other; its pictures (cid:) become pictures of the text within the caps (at most 5 MB each, 20 MB and 30 together), and a forward's file it draws goes as that picture, no longer as a file. Pictures from the web and past the caps are left out of the text. Fails, and changes nothing, when the original is too large to take in whole. One step of the message's undo (compose.undo), which puts the original back as it was. Answers {"picturesLeftOut": number}"#)
+            .params(r#"{} — the original a reply or forward in HTML carries below the text becomes text of the message, after it, to be edited, cut and deleted in part as any other; its pictures (cid:) become pictures of the text within the caps (at most 5 MB each, 20 MB and 30 together), and a forward's file it draws goes as that picture, no longer as a file. Pictures from the web and past the caps are left out of the text; on a forward, one the original draws that the text cannot take is put among the files, so it still goes. Fails, and changes nothing, when the original is too large to take in whole. One step of the message's undo (compose.undo), which puts the original back as it was and takes those added files off again. Answers {"picturesLeftOut": number}"#)
             .when_writing(needs_quote),
         CommandSpec::new("compose.removeQuote", "Remove Original", "Message", remove_quote)
             .pure()
@@ -78,16 +80,40 @@ fn same_part(a: &Attachment, b: &Attachment) -> bool {
     a.content_id == b.content_id && a.name == b.name && Arc::ptr_eq(&a.data, &b.data)
 }
 
-/// Take the original out, with `files`, as the step just stored says.
-fn take_out(c: &mut Compose, quote: Quote, files: Vec<Attachment>) {
+/// A forward, or a draft reopened from one. A reply never kept the original's pictures as files.
+/// A reopened draft is [`ComposeMode::Draft`]; the saved message still says whether it forwards,
+/// and its quote still holds the pictures the original draws (#1632).
+fn keeps_forward_files(s: &Session, mode: ComposeMode, draft: Option<mailcraft_model::Id>) -> bool {
+    match mode {
+        ComposeMode::Forward => true,
+        ComposeMode::Draft => draft.and_then(|id| s.mailbox.message(id)).and_then(|m| m.answers.as_ref()).is_some_and(|a| a.forward),
+        _ => false,
+    }
+}
+
+/// `added` onto `attachments`, skipping one already there ([`same_part`]).
+fn put_files(attachments: &mut Vec<Attachment>, added: &[Attachment]) {
+    for a in added {
+        if !attachments.iter().any(|have| same_part(have, a)) {
+            attachments.push(a.clone());
+        }
+    }
+}
+
+/// Take the original out. `files` are a forward's files the original drew, taken off with it.
+/// `added` are pictures of a forward the text could not take, put among the files while it is out.
+fn take_out(c: &mut Compose, quote: Quote, files: Vec<Attachment>, added: Vec<Attachment>) {
     c.attachments.retain(|a| !files.iter().any(|f| same_part(a, f)));
-    c.quote_away = QuoteAway { quote: Some(quote), files };
+    put_files(&mut c.attachments, &added);
+    c.quote_away = QuoteAway { quote: Some(quote), files, added };
     c.quote = None;
     c.note_body_edit();
     c.dirty = true;
 }
 
 fn edit_quote(s: &mut Session, _: &Value) -> CmdResult {
+    let (mode, draft) = s.compose.as_ref().map(|c| (c.mode, c.draft)).unwrap_or_default();
+    let forward = keeps_forward_files(s, mode, draft);
     let (c, quote) = the_quote(s)?;
     let parts = parts_of(c, &quote);
     let own = quote.pictures.len();
@@ -136,8 +162,13 @@ fn edit_quote(s: &mut Session, _: &Value) -> CmdResult {
     fragment.append(&rich).map_err(|e| fail(e.to_string()))?;
     c.body.append_marked(&fragment, Mark { picture: QUOTE_STEP, width: None }).map_err(|e| fail(e.to_string()))?;
     (c.pictures, c.picture_seq) = (pictures, seq);
-    let files: Vec<Attachment> = taken.into_iter().filter(|i| *i >= own).filter_map(|i| parts.get(i).cloned()).collect();
-    take_out(c, quote, files);
+    let files: Vec<Attachment> = taken.iter().filter(|i| **i >= own).filter_map(|i| parts.get(*i).cloned()).collect();
+    // Everything on the quote is what a read-only forward sends with it (`attachments_of` sends
+    // every `quote.pictures`, and #1632 put there exactly the parts the HTML draws). One the text
+    // took stays in the text; the rest would otherwise leave with the quote. A reply leaves them out.
+    let added =
+        if forward { quote.pictures.iter().enumerate().filter(|(i, _)| !taken.contains(i)).map(|(_, a)| a.clone()).collect() } else { Vec::new() };
+    take_out(c, quote, files, added);
     Ok(json!({"picturesLeftOut": left_out}))
 }
 
@@ -147,7 +178,7 @@ fn remove_quote(s: &mut Session, _: &Value) -> CmdResult {
     let ids = shown_ids(&quote.html);
     let files: Vec<Attachment> = parts_of(c, &quote).into_iter().skip(own).filter(|a| shown_in_place(&ids, a)).collect();
     c.body.push_mark(Mark { picture: QUOTE_STEP, width: None });
-    take_out(c, quote, files);
+    take_out(c, quote, files, Vec::new());
     Ok(json!({}))
 }
 
@@ -157,11 +188,13 @@ pub(super) fn swap_quote(quote: &mut Option<Quote>, away: &mut QuoteAway, attach
         && let Some(back) = away.quote.take()
     {
         attachments.extend(away.files.iter().cloned());
+        attachments.retain(|a| !away.added.iter().any(|f| same_part(a, f)));
         *quote = Some(back);
     } else if away.quote.is_none()
         && let Some(out) = quote.take()
     {
         attachments.retain(|a| !away.files.iter().any(|f| same_part(a, f)));
+        put_files(attachments, &away.added);
         away.quote = Some(out);
     }
 }

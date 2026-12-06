@@ -142,15 +142,18 @@ fn a_forward_s_pictures_become_the_text_s_and_its_files_stay() {
     let mut s = session();
     let id = thread(&mut s, THREAD, Vec::new());
     run(&mut s, "mail.forward", json!({"id": id}));
-    assert_eq!(names(&compose(&s).attachments), ["logo.png", "notes.pdf"]);
+    // A picture the original draws lives on the quote (#1632), not among the files.
+    assert_eq!(names(&compose(&s).attachments), ["notes.pdf"]);
+    assert_eq!(names(&compose(&s).quote.as_ref().unwrap().pictures), ["logo.png"]);
 
     run(&mut s, "compose.editQuote", json!({}));
-    assert_eq!(names(&compose(&s).attachments), ["notes.pdf"], "the picture is the text's now, not a file too");
+    assert_eq!(names(&compose(&s).attachments), ["notes.pdf"], "the file stays; the picture is the text's now");
     assert_eq!(compose(&s).body.text().pictures().len(), 1);
     run(&mut s, "compose.undo", json!({}));
-    assert!(compose(&s).quote.is_some());
-    assert_eq!(names(&compose(&s).attachments), ["logo.png", "notes.pdf"]);
+    assert_eq!(names(&compose(&s).quote.as_ref().unwrap().pictures), ["logo.png"]);
+    assert_eq!(names(&compose(&s).attachments), ["notes.pdf"]);
     run(&mut s, "compose.redo", json!({}));
+    assert!(compose(&s).quote.is_none());
     assert_eq!(names(&compose(&s).attachments), ["notes.pdf"]);
 
     run(&mut s, "compose.set", json!({"to": "maya@lumen.example"}));
@@ -167,9 +170,11 @@ fn removing_a_forward_s_original_keeps_its_files_but_not_the_pictures_of_its_tex
     let id = thread(&mut s, THREAD, Vec::new());
     run(&mut s, "mail.forward", json!({"id": id}));
     run(&mut s, "compose.removeQuote", json!({}));
+    assert!(compose(&s).quote.is_none());
     assert_eq!(names(&compose(&s).attachments), ["notes.pdf"]);
     run(&mut s, "compose.undo", json!({}));
-    assert_eq!(names(&compose(&s).attachments), ["logo.png", "notes.pdf"]);
+    assert_eq!(names(&compose(&s).quote.as_ref().unwrap().pictures), ["logo.png"]);
+    assert_eq!(names(&compose(&s).attachments), ["notes.pdf"]);
 }
 
 #[test]
@@ -245,8 +250,21 @@ fn a_hostile_original_is_edited_without_hanging_or_copying_what_can_t_go() {
     let answer = run(&mut s, "compose.editQuote", json!({}));
     let c = compose(&s);
     assert!(c.body.plain().contains("Kept words"));
-    // The picture within the caps is kept; the one over them is not copied in, and stays a file.
-    assert_eq!(c.pictures.len(), 1, "{:?}", c.pictures.iter().map(|p| p.name.as_str()).collect::<Vec<_>>());
-    assert!(c.attachments.iter().any(|a| a.name == "big.png"));
+    // The picture within the caps is the text's. The one over them cannot go there, and a forward
+    // still sends it: it is among the files (#1632 had kept it only on the quote).
+    assert_eq!(c.pictures.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["logo.png"]);
+    assert!(c.attachments.iter().any(|a| a.name == "big.png"), "{:?}", names(&c.attachments));
+    assert!(c.quote.is_none());
     assert!(answer["picturesLeftOut"].as_u64().unwrap_or(0) > 0, "{answer}");
+
+    run(&mut s, "compose.undo", json!({}));
+    let c = compose(&s);
+    assert!(c.quote.as_ref().is_some_and(|q| q.pictures.iter().any(|a| a.name == "big.png")));
+    assert!(!c.attachments.iter().any(|a| a.name == "big.png"), "{:?}", names(&c.attachments));
+
+    run(&mut s, "compose.redo", json!({}));
+    let c = compose(&s);
+    assert!(c.quote.is_none());
+    assert!(c.attachments.iter().any(|a| a.name == "big.png"), "{:?}", names(&c.attachments));
+    assert_eq!(c.pictures.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["logo.png"]);
 }
