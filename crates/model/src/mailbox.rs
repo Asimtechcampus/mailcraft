@@ -5514,30 +5514,42 @@ impl Mailbox {
     fn repair_clear_markers(&mut self, known: &HashSet<Id>) -> bool {
         let before = self.clear_markers.len();
         let wanted = |c: &crate::sync::ClearMarker| known.contains(&c.account) && c.well_shaped();
-        // A repeat counts once, at its newest place, as the look reads its records: looked for
-        // until the latest of their times (as adding it again keeps), and told if any of them was
-        // (so that a copy the server keeps isn't said again). CodeRabbit on #2444.
-        let mut merged: HashMap<(Id, String), (i64, bool)> = HashMap::new();
-        for c in self.clear_markers.iter().filter(|c| wanted(c)) {
-            let (until, told) = merged.entry((c.account, c.marker.clone())).or_insert((c.until, c.told));
-            *until = (*until).max(c.until);
-            *told |= c.told;
-        }
+        // The newest that stay, a repeat once at its newest place: no more than that is kept
+        // aside, however many the file says (CodeRabbit on #2444).
         let mut seen = HashSet::new();
-        let mut kept: Vec<crate::sync::ClearMarker> = std::mem::take(&mut self.clear_markers)
-            .into_iter()
+        let newest: Vec<usize> = self
+            .clear_markers
+            .iter()
+            .enumerate()
             .rev()
-            .filter(|c| wanted(c))
-            .filter(|c| seen.insert((c.account, c.marker.clone())))
+            .filter(|(_, c)| wanted(c))
+            .filter(|(_, c)| seen.insert((c.account, c.marker.as_str())))
             .take(crate::sync::MAX_CLEAR_MARKERS)
-            .map(|mut c| {
-                if let Some(&(until, told)) = merged.get(&(c.account, c.marker.clone())) {
-                    (c.until, c.told) = (until, told);
-                }
+            .map(|(i, _)| i)
+            .collect();
+        // Each with all of its records, as the look reads them: looked for until the latest of
+        // their times (as adding it again keeps), and told if any of them was (so that a copy the
+        // server keeps isn't said again). CodeRabbit on #2444.
+        let mut merged: HashMap<(Id, &str), (i64, bool)> = HashMap::with_capacity(newest.len());
+        for &i in &newest {
+            let c = &self.clear_markers[i];
+            merged.insert((c.account, c.marker.as_str()), (c.until, c.told));
+        }
+        for c in &self.clear_markers {
+            if let Some((until, told)) = merged.get_mut(&(c.account, c.marker.as_str())) {
+                *until = (*until).max(c.until);
+                *told |= c.told;
+            }
+        }
+        let kept: Vec<crate::sync::ClearMarker> = newest
+            .iter()
+            .rev()
+            .map(|&i| {
+                let mut c = self.clear_markers[i].clone();
+                (c.until, c.told) = merged[&(c.account, c.marker.as_str())];
                 c
             })
             .collect();
-        kept.reverse();
         self.clear_markers = kept;
         self.clear_markers.len() != before
     }
