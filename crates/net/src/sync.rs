@@ -1122,6 +1122,9 @@ fn inbox_first<'r>(run: &mut Run<'r>, imap: &mut Imap<Stream<'r>>, states: &Stat
     Ok(Some(state.id))
 }
 
+/// How often the new sign-in is tried again when the server hasn't let the old session go yet (#2160).
+const SESSION_RETRIES: usize = 3;
+
 /// What the server's STATUS says of each folder of the plan that may be passed over, by the name
 /// it is read as (#276). The Inbox is never asked (it is read every run, and is where mail
 /// comes), nor is a folder that can't be opened. A folder the server doesn't answer for is
@@ -1129,9 +1132,6 @@ fn inbox_first<'r>(run: &mut Run<'r>, imap: &mut Imap<Stream<'r>>, states: &Stat
 ///
 /// A server that stalls or breaks off when many are asked at once (#2160) is asked again on a
 /// fresh connection, one folder at a time, and so from then on ([`one_at_a_time`]).
-/// How often the new sign-in is tried again when the server hasn't let the old session go yet (#2160).
-const SESSION_RETRIES: usize = 3;
-
 fn folder_statuses<'r>(run: &mut Run<'r>, imap: &mut Imap<Stream<'r>>, plan: &[(&Mailbox, FolderKind)]) -> Result<HashMap<String, FolderStatus>, ()> {
     let asked: Vec<(String, &str)> = plan
         .iter()
@@ -1156,10 +1156,14 @@ fn folder_statuses<'r>(run: &mut Run<'r>, imap: &mut Imap<Stream<'r>>, plan: &[(
             run.note(imap);
             // Closed first, so a server that allows one session at a time takes the new one; a
             // server slow to let the old one go is tried again, a few times (and not once stopped).
+            // Only a refusal of the session (BYE, UNAVAILABLE) or a dropped connection is tried
+            // again: a refused sign-in or a bad certificate is not, so a changed password is never
+            // sent over and over (#2426).
             imap.get_mut().close();
             let mut fresh = open_imap_with(&run.request.account, run.request.secret(), &run.limits.patience, Some(run.cancel));
             for _ in 0..SESSION_RETRIES {
-                if fresh.is_ok() || run.cancelled() {
+                let passing = |e: &NetError| e.is_unreachable() || matches!(e, NetError::Proto(ProtoError::Rejected(_)));
+                if !fresh.as_ref().err().is_some_and(passing) || run.cancelled() {
                     break;
                 }
                 std::thread::sleep(Duration::from_millis(250));

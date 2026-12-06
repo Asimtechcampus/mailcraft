@@ -84,6 +84,19 @@ fn a_server_that_allows_one_session_still_has_every_folder_read_after_a_stall() 
 }
 
 #[test]
+fn a_password_refused_on_the_fresh_connection_is_sent_once_not_again() {
+    // #2426: the password changes on the server while the batch stalls; the fresh connection's
+    // refused sign-in is not tried again (that could lock the account out).
+    let imap = server("changed", Some(3));
+    imap.world().password_good_for = Some(1);
+    let result = run(&request(&imap, "changed"));
+    assert!(!result.errors.is_empty(), "the refusal is said");
+    let world = imap.world();
+    assert_eq!(world.sent("LOGIN"), 2, "the first sign-in and one refused one: {:?}", world.log);
+    assert_eq!(world.connections, 2);
+}
+
+#[test]
 fn a_server_that_takes_many_status_at_once_still_gets_them_at_once() {
     let imap = server("batches", None);
     let request = request(&imap, "batches");

@@ -295,6 +295,8 @@ pub(crate) struct ImapWorld {
     pub(crate) password: String,
     /// Scripted password-authentication verdicts; DROP closes the connection.
     pub(crate) password_replies: Vec<String>,
+    /// How many LOGINs `password` is taken for; after that it is refused, as if changed on the server.
+    pub(crate) password_good_for: Option<usize>,
     /// Release later greetings explicitly, so cancellation tests need no timing assumption.
     pub(crate) greeting_barrier_after_first: Option<Arc<Barrier>>,
     /// PLAIN availability and LOGINDISABLED for the connection after a scripted password reply.
@@ -713,7 +715,9 @@ fn serve_imap(stream: TcpStream, shared: Arc<Mutex<ImapWorld>>) {
                     continue;
                 }
                 let given = words(args);
-                if given == [world.user.clone(), world.password.clone()] {
+                let still_good = world.password_good_for != Some(0);
+                if still_good && given == [world.user.clone(), world.password.clone()] {
+                    world.password_good_for = world.password_good_for.map(|n| n - 1);
                     signed_in = true;
                     // The list restated in the OK, as a server whose list doesn't change may: the
                     // client need not ask again to know what is offered once signed in.
