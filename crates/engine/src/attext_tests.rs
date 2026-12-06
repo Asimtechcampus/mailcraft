@@ -137,3 +137,44 @@ fn long_text_is_cut_at_the_cap() {
     let t = text("l.log", "", long.as_bytes()).unwrap();
     assert_eq!(t.len(), MAX_TEXT);
 }
+
+#[test]
+fn inline_runs_do_not_split_a_word() {
+    // Word splits a run wherever it pleases; only block ends separate words.
+    let doc = br#"<w:document xmlns:w="x"><w:body><w:p><w:r><w:t>In</w:t></w:r><w:r><w:t>voice</w:t></w:r></w:p><w:p><w:r><w:t>zwei</w:t></w:r></w:p></w:body></w:document>"#;
+    let zip = zip_of(&[("word/document.xml", 8, doc)]);
+    let text = text("a.docx", "", &zip).unwrap();
+    assert_eq!(text.trim(), "Invoice zwei");
+}
+
+#[test]
+fn cdata_is_read_too() {
+    let doc = br#"<sst><si><t>vor</t></si><si><![CDATA[Im Vertrag <steht>]]></si></sst>"#;
+    let zip = zip_of(&[("xl/sharedStrings.xml", 8, doc)]);
+    let text = text("a.xlsx", "", &zip).unwrap();
+    assert!(text.contains("Im Vertrag <steht>"), "{text}");
+}
+
+#[test]
+fn an_end_record_signature_in_a_comment_leads_nowhere() {
+    let mut zip = zip_of(&[("word/document.xml", 8, DOC)]);
+    // Junk after the record, holding the record's own signature: not a candidate that counts.
+    zip.extend(b"trailing junk PK\x05\x06 and more");
+    let text = text("a.docx", "", &zip).unwrap();
+    assert!(text.contains("Rechnung 2026"), "{text}");
+}
+
+#[test]
+fn a_document_without_its_main_part_is_refused() {
+    let zip = zip_of(&[("word/styles.xml", 8, b"<w:styles xmlns:w=\"x\"/>")]);
+    assert!(text("a.docx", "", &zip).is_err());
+    let zip = zip_of(&[("unrelated.txt", 0, b"hello")]);
+    assert!(text("a.pptx", "", &zip).is_err());
+}
+
+#[test]
+fn the_text_cap_counts_characters() {
+    let long = "\u{e9}".repeat(MAX_TEXT + 5_000);
+    let t = text("l.log", "", long.as_bytes()).unwrap();
+    assert_eq!(t.chars().count(), MAX_TEXT);
+}
