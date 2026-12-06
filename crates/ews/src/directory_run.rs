@@ -116,19 +116,29 @@ impl EventsRoom {
     /// Take one event's room: false when the run has read enough, and then the room is spent
     /// whole, so that nothing more is read in this run.
     fn spend(&mut self, event: &RemoteEvent) -> bool {
-        let bytes = event_bytes(event);
-        if self.events == 0 || bytes > self.bytes {
+        if self.events == 0 || !self.spend_bytes(event_bytes(event)) {
             self.events = 0;
             return false;
         }
         self.events = self.events.saturating_sub(1);
+        true
+    }
+
+    /// Take `bytes` more of what is kept of events already taken: false when they don't fit,
+    /// and then the room is spent whole.
+    fn spend_bytes(&mut self, bytes: usize) -> bool {
+        if bytes > self.bytes {
+            self.events = 0;
+            return false;
+        }
         self.bytes = self.bytes.saturating_sub(bytes);
         true
     }
 
-    /// Whether no event at all fits any more.
+    /// Whether no event at all fits any more: none may be taken, or no room is left for the
+    /// smallest one.
     pub(crate) fn spent(&self) -> bool {
-        self.events == 0
+        self.events == 0 || self.bytes < event_bytes(&RemoteEvent::default())
     }
 }
 
@@ -760,6 +770,12 @@ impl<E: HttpExchange> Run<'_, E> {
         for mut event in events {
             if matches!(event.kind, RemoteEventKind::Occurrence | RemoteEventKind::Exception) {
                 if let Some(master) = by_uid.get(&event.uid) {
+                    // (The series id it is given is kept too: spent from the run's room. When it
+                    // doesn't fit, neither this nor the rest is kept, and the read is not whole.)
+                    if !room.spend_bytes(master.len().saturating_sub(event.series.len())) {
+                        download.complete = false;
+                        break;
+                    }
                     event.series.clone_from(master);
                 } else {
                     // (A series master that could not be read: what is here is an event of

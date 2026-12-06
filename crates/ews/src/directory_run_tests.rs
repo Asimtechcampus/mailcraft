@@ -773,6 +773,10 @@ fn the_event_budget_counts_events_and_everything_kept_of_them() {
     // One that doesn't fit spends the room whole: nothing more is read in the run.
     let mut room = EventsRoom { events: 10, bytes: event_bytes(&small) };
     assert!(!room.spend(&invited(1)) && room.spent() && !room.spend(&small));
+    // Room left for no event at all is spent: no more is asked for (CodeRabbit on #2450).
+    assert!(EventsRoom { events: 10, bytes: 0 }.spent());
+    assert!(EventsRoom { events: 10, bytes: event_bytes(&small) - 1 }.spent());
+    assert!(!EventsRoom { events: 10, bytes: event_bytes(&small) }.spent());
 }
 
 /// A calendar's download cut to what a download is taken with is not whole: what was cut is
