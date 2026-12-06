@@ -28381,6 +28381,12 @@ msgstr "categoriile acestui cont nu sunt sincronizate cu serverul său"
 msgid "this account's sign-in is managed by GNOME Online Accounts"
 msgstr "conectarea acestui cont este gestionată de Conturile online GNOME"
 
+#. name
+#: crates/model/src/sync.rs
+#, fuzzy
+msgid "this address is a Microsoft 365 group's, and MailCraft can't open a group's mailbox yet"
+msgstr "această adresă este a unui grup Microsoft 365, iar MailCraft nu poate încă deschide cutia poștală a unui grup"
+
 #. interface
 #: crates/ui-egui/src/reading/unsubscribe.rs
 #, fuzzy
@@ -28849,6 +28855,18 @@ msgstr "{address} nu a putut fi deschis."
 #, fuzzy
 msgid "{address} couldn't be opened: {error}"
 msgstr "{address} nu a putut fi deschis: {error}"
+
+#. interface
+#: crates/ui-egui/src/shared_mailboxes.rs
+#, fuzzy
+msgid "{address} is a Microsoft 365 group, not a shared mailbox. MailCraft can't open a group's mailbox yet."
+msgstr "{address} este un grup Microsoft 365, nu o cutie poștală partajată. MailCraft nu poate încă deschide cutia poștală a unui grup."
+
+#. interface
+#: crates/ui-egui/src/open_shared.rs
+#, fuzzy
+msgid "{address} is a Microsoft 365 group. MailCraft can't open a group's calendar yet."
+msgstr "{address} este un grup Microsoft 365. MailCraft nu poate încă deschide calendarul unui grup."
 
 #. what a command says
 #: crates/engine/src/cmd/calendar_opened.rs
