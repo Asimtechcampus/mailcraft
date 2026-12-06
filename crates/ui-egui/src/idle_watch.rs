@@ -20,7 +20,9 @@
 //! JMAP accounts are watched the same way where the host listens to their server's event source
 //! (#1522, [`Services::jmap_push`]: the browser build), under the same rules: with the secret that
 //! is in memory or the one the host holds ([`MailApp::jmap_secret`]), never for an account whose
-//! server turned its secret down until the owner asks for its Send/Receive, and stopped when its
+//! server turned its secret down until the owner asks for its Send/Receive (a watch whose session
+//! turns the secret down is such a refusal: the secret is forgotten and the owner told, as after a
+//! run, [`MailApp::jmap_secret_refused`]), and stopped when its
 //! server, its address or its secret change. What the server says changed queues the account's
 //! Send/Receive, quietly, once, as new mail on an IMAP account does. An event source that alone turns
 //! the secret down, when the session has just let it in, ends the watch as a server without push
@@ -141,11 +143,17 @@ impl MailApp {
             self.idle.running.remove(&id);
             let key = self.idle.keys.remove(&id);
             let jmap = self.session.mailbox.account(id).is_some_and(|a| a.kind == AccountKind::Jmap);
-            // A JMAP account whose server turned its secret down waits for the owner, as its runs do,
-            // and for nothing else: once the owner's Send/Receive clears it, it is listened to again.
+            // A JMAP account whose server turned its secret down is treated as a run that was turned
+            // down: the secret is forgotten, the owner is told as a run tells them, and the account
+            // waits for the owner's Send/Receive, which asks for it again (the host for its own), and
+            // for nothing else: once that clears it, it is listened to again.
             if jmap && end == Some(IdleEnd::Refused) {
-                self.jmap_refused.insert(id);
                 self.idle.retry.remove(&id);
+                self.jmap_secret_refused(id);
+                let name = self.session.mailbox.account(id).map(|a| a.name.clone()).unwrap_or_default();
+                let said = mailcraft_i18n::said!("The server turned down the sign-in for {name}: sign in again", name);
+                self.status(said.in_lang(crate::i18n::current()));
+                self.note_said_problems(id, vec![said], true);
                 continue;
             }
             if let Some(wait) = end.map_or(Some(600), retry_after) {

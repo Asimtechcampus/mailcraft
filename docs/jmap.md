@@ -34,7 +34,10 @@ to its server, and sends mail through it. The command line has no way to reach a
   five minutes). More than twelve openings in an hour that didn't last five minutes, and the account
   is left alone for an hour; a server that has no event source, or answers with anything but an event
   stream, for a day (both until then, or until the account's server, address or password changes); one
-  whose session turns the password or token down, until you press Send/Receive or change the account.
+  whose session turns the password or token down is treated as a Send/Receive that was turned down: the
+  password or token is forgotten, the account's problems and the status bar say so, and it waits until
+  you press Send/Receive, which asks for it again (a page that holds it is asked instead), or change the
+  account.
   An event source that alone turns it down, while the session takes the same one, counts as no push: the
   account is left alone for a day, and its mail is read with it as before. So is a page that hands over no
   password or token once a stream has been open (its hook failed while the network was down, say): only

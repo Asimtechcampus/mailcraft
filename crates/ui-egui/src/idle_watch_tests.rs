@@ -385,8 +385,9 @@ fn a_jmap_watch_whose_secret_is_turned_down_waits_for_the_owner_and_an_imap_one_
     app.session.clock.now = Some(app.session.now() + 3600);
     app.idle_tick();
     assert_eq!(host.lock().unwrap().asked.len(), 1);
-    // The owner's Send/Receive tries it again.
+    // The owner's Send/Receive asks for it and tries it again.
     app.jmap_refused.remove(&account);
+    app.passwords.insert(account, "token-typed".into());
     app.idle_tick();
     assert_eq!(host.lock().unwrap().asked.len(), 2);
     // Turned down again: the owner's Send/Receive within the ten minutes, with the same secret,
@@ -395,6 +396,7 @@ fn a_jmap_watch_whose_secret_is_turned_down_waits_for_the_owner_and_an_imap_one_
     app.idle_tick();
     assert!(app.jmap_refused.contains(&account) && !app.idle.watching(account));
     app.jmap_refused.remove(&account);
+    app.passwords.insert(account, "token-typed".into());
     app.idle_tick();
     assert_eq!(host.lock().unwrap().asked.len(), 3);
     assert!(app.idle.watching(account));
@@ -424,6 +426,70 @@ fn a_jmap_watch_whose_secret_is_turned_down_waits_for_the_owner_and_an_imap_one_
     app.session.clock.now = Some(app.session.now() + 10 * 60 + 1);
     app.idle_tick();
     assert_eq!(host.lock().unwrap().asked.len(), 2);
+}
+
+/// A host that takes JMAP runs and never answers them: enough for the owner's Send/Receive to begin.
+fn runs_taken(app: &mut MailApp) {
+    app.services.jmap = Some(Box::new(|_| mpsc::channel().1));
+}
+
+const TURNED_DOWN: &str = "The server turned down the sign-in for ada@example.org: sign in again";
+
+#[test]
+fn a_jmap_watch_whose_secret_is_turned_down_forgets_it_and_asks_the_owner_as_a_turned_down_run_does() {
+    let (mut app, account, host) = jmap_window();
+    runs_taken(&mut app);
+    app.passwords.insert(account, "token-typed".into());
+    app.idle_tick();
+    assert!(app.can_sync_quietly(account));
+    host.lock().unwrap().say[0].0.send(IdleNote::Ended(IdleEnd::Refused)).unwrap();
+    app.idle_tick();
+    // The secret is forgotten, and the timer's Send/Receive no longer goes by itself.
+    assert!(!app.passwords.contains_key(&account));
+    assert!(app.jmap_refused.contains(&account) && !app.can_sync_quietly(account));
+    // The owner is told, in the status bar and in the account's problems, as after a run.
+    assert_eq!(app.status_msg.as_ref().map(|(said, _)| said.as_str()), Some(TURNED_DOWN));
+    assert!(app.has_sync_problems());
+    assert_eq!(app.account_problem_lines(account), vec![TURNED_DOWN.to_string()]);
+    // A round by itself leaves the account out and asks nothing.
+    app.auto_sync();
+    app.auto_sync();
+    assert!(app.dialog.is_none());
+    // The owner's own Send/Receive asks for the secret again.
+    assert_eq!(app.execute("ui.sync", json!({"account": account})).unwrap()["pending"], "password");
+    assert_eq!(app.dialog.as_ref().map(|d| d.name()), Some("password"));
+}
+
+#[test]
+fn a_jmap_watch_turned_down_whose_host_holds_the_credential_waits_for_the_owner_who_is_never_asked_for_it() {
+    let (mut app, account, host) = jmap_window();
+    runs_taken(&mut app);
+    app.services.jmap_host_credentials = Some(Box::new(|_| true));
+    app.idle_tick();
+    host.lock().unwrap().say[0].0.send(IdleNote::Ended(IdleEnd::Refused)).unwrap();
+    app.idle_tick();
+    // As a run of such an account that was turned down: told, and nothing by itself until the owner asks.
+    assert!(app.jmap_refused.contains(&account) && !app.can_sync_quietly(account));
+    assert_eq!(app.account_problem_lines(account), vec![TURNED_DOWN.to_string()]);
+    // The owner's Send/Receive goes with the host's own, and asks for nothing.
+    assert_eq!(app.execute("ui.sync", json!({"account": account})).unwrap()["jmap"], true);
+    assert!(app.dialog.is_none() && app.can_sync_quietly(account));
+}
+
+#[test]
+fn a_jmap_watch_that_ends_otherwise_keeps_the_secret_and_tells_nobody() {
+    for end in [IdleEnd::NoIdle, IdleEnd::TooOften, IdleEnd::Stopped] {
+        let (mut app, account, host) = jmap_window();
+        runs_taken(&mut app);
+        app.passwords.insert(account, "token-typed".into());
+        app.idle_tick();
+        host.lock().unwrap().say[0].0.send(IdleNote::Ended(end)).unwrap();
+        app.idle_tick();
+        assert_eq!(app.passwords.get(&account).map(String::as_str), Some("token-typed"), "{end:?}");
+        assert!(!app.jmap_refused.contains(&account) && app.can_sync_quietly(account), "{end:?}");
+        assert!(app.status_msg.is_none() && !app.has_sync_problems(), "{end:?}");
+        assert!(app.dialog.is_none(), "{end:?}");
+    }
 }
 
 #[test]
