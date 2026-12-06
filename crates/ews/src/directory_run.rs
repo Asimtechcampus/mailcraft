@@ -116,6 +116,8 @@ pub async fn sync_directory<E: HttpExchange>(
         needs_change_key: false,
         recipients_unsaid: false,
         one_at_a_time: crate::run::ONE_AT_A_TIME,
+        page: crate::run::PAGE,
+        page_said: false,
         store: crate::folder::Store::Primary,
     };
     let mut out = mailcraft_model::sync::EwsDirectoryResult {
@@ -132,7 +134,7 @@ pub async fn sync_directory<E: HttpExchange>(
         }
         match stop {
             Asked::Stop(why) => stop_line(why, &mut out),
-            Asked::Code(_) | Asked::Bad | Asked::Lost | Asked::Unreadable => {
+            Asked::Code(_) | Asked::Bad | Asked::TooLarge | Asked::Lost | Asked::Unreadable => {
                 out.errors.push("The server's answer for the directory couldn't be used".to_owned());
             }
         }
