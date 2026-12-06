@@ -16,7 +16,7 @@ use crate::directory_run::sync_directory;
 use crate::standin::response;
 
 /// A server that answers each request with the next of its answers, and writes the requests down.
-struct Script {
+pub(super) struct Script {
     answers: Mutex<VecDeque<String>>,
     asked: Mutex<Vec<String>>,
     /// Whether each request may be sent again after a lost connection.
@@ -24,11 +24,11 @@ struct Script {
 }
 
 impl Script {
-    fn new(answers: &[String]) -> Self {
+    pub(super) fn new(answers: &[String]) -> Self {
         Self { answers: Mutex::new(answers.iter().cloned().collect()), asked: Mutex::new(Vec::new()), repeatable: Mutex::new(Vec::new()) }
     }
 
-    fn asked(&self) -> Vec<String> {
+    pub(super) fn asked(&self) -> Vec<String> {
         self.asked.lock().unwrap().clone()
     }
 }
@@ -42,7 +42,7 @@ impl crate::http::HttpExchange for Script {
     }
 }
 
-fn ok(operation: &str, items: &str) -> String {
+pub(super) fn ok(operation: &str, items: &str) -> String {
     response(
         operation,
         &format!(
