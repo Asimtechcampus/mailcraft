@@ -10792,8 +10792,9 @@ msgstr "ID aplikace Microsoft"
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft did not return valid mail authorization for this account"
-msgstr ""
+msgstr "Microsoft nevrátil platné oprávnění k poště pro tento účet"
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/Accounts.kt
@@ -10851,18 +10852,21 @@ msgstr "Microsoft uchovává u kontaktu tři e-mailové adresy; tato zůstane v 
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft mail authorization is busy; retry shortly"
-msgstr ""
+msgstr "Probíhá autorizace pošty Microsoft; zkuste to za chvíli znovu"
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft mail authorization temporarily unavailable"
-msgstr ""
+msgstr "Autorizace pošty Microsoft je dočasně nedostupná"
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
-msgid "Microsoft mail authorization unavailable; check the owner's sign-in"
-msgstr ""
+#, fuzzy
+msgid "Microsoft mail authorization unavailable; check your sign-in"
+msgstr "Autorizace pošty Microsoft není dostupná; zkontrolujte své přihlášení"
 
 #. interface
 #: crates/ui-egui/src/account_setup.rs
@@ -10890,18 +10894,21 @@ msgstr "Microsoft dovoluje zobrazit svou přihlašovací stránku jen registrova
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft sign-in changed during authorization; retry"
-msgstr ""
+msgstr "Přihlášení k Microsoftu se během autorizace změnilo; zkuste to znovu"
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft sign-in or consent required"
-msgstr ""
+msgstr "Je vyžadováno přihlášení k Microsoftu nebo udělení souhlasu"
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft sign-in or mailbox changed"
-msgstr ""
+msgstr "Přihlášení k Microsoftu nebo poštovní schránka se změnily"
 
 #. interface
 #: crates/ui-egui/src/shared_mailboxes.rs
@@ -20565,8 +20572,9 @@ msgstr "Příjemci se změnili, zatímco jste byli dotázáni: zpráva nebyla od
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "The renewed sign-in could not be saved. It is kept for this session only."
-msgstr ""
+msgstr "Obnovené přihlášení se nepodařilo uložit. Zůstává zachováno pouze pro tuto relaci."
 
 #. interface
 #: crates/ui-egui/src/report_problem.rs

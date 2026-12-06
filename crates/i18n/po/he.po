@@ -10772,8 +10772,9 @@ msgstr "מזהה יישום של Microsoft"
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft did not return valid mail authorization for this account"
-msgstr ""
+msgstr "Microsoft לא החזירה הרשאת דואר תקפה לחשבון זה"
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/Accounts.kt
@@ -10831,18 +10832,21 @@ msgstr "Microsoft שומרת שלוש כתובות דוא\"ל לאיש קשר; �
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft mail authorization is busy; retry shortly"
-msgstr ""
+msgstr "מתבצע כעת תהליך הרשאה לדואר של Microsoft; יש לנסות שוב בעוד רגע"
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft mail authorization temporarily unavailable"
-msgstr ""
+msgstr "הרשאת הדואר של Microsoft אינה זמינה באופן זמני"
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
-msgid "Microsoft mail authorization unavailable; check the owner's sign-in"
-msgstr ""
+#, fuzzy
+msgid "Microsoft mail authorization unavailable; check your sign-in"
+msgstr "הרשאת הדואר של Microsoft אינה זמינה; יש לבדוק את הכניסה לחשבון"
 
 #. interface
 #: crates/ui-egui/src/account_setup.rs
@@ -10870,18 +10874,21 @@ msgstr "Microsoft מאפשרת רק ליישום רשום להציג את דף �
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft sign-in changed during authorization; retry"
-msgstr ""
+msgstr "הכניסה לחשבון Microsoft השתנתה במהלך מתן ההרשאה; יש לנסות שוב"
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft sign-in or consent required"
-msgstr ""
+msgstr "נדרשת כניסה לחשבון Microsoft או מתן הסכמה"
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft sign-in or mailbox changed"
-msgstr ""
+msgstr "הכניסה לחשבון Microsoft או תיבת הדואר השתנו"
 
 #. interface
 #: crates/ui-egui/src/shared_mailboxes.rs
@@ -20533,8 +20540,9 @@ msgstr "הנמענים השתנו בזמן שנשאלתם: ההודעה לא נ�
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "The renewed sign-in could not be saved. It is kept for this session only."
-msgstr ""
+msgstr "לא ניתן היה לשמור את פרטי הכניסה המחודשים. הם נשמרים להפעלה זו בלבד."
 
 #. interface
 #: crates/ui-egui/src/report_problem.rs

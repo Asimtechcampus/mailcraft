@@ -10418,8 +10418,9 @@ msgstr "Toepassings-id van Microsoft"
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft did not return valid mail authorization for this account"
-msgstr ""
+msgstr "Microsoft heeft geen geldige e-mailautorisatie voor dit account teruggegeven"
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/Accounts.kt
@@ -10477,18 +10478,21 @@ msgstr "Microsoft bewaart drie e-mailadressen per contactpersoon; dit adres blij
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft mail authorization is busy; retry shortly"
-msgstr ""
+msgstr "Microsoft-e-mailautorisatie is bezig; probeer het zo opnieuw"
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft mail authorization temporarily unavailable"
-msgstr ""
+msgstr "Microsoft-e-mailautorisatie tijdelijk niet beschikbaar"
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
-msgid "Microsoft mail authorization unavailable; check the owner's sign-in"
-msgstr ""
+#, fuzzy
+msgid "Microsoft mail authorization unavailable; check your sign-in"
+msgstr "Microsoft-e-mailautorisatie niet beschikbaar; controleer uw aanmelding"
 
 #. interface
 #: crates/ui-egui/src/account_setup.rs
@@ -10516,18 +10520,21 @@ msgstr "Microsoft laat alleen een geregistreerde toepassing de aanmeldingspagina
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft sign-in changed during authorization; retry"
-msgstr ""
+msgstr "De Microsoft-aanmelding is tijdens de autorisatie gewijzigd; probeer het opnieuw"
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft sign-in or consent required"
-msgstr ""
+msgstr "Microsoft-aanmelding of toestemming vereist"
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft sign-in or mailbox changed"
-msgstr ""
+msgstr "De Microsoft-aanmelding of postbus is gewijzigd"
 
 #. interface
 #: crates/ui-egui/src/shared_mailboxes.rs
@@ -19936,8 +19943,9 @@ msgstr "De ontvangers zijn gewijzigd terwijl u werd gevraagd: het bericht is nie
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "The renewed sign-in could not be saved. It is kept for this session only."
-msgstr ""
+msgstr "De vernieuwde aanmelding kon niet worden opgeslagen. Deze blijft alleen voor deze sessie behouden."
 
 #. interface
 #: crates/ui-egui/src/report_problem.rs

@@ -10752,8 +10752,9 @@ msgstr "Microsoft アプリケーション ID"
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft did not return valid mail authorization for this account"
-msgstr ""
+msgstr "Microsoft からこのアカウントの有効なメール認可が返されませんでした"
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/Accounts.kt
@@ -10811,18 +10812,21 @@ msgstr "Microsoft で保持できるメール アドレスは、連絡先ごと�
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft mail authorization is busy; retry shortly"
-msgstr ""
+msgstr "Microsoft のメール認可処理中です。しばらくしてから再試行してください"
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft mail authorization temporarily unavailable"
-msgstr ""
+msgstr "Microsoft のメール認可は一時的に利用できません"
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
-msgid "Microsoft mail authorization unavailable; check the owner's sign-in"
-msgstr ""
+#, fuzzy
+msgid "Microsoft mail authorization unavailable; check your sign-in"
+msgstr "Microsoft のメール認可を利用できません。サインインを確認してください"
 
 #. interface
 #: crates/ui-egui/src/account_setup.rs
@@ -10850,18 +10854,21 @@ msgstr "Microsoft では、登録済みのアプリケーションだけがサ�
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft sign-in changed during authorization; retry"
-msgstr ""
+msgstr "認可中に Microsoft へのサインインが変更されました。再試行してください"
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft sign-in or consent required"
-msgstr ""
+msgstr "Microsoft へのサインインまたは同意が必要です"
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft sign-in or mailbox changed"
-msgstr ""
+msgstr "Microsoft へのサインインまたはメールボックスが変更されました"
 
 #. interface
 #: crates/ui-egui/src/shared_mailboxes.rs
@@ -20501,8 +20508,9 @@ msgstr "確認中に宛先が変わったため、送信されませんでした
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "The renewed sign-in could not be saved. It is kept for this session only."
-msgstr ""
+msgstr "更新されたサインイン情報を保存できませんでした。このセッション中のみ保持されます。"
 
 #. interface
 #: crates/ui-egui/src/report_problem.rs

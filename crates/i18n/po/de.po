@@ -10176,8 +10176,9 @@ msgstr "Microsoft-Anwendungs-ID"
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft did not return valid mail authorization for this account"
-msgstr ""
+msgstr "Microsoft hat keine gültige E-Mail-Autorisierung für dieses Konto zurückgegeben"
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/Accounts.kt
@@ -10234,18 +10235,21 @@ msgstr "Microsoft speichert drei E-Mail-Adressen pro Kontakt; diese bleibt auf d
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft mail authorization is busy; retry shortly"
-msgstr ""
+msgstr "Die Microsoft-E-Mail-Autorisierung läuft bereits; versuchen Sie es in Kürze erneut"
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft mail authorization temporarily unavailable"
-msgstr ""
+msgstr "Microsoft-E-Mail-Autorisierung vorübergehend nicht verfügbar"
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
-msgid "Microsoft mail authorization unavailable; check the owner's sign-in"
-msgstr ""
+#, fuzzy
+msgid "Microsoft mail authorization unavailable; check your sign-in"
+msgstr "Microsoft-E-Mail-Autorisierung nicht verfügbar; prüfen Sie Ihre Anmeldung"
 
 #. interface
 #: crates/ui-egui/src/account_setup.rs
@@ -10272,18 +10276,21 @@ msgstr "Microsoft lässt nur eine registrierte Anwendung seine Anmeldeseite anze
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft sign-in changed during authorization; retry"
-msgstr ""
+msgstr "Die Microsoft-Anmeldung hat sich während der Autorisierung geändert; versuchen Sie es erneut"
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft sign-in or consent required"
-msgstr ""
+msgstr "Microsoft-Anmeldung oder Zustimmung erforderlich"
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft sign-in or mailbox changed"
-msgstr ""
+msgstr "Microsoft-Anmeldung oder Postfach hat sich geändert"
 
 #. interface
 #: crates/ui-egui/src/shared_mailboxes.rs
@@ -19433,8 +19440,9 @@ msgstr "Die Empfänger haben sich geändert, während Sie gefragt wurden: Die Na
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "The renewed sign-in could not be saved. It is kept for this session only."
-msgstr ""
+msgstr "Die erneuerte Anmeldung konnte nicht gespeichert werden. Sie bleibt nur für diese Sitzung erhalten."
 
 #. interface
 #: crates/ui-egui/src/report_problem.rs

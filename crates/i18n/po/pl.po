@@ -10794,8 +10794,9 @@ msgstr "Identyfikator aplikacji Microsoft"
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft did not return valid mail authorization for this account"
-msgstr ""
+msgstr "Microsoft nie zwrócił prawidłowej autoryzacji poczty dla tego konta"
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/Accounts.kt
@@ -10853,18 +10854,21 @@ msgstr "Microsoft przechowuje trzy adresy e-mail kontaktu; ten zostaje na tym ko
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft mail authorization is busy; retry shortly"
-msgstr ""
+msgstr "Trwa autoryzacja poczty Microsoft; spróbuj ponownie za chwilę"
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft mail authorization temporarily unavailable"
-msgstr ""
+msgstr "Autoryzacja poczty Microsoft jest tymczasowo niedostępna"
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
-msgid "Microsoft mail authorization unavailable; check the owner's sign-in"
-msgstr ""
+#, fuzzy
+msgid "Microsoft mail authorization unavailable; check your sign-in"
+msgstr "Autoryzacja poczty Microsoft jest niedostępna; sprawdź swoje logowanie"
 
 #. interface
 #: crates/ui-egui/src/account_setup.rs
@@ -10892,18 +10896,21 @@ msgstr "Microsoft pozwala wyświetlać stronę logowania tylko zarejestrowanej a
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft sign-in changed during authorization; retry"
-msgstr ""
+msgstr "Logowanie do Microsoft zmieniło się podczas autoryzacji; spróbuj ponownie"
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft sign-in or consent required"
-msgstr ""
+msgstr "Wymagane jest zalogowanie się do Microsoft lub wyrażenie zgody"
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft sign-in or mailbox changed"
-msgstr ""
+msgstr "Logowanie do Microsoft lub skrzynka pocztowa uległy zmianie"
 
 #. interface
 #: crates/ui-egui/src/shared_mailboxes.rs
@@ -20567,8 +20574,9 @@ msgstr "Odbiorcy zmienili się podczas pytania: wiadomość nie została wysłan
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "The renewed sign-in could not be saved. It is kept for this session only."
-msgstr ""
+msgstr "Nie udało się zapisać odnowionego logowania. Zostanie zachowane tylko na czas tej sesji."
 
 #. interface
 #: crates/ui-egui/src/report_problem.rs

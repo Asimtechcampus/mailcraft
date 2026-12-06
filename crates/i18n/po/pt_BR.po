@@ -10771,8 +10771,9 @@ msgstr "ID do aplicativo Microsoft"
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft did not return valid mail authorization for this account"
-msgstr ""
+msgstr "A Microsoft não retornou uma autorização de e-mail válida para esta conta"
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/Accounts.kt
@@ -10830,18 +10831,21 @@ msgstr "A Microsoft guarda três endereços de e-mail para um contato; este fica
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft mail authorization is busy; retry shortly"
-msgstr ""
+msgstr "A autorização de e-mail da Microsoft está em andamento; tente novamente em instantes"
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft mail authorization temporarily unavailable"
-msgstr ""
+msgstr "Autorização de e-mail da Microsoft temporariamente indisponível"
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
-msgid "Microsoft mail authorization unavailable; check the owner's sign-in"
-msgstr ""
+#, fuzzy
+msgid "Microsoft mail authorization unavailable; check your sign-in"
+msgstr "Autorização de e-mail da Microsoft indisponível; verifique seu login"
 
 #. interface
 #: crates/ui-egui/src/account_setup.rs
@@ -10869,18 +10873,21 @@ msgstr "A Microsoft só deixa um aplicativo registrado mostrar a página de entr
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft sign-in changed during authorization; retry"
-msgstr ""
+msgstr "O login na Microsoft mudou durante a autorização; tente novamente"
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft sign-in or consent required"
-msgstr ""
+msgstr "É necessário entrar na Microsoft ou conceder consentimento"
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft sign-in or mailbox changed"
-msgstr ""
+msgstr "O login na Microsoft ou a caixa de correio mudou"
 
 #. interface
 #: crates/ui-egui/src/shared_mailboxes.rs
@@ -20532,8 +20539,9 @@ msgstr "Os destinatários mudaram enquanto você era perguntado: a mensagem não
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "The renewed sign-in could not be saved. It is kept for this session only."
-msgstr ""
+msgstr "Não foi possível salvar o login renovado. Ele será mantido apenas nesta sessão."
 
 #. interface
 #: crates/ui-egui/src/report_problem.rs

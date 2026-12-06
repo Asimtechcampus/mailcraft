@@ -10790,8 +10790,9 @@ msgstr "ID aplicație Microsoft"
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft did not return valid mail authorization for this account"
-msgstr ""
+msgstr "Microsoft nu a returnat o autorizare validă pentru e-mail pentru acest cont"
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/Accounts.kt
@@ -10849,18 +10850,21 @@ msgstr "Microsoft păstrează trei adrese de e-mail pentru un contact; aceasta r
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft mail authorization is busy; retry shortly"
-msgstr ""
+msgstr "Autorizarea e-mailului Microsoft este în curs; încercați din nou în scurt timp"
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft mail authorization temporarily unavailable"
-msgstr ""
+msgstr "Autorizarea e-mailului Microsoft este temporar indisponibilă"
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
-msgid "Microsoft mail authorization unavailable; check the owner's sign-in"
-msgstr ""
+#, fuzzy
+msgid "Microsoft mail authorization unavailable; check your sign-in"
+msgstr "Autorizarea e-mailului Microsoft nu este disponibilă; verificați autentificarea"
 
 #. interface
 #: crates/ui-egui/src/account_setup.rs
@@ -10888,18 +10892,21 @@ msgstr "Microsoft permite doar unei aplicații înregistrate să-și afișeze pa
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft sign-in changed during authorization; retry"
-msgstr ""
+msgstr "Autentificarea Microsoft s-a schimbat în timpul autorizării; încercați din nou"
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft sign-in or consent required"
-msgstr ""
+msgstr "Este necesară autentificarea Microsoft sau acordarea consimțământului"
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft sign-in or mailbox changed"
-msgstr ""
+msgstr "Autentificarea Microsoft sau cutia poștală s-a schimbat"
 
 #. interface
 #: crates/ui-egui/src/shared_mailboxes.rs
@@ -20563,8 +20570,9 @@ msgstr "Destinatarii s-au schimbat în timp ce erați întrebat: mesajul nu a fo
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "The renewed sign-in could not be saved. It is kept for this session only."
-msgstr ""
+msgstr "Autentificarea reînnoită nu a putut fi salvată. Este păstrată doar pentru această sesiune."
 
 #. interface
 #: crates/ui-egui/src/report_problem.rs

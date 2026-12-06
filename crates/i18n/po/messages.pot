@@ -8992,7 +8992,7 @@ msgstr ""
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
-msgid "Microsoft mail authorization unavailable; check the owner's sign-in"
+msgid "Microsoft mail authorization unavailable; check your sign-in"
 msgstr ""
 
 #. interface

@@ -135,13 +135,13 @@ impl MailApp {
     /// The caller has explicitly asked to read the server. Reuse an access token,
     /// or queue a silent renewal on the native owner, never a mailbox download.
     /// A reply is private to the host; it is not a control command or MCP tool.
-    pub fn request_graph_mail_access(&mut self, account: Id, reply: Sender<Result<String, String>>) {
+    pub(crate) fn request_graph_mail_access(&mut self, account: Id, reply: Sender<Result<String, String>>) {
         if let Some(token) = self.search_token(account) {
             let _ = reply.send(Ok(token));
             return;
         }
         let Some(a) = self.session.mailbox.account(account).cloned().filter(|_| self.search_can_renew(account)) else {
-            let _ = reply.send(Err(tl!("Microsoft mail authorization unavailable; check the owner's sign-in").to_string()));
+            let _ = reply.send(Err(tl!("Microsoft mail authorization unavailable; check your sign-in").to_string()));
             return;
         };
         if self.server_searching.access.len() >= MAX_ACCESS_WAITERS {
@@ -239,7 +239,7 @@ impl MailApp {
             } else if now >= ask.deadline {
                 Some(Err(tl!("Microsoft mail authorization is busy; retry shortly").to_string()))
             } else if !self.search_can_renew(ask.account.id) {
-                Some(Err(tl!("Microsoft mail authorization unavailable; check the owner's sign-in").to_string()))
+                Some(Err(tl!("Microsoft mail authorization unavailable; check your sign-in").to_string()))
             } else {
                 None
             };

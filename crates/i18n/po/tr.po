@@ -10776,8 +10776,9 @@ msgstr "Microsoft uygulama kimliği"
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft did not return valid mail authorization for this account"
-msgstr ""
+msgstr "Microsoft bu hesap için geçerli bir posta yetkilendirmesi döndürmedi"
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/Accounts.kt
@@ -10835,18 +10836,21 @@ msgstr "Microsoft bir kişi için üç e-posta adresi tutar; bu adres bu bilgisa
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft mail authorization is busy; retry shortly"
-msgstr ""
+msgstr "Microsoft posta yetkilendirmesi sürüyor; kısa süre sonra yeniden deneyin"
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft mail authorization temporarily unavailable"
-msgstr ""
+msgstr "Microsoft posta yetkilendirmesi geçici olarak kullanılamıyor"
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
-msgid "Microsoft mail authorization unavailable; check the owner's sign-in"
-msgstr ""
+#, fuzzy
+msgid "Microsoft mail authorization unavailable; check your sign-in"
+msgstr "Microsoft posta yetkilendirmesi kullanılamıyor; oturum açma durumunuzu kontrol edin"
 
 #. interface
 #: crates/ui-egui/src/account_setup.rs
@@ -10874,18 +10878,21 @@ msgstr "Microsoft yalnızca kayıtlı bir uygulamanın oturum açma sayfasını 
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft sign-in changed during authorization; retry"
-msgstr ""
+msgstr "Yetkilendirme sırasında Microsoft oturum açma bilgileri değişti; yeniden deneyin"
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft sign-in or consent required"
-msgstr ""
+msgstr "Microsoft oturum açma veya onay gerekiyor"
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft sign-in or mailbox changed"
-msgstr ""
+msgstr "Microsoft oturum açma bilgileri veya posta kutusu değişti"
 
 #. interface
 #: crates/ui-egui/src/shared_mailboxes.rs
@@ -20537,8 +20544,9 @@ msgstr "Siz sorulurken alıcılar değişti: gönderilmedi. Yeniden Gönder'e ba
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "The renewed sign-in could not be saved. It is kept for this session only."
-msgstr ""
+msgstr "Yenilenen oturum açma bilgileri kaydedilemedi. Yalnızca bu oturum için saklanıyor."
 
 #. interface
 #: crates/ui-egui/src/report_problem.rs

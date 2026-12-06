@@ -10754,8 +10754,9 @@ msgstr "Microsoft alkalmazásazonosító"
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft did not return valid mail authorization for this account"
-msgstr ""
+msgstr "A Microsoft nem adott vissza érvényes levelezési jogosultságot ehhez a fiókhoz"
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/Accounts.kt
@@ -10813,18 +10814,21 @@ msgstr "A Microsoft névjegyenként három e-mail-címet tárol; ez ezen a szám
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft mail authorization is busy; retry shortly"
-msgstr ""
+msgstr "A Microsoft levelezési engedélyezése folyamatban van; próbálja újra kis idő múlva"
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft mail authorization temporarily unavailable"
-msgstr ""
+msgstr "A Microsoft levelezési engedélyezése átmenetileg nem érhető el"
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
-msgid "Microsoft mail authorization unavailable; check the owner's sign-in"
-msgstr ""
+#, fuzzy
+msgid "Microsoft mail authorization unavailable; check your sign-in"
+msgstr "A Microsoft levelezési engedélyezése nem érhető el; ellenőrizze a bejelentkezését"
 
 #. interface
 #: crates/ui-egui/src/account_setup.rs
@@ -10852,18 +10856,21 @@ msgstr "A Microsoft csak regisztrált alkalmazást enged beiratkozási oldalána
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft sign-in changed during authorization; retry"
-msgstr ""
+msgstr "A Microsoft-bejelentkezés az engedélyezés közben megváltozott; próbálja újra"
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft sign-in or consent required"
-msgstr ""
+msgstr "Microsoft-bejelentkezés vagy hozzájárulás szükséges"
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "Microsoft sign-in or mailbox changed"
-msgstr ""
+msgstr "A Microsoft-bejelentkezés vagy a postaláda megváltozott"
 
 #. interface
 #: crates/ui-egui/src/shared_mailboxes.rs
@@ -20501,8 +20508,9 @@ msgstr "A címzettek megváltoztak, miközben kérdeztük: az üzenet nem lett e
 
 #. interface
 #: crates/ui-egui/src/server_search.rs
+#, fuzzy
 msgid "The renewed sign-in could not be saved. It is kept for this session only."
-msgstr ""
+msgstr "A megújított bejelentkezést nem sikerült menteni. Csak erre a munkamenetre marad meg."
 
 #. interface
 #: crates/ui-egui/src/report_problem.rs
