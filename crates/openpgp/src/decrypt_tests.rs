@@ -610,6 +610,21 @@ fn signatures_in_front_of_the_data_are_counted_from_their_headers() {
     assert!(few_packets_in_front(&[0x02, 0]).is_none());
 }
 
+#[test]
+fn a_packet_of_another_kind_does_not_end_the_count() {
+    use crate::decrypt::{MAX_FRONT_PACKETS, few_packets_in_front};
+    // A trust packet (12), or any tag that is not data, in front of more session keys than
+    // allowed: counted like the rest, never the end of the count.
+    let pkesk = packet(1, &[3, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
+    let seipd = packet(18, &[1, 0]);
+    for first in [12u8, 13, 5] {
+        let mut message = packet(first, &[0]);
+        message.extend(std::iter::repeat_n(pkesk.clone(), MAX_FRONT_PACKETS + 1).flatten());
+        message.extend_from_slice(&seipd);
+        assert!(few_packets_in_front(&message).is_none(), "tag {first}");
+    }
+}
+
 /// A raw DEFLATE stream of stored blocks (RFC 1951 §3.2.4): `data` as it is.
 fn deflate_stored(data: &[u8]) -> Vec<u8> {
     let mut out = Vec::new();

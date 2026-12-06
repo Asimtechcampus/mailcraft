@@ -889,13 +889,13 @@ pub(crate) fn few_packets_in_front(bytes: &[u8]) -> Option<Option<u8>> {
         match tag {
             // Signature, one-pass signature.
             2 | 4 => signatures = signatures.checked_add(1).filter(|n| *n <= MAX_SIGNATURE_PACKETS)?,
-            // Public-key and password session keys; marker, padding, unassigned non-critical
-            // and private (skipped).
-            1 | 3 | 10 | 21 | 40..=63 => others = others.checked_add(1).filter(|n| *n <= MAX_FRONT_PACKETS)?,
             // Compressed data.
             8 => return Some(after.first().copied()),
-            // The data (or something rPGP refuses itself).
-            _ => return Some(None),
+            // The data: encrypted, literal, protected, AEAD.
+            9 | 11 | 18 | 20 => return Some(None),
+            // Session keys, marker, padding, unassigned and private, and every other kind (trust,
+            // keys, user ids…): counted, never the end of the count, whether rPGP skips it or not.
+            _ => others = others.checked_add(1).filter(|n| *n <= MAX_FRONT_PACKETS)?,
         }
         rest = after.get(len..)?;
     }
