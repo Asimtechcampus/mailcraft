@@ -843,7 +843,7 @@ pub(super) fn click(h: &mut Window, at: egui::Pos2) {
 #[test]
 fn the_recipient_field_cannot_extend_past_its_right_edge() {
     let mut h = Harness::builder().with_accessibility_check(false).allow_missing_glyphs().with_size(egui::vec2(96.0, 72.0)).build_ui(|ui| {
-        let field = super::line(ui, "Titkos másolat", 120.0, 40.0);
+        let field = super::line(ui, "Titkos másolat", 120.0);
         assert!(field.width() >= 0.0, "{field:?}");
         assert!(field.max.x <= ui.max_rect().max.x, "{field:?}");
     });
