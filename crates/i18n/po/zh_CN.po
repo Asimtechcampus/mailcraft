@@ -17517,16 +17517,6 @@ msgstr "显示来自 Gravatar、favicon.im 和 Google 的发件人图像"
 msgid "Show signature as it is sent"
 msgstr "显示签名的实际发送效果"
 
-#. ribbon
-#: crates/ui-egui/src/ribbon.rs
-msgid "Show the Bcc line in messages being written"
-msgstr "在正在撰写的邮件中显示密送行"
-
-#. ribbon
-#: crates/ui-egui/src/ribbon.rs
-msgid "Show the Cc line in messages being written"
-msgstr "在正在撰写的邮件中显示抄送行"
-
 #. interface
 #: crates/ui-egui/src/calendar_view.rs
 #, fuzzy

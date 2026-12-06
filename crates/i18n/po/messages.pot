@@ -14539,16 +14539,6 @@ msgstr ""
 msgid "Show signature as it is sent"
 msgstr ""
 
-#. ribbon
-#: crates/ui-egui/src/ribbon.rs
-msgid "Show the Bcc line in messages being written"
-msgstr ""
-
-#. ribbon
-#: crates/ui-egui/src/ribbon.rs
-msgid "Show the Cc line in messages being written"
-msgstr ""
-
 #. interface
 #: crates/ui-egui/src/calendar_view.rs
 msgid "Show the Copy under Shared Calendars"

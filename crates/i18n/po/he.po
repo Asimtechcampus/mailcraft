@@ -17555,16 +17555,6 @@ msgstr "הצגת תמונות שולחים מ־Gravatar, favicon.im ו־Google"
 msgid "Show signature as it is sent"
 msgstr "הצגת החתימה כפי שהיא נשלחת"
 
-#. ribbon
-#: crates/ui-egui/src/ribbon.rs
-msgid "Show the Bcc line in messages being written"
-msgstr "הצגת שורת העותק המוסתר בהודעות שנכתבות"
-
-#. ribbon
-#: crates/ui-egui/src/ribbon.rs
-msgid "Show the Cc line in messages being written"
-msgstr "הצגת שורת העותק בהודעות שנכתבות"
-
 #. interface
 #: crates/ui-egui/src/calendar_view.rs
 #, fuzzy

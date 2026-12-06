@@ -17582,16 +17582,6 @@ msgstr "Afișați imaginile expeditorilor de la Gravatar, favicon.im și Google"
 msgid "Show signature as it is sent"
 msgstr "Afișați semnătura așa cum este trimisă"
 
-#. ribbon
-#: crates/ui-egui/src/ribbon.rs
-msgid "Show the Bcc line in messages being written"
-msgstr "Afișează rândul Cci în mesajele în curs de scriere"
-
-#. ribbon
-#: crates/ui-egui/src/ribbon.rs
-msgid "Show the Cc line in messages being written"
-msgstr "Afișează rândul Cc în mesajele în curs de scriere"
-
 #. interface
 #: crates/ui-egui/src/calendar_view.rs
 #, fuzzy

@@ -17526,16 +17526,6 @@ msgstr "Gravatar、favicon.im、Google から差出人の画像を表示する"
 msgid "Show signature as it is sent"
 msgstr "署名を送信時の状態で表示する"
 
-#. ribbon
-#: crates/ui-egui/src/ribbon.rs
-msgid "Show the Bcc line in messages being written"
-msgstr "作成中のメッセージに BCC 行を表示する"
-
-#. ribbon
-#: crates/ui-egui/src/ribbon.rs
-msgid "Show the Cc line in messages being written"
-msgstr "作成中のメッセージに CC 行を表示する"
-
 #. interface
 #: crates/ui-egui/src/calendar_view.rs
 #, fuzzy

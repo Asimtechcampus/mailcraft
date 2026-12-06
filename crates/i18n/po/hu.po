@@ -17523,16 +17523,6 @@ msgstr "Feladóképek megjelenítése a Gravatarról, a favicon.im-ről és a Go
 msgid "Show signature as it is sent"
 msgstr "Az elküldött aláírás előnézete"
 
-#. ribbon
-#: crates/ui-egui/src/ribbon.rs
-msgid "Show the Bcc line in messages being written"
-msgstr "A Titkos másolat sor megjelenítése az írás alatt álló üzenetekben"
-
-#. ribbon
-#: crates/ui-egui/src/ribbon.rs
-msgid "Show the Cc line in messages being written"
-msgstr "A Másolat sor megjelenítése az írás alatt álló üzenetekben"
-
 #. interface
 #: crates/ui-egui/src/calendar_view.rs
 #, fuzzy

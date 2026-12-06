@@ -17459,16 +17459,6 @@ msgstr "Afficher les images des expéditeurs depuis Gravatar, favicon.im et Goog
 msgid "Show signature as it is sent"
 msgstr "Afficher la signature telle qu'elle est envoyée"
 
-#. ribbon
-#: crates/ui-egui/src/ribbon.rs
-msgid "Show the Bcc line in messages being written"
-msgstr "Afficher la ligne Cci dans les messages en cours de rédaction"
-
-#. ribbon
-#: crates/ui-egui/src/ribbon.rs
-msgid "Show the Cc line in messages being written"
-msgstr "Afficher la ligne Cc dans les messages en cours de rédaction"
-
 #. interface
 #: crates/ui-egui/src/calendar_view.rs
 #, fuzzy

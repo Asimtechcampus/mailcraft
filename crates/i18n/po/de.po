@@ -16609,16 +16609,6 @@ msgstr "Absenderbilder von Gravatar, favicon.im und Google anzeigen"
 msgid "Show signature as it is sent"
 msgstr "Signatur so anzeigen, wie sie gesendet wird"
 
-#. ribbon
-#: crates/ui-egui/src/ribbon.rs
-msgid "Show the Bcc line in messages being written"
-msgstr "Die Bcc-Zeile in Nachrichten anzeigen, die verfasst werden"
-
-#. ribbon
-#: crates/ui-egui/src/ribbon.rs
-msgid "Show the Cc line in messages being written"
-msgstr "Die Cc-Zeile in Nachrichten anzeigen, die verfasst werden"
-
 #. interface
 #: crates/ui-egui/src/calendar_view.rs
 msgid "Show the Copy under Shared Calendars"

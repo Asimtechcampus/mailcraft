@@ -17559,16 +17559,6 @@ msgstr "Gravatar, favicon.im ve Google'dan gönderen resimlerini göster"
 msgid "Show signature as it is sent"
 msgstr "İmzayı gönderildiği şekilde göster"
 
-#. ribbon
-#: crates/ui-egui/src/ribbon.rs
-msgid "Show the Bcc line in messages being written"
-msgstr "Yazılan iletilerde Gizli satırını göster"
-
-#. ribbon
-#: crates/ui-egui/src/ribbon.rs
-msgid "Show the Cc line in messages being written"
-msgstr "Yazılan iletilerde Bilgi satırını göster"
-
 #. interface
 #: crates/ui-egui/src/calendar_view.rs
 #, fuzzy

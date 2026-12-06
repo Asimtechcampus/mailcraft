@@ -17518,16 +17518,6 @@ msgstr "Mostra le immagini dei mittenti da Gravatar, favicon.im e Google"
 msgid "Show signature as it is sent"
 msgstr "Mostra la firma come viene inviata"
 
-#. ribbon
-#: crates/ui-egui/src/ribbon.rs
-msgid "Show the Bcc line in messages being written"
-msgstr "Mostra la riga Ccn nei messaggi in scrittura"
-
-#. ribbon
-#: crates/ui-egui/src/ribbon.rs
-msgid "Show the Cc line in messages being written"
-msgstr "Mostra la riga Cc nei messaggi in scrittura"
-
 #. interface
 #: crates/ui-egui/src/calendar_view.rs
 #, fuzzy

@@ -17586,16 +17586,6 @@ msgstr "Pokazuj obrazy nadawców z Gravatar, favicon.im i Google"
 msgid "Show signature as it is sent"
 msgstr "Pokaż podpis w postaci wysyłanej"
 
-#. ribbon
-#: crates/ui-egui/src/ribbon.rs
-msgid "Show the Bcc line in messages being written"
-msgstr "Pokaż wiersz UDW w wiadomościach, które są pisane"
-
-#. ribbon
-#: crates/ui-egui/src/ribbon.rs
-msgid "Show the Cc line in messages being written"
-msgstr "Pokaż wiersz DW w wiadomościach, które są pisane"
-
 #. interface
 #: crates/ui-egui/src/calendar_view.rs
 #, fuzzy

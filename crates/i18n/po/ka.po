@@ -17556,16 +17556,6 @@ msgstr "გამგზავნთა სურათების ჩვენ�
 msgid "Show signature as it is sent"
 msgstr "ხელმოწერის ჩვენება ისე, როგორც იგზავნება"
 
-#. ribbon
-#: crates/ui-egui/src/ribbon.rs
-msgid "Show the Bcc line in messages being written"
-msgstr "ფარული ასლის ხაზის ჩვენება იმ შეტყობინებებში, რომლებსაც წერთ"
-
-#. ribbon
-#: crates/ui-egui/src/ribbon.rs
-msgid "Show the Cc line in messages being written"
-msgstr "ასლის ხაზის ჩვენება იმ შეტყობინებებში, რომლებსაც წერთ"
-
 #. interface
 #: crates/ui-egui/src/calendar_view.rs
 #, fuzzy

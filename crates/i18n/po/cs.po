@@ -17584,16 +17584,6 @@ msgstr "Zobrazovat obrázky odesílatelů z Gravataru, favicon.im a Googlu"
 msgid "Show signature as it is sent"
 msgstr "Zobrazit podpis tak, jak se odešle"
 
-#. ribbon
-#: crates/ui-egui/src/ribbon.rs
-msgid "Show the Bcc line in messages being written"
-msgstr "Zobrazit řádek Skrytá kopie ve zprávách, které se píší"
-
-#. ribbon
-#: crates/ui-egui/src/ribbon.rs
-msgid "Show the Cc line in messages being written"
-msgstr "Zobrazit řádek Kopie ve zprávách, které se píší"
-
 #. interface
 #: crates/ui-egui/src/calendar_view.rs
 #, fuzzy
