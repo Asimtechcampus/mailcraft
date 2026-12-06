@@ -177,7 +177,9 @@ fn tidy(mut event: Event, offset_at: &dyn Fn(Timestamp) -> i32) -> (Event, Optio
     event.reminder_minutes = event.reminder_minutes.map(|minutes| minutes.min(40_320));
     // How the organizer files it is not how the owner does.
     event.categories.clear();
-    (event.id, event.calendar, event.origin) = (0, 0, Origin::default());
+    // (Of where it comes from, only the instant its `RECURRENCE-ID` names, for one occurrence.)
+    let original = event.origin.original.filter(|_| instance.is_some());
+    (event.id, event.calendar, event.origin) = (0, 0, Origin { original, ..Origin::default() });
     (event, instance)
 }
 
@@ -186,6 +188,7 @@ fn tidy(mut event: Event, offset_at: &dyn Fn(Timestamp) -> i32) -> (Event, Optio
 pub(crate) fn tidy_imported(event: Event, offset_at: &dyn Fn(Timestamp) -> i32) -> Event {
     let categories = event.categories.clone();
     let (mut event, instance) = tidy(event, offset_at);
+    event.origin = Origin::default();
     if let Some((written, _)) = instance
         && !event.uid.is_empty()
     {
@@ -346,8 +349,9 @@ fn only<'a>(mut events: impl Iterator<Item = &'a Event>) -> Option<Id> {
 }
 
 /// The instant a `RECURRENCE-ID` with a time names (`written`: `20261026T140000Z` in UTC, or
-/// `20261026T140000` by the clock of the zone the invitation (`event`) is written in, which is the
-/// zone its `TZID` names, else by the clock here). `None` for a day without a time.
+/// `20261026T140000` by the clock of the zone its own `TZID` names, which the reader resolved into
+/// the invitation's (`event`) [`Origin::original`]; without one, by the clock of the zone the
+/// invitation is written in, else by the clock here). `None` for a day without a time.
 fn recurrence_instant(written: &str, event: &Event, here: &dyn Fn(Timestamp) -> i32) -> Option<Timestamp> {
     let written = written.trim();
     let number = |from: usize, to: usize| {
@@ -360,9 +364,10 @@ fn recurrence_instant(written: &str, event: &Event, here: &dyn Fn(Timestamp) -> 
     let at = DateTime::new(day, u8::try_from(number(9, 11)?).ok()?, u8::try_from(number(11, 13)?).ok()?, u8::try_from(number(13, 15)?).ok()?)?;
     match written.get(15..)? {
         "Z" | "z" => Some(at.to_timestamp(0)),
-        "" => Some(match event.zone() {
-            Some(zone) => zone.instant(at),
-            None => mailcraft_model::zoned::instant_at(at, here),
+        "" => Some(match (event.origin.original, event.zone()) {
+            (Some(named), _) => named,
+            (None, Some(zone)) => zone.instant(at),
+            (None, None) => mailcraft_model::zoned::instant_at(at, here),
         }),
         _ => None,
     }
@@ -980,8 +985,9 @@ pub(super) fn respond(s: &mut Session, v: &Value) -> CmdResult {
                 Some(have) => have.calendar,
                 None => super::own_calendar_or_new(s)?,
             };
-            let mut event =
-                Event { id: found.unwrap_or(0), calendar, origin: Origin::default(), uid: invitation.own_uid(), ..invitation.event.clone() };
+            // (The copy keeps the instant its `RECURRENCE-ID` names, for when the server shows it.)
+            let origin = Origin { original: invitation.event.origin.original, ..Origin::default() };
+            let mut event = Event { id: found.unwrap_or(0), calendar, origin, uid: invitation.own_uid(), ..invitation.event.clone() };
             // The owner's answer, in the list of people (where the owner is, or is added).
             let me = |who: &Attendee| who.address.email.trim().eq_ignore_ascii_case(owner.email.trim());
             let invited = event.attendees.len();
