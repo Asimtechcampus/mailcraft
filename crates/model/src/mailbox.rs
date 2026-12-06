@@ -6092,6 +6092,13 @@ impl Mailbox {
             fixed.push(format!("{called_off} snooze(s) of mail that left the Snoozed folder dropped"));
         }
         self.next_id = self.next_id.max(1);
+        // A default account the file names that isn't one that can be (#775) is none: kept, its
+        // id would make the next account added the default.
+        let default = self.default_account_id;
+        if default != 0 && !self.accounts.iter().any(|a| a.id == default && !a.is_shared() && !a.is_archive()) {
+            self.default_account_id = 0;
+            fixed.push("the default account named, which isn't one, set back to the first".to_string());
+        }
         // (After the ids are put right: a folder it makes takes a new one.)
         fixed.extend(self.repair_contact_folders());
         fixed
