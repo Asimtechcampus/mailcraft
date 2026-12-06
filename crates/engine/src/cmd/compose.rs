@@ -1368,7 +1368,12 @@ fn set(s: &mut Session, v: &Value) -> CmdResult {
             crate::cmd::encrypting::Will::Encrypted { .. } | crate::cmd::encrypting::Will::Conflict { .. } | crate::cmd::encrypting::Will::Refused(_)
         )
     };
-    let was_encrypted = account.is_some_and(|a| a != was_account) && s.compose.as_ref().is_some_and(|c| c.encrypt.is_none() && encrypts(s, c));
+    let moved = account.is_some_and(|a| a != was_account);
+    let was_encrypted = moved && s.compose.as_ref().is_some_and(|c| c.encrypt.is_none() && encrypts(s, c));
+    // So with Sign (#2410): one that would go Digitally signed by its account's Always (or is to
+    // be and can't be yet) stays to be signed; with no key in the new account, Send refuses it.
+    let signs = |s: &Session, c: &Compose| !matches!(crate::cmd::signing::will_sign(s, c), Ok(None));
+    let was_signed = moved && s.compose.as_ref().is_some_and(|c| c.sign.is_none() && signs(s, c));
     let c = compose_mut(s)?;
     let before = c.clone();
     if let Some(sig) = swap {
@@ -1410,6 +1415,12 @@ fn set(s: &mut Session, v: &Value) -> CmdResult {
         let after = c.clone();
         if !encrypts(s, &after) {
             compose_mut(s)?.encrypt = Some(true);
+        }
+    }
+    if was_signed {
+        let after = compose_mut(s)?.clone();
+        if !signs(s, &after) {
+            compose_mut(s)?.sign = Some(true);
         }
     }
     let c = compose_mut(s)?;
