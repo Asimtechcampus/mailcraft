@@ -21676,6 +21676,12 @@ msgid "This account no longer uses an app password"
 msgstr "Questo account non usa più una password per le app"
 
 #. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "This account signs in with a token, which never goes to these servers: they need a password of their own."
+msgstr "Questo account accede con un token, che non viene mai inviato a questi server: serve una password propria."
+
+#. interface
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "This account was added by a newer version of MailCraft. This version keeps it as it is and doesn't send or receive with it: use the newer version for that, and to change its settings."

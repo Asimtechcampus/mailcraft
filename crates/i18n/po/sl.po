@@ -21804,6 +21804,12 @@ msgid "This account no longer uses an app password"
 msgstr "Ta račun ne uporablja več gesla aplikacije"
 
 #. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "This account signs in with a token, which never goes to these servers: they need a password of their own."
+msgstr "Ta račun se prijavlja z žetonom, ki nikoli ne gre na te strežnike: potrebujejo lastno geslo."
+
+#. interface
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "This account was added by a newer version of MailCraft. This version keeps it as it is and doesn't send or receive with it: use the newer version for that, and to change its settings."
