@@ -866,7 +866,11 @@ fn send_recording_at(base: &str, token: &str, message: &Message, options: &SendO
     // Each of an Encrypted message's Bcc recipients is sent a message of their own first, to them
     // alone (#30 part 7: one message for everybody would name their keys), then the message
     // itself without them. Checked all before any goes; each is written out only as it goes, so
-    // that never more than one is held written (CodeRabbit on #1116).
+    // that never more than one is held written (CodeRabbit on #1116). The whole message first, as
+    // SMTP and Exchange: a Bcc recipient with no Encrypted message of their own stops it (#2222).
+    if mailcraft_mime_model::encryption_missing(message) {
+        return Err(NetError::Config("it was to be Encrypted and wasn't, so it wasn't sent".into()));
+    }
     let mut parts: Vec<(Option<String>, Message)> = Vec::new();
     for (address, copy) in message.blind_messages(true) {
         if mailcraft_mime_model::body_not_encrypted(&copy) {
@@ -958,7 +962,7 @@ fn mime_body_with(message: &Message, options: &SendOptions) -> Result<String, Ne
     let message = if message.date == 0 { Cow::Owned(Message { date: mailcraft_time::now(), ..message.clone() }) } else { Cow::Borrowed(message) };
     let offset_minutes = options.offset_minutes.unwrap_or_else(|| mailcraft_time::local_offset_minutes(message.date));
     // With the Bcc field: it is the only way Graph learns of those it names.
-    let mime = mailcraft_mime_model::write(&message, &WriteOptions { include_bcc: true, offset_minutes });
+    let mime = mailcraft_mime_model::write_to_send(&message, &WriteOptions { include_bcc: true, offset_minutes });
     if mime.len() > MAX_MESSAGE {
         return Err(NetError::Config("the message is too large to send through Microsoft Graph".into()));
     }

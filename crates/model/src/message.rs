@@ -478,6 +478,22 @@ pub struct Message {
     /// finds it; once it is fetched its own attachments say.
     #[serde(skip_serializing_if = "is_false")]
     pub attachments_on_server: bool,
+    /// What a Microsoft account's server last said of whether it has attachments (Graph's
+    /// `hasAttachments`), kept once it is fetched: a meeting invitation's own calendar part isn't
+    /// one, a calendar file attached to it is, as the target's Arrange By Attachments has it
+    /// (#575). `None` while no such server has ever said: JMAP, Exchange server, IMAP and local
+    /// mail (a JMAP server may count an invitation's own calendar part, RFC 8621 §4.1.4), mail
+    /// imported from a file, and mail fetched by a build from before this was kept. A message
+    /// moved or copied out of its account keeps the answer. A draft goes by its own files, and
+    /// one whose attachments were removed here by [`Message::attachments_changed_here`].
+    #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "crate::sync::lenient")]
+    pub server_attachments: Option<bool>,
+    /// Its attachments were changed here (Remove Attachment), which its server isn't told: what
+    /// its parts said of whether it has attachments then, which stands for them instead of what
+    /// the server says ([`Message::server_attachments`]), until the server's copy is fetched
+    /// again (#575). `None` for every other message.
+    #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "crate::sync::lenient")]
+    pub attachments_changed_here: Option<bool>,
     /// It was moved here, out of a Microsoft account (into a local folder or another account),
     /// from the server's copy this names, and that copy is still on the server: it is **being
     /// moved** (R3 spec S19). The server's copy is removed only once this message is fetched
@@ -1001,42 +1017,56 @@ impl Message {
         })
     }
 
-    /// The lines of its header a rule with words in the header looks in
-    /// ([`crate::Condition::HeaderContains`]), in lower case: made once for all the words looked
-    /// for. The header as it came, but for MailCraft's own lines (`X-MailCraft-…`, such as where a
-    /// .pst import found it), which it wasn't sent with. Those read into the message as they came
-    /// ([`Message::read_header`]) and those kept beside it, of a field not read so, its block
-    /// among them while it is in memory ([`Message::all_headers`]); for a message read before they
-    /// were kept, or made here, those it models written as it has them instead (a rule can't tell
-    /// of what isn't among them, nor of a block kept outside memory,
-    /// [`crate::Condition::unread_in`]).
-    pub fn header_lines_lowered(&self) -> Vec<String> {
+    /// Whether a line of its header holds one of `words` (an empty one looks for nothing),
+    /// whatever the letters' case: the header a rule with words in the header looks in
+    /// ([`crate::Condition::HeaderContains`]). The header as it came, but for MailCraft's own lines
+    /// (`X-MailCraft-…`, such as where a .pst import found it), which it wasn't sent with. Those
+    /// read into the message as they came ([`Message::read_header`]) and those kept beside it, of
+    /// a field not read so, its block among them while it is in memory ([`Message::all_headers`]);
+    /// for a message read before they were kept, or made here, those it models written as it has
+    /// them instead (a rule can't tell of what isn't among them, nor of a block kept outside
+    /// memory, [`crate::Condition::unread_in`]).
+    pub fn header_contains(&self, words: &[String]) -> bool {
+        let words: Vec<String> = words.iter().filter(|w| !w.is_empty()).map(|w| w.to_lowercase()).collect();
+        if words.is_empty() {
+            return false;
+        }
+        // The lines read into it, put in lower case together: a word with no line break in it, as
+        // every word typed is, is in one of them or in none, so it is looked for in all at once.
+        // Those kept beside them are gathered only when no word is there.
+        let read = self.read_header.to_lowercase();
+        let in_read = |w: &String| if w.contains(['\r', '\n']) { read.lines().any(|l| l.contains(w.as_str())) } else { read.contains(w.as_str()) };
+        if words.iter().any(in_read) {
+            return true;
+        }
         let line = |name: &str, value: &str| format!("{name}: {value}").to_lowercase();
         let ours = |name: &str| name.get(..12).is_some_and(|p| p.eq_ignore_ascii_case("x-mailcraft-"));
         let all = self.all_headers();
-        if !self.read_header.is_empty() {
-            let read: Vec<String> = self.read_header.lines().map(str::to_lowercase).collect();
-            let names: std::collections::HashSet<&str> = read.iter().filter_map(|l| l.split_once(':').map(|(name, _)| name)).collect();
-            let kept =
-                all.iter().filter(|(name, _)| !ours(name) && !names.contains(name.to_lowercase().as_str())).map(|(name, value)| line(name, value));
-            let kept: Vec<String> = kept.collect();
-            return read.into_iter().chain(kept).collect();
-        }
-        let people = |list: &[Address]| list.iter().map(Address::full).collect::<Vec<_>>().join(", ");
-        let modelled = [
-            ("From", self.from.full()),
-            ("To", people(&self.to)),
-            ("Cc", people(&self.cc)),
-            ("Bcc", people(&self.bcc)),
-            ("Reply-To", people(&self.reply_to)),
-            ("Subject", self.subject.clone()),
-            ("Message-ID", self.message_id.clone()),
-            ("In-Reply-To", self.in_reply_to.clone()),
-            ("References", self.references.iter().map(|r| format!("<{r}>")).collect::<Vec<_>>().join(" ")),
-        ];
-        let modelled = modelled.iter().filter(|(_, value)| !value.is_empty()).map(|(name, value)| line(name, value));
-        let kept = all.iter().filter(|(name, _)| !ours(name)).map(|(name, value)| line(name, value));
-        modelled.chain(kept).collect()
+        let rest: Vec<String> = if read.is_empty() {
+            let people = |list: &[Address]| list.iter().map(Address::full).collect::<Vec<_>>().join(", ");
+            let modelled = [
+                ("From", self.from.full()),
+                ("To", people(&self.to)),
+                ("Cc", people(&self.cc)),
+                ("Bcc", people(&self.bcc)),
+                ("Reply-To", people(&self.reply_to)),
+                ("Subject", self.subject.clone()),
+                ("Message-ID", self.message_id.clone()),
+                ("In-Reply-To", self.in_reply_to.clone()),
+                ("References", self.references.iter().map(|r| format!("<{r}>")).collect::<Vec<_>>().join(" ")),
+            ];
+            let modelled = modelled.iter().filter(|(_, value)| !value.is_empty()).map(|(name, value)| line(name, value));
+            modelled.chain(all.iter().filter(|(name, _)| !ours(name)).map(|(name, value)| line(name, value))).collect()
+        } else if all.iter().all(|(name, _)| ours(name)) {
+            Vec::new()
+        } else {
+            let names: std::collections::HashSet<&str> = read.lines().filter_map(|l| l.split_once(':').map(|(name, _)| name)).collect();
+            all.iter()
+                .filter(|(name, _)| !ours(name) && !names.contains(name.to_lowercase().as_str()))
+                .map(|(name, value)| line(name, value))
+                .collect()
+        };
+        words.iter().any(|w| rest.iter().any(|l| l.contains(w.as_str())))
     }
 }
 

@@ -16,6 +16,7 @@ use mailcraft_model::{
 use serde_json::{Value, json};
 
 use super::followup::FollowUpPlan;
+use super::zimbra_mail::SENDING_NOT_BUILT;
 use super::{bad, base64_decode, done, fail, needs_compose, needs_message, source};
 use crate::session::SubjectStep;
 use crate::{BodyFormat, CmdError, CmdResult, CommandSpec, Compose, ComposeMode, InsertedSignature, Quote, Session, p};
@@ -354,7 +355,7 @@ fn new(s: &mut Session, v: &Value) -> CmdResult {
 /// The message a command answers, forwards or opens again, whole: its body and its files in
 /// memory, fetched from where the mailbox keeps them when they weren't (`Session::content`).
 fn source_message(s: &Session, v: &Value) -> Result<Message, CmdError> {
-    let id = p::message_strict(v)?.or(s.sel.focus()).ok_or_else(|| fail("select a message first"))?;
+    let id = p::message_strict(v)?.or(s.reading()).ok_or_else(|| fail("select a message first"))?;
     if s.mailbox.message(id).is_none() {
         return Err(failed!("no message with id {id}", id));
     }
@@ -364,7 +365,7 @@ fn source_message(s: &Session, v: &Value) -> Result<Message, CmdError> {
 /// The message a reply answers, with what the reply quotes of it in memory: its body and the
 /// pictures its HTML shows (`Session::loaded_for_reply`); its other files stay where they are.
 fn reply_source(s: &Session, v: &Value) -> Result<Message, CmdError> {
-    let id = p::message_strict(v)?.or(s.sel.focus()).ok_or_else(|| fail("select a message first"))?;
+    let id = p::message_strict(v)?.or(s.reading()).ok_or_else(|| fail("select a message first"))?;
     if s.mailbox.message(id).is_none() {
         return Err(failed!("no message with id {id}", id));
     }
@@ -616,12 +617,21 @@ fn shown_pictures(m: &Message, html: &str) -> Vec<Attachment> {
     m.attachments.iter().filter(|a| mailcraft_model::shown::shown_in_place(&ids, a)).cloned().collect()
 }
 
-/// What a forward of `m` carries: all its files, those the quoted original (`quoted`, its HTML)
-/// draws as pictures of the text, however the sender labelled them (a signature picture sent as
-/// an attachment, in a message read in before that was told).
-fn forwarded_files(m: &Message, quoted: Option<&str>) -> Vec<Attachment> {
-    let drawn = quoted.map(|html| mailcraft_mime_model::drawn_parts(html, &m.attachments)).unwrap_or_default();
-    m.attachments.iter().enumerate().map(|(i, a)| Attachment { inline: a.inline || drawn.contains(&i), ..a.clone() }).collect()
+/// Partition a quoted original once, while opening it: only the actual parts the HTML
+/// draws belong to its pictures. Ordinary files keep their order and original metadata.
+/// Selecting by part index preserves the reader's priority when Content-IDs are repeated.
+fn quoted_parts(m: &Message, html: &str) -> (Vec<Attachment>, Vec<Attachment>) {
+    let drawn = mailcraft_mime_model::drawn_parts(html, &m.attachments);
+    let mut pictures = Vec::new();
+    let mut files = Vec::new();
+    for (index, part) in m.attachments.iter().enumerate() {
+        if drawn.contains(&index) {
+            pictures.push(Attachment { inline: true, ..part.clone() });
+        } else {
+            files.push(part.clone());
+        }
+    }
+    (pictures, files)
 }
 
 /// The `References` of an answer to `m`: its own, then its Message-ID. A long thread's stay
@@ -727,14 +737,20 @@ fn respond(s: &mut Session, v: &Value, mode: ComposeMode) -> CmdResult {
     // An original in HTML is carried below with its look; one in plain text is quoted in the body,
     // and so is one whose HTML the reading pane shows its text for.
     let (shown, envs) = as_shown(s, &m, place);
+    let mut attachments = Vec::new();
     let quote = match shown {
         Some(html) if quoting => {
             let (html, written) = quoted_html(s, &m, html, &envs);
             let text = quote_text(s.interface_language.t(ORIGINAL), &html);
-            // The pictures the quote still shows: not those of what was left out of it. (A
-            // forward carries the original's own as its attachments.) And those written into
-            // the original, which go with both (#602).
-            let mut pictures = if mode == ComposeMode::Forward { Vec::new() } else { shown_pictures(&m, &html) };
+            // A forward keeps ordinary files separate from the pictures belonging to the
+            // quoted original, so the attachment strip does not list the pictures again.
+            let mut pictures = if mode == ComposeMode::Forward {
+                let (pictures, files) = quoted_parts(&m, &html);
+                attachments = files;
+                pictures
+            } else {
+                shown_pictures(&m, &html)
+            };
             pictures.extend(written);
             Some(Quote { text, html, pictures })
         }
@@ -744,7 +760,9 @@ fn respond(s: &mut Session, v: &Value, mode: ComposeMode) -> CmdResult {
     let sig = chosen_signature(s, m.account, &from, None, true);
     // A line to write on, a blank one, then the signature above the original.
     let body = if sig.is_some() { format!("\n{}", body.strip_prefix('\n').unwrap_or(&body)) } else { body };
-    let attachments = if mode == ComposeMode::Forward { forwarded_files(&m, quote.as_ref().map(|q| q.html.as_str())) } else { Vec::new() };
+    if mode == ComposeMode::Forward && quote.is_none() {
+        attachments = m.attachments.clone();
+    }
     let mut c = Compose {
         mode,
         signature_file_warning: signature_file_warning(s),
@@ -780,7 +798,7 @@ fn reply(s: &mut Session, v: &Value) -> CmdResult {
 /// still answers it, and marks it answered once sent). One in Deleted Items already, or of an
 /// account without one, stays where it is: this never deletes for good.
 fn reply_and_delete(s: &mut Session, v: &Value) -> CmdResult {
-    let id = p::message_strict(v)?.or(s.sel.focus()).ok_or_else(|| fail("select a message first"))?;
+    let id = p::message_strict(v)?.or(s.reading()).ok_or_else(|| fail("select a message first"))?;
     // Mail a JMAP account's server has goes to Deleted Items only when the server has that folder
     // too: said before the reply is begun, not after.
     if s.mailbox.has_jmap_account()
@@ -1225,6 +1243,7 @@ fn reopened(s: &Session, m: &Message) -> Compose {
     // rich text, the original as it was carried. A draft is a file anybody could have written (or
     // an older MailCraft, which carried the original as it came), so what is below the mark is
     // made fit to quote again: for what this program wrote, that changes nothing.
+    let mut quoted_files = None;
     let (own_html, quote) = match m.body.html.as_deref().and_then(|h| h.find(QUOTE_MARK).map(|at| (h, at))) {
         Some((html, at)) => {
             let end = html.rfind("</body>").filter(|end| *end >= at).unwrap_or(html.len());
@@ -1237,7 +1256,8 @@ fn reopened(s: &Session, m: &Message) -> Compose {
                 .find(|marker| m.body.text.contains(&format!("\n\n{marker}")))
                 .unwrap_or_else(|| s.interface_language.t(ORIGINAL));
             let text = quote_text(marker, &quoted);
-            let pictures = shown_pictures(m, &quoted);
+            let (pictures, files) = quoted_parts(m, &quoted);
+            quoted_files = Some(files);
             (Some(html.get(..at).unwrap_or("").to_string()), Some(Quote { text, html: quoted, pictures }))
         }
         None => (m.body.html.clone(), None),
@@ -1273,10 +1293,7 @@ fn reopened(s: &Session, m: &Message) -> Compose {
         })
     });
     let picture_seq = pictures.iter().map(|p| p.id.saturating_sub(mailcraft_model::pictures::FIRST_ID).saturating_add(1)).max().unwrap_or(0);
-    let attachments: Vec<Attachment> = match &quote {
-        Some(q) => m.attachments.iter().filter(|a| !q.pictures.contains(a)).cloned().collect(),
-        None => m.attachments.clone(),
-    };
+    let attachments = quoted_files.unwrap_or_else(|| m.attachments.clone());
     let attachments: Vec<Attachment> = attachments.into_iter().filter(|a| !taken.contains(&a.content_id)).collect();
     Compose {
         account: m.account,
@@ -2012,7 +2029,7 @@ const PICTURE_CID: &str = "pic-";
 /// What goes with the message: the attachments, and in HTML the pictures of the text, of the
 /// signature and of the quoted original.
 fn attachments_of(c: &Compose, message_id: &str) -> Vec<Attachment> {
-    let mut all = c.attachments.clone();
+    let mut all = Vec::new();
     if c.format == BodyFormat::Html {
         // Only the pictures the text shows (one that was deleted stays for undo, not for sending).
         let held: std::collections::HashSet<u32> = c.body.text().pictures().into_iter().collect();
@@ -2042,6 +2059,9 @@ fn attachments_of(c: &Compose, message_id: &str) -> Vec<Attachment> {
     {
         all.extend(q.pictures.iter().map(|p| Attachment { inline: true, ..p.clone() }));
     }
+    // Own pictures, then the quoted original, then ordinary files: a file that repeats a
+    // picture's Content-ID must not become the first matching part after saving a draft.
+    all.extend(c.attachments.iter().cloned());
     all
 }
 
@@ -2100,10 +2120,18 @@ pub(super) fn send_now(s: &mut Session) -> CmdResult {
     let saved =
         c.draft.and_then(|d| s.mailbox.message(d).cloned()).filter(|d| d.server_draft.is_some() && s.mailbox.keeps_drafts_on_server(d.account));
     let mut m = build_as(s, &c, true, saved.as_ref().map(|d| d.message_id.as_str()).filter(|id| !id.is_empty()))?;
+    // (A marker still finding a clear copy an earlier save may have left, the draft's kept here or
+    // one on the mailbox's list, is never this send's: the look would take its draft away. It is
+    // looked for by the list, and this one gets a marker of its own below, #2222.)
+    let mut retired = None;
     if let Some(d) = saved.as_ref().filter(|d| d.account == m.account) {
         (m.server, m.server_draft) = (d.server.clone(), d.server_draft.clone());
         if let Some(sd) = m.server_draft.as_mut() {
             (sd.pending, sd.saves) = (true, sd.saves.saturating_add(1));
+            let listed = s.mailbox.clear_markers.iter().any(|c| c.account == d.account && c.marker == sd.marker);
+            if !sd.marker.is_empty() && (listed || d.local_only) {
+                retired = Some(std::mem::take(&mut sd.marker));
+            }
         }
     }
     let as_draft = m.server_draft.is_some();
@@ -2114,6 +2142,14 @@ pub(super) fn send_now(s: &mut Session) -> CmdResult {
         return Err(super::account::added_by_newer(
             &account,
             "which sends its mail: send this message from another account, or save it as a draft to send it from that version",
+        ));
+    }
+    // Nor does a Zimbra account yet: its sending is not built, and the message would be filed as
+    // sent without having gone anywhere.
+    if account.kind == AccountKind::Zimbra {
+        return Err(failed!(
+            "{why}: send this message from another account, or save it as a draft",
+            why = mailcraft_i18n::Arg::words(SENDING_NOT_BUILT)
         ));
     }
     // What it will be is decided now, from the account's setting as it stands and the owner's
@@ -2164,6 +2200,10 @@ pub(super) fn send_now(s: &mut Session) -> CmdResult {
     // A draft begun elsewhere and sent here is queued here: it carries MailCraft's marker, as one
     // saved here does, so that it is the owner's to send and never taken for mail the server
     // itself put in the Outbox (`graph_send::from_server`).
+    if let Some(marker) = retired {
+        let until = s.now().saturating_add(mailcraft_model::sync::LATE_SAVE);
+        super::graph_drafts::add_marker(&mut s.mailbox, m.account, marker, until);
+    }
     let now = u64::try_from(s.now()).unwrap_or_default();
     let tag = s.mailbox.draft_tag();
     if let Ok(going) = s.mailbox.message_mut(id)

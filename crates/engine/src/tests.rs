@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: MailCraft contributors
 // SPDX-License-Identifier: MIT OR Apache-2.0
-use mailcraft_model::{FlagStatus, FolderKind, Id, Importance, Mailbox, Message};
+use mailcraft_model::{Action, Condition, FlagStatus, FolderKind, Id, Importance, Keep, Mailbox, Message};
 use mailcraft_time::{Date, DateTime};
 use serde_json::{Value, json};
 
@@ -733,6 +733,22 @@ fn rules_and_accounts() {
     run(&mut s, "rules.enable", json!({"id": id, "value": false}));
     run(&mut s, "rules.remove", json!({"id": id}));
 
+    // Test rules.edit
+    let id = run(&mut s, "rules.add", json!({"name": "Invoices", "conditions": [{"type": "subjectContains", "value": "invoice"}], "actions": [{"type": "setImportance", "value": "high"}]}))["id"].as_u64().unwrap();
+    assert_eq!(run(&mut s, "rules.edit", json!({"id": id, "name": "Invoices Updated"})), json!({"id": id}));
+    assert_eq!(s.mailbox.rules.iter().find(|r| r.id == id).unwrap().name, "Invoices Updated");
+    assert_eq!(run(&mut s, "rules.edit", json!({"id": id, "conditions": [{"type": "fromContains", "value": "test"}]})), json!({"id": id}));
+    assert_eq!(s.mailbox.rules.iter().find(|r| r.id == id).unwrap().conditions.len(), 1);
+    assert!(matches!(s.mailbox.rules.iter().find(|r| r.id == id).unwrap().conditions[0], Condition::FromContains(_)));
+    assert_eq!(run(&mut s, "rules.edit", json!({"id": id, "actions": [{"type": "delete"}]})), json!({"id": id}));
+    assert_eq!(s.mailbox.rules.iter().find(|r| r.id == id).unwrap().actions.len(), 1);
+    assert!(matches!(s.mailbox.rules.iter().find(|r| r.id == id).unwrap().actions[0], Action::Delete));
+    assert_eq!(run(&mut s, "rules.edit", json!({"id": id, "stop": true})), json!({"id": id}));
+    assert!(s.mailbox.rules.iter().find(|r| r.id == id).unwrap().stop);
+    assert_eq!(run(&mut s, "rules.edit", json!({"id": id, "stop": false, "server": false})), json!({"id": id}));
+    assert!(!s.mailbox.rules.iter().find(|r| r.id == id).unwrap().stop);
+    assert_eq!(s.mailbox.rules.iter().find(|r| r.id == id).unwrap().keep, Keep::Here);
+
     assert!(matches!(s.run("sync.request", &json!({})), Err(CmdError::Disabled(_))));
     let a = run(&mut s, "account.add", json!({"email": "avery@mail.example", "incoming": {"host": "imap.mail.example"}, "outgoing": {"host": "smtp.mail.example", "port": 587, "security": "starttls"}}))["id"].as_u64().unwrap();
     assert!(s.run("account.add", &json!({"email": "AVERY@mail.example"})).is_err());
@@ -918,6 +934,16 @@ fn accounts_that_sign_in_on_the_providers_page() {
     let named = run(&mut s, "account.preset", json!({"email": "avery@lumen.example", "service": "Outlook.com"}));
     assert_eq!((named["via"].as_str(), named["outgoing"]["host"].as_str()), (Some("asked"), Some("smtp-mail.outlook.com")));
     assert_eq!(run(&mut s, "account.preset", json!({"email": "avery@lumen.example", "service": "google"}))["service"], "Gmail");
+    let infomaniak = run(&mut s, "account.preset", json!({"email": "avery@lumen.example", "service": "infomaniak"}));
+    assert_eq!(
+        (
+            infomaniak["via"].as_str(),
+            infomaniak["service"].as_str(),
+            infomaniak["incoming"]["host"].as_str(),
+            infomaniak["outgoing"]["port"].as_u64()
+        ),
+        (Some("asked"), Some("Infomaniak"), Some("mail.infomaniak.com"), Some(587))
+    );
     assert!(s.run("account.preset", &json!({"email": "avery@lumen.example", "service": "nobody"})).is_err());
     // The provider's own domain needs nobody's exchangers.
     assert_eq!(run(&mut s, "account.preset", json!({"email": "a@outlook.com", "mx": ["aspmx.l.google.com"]}))["service"], "Outlook.com");
@@ -1378,7 +1404,15 @@ mod two_way {
             req.ops,
             [
                 flags("INBOX", 2, Some(true), None, None),
-                RemoteOp::Move { message: two, from: "INBOX".into(), uid: 2, to: "Archive".into(), to_folder: archive, create: vec![] },
+                RemoteOp::Move {
+                    message: two,
+                    from: "INBOX".into(),
+                    uid: 2,
+                    to: "Archive".into(),
+                    to_folder: archive,
+                    create: vec![],
+                    message_id: String::new()
+                },
             ]
         );
         // Until it has, the server has it in INBOX: known there, so that it doesn't come down again.
@@ -1504,7 +1538,8 @@ mod two_way {
                     uid: 2,
                     to: String::new(),
                     to_folder: receipts,
-                    create: vec!["Receipts".into()]
+                    create: vec!["Receipts".into()],
+                    message_id: "two@mail.example".into()
                 },
                 RemoteOp::Move {
                     message: three,
@@ -1512,7 +1547,8 @@ mod two_way {
                     uid: 3,
                     to: "INBOX".into(),
                     to_folder: apollo,
-                    create: vec!["Projects".into(), "Apollo".into()]
+                    create: vec!["Projects".into(), "Apollo".into()],
+                    message_id: "three@mail.example".into()
                 },
             ]
         );
@@ -1535,7 +1571,15 @@ mod two_way {
         assert_eq!(s.mailbox.folder(apollo).unwrap().remote, "INBOX/Projects/Apollo");
         assert_eq!(
             request(&s, a).ops,
-            [RemoteOp::Move { message: three, from: "INBOX".into(), uid: 3, to: "INBOX/Projects/Apollo".into(), to_folder: apollo, create: vec![] }]
+            [RemoteOp::Move {
+                message: three,
+                from: "INBOX".into(),
+                uid: 3,
+                to: "INBOX/Projects/Apollo".into(),
+                to_folder: apollo,
+                create: vec![],
+                message_id: String::new()
+            }]
         );
         // The mailbox's own news goes to the folder it was made for, not to a second one.
         let folders = s.mailbox.folders.len();
@@ -1572,7 +1616,15 @@ mod two_way {
         assert!(s.undo_said().is_empty(), "nothing to tell: {:?}", s.undo_said());
         assert_eq!(
             request(&s, a).ops,
-            [RemoteOp::Move { message: one, from: "Trash".into(), uid: 5, to: "INBOX".into(), to_folder: inbox, create: vec![] }],
+            [RemoteOp::Move {
+                message: one,
+                from: "Trash".into(),
+                uid: 5,
+                to: "INBOX".into(),
+                to_folder: inbox,
+                create: vec![],
+                message_id: String::new()
+            }],
             "and moved back on the server from where it is now"
         );
         apply(&mut s, SyncResult { account: a, moved: vec![moved(one, "Trash", 5, inbox, 7, 7)], ..Default::default() });
@@ -1584,7 +1636,15 @@ mod two_way {
         assert_eq!(state(&s, one).0, deleted);
         assert_eq!(
             request(&s, a).ops,
-            [RemoteOp::Move { message: one, from: "INBOX".into(), uid: 7, to: "Trash".into(), to_folder: deleted, create: vec![] }]
+            [RemoteOp::Move {
+                message: one,
+                from: "INBOX".into(),
+                uid: 7,
+                to: "Trash".into(),
+                to_folder: deleted,
+                create: vec![],
+                message_id: String::new()
+            }]
         );
     }
 
@@ -1634,7 +1694,15 @@ mod two_way {
         assert_eq!(s.mailbox.message(one).map(|m| m.folder), Some(inbox));
         assert_eq!(
             request(&s, a).ops,
-            [RemoteOp::Move { message: one, from: "Trash".into(), uid: 9, to: "INBOX".into(), to_folder: inbox, create: vec![] }]
+            [RemoteOp::Move {
+                message: one,
+                from: "Trash".into(),
+                uid: 9,
+                to: "INBOX".into(),
+                to_folder: inbox,
+                create: vec![],
+                message_id: String::new()
+            }]
         );
     }
 
@@ -1661,7 +1729,10 @@ mod two_way {
         run(&mut s, "edit.undo", json!({}));
         assert_eq!(s.mailbox.message(one).map(|m| m.folder), Some(inbox));
         assert!(s.mailbox.folder(snoozed).is_some_and(|f| f.remote == remote), "the server's folder stays");
-        assert_eq!(request(&s, a).ops, [RemoteOp::Move { message: one, from: remote, uid: 5, to: "INBOX".into(), to_folder: inbox, create: vec![] }]);
+        assert_eq!(
+            request(&s, a).ops,
+            [RemoteOp::Move { message: one, from: remote, uid: 5, to: "INBOX".into(), to_folder: inbox, create: vec![], message_id: String::new() }]
+        );
     }
 
     /// Deleted (into Deleted Items), the server took it, and since then it was deleted for good
@@ -1714,7 +1785,15 @@ mod two_way {
         assert_eq!(s.mailbox.message(two).map(|m| m.folder), Some(inbox));
         assert_eq!(
             request(&s, a).ops,
-            [RemoteOp::Move { message: two, from: "Trash".into(), uid: 6, to: "INBOX".into(), to_folder: inbox, create: vec![] }]
+            [RemoteOp::Move {
+                message: two,
+                from: "Trash".into(),
+                uid: 6,
+                to: "INBOX".into(),
+                to_folder: inbox,
+                create: vec![],
+                message_id: String::new()
+            }]
         );
     }
 
@@ -1743,7 +1822,15 @@ mod two_way {
         assert_eq!(s.mailbox.message(one).map(|m| m.folder), Some(inbox));
         assert_eq!(
             request(&s, a).ops,
-            [RemoteOp::Move { message: one, from: "Trash".into(), uid: 5, to: "INBOX".into(), to_folder: inbox, create: vec![] }]
+            [RemoteOp::Move {
+                message: one,
+                from: "Trash".into(),
+                uid: 5,
+                to: "INBOX".into(),
+                to_folder: inbox,
+                create: vec![],
+                message_id: String::new()
+            }]
         );
     }
 
@@ -1779,7 +1866,15 @@ mod two_way {
         assert_eq!(s.mailbox.message(one).map(|m| m.folder), Some(inbox), "the undo stands");
         assert_eq!(
             request(&s, a).ops,
-            [RemoteOp::Move { message: one, from: "Trash".into(), uid: 5, to: "INBOX".into(), to_folder: inbox, create: vec![] }]
+            [RemoteOp::Move {
+                message: one,
+                from: "Trash".into(),
+                uid: 5,
+                to: "INBOX".into(),
+                to_folder: inbox,
+                create: vec![],
+                message_id: String::new()
+            }]
         );
     }
 
@@ -1799,7 +1894,15 @@ mod two_way {
         assert_eq!(s.mailbox.message(one).map(|m| m.folder), Some(deleted), "the redo stands");
         assert_eq!(
             request(&s, a).ops,
-            [RemoteOp::Move { message: one, from: "INBOX".into(), uid: 7, to: "Trash".into(), to_folder: deleted, create: vec![] }]
+            [RemoteOp::Move {
+                message: one,
+                from: "INBOX".into(),
+                uid: 7,
+                to: "Trash".into(),
+                to_folder: deleted,
+                create: vec![],
+                message_id: String::new()
+            }]
         );
     }
 
@@ -1847,7 +1950,15 @@ mod two_way {
         run(&mut s, "mail.delete", json!({"id": one}));
         assert_eq!(
             request(&s, a).ops,
-            [RemoteOp::Move { message: one, from: "INBOX".into(), uid: 1, to: "Trash".into(), to_folder: deleted, create: vec![] }]
+            [RemoteOp::Move {
+                message: one,
+                from: "INBOX".into(),
+                uid: 1,
+                to: "Trash".into(),
+                to_folder: deleted,
+                create: vec![],
+                message_id: String::new()
+            }]
         );
         apply(&mut s, SyncResult { account: a, moved: vec![moved(one, "INBOX", 1, deleted, 5, 10)], ..Default::default() });
         assert_eq!(state(&s, one), (deleted, 5, true, FlagStatus::None));
@@ -1990,7 +2101,15 @@ mod two_way {
         assert_eq!(
             request(&s, a).ops,
             [
-                RemoteOp::Move { message: filed, from: "Archive".into(), uid: 1, to: "Trash".into(), to_folder: deleted, create: vec![] },
+                RemoteOp::Move {
+                    message: filed,
+                    from: "Archive".into(),
+                    uid: 1,
+                    to: "Trash".into(),
+                    to_folder: deleted,
+                    create: vec![],
+                    message_id: String::new()
+                },
                 flags("INBOX", 2, Some(false), None, None),
             ]
         );
@@ -2176,7 +2295,15 @@ mod two_way {
         assert_eq!((state(&s, two).0, state(&s, two).1), (inbox, 0));
         assert_eq!(
             request(&s, a).ops,
-            [RemoteOp::Move { message: two, from: "Archive".into(), uid: 5, to: "INBOX".into(), to_folder: inbox, create: vec![] }]
+            [RemoteOp::Move {
+                message: two,
+                from: "Archive".into(),
+                uid: 5,
+                to: "INBOX".into(),
+                to_folder: inbox,
+                create: vec![],
+                message_id: String::new()
+            }]
         );
 
         // ...moves it on. The next run takes it from where the server put it.
@@ -2187,7 +2314,15 @@ mod two_way {
         assert_eq!((state(&s, two).0, state(&s, two).1), (deleted, 0));
         assert_eq!(
             request(&s, a).ops,
-            [RemoteOp::Move { message: two, from: "Archive".into(), uid: 5, to: "Trash".into(), to_folder: deleted, create: vec![] }]
+            [RemoteOp::Move {
+                message: two,
+                from: "Archive".into(),
+                uid: 5,
+                to: "Trash".into(),
+                to_folder: deleted,
+                create: vec![],
+                message_id: String::new()
+            }]
         );
 
         // ...deletes it for good. The next run deletes it where the server put it.
@@ -2289,7 +2424,15 @@ mod two_way {
             request(&s, a).ops,
             [
                 flags("INBOX", 4, Some(true), None, None),
-                RemoteOp::Move { message: report, from: "INBOX".into(), uid: 4, to: "Archive".into(), to_folder: archive, create: vec![] },
+                RemoteOp::Move {
+                    message: report,
+                    from: "INBOX".into(),
+                    uid: 4,
+                    to: "Archive".into(),
+                    to_folder: archive,
+                    create: vec![],
+                    message_id: String::new()
+                },
             ]
         );
         assert_eq!(known(&request(&s, a), inbox), vec![1, 2, 3, 4, 5]);
@@ -2316,7 +2459,15 @@ mod two_way {
         assert_eq!((state(&s, report).0, s.mailbox.count(inbox)), (archive, 1));
         assert_eq!(
             request(&s, a).ops,
-            [RemoteOp::Move { message: report, from: "INBOX".into(), uid: 1, to: "Archive".into(), to_folder: archive, create: vec![] }]
+            [RemoteOp::Move {
+                message: report,
+                from: "INBOX".into(),
+                uid: 1,
+                to: "Archive".into(),
+                to_folder: archive,
+                create: vec![],
+                message_id: String::new()
+            }]
         );
     }
 
@@ -2958,7 +3109,15 @@ mod two_way {
         let ops = request(&s, a).ops;
         assert!(ops.contains(&flags("INBOX", 12, Some(true), None, None)), "{ops:?}");
         assert!(
-            ops.contains(&RemoteOp::Move { message: three, from: "INBOX".into(), uid: 13, to: "Archive".into(), to_folder: archive, create: vec![] }),
+            ops.contains(&RemoteOp::Move {
+                message: three,
+                from: "INBOX".into(),
+                uid: 13,
+                to: "Archive".into(),
+                to_folder: archive,
+                create: vec![],
+                message_id: String::new()
+            }),
             "{ops:?}"
         );
         assert!(ops.contains(&RemoteOp::Delete { from: "INBOX".into(), uid: 11 }), "{ops:?}");

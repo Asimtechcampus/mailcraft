@@ -20,6 +20,7 @@ mod place;
 mod problems_tests;
 mod progress;
 mod search;
+mod zimbra;
 pub use directory::*;
 pub use drafts::*;
 pub use ews::*;
@@ -27,6 +28,7 @@ pub use jmap::*;
 pub use place::*;
 pub use progress::*;
 pub use search::*;
+pub use zimbra::*;
 
 /// A folder as the mailbox knows it, for the server side to continue from.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -98,6 +100,11 @@ pub enum RemoteOp {
         to_folder: Id,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         create: Vec<String>,
+        /// The message's `Message-ID`, as it is kept here, for a folder that only exists here
+        /// (`create` isn't empty); empty for any other, or when it has none. With it the message is
+        /// found in the mailbox made for the folder by a run whose answer was never kept (#2036).
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        message_id: String,
     },
     /// The message that is `uid` in `from` was deleted for good.
     Delete { from: String, uid: u32 },
@@ -124,6 +131,11 @@ pub struct SyncRequest {
     /// of a password. Never written to disk or logs.
     #[serde(skip)]
     pub access_token: String,
+    /// GOA may expose separate incoming and outgoing passwords/user names. Worker memory only.
+    #[serde(skip)]
+    pub smtp_password: Option<String>,
+    #[serde(skip)]
+    pub smtp_username: Option<String>,
     pub folders: Vec<FolderState>,
     /// Messages waiting in the Outbox, to send first.
     pub outbox: Vec<Message>,
@@ -812,6 +824,11 @@ pub struct SyncResult {
     /// held in the Outbox with why.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unsigned: Vec<crate::signing::Unsigned>,
+    /// Outbox messages the outgoing server refused for good (a 5xx reply to the message, RFC 5321
+    /// §4.2.1), with what it said (#2347): not sent, and held in the Outbox with why, as the
+    /// same message sent again would be refused again. The run told the owner already.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub refused: Vec<(Id, String)>,
     /// What became of [`SyncRequest::ops`]. An op that isn't here failed (see `errors`) or wasn't
     /// tried, and is still to be pushed.
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -924,6 +941,7 @@ impl SyncResult {
             && self.unsure.is_empty()
             && self.blind_sent.is_empty()
             && self.unsigned.is_empty()
+            && self.refused.is_empty()
             && self.gmail_refused.is_empty()
             && self.gmail_unsent == 0
             && self.pushed_count() == 0)
@@ -945,6 +963,7 @@ impl SyncResult {
             unsure: _,
             blind_sent: _,
             unsigned: _,
+            refused: _,
             flagged: _,
             moved: _,
             deleted: _,
@@ -985,6 +1004,7 @@ impl SyncResult {
         self.unsure.extend(later.unsure);
         self.blind_sent.extend(later.blind_sent);
         self.unsigned.extend(later.unsigned);
+        self.refused.extend(later.refused);
         self.flagged.extend(later.flagged);
         self.moved.extend(later.moved);
         self.deleted.extend(later.deleted);
@@ -1448,8 +1468,11 @@ pub struct GraphMessage {
     pub sent: Timestamp,
     pub received: Timestamp,
     pub preview: String,
-    #[serde(skip_serializing_if = "is_false")]
-    pub has_attachments: bool,
+    /// Whether it has attachments (Graph's `hasAttachments`, JMAP's `hasAttachment`); `None` when
+    /// the entry didn't say (marks alone, or the property missing), which changes nothing here
+    /// (#575).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub has_attachments: Option<bool>,
     /// It is a draft (Graph's `isDraft`); `None` when the server didn't say, which changes nothing
     /// here (#611).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1699,6 +1722,15 @@ pub struct ClearCopies {
     /// The list of them wasn't read to its end: looked for again next run.
     #[serde(default, skip_serializing_if = "is_false")]
     pub unfinished: bool,
+    /// When the look set out (seconds since 1970): a marker is let go of only after a whole look
+    /// that set out once a save of it could no longer arrive. 0, not said: never let go of by this
+    /// look (#2222).
+    #[serde(default, skip_serializing_if = "is_zero_i64")]
+    pub started: i64,
+}
+
+fn is_zero_i64(n: &i64) -> bool {
+    *n == 0
 }
 
 /// A marker whose clear copies are still looked for in an account's Drafts on the server, kept by the
@@ -1956,8 +1988,24 @@ mod tests {
     fn changes_for_the_server_read_and_write_as_json() {
         let ops = vec![
             RemoteOp::Flags { folder: "INBOX".into(), uid: 7, read: Some(true), flagged: None, answered: Some(false) },
-            RemoteOp::Move { message: 12, from: "INBOX".into(), uid: 7, to: "Archive".into(), to_folder: 4, create: vec![] },
-            RemoteOp::Move { message: 13, from: "INBOX".into(), uid: 8, to: String::new(), to_folder: 5, create: vec!["Receipts".into()] },
+            RemoteOp::Move {
+                message: 12,
+                from: "INBOX".into(),
+                uid: 7,
+                to: "Archive".into(),
+                to_folder: 4,
+                create: vec![],
+                message_id: String::new(),
+            },
+            RemoteOp::Move {
+                message: 13,
+                from: "INBOX".into(),
+                uid: 8,
+                to: String::new(),
+                to_folder: 5,
+                create: vec!["Receipts".into()],
+                message_id: "receipt@mail.example".into(),
+            },
             RemoteOp::Delete { from: "Trash".into(), uid: 2 },
         ];
         assert_eq!(ops.iter().map(RemoteOp::mailbox).collect::<Vec<_>>(), ["INBOX", "INBOX", "INBOX", "Trash"]);
@@ -1966,7 +2014,8 @@ mod tests {
         // A flag that wasn't changed here isn't named at all.
         assert!(json.contains(r#"{"flags":{"folder":"INBOX","uid":7,"read":true,"answered":false}}"#), "{json}");
         assert!(json.contains(r#"{"move":{"message":12,"from":"INBOX","uid":7,"to":"Archive","toFolder":4}}"#), "{json}");
-        assert!(json.contains(r#""toFolder":5,"create":["Receipts"]"#) && json.contains(r#"{"delete":{"from":"Trash","uid":2}}"#), "{json}");
+        assert!(json.contains(r#""toFolder":5,"create":["Receipts"],"messageId":"receipt@mail.example"}"#), "{json}");
+        assert!(json.contains(r#"{"delete":{"from":"Trash","uid":2}}"#), "{json}");
         let back: SyncRequest = serde_json::from_str(&json).unwrap();
         assert_eq!(back.ops, req.ops);
         assert!(format!("{req:?}").contains("ops: 4") && !format!("{req:?}").contains("hunter2"));
