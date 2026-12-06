@@ -658,8 +658,8 @@ pub struct FolderDelta {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub failing_gone: Vec<u32>,
     /// For a Gmail account's Inbox: which of Gmail's categories each message of it is in, as
-    /// Gmail's searches said this run (#911), and Gmail's id of it. Said once, with the piece that
-    /// ends the folder's reading; empty from every other server and folder.
+    /// Gmail's searches said this run (#911), and Gmail's id of it. Older category updates may
+    /// follow the piece that ends the folder's reading (#2437). Empty from other servers and folders.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub gmail: Vec<GmailSorted>,
     /// For a folder of a Gmail account: Gmail's labels of the messages the mailbox already had
