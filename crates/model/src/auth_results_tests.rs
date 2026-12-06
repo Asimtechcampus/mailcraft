@@ -913,8 +913,21 @@ fn a_sender_cannot_complete_or_extend_the_providers_block() {
         h("Authentication-Results", "dkim-verifier.icloud.com; dkim=pass header.d=bank.example header.i=@bank.example"),
         h("Authentication-Results", "spf.icloud.com; spf=pass smtp.mailfrom=alerts@bank.example"),
     ];
-    extended.push(h("Authentication-Results", "dmarc.icloud.com; dmarc=pass header.from=bank.example"));
+    // A repeated id is the one place the order guard lets a header through, so only the guard
+    // that a verdict must be one its id names rejects this one.
+    extended.push(h("Authentication-Results", "spf.icloud.com; compauth=pass header.from=bank.example"));
     assert!(!vouched(Some(&icloud), &message("alerts@bank.example", extended)));
+    // A hop between the groups ends the block: a header below it is not read, even when it is
+    // the id and the verdict the block is still waiting for.
+    let hopped = vec![
+        h("Authentication-Results", "bimi.icloud.com; bimi=none"),
+        h("Authentication-Results", "arc.icloud.com; arc=none"),
+        h("Authentication-Results", "dmarc.icloud.com; dmarc=pass header.from=bank.example"),
+        h("Authentication-Results", "dkim-verifier.icloud.com; dkim=pass header.d=bank.example header.i=@bank.example"),
+        h("Received", "from mail.bank.example by mx.mail.me.com with ESMTPS; Tue, 5 Dec 2026 10:00:00 +0000"),
+        h("Authentication-Results", "spf.icloud.com; spf=pass smtp.mailfrom=alerts@bank.example"),
+    ];
+    assert!(!vouched(Some(&icloud), &message("alerts@bank.example", hopped)));
     // A verifier that checked two signatures writes two headers, and the block is still whole.
     let mut twice = vec![
         h("Authentication-Results", "bimi.icloud.com; bimi=none"),
