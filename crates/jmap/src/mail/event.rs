@@ -11,7 +11,9 @@
 //!   as midnights in UTC, as the model keeps them.
 //! - **An occurrence** of a repeating event comes as an event of its own, the server having expanded the
 //!   series (`expandRecurrences`, draft §5.11): no rule and no series is read, and it is a single event
-//!   here, under the id the server gave it.
+//!   here, under the id the server gave it. When the series has it is kept with it (`recurrenceId`,
+//!   RFC 8984 §4.3.1: a local date-time in `recurrenceIdTimeZone`, else in the event's `timeZone`, else
+//!   floating as `start` is; for whole days, midnight UTC of its day): what a `RECURRENCE-ID` names it by.
 //! - **People.** A participant's address is its `email`, else the `mailto:` of its `calendarAddress`
 //!   (draft-35, JSCalendar as revised), else that of its `sendTo` (RFC 8984, as older servers write it).
 //!   The organizer is the participant whose `calendarAddress` is the event's `organizerCalendarAddress`,
@@ -34,8 +36,9 @@ use mailcraft_time::{Date, DateTime, Timestamp, Zone};
 use serde_json::{Map, Value};
 
 /// The properties of an event that are read: the organizer's address as draft-35 names it
-/// (`organizerCalendarAddress`) and as older servers did (`replyTo`).
-pub(super) const EVENT_PROPERTIES: [&str; 22] = [
+/// (`organizerCalendarAddress`) and as older servers did (`replyTo`); for an occurrence, when the
+/// series has it (`recurrenceId`, in `recurrenceIdTimeZone`).
+pub(super) const EVENT_PROPERTIES: [&str; 24] = [
     "id",
     "calendarIds",
     "uid",
@@ -46,6 +49,8 @@ pub(super) const EVENT_PROPERTIES: [&str; 22] = [
     "start",
     "duration",
     "timeZone",
+    "recurrenceId",
+    "recurrenceIdTimeZone",
     "showWithoutTime",
     "status",
     "freeBusyStatus",
@@ -165,6 +170,14 @@ pub(super) fn read(value: &Value, id: &str, reading: &Reading<'_>) -> Option<Rem
         let end = zone.instant(wall.add_days(days)).saturating_add(seconds);
         (start, end.max(start))
     };
+    // For an occurrence: when the series has it, by the zone it is written in.
+    let original = value.get("recurrenceId").and_then(Value::as_str).and_then(local_date_time).map(|wall| {
+        if all_day {
+            return DateTime::at_midnight(wall.date).to_timestamp(0);
+        }
+        let named = value.get("recurrenceIdTimeZone").and_then(Value::as_str).and_then(|name| Zone::named(name.trim()));
+        named.or_else(|| Zone::named(&zone_name)).unwrap_or(reading.floating).instant(wall)
+    });
     let zone = if all_day || Zone::named(&zone_name).is_none() { String::new() } else { zone_name };
     let description = match value.get("descriptionContentType").and_then(Value::as_str) {
         None => text("description"),
@@ -208,6 +221,7 @@ pub(super) fn read(value: &Value, id: &str, reading: &Reading<'_>) -> Option<Rem
         modified: value.get("updated").and_then(Value::as_str).and_then(utc_date_time).unwrap_or(0),
         is_organizer,
         categories: keywords(value),
+        original,
         ..Default::default()
     })
 }

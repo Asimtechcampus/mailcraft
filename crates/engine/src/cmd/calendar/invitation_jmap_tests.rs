@@ -3,9 +3,10 @@
 //! Invitations to a JMAP account whose calendars are read (#1072): answered by mail, the meeting
 //! shown from its calendar left as the server has it, and the answer given here the one said.
 
-use mailcraft_model::remote::EventsDownload;
+use mailcraft_model::remote::{EventsDownload, RemoteEvent};
 use mailcraft_model::sync::JmapMailResult;
 use mailcraft_model::{Id, Response};
+use mailcraft_time::DateTime;
 use serde_json::{Value, json};
 
 use super::tests::{clock, mail, now, outbox, run, serve, theirs};
@@ -203,4 +204,132 @@ fn a_meeting_answered_before_its_jmap_calendar_showed_it_is_there_once_when_it_c
     let again = mail(&mut s, account, "REQUEST", "uid-weekly", one);
     run(&mut s, "calendar.respond", json!({"message": again, "response": "accept", "send": false}));
     assert_eq!(s.mailbox.events.len(), events);
+}
+
+/// Two occurrences of a series on one day, at nine and at three, the one at three moved to four,
+/// as a JMAP calendar shows them: each with when the series has it (#1072).
+fn nine_and_moved_three(zone: &str, nine: DateTime, three: DateTime, four: DateTime) -> Vec<RemoteEvent> {
+    let mut first = theirs("V1", "uid-daily", nine);
+    first.original = Some(first.start);
+    let mut moved = theirs("V2", "uid-daily", four);
+    moved.original = Some(three.to_timestamp(0));
+    for event in [&mut first, &mut moved] {
+        (event.start_zone, event.end_zone) = (zone.to_string(), zone.to_string());
+    }
+    vec![first, moved]
+}
+
+/// An invitation to one occurrence of a series is about the occurrence its `RECURRENCE-ID` names,
+/// by when the series has it, as the JMAP calendar says (#1072): not another one on that day,
+/// however the occurrence was moved since. The answer is mailed, and nothing is put beside it.
+#[test]
+fn an_invitation_to_one_of_two_occurrences_on_a_day_is_about_the_one_it_names() {
+    let mut s = Session::at(crate::sample::mailbox(now(), 0), now(), 0);
+    let account = jmap_with_calendar(&mut s);
+    serve(&mut s, account, nine_and_moved_three("", clock(15, 9, 0), clock(15, 15, 0), clock(15, 16, 0)));
+    let shown = |s: &Session, id: &str| s.mailbox.events.values().find(|e| e.origin.id == id).map(|e| e.id);
+    let moved = shown(&s, "V2");
+
+    // Moved to four, as the calendar shows it.
+    let four = "RECURRENCE-ID:20261015T150000Z\r\nDTSTART:20261015T160000Z\r\nDTEND:20261015T170000Z\r\nSEQUENCE:1\r\n";
+    let request = mail(&mut s, account, "REQUEST", "uid-daily", four);
+    assert_eq!(run(&mut s, "calendar.invitation", json!({"message": request}))["event"].as_u64(), moved);
+    // Moved on to five, which the calendar doesn't show yet.
+    let five = "RECURRENCE-ID:20261015T150000Z\r\nDTSTART:20261015T170000Z\r\nDTEND:20261015T180000Z\r\nSEQUENCE:2\r\n";
+    let request = mail(&mut s, account, "REQUEST", "uid-daily", five);
+    assert_eq!(run(&mut s, "calendar.invitation", json!({"message": request}))["event"].as_u64(), moved);
+    let events = s.mailbox.events.len();
+    let answered = run(&mut s, "calendar.respond", json!({"message": request, "response": "accept", "send": true}));
+    assert_eq!((answered["event"].as_u64(), s.mailbox.events.len()), (moved, events), "{answered}");
+    let waiting = outbox(&s, account);
+    assert!(matches!(waiting.as_slice(), [(subject, part)] if subject.starts_with("Accepted:") && part.contains("METHOD:REPLY")), "{waiting:?}");
+
+    // One the series doesn't have at that time: none of them.
+    let other = "RECURRENCE-ID:20261015T120000Z\r\nDTSTART:20261015T120000Z\r\nDTEND:20261015T130000Z\r\n";
+    let request = mail(&mut s, account, "REQUEST", "uid-daily", other);
+    assert_eq!(run(&mut s, "calendar.invitation", json!({"message": request}))["event"], Value::Null);
+}
+
+/// The same in a zone of its own: the `RECURRENCE-ID` is read by the clock its `TZID` names.
+#[test]
+fn an_invitation_to_one_of_two_occurrences_on_a_day_in_a_zone_is_about_the_one_it_names() {
+    let mut s = Session::at(crate::sample::mailbox(now(), 0), now(), 0);
+    let account = jmap_with_calendar(&mut s);
+    // Nine, three and four in Berlin, in summer time: seven, one and two in UTC.
+    serve(&mut s, account, nine_and_moved_three("Europe/Berlin", clock(15, 7, 0), clock(15, 13, 0), clock(15, 14, 0)));
+    let moved = s.mailbox.events.values().find(|e| e.origin.id == "V2").map(|e| e.id);
+    let five = "RECURRENCE-ID;TZID=Europe/Berlin:20261015T150000\r\nDTSTART;TZID=Europe/Berlin:20261015T170000\r\n\
+                DTEND;TZID=Europe/Berlin:20261015T180000\r\nSEQUENCE:2\r\n";
+    let request = mail(&mut s, account, "REQUEST", "uid-daily", five);
+    assert_eq!(run(&mut s, "calendar.invitation", json!({"message": request}))["event"].as_u64(), moved);
+    // Three in UTC is five in Berlin: no occurrence the series has.
+    let utc = "RECURRENCE-ID;TZID=Etc/UTC:20261015T150000\r\nDTSTART;TZID=Etc/UTC:20261015T170000\r\nDTEND;TZID=Etc/UTC:20261015T180000\r\n";
+    let request = mail(&mut s, account, "REQUEST", "uid-daily", utc);
+    assert_eq!(run(&mut s, "calendar.invitation", json!({"message": request}))["event"], Value::Null);
+}
+
+/// A server that doesn't say when the series has its occurrences: of two on the day the
+/// `RECURRENCE-ID` names, neither is taken for it (#1072). It is answered as one that isn't shown:
+/// put into a calendar here, with the answer mailed.
+#[test]
+fn of_two_occurrences_on_a_day_a_server_doesnt_place_none_is_taken() {
+    let mut s = Session::at(crate::sample::mailbox(now(), 0), now(), 0);
+    let account = jmap_with_calendar(&mut s);
+    serve(&mut s, account, vec![theirs("V1", "uid-daily", clock(15, 9, 0)), theirs("V2", "uid-daily", clock(15, 16, 0))]);
+    // Starting when the invitation says: that one.
+    let four = "RECURRENCE-ID:20261015T150000Z\r\nDTSTART:20261015T160000Z\r\nDTEND:20261015T170000Z\r\n";
+    let request = mail(&mut s, account, "REQUEST", "uid-daily", four);
+    let v2 = s.mailbox.events.values().find(|e| e.origin.id == "V2").map(|e| e.id);
+    assert_eq!(run(&mut s, "calendar.invitation", json!({"message": request}))["event"].as_u64(), v2);
+    // Else neither.
+    let five = "RECURRENCE-ID:20261015T150000Z\r\nDTSTART:20261015T170000Z\r\nDTEND:20261015T180000Z\r\nSEQUENCE:1\r\n";
+    let request = mail(&mut s, account, "REQUEST", "uid-daily", five);
+    assert_eq!(run(&mut s, "calendar.invitation", json!({"message": request}))["event"], Value::Null);
+    let events = s.mailbox.events.len();
+    let answered = run(&mut s, "calendar.respond", json!({"message": request, "response": "accept", "send": true}));
+    assert_eq!((answered["onServer"].as_bool(), s.mailbox.events.len()), (Some(false), events + 1), "{answered}");
+    let waiting = outbox(&s, account);
+    assert!(matches!(waiting.as_slice(), [(subject, part)] if subject.starts_with("Accepted:") && part.contains("METHOD:REPLY")), "{waiting:?}");
+}
+
+/// An occurrence answered before the JMAP calendar showed it goes when the calendar shows the one
+/// its `RECURRENCE-ID` names, by the same rule (#1072): by when the series has it; of two on that day
+/// that the server doesn't place, by neither, and the copy here stays.
+#[test]
+fn an_occurrence_answered_before_its_jmap_calendar_showed_it_goes_for_the_one_it_names() {
+    let read = |s: &mut Session, account: Id, events: Vec<RemoteEvent>| {
+        let download = EventsDownload {
+            account,
+            email: "ada@example.org".into(),
+            from: clock(1, 0, 0).to_timestamp(0),
+            to: clock(28, 0, 0).to_timestamp(0),
+            complete: true,
+            events,
+            ..Default::default()
+        };
+        let read = JmapMailResult { account, email: "ada@example.org".into(), partial: true, calendar_events: vec![download], ..Default::default() };
+        crate::cmd::jmap_mail::apply_jmap_mail(s, read).unwrap();
+    };
+    let copy = |s: &Session| s.mailbox.events.values().any(|e| e.uid == "uid-daily#20261015T150000Z");
+    let five = "RECURRENCE-ID:20261015T150000Z\r\nDTSTART:20261015T170000Z\r\nDTEND:20261015T180000Z\r\n";
+
+    // Not placed by the server: two on that day, neither taken; the copy stays.
+    let mut s = Session::at(crate::sample::mailbox(now(), 0), now(), 0);
+    let account = jmap_with_calendar(&mut s);
+    let request = mail(&mut s, account, "REQUEST", "uid-daily", five);
+    run(&mut s, "calendar.respond", json!({"message": request, "response": "accept", "send": false}));
+    assert!(copy(&s));
+    read(&mut s, account, vec![theirs("V1", "uid-daily", clock(15, 9, 0)), theirs("V2", "uid-daily", clock(15, 16, 0))]);
+    assert!(copy(&s), "not taken for the one at nine");
+
+    // Placed: the copy goes for the one moved to four, which the invitation is about.
+    let mut s = Session::at(crate::sample::mailbox(now(), 0), now(), 0);
+    let account = jmap_with_calendar(&mut s);
+    let request = mail(&mut s, account, "REQUEST", "uid-daily", five);
+    run(&mut s, "calendar.respond", json!({"message": request, "response": "accept", "send": false}));
+    read(&mut s, account, nine_and_moved_three("", clock(15, 9, 0), clock(15, 15, 0), clock(15, 16, 0)));
+    assert!(!copy(&s));
+    let moved = s.mailbox.events.values().find(|e| e.origin.id == "V2").map(|e| e.id);
+    let said = run(&mut s, "calendar.invitation", json!({"message": request}));
+    assert_eq!((said["event"].as_u64(), said["answered"]["response"].as_str()), (moved, Some("accepted")), "{said}");
 }

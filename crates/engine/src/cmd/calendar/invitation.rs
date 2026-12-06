@@ -308,24 +308,64 @@ fn about(s: &Session, invitation: &Invitation) -> About {
 
 /// One occurrence of a series as a calendar that is only read here shows it (a JMAP account's,
 /// #1072): its server expanded the series, so each occurrence is an event of its own with the
-/// series' `UID` and no rule. Of those in `found`, the one that starts when the invitation
-/// (`event`) says, else the one on the day its `RECURRENCE-ID` (`written`, read as `day`) names:
-/// a time in UTC by the clock here, any other by the event's own clock.
+/// series' `UID` and no rule. Of those in `found`, the one the series has when the invitation's
+/// `RECURRENCE-ID` (`written`, read as `day`) says, when the server said when the series has
+/// them ([`Origin::original`]). Else the one that starts when the invitation (`event`) says, else
+/// the only one on that day: of two or more on it, none is taken for it.
 fn shown_occurrence(s: &Session, found: &[&Event], written: &str, day: Date, event: &Event) -> Option<Id> {
     let here = remote::offset_of(s);
     let shown: Vec<&Event> = found.iter().copied().filter(|e| e.recurrence.is_none() && only_read(s, e)).collect();
+    let utc = written.ends_with(['Z', 'z']);
+    if shown.iter().any(|e| e.origin.original.is_some()) {
+        let named = recurrence_instant(written, event, &here);
+        let same = |e: &&Event| match (e.origin.original, named) {
+            (Some(at), Some(named)) => !e.all_day && at == named,
+            // A whole day, named by its day.
+            (Some(at), None) => e.all_day && written.trim().len() == 8 && DateTime::from_timestamp(at, 0).date == day,
+            (None, _) => false,
+        };
+        return only(shown.iter().copied().filter(same));
+    }
     let starts = |e: &Event| (!e.all_day).then(|| e.instants(&here).0);
     if let Some(at) = starts(event)
         && let Some(same) = shown.iter().find(|e| starts(e) == Some(at))
     {
         return Some(same.id);
     }
-    let utc = written.ends_with(['Z', 'z']);
     let on = |e: &Event| match e.zone() {
         Some(zone) if !utc => zone.wall(e.instants(&here).0).date,
         _ => e.start.date,
     };
-    shown.iter().find(|e| on(e) == day).map(|e| e.id)
+    only(shown.iter().copied().filter(|e| on(e) == day))
+}
+
+/// The id of the one event of `events`; `None` for none, or for more than one.
+fn only<'a>(mut events: impl Iterator<Item = &'a Event>) -> Option<Id> {
+    let first = events.next()?;
+    events.next().is_none().then_some(first.id)
+}
+
+/// The instant a `RECURRENCE-ID` with a time names (`written`: `20261026T140000Z` in UTC, or
+/// `20261026T140000` by the clock of the zone the invitation (`event`) is written in, which is the
+/// zone its `TZID` names, else by the clock here). `None` for a day without a time.
+fn recurrence_instant(written: &str, event: &Event, here: &dyn Fn(Timestamp) -> i32) -> Option<Timestamp> {
+    let written = written.trim();
+    let number = |from: usize, to: usize| {
+        written.get(from..to).filter(|part| part.bytes().all(|b| b.is_ascii_digit())).and_then(|part| part.parse::<u32>().ok())
+    };
+    if written.as_bytes().get(8).copied() != Some(b'T') {
+        return None;
+    }
+    let day = Date::new(i32::try_from(number(0, 4)?).ok()?, u8::try_from(number(4, 6)?).ok()?, u8::try_from(number(6, 8)?).ok()?)?;
+    let at = DateTime::new(day, u8::try_from(number(9, 11)?).ok()?, u8::try_from(number(11, 13)?).ok()?, u8::try_from(number(13, 15)?).ok()?)?;
+    match written.get(15..)? {
+        "Z" | "z" => Some(at.to_timestamp(0)),
+        "" => Some(match event.zone() {
+            Some(zone) => zone.instant(at),
+            None => mailcraft_model::zoned::instant_at(at, here),
+        }),
+        _ => None,
+    }
 }
 
 /// Take away what answering an invitation to a JMAP account (#1072) put on this computer before

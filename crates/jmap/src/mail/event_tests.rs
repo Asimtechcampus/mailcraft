@@ -62,6 +62,28 @@ fn a_meeting_is_read_in_its_own_zone_with_its_people_and_their_answers() {
     assert!(is_in(&meeting(), "K1") && !is_in(&meeting(), "K2"));
 }
 
+/// An occurrence of an expanded series keeps when the series has it (`recurrenceId`, RFC 8984
+/// §4.3.1), by the zone it is written in: `recurrenceIdTimeZone`, else the event's `timeZone`, else
+/// floating as `start`; a whole day by its day. An event that is no occurrence has none.
+#[test]
+fn an_occurrence_keeps_when_its_series_has_it_in_the_zone_it_is_written_in() {
+    let original = |change: &dyn Fn(&mut Value)| {
+        let mut e = meeting();
+        e["start"] = json!("2026-03-31T16:00:00");
+        e["recurrenceId"] = json!("2026-03-31T15:00:00");
+        change(&mut e);
+        read(&e, "E1", &reading()).unwrap().original
+    };
+    // 15:00 in Berlin, summer time: 13:00 UTC.
+    assert_eq!(original(&|_| {}), Some(at(2026, 3, 31, 13, 0)));
+    assert_eq!(original(&|e| e["recurrenceIdTimeZone"] = json!("America/New_York")), Some(at(2026, 3, 31, 19, 0)));
+    assert_eq!(original(&|e| e["recurrenceIdTimeZone"] = json!("Nowhere/Else")), Some(at(2026, 3, 31, 13, 0)), "a zone nobody knows: the event's");
+    assert_eq!(original(&|e| e["timeZone"] = Value::Null), Some(at(2026, 3, 31, 15, 0)), "floating");
+    assert_eq!(original(&|e| e["showWithoutTime"] = json!(true)), Some(at(2026, 3, 31, 0, 0)), "a whole day");
+    assert_eq!(original(&|e| e["recurrenceId"] = json!("31 March")), None);
+    assert_eq!(read(&meeting(), "E1", &reading()).unwrap().original, None);
+}
+
 /// The same meeting as a server of draft-35 writes it (JSCalendar as revised): the people by their
 /// `calendarAddress`, the organizer by the event's `organizerCalendarAddress`, `role` and `isOwner`.
 #[test]

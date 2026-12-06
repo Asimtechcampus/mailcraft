@@ -597,6 +597,8 @@ pub fn event_from_remote(remote: &RemoteEvent, owner: &str, offset_at: &dyn Fn(T
             series: remote.series.clone(),
             guest,
             occurrence: None,
+            // (An occurrence with no series to name: what a `RECURRENCE-ID` names it by.)
+            original: remote.original.filter(|_| remote.kind == RemoteEventKind::Single && remote.series.is_empty()),
         },
         importance: remote.importance,
         response_options: remote.options,
