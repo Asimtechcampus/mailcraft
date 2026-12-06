@@ -1880,6 +1880,9 @@ impl Mailbox {
         self.event_checks.retain(|check| !going.contains(&check.account));
         self.task_gone.retain(|gone| !going.contains(&gone.account));
         self.rule_gone.retain(|gone| !going.contains(&gone.account));
+        // The clear copies still looked for in its Drafts: nothing looks for them now, and each
+        // would hold a place under the cap that a marker of another account needs (#2432).
+        self.clear_markers.retain(|c| !going.contains(&c.account));
         // Its contacts folders and what waited for them; a contact still in one is kept on this
         // computer.
         self.contact_changes.retain(|change| !going.contains(&change.account));
@@ -5503,6 +5506,27 @@ impl Mailbox {
         changed || over
     }
 
+    /// Drop the clear-copy markers a file shouldn't hold (#2432): one of an account that isn't
+    /// here (`known`), one not shaped as a marker, a repeat; then all but the newest
+    /// [`MAX_CLEAR_MARKERS`](crate::sync::MAX_CLEAR_MARKERS), as adding one keeps them. A file
+    /// that says millions would otherwise be gone through for every run and every message, and
+    /// the first marker added would let go of the rest one at a time. Returns whether any went.
+    fn repair_clear_markers(&mut self, known: &HashSet<Id>) -> bool {
+        let before = self.clear_markers.len();
+        // (The newest of a repeat stays, where adding it would have left it: the list's end.)
+        let mut seen = HashSet::new();
+        let mut kept: Vec<crate::sync::ClearMarker> = std::mem::take(&mut self.clear_markers)
+            .into_iter()
+            .rev()
+            .filter(|c| known.contains(&c.account) && c.well_shaped())
+            .filter(|c| seen.insert((c.account, c.marker.clone())))
+            .take(crate::sync::MAX_CLEAR_MARKERS)
+            .collect();
+        kept.reverse();
+        self.clear_markers = kept;
+        self.clear_markers.len() != before
+    }
+
     /// What the calendar server of `account` gave in `collections` (their addresses), once its
     /// settings are gone without the owner asking that it go (its account became a kind that has
     /// none, #2280 review): the calendars and their events are kept whole as the mailbox's own,
@@ -5836,6 +5860,10 @@ impl Mailbox {
         self.folders.retain(|f| known_accounts.contains(&f.account));
         if self.folders.len() != before {
             fixed.push(format!("{} folder(s) of unknown accounts removed", before - self.folders.len()));
+        }
+        // (With the accounts' ids corrected and those beyond the limit gone, above.)
+        if self.repair_clear_markers(&known_accounts) {
+            fixed.push("markers of clear copies still looked for tidied".to_string());
         }
         for f in &mut self.folders {
             if f.id == 0 || !sane(&f.id) || !seen.insert(f.id) {
