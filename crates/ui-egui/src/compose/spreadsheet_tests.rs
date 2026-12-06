@@ -59,7 +59,17 @@ fn a_table_in_a_centred_or_right_paragraph_moves_with_its_row_and_the_caret_and_
         let mut layout = Layout::default();
         let ctx = egui::Context::default();
         let mut frame = ctx.run_ui(egui::RawInput::default(), |ui| {
-            layout.paras.push(Layout::default().lay(ui.ctx(), &paragraph, 0, false, &[], &Tokens::light(), room, &mut crate::fonts::Chooser::none()));
+            layout.paras.push(Layout::default().lay(
+                ui.ctx(),
+                &paragraph,
+                0,
+                false,
+                false,
+                &[],
+                &Tokens::light(),
+                room,
+                &mut crate::fonts::Chooser::none(),
+            ));
         });
         frame.textures_delta.clear();
         layout
