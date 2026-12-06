@@ -42,34 +42,45 @@ fn a_file_with_more_markers_than_the_cap_keeps_the_newest() {
     assert!(!mb.repair().iter().any(|f| f.contains("clear copies")));
 }
 
-/// One of an account that isn't here, one not shaped as a marker, and the older of a repeat go
-/// first, so that none of them takes a place a marker still looked for needs.
+/// Among the newest, one of an account that isn't here, ones not shaped as a marker and a repeat
+/// take no place: older markers still looked for fill the places instead. The same marker of
+/// another account is another marker.
 #[test]
 fn markers_a_file_shouldnt_hold_go_before_the_cap_is_counted() {
     let (mut mb, ada, bob) = two_accounts();
-    let long = "a".repeat(MAX_MARKER_LEN + 1);
-    let mut list = vec![
-        ClearMarker { account: 9_999, ..kept(ada, 1) },
-        ClearMarker { marker: String::new(), ..kept(ada, 2) },
-        ClearMarker { marker: "mailcraft draft".into(), ..kept(ada, 3) },
-        ClearMarker { marker: long, ..kept(ada, 4) },
-        ClearMarker { until: 1, ..kept(bob, 5) },
-    ];
-    list.extend((100..100 + MAX_CLEAR_MARKERS - 2).map(|n| kept(ada, n)));
-    // (The same marker of the same account again, later: this one stays, at the end.)
-    list.push(kept(bob, 5));
-    // (The same marker of another account is another marker.)
-    list.push(kept(ada, 5));
+    let mut list: Vec<ClearMarker> = (0..MAX_CLEAR_MARKERS).map(|n| kept(ada, n)).collect();
+    list.extend([
+        ClearMarker { account: 9_999, ..kept(ada, 200) },
+        kept(ada, 100),
+        ClearMarker { marker: String::new(), ..kept(ada, 201) },
+        kept(ada, 101),
+        ClearMarker { marker: "mailcraft draft".into(), ..kept(ada, 202) },
+        kept(ada, 30),
+        ClearMarker { marker: "a".repeat(MAX_MARKER_LEN + 1), ..kept(ada, 203) },
+        kept(bob, 101),
+        kept(ada, 102),
+    ]);
     mb.clear_markers = list;
     let mut mb = read_back(&mb);
     mb.repair();
-    assert_eq!(mb.clear_markers.len(), MAX_CLEAR_MARKERS);
-    assert!(mb.clear_markers.iter().all(|c| c.account == ada || c.account == bob));
-    assert!(mb.clear_markers.iter().all(ClearMarker::well_shaped));
-    assert_eq!(mb.clear_markers.iter().filter(|c| c.account == bob).count(), 1);
-    assert_eq!(&mb.clear_markers[MAX_CLEAR_MARKERS - 2], &kept(bob, 5));
-    assert_eq!(&mb.clear_markers[MAX_CLEAR_MARKERS - 1], &kept(ada, 5));
-    assert_eq!(mb.clear_markers[0], kept(ada, 100));
+    // Four markers more than the cap: the four oldest go, and the repeat stays at its newest place.
+    let mut want: Vec<ClearMarker> = (4..MAX_CLEAR_MARKERS).filter(|n| *n != 30).map(|n| kept(ada, n)).collect();
+    want.extend([kept(ada, 100), kept(ada, 101), kept(ada, 30), kept(bob, 101), kept(ada, 102)]);
+    assert_eq!(want.len(), MAX_CLEAR_MARKERS);
+    assert_eq!(mb.clear_markers, want);
+}
+
+/// A repeat counts once, as the look reads its records: looked for until the latest of their
+/// times, as adding it again keeps, and told if any of them was, so that a copy the server keeps
+/// isn't said again.
+#[test]
+fn a_repeat_keeps_its_latest_time_and_that_it_was_told() {
+    let (mut mb, ada, _) = two_accounts();
+    mb.clear_markers =
+        vec![ClearMarker { until: 200, told: true, ..kept(ada, 1) }, kept(ada, 2), ClearMarker { until: 150, told: false, ..kept(ada, 1) }];
+    let mut mb = read_back(&mb);
+    mb.repair();
+    assert_eq!(mb.clear_markers, vec![kept(ada, 2), ClearMarker { until: 200, told: true, ..kept(ada, 1) }]);
 }
 
 /// A list a file holds as adding them leaves it is kept as it is, and nothing is said.

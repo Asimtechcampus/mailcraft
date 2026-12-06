@@ -5513,14 +5513,29 @@ impl Mailbox {
     /// the first marker added would let go of the rest one at a time. Returns whether any went.
     fn repair_clear_markers(&mut self, known: &HashSet<Id>) -> bool {
         let before = self.clear_markers.len();
-        // (The newest of a repeat stays, where adding it would have left it: the list's end.)
+        let wanted = |c: &crate::sync::ClearMarker| known.contains(&c.account) && c.well_shaped();
+        // A repeat counts once, at its newest place, as the look reads its records: looked for
+        // until the latest of their times (as adding it again keeps), and told if any of them was
+        // (so that a copy the server keeps isn't said again). CodeRabbit on #2444.
+        let mut merged: HashMap<(Id, String), (i64, bool)> = HashMap::new();
+        for c in self.clear_markers.iter().filter(|c| wanted(c)) {
+            let (until, told) = merged.entry((c.account, c.marker.clone())).or_insert((c.until, c.told));
+            *until = (*until).max(c.until);
+            *told |= c.told;
+        }
         let mut seen = HashSet::new();
         let mut kept: Vec<crate::sync::ClearMarker> = std::mem::take(&mut self.clear_markers)
             .into_iter()
             .rev()
-            .filter(|c| known.contains(&c.account) && c.well_shaped())
+            .filter(|c| wanted(c))
             .filter(|c| seen.insert((c.account, c.marker.clone())))
             .take(crate::sync::MAX_CLEAR_MARKERS)
+            .map(|mut c| {
+                if let Some(&(until, told)) = merged.get(&(c.account, c.marker.clone())) {
+                    (c.until, c.told) = (until, told);
+                }
+                c
+            })
             .collect();
         kept.reverse();
         self.clear_markers = kept;
