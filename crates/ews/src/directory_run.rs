@@ -739,7 +739,7 @@ impl<E: HttpExchange> Run<'_, E> {
                 if !seen.insert(item.id.clone()) {
                     continue;
                 }
-                if listed.len() >= left {
+                if listed.len().saturating_add(reused.len()) >= left {
                     // (No more is taken: the rest of the stretch isn't read, and isn't whole.)
                     download.complete = false;
                     break 'pages;
@@ -772,7 +772,7 @@ impl<E: HttpExchange> Run<'_, E> {
                 download.events.push(event);
             }
         }
-        download.events.truncate(mailcraft_model::remote::MAX_EVENTS);
+        cap_download(&mut download);
         Ok(download)
     }
 
@@ -1056,8 +1056,13 @@ impl<E: HttpExchange> Run<'_, E> {
         // The occurrences of the series there, read whole: one that was moved is known by its
         // original time, which only `GetItem` gives.
         let ids: Vec<String> = page.items.into_iter().filter(|item| item.uid == uid || item.uid.is_empty()).map(|item| item.id).collect();
-        // (One day of one series, from one page: within a room of its own.)
-        let (items, read_whole, _) = self.read_whole(&ids, &mut EventsRoom::new()).await?;
+        // (One day of one series, from one page, within a room of its own. A lookup the room cut
+        // short may have missed the very occurrence: nothing is picked from it, it is tried later.)
+        let mut room = EventsRoom::new();
+        let (items, read_whole, _) = self.read_whole(&ids, &mut room).await?;
+        if room.spent() {
+            return Err(Asked::Bad);
+        }
         match nearest_occurrence(&items, &uid, op.occurrence) {
             Some(found) => Ok(Some(found)),
             None if listed_whole && read_whole => Ok(None),
@@ -1150,6 +1155,15 @@ fn took(ids: &[String], items: Vec<directory::Got>, out: &mut Vec<RemoteEvent>, 
         }
     }
     whole
+}
+
+/// Cut `download` to what a download is taken with: one cut is not whole, so nothing cut is
+/// taken for gone.
+fn cap_download(download: &mut EventsDownload) {
+    if download.events.len() > mailcraft_model::remote::MAX_EVENTS {
+        download.complete = false;
+        download.events.truncate(mailcraft_model::remote::MAX_EVENTS);
+    }
 }
 
 /// Whether a change done leaves a series that is still there another version: a change or an

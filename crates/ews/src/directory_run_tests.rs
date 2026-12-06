@@ -774,3 +774,16 @@ fn the_event_budget_counts_events_and_everything_kept_of_them() {
     let mut room = EventsRoom { events: 10, bytes: event_bytes(&small) };
     assert!(!room.spend(&invited(1)) && room.spent() && !room.spend(&small));
 }
+
+/// A calendar's download cut to what a download is taken with is not whole: what was cut is
+/// never taken for deleted (CodeRabbit on #2411).
+#[test]
+fn a_download_cut_to_size_is_not_whole() {
+    let full = |n: usize| EventsDownload { complete: true, events: vec![RemoteEvent::default(); n], ..Default::default() };
+    let mut at_cap = full(mailcraft_model::remote::MAX_EVENTS);
+    cap_download(&mut at_cap);
+    assert!(at_cap.complete && at_cap.events.len() == mailcraft_model::remote::MAX_EVENTS, "a download at its size is left whole");
+    let mut over = full(mailcraft_model::remote::MAX_EVENTS + 1);
+    cap_download(&mut over);
+    assert!(!over.complete && over.events.len() == mailcraft_model::remote::MAX_EVENTS);
+}
