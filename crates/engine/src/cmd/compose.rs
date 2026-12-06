@@ -1266,27 +1266,45 @@ fn reopened(s: &Session, m: &Message) -> Compose {
     // as a new one is; they are the text's, no longer attachments.
     let mut pictures: Vec<Picture> = Vec::new();
     let mut taken: Vec<String> = Vec::new();
+    // A picture refused once is refused again, without its bytes copied and checked again for
+    // each time the HTML shows it, and each Content-ID is found without going through the
+    // attachments again (#2414): the HTML may show one picture millions of times.
+    let mut refused: HashSet<String> = HashSet::new();
+    let mut inline: HashMap<&str, &Attachment> = HashMap::new();
+    for a in m.attachments.iter().filter(|a| a.inline) {
+        inline.entry(a.content_id.as_str()).or_insert(a);
+    }
     let rich = own_html.as_deref().map(|html| {
         mailcraft_mime_model::rich::from_html_with_pictures(html, &mut |img| {
             if let Some(at) = taken.iter().position(|cid| *cid == img.cid) {
                 return pictures.get(at).map(|p| p.id);
             }
-            let a = m.attachments.iter().find(|a| a.inline && a.content_id == img.cid)?;
-            // Signature pictures become ordinary body pictures on reopen. Allocate above every
-            // existing pic- id so a signature id cannot collide with one later in the document.
-            let id = if let Some(id) = img.cid.strip_prefix(PICTURE_CID) {
-                id.split('.').next()?.parse().ok()?
-            } else {
-                img.cid.strip_prefix("sig-")?.split('.').next()?.parse::<u32>().ok()?;
-                let highest = m
-                    .attachments
-                    .iter()
-                    .filter_map(|a| a.content_id.strip_prefix(PICTURE_CID)?.split('.').next()?.parse::<u32>().ok())
-                    .chain(pictures.iter().map(|p| p.id))
-                    .max();
-                highest.map_or(Some(mailcraft_model::pictures::FIRST_ID), |id| id.checked_add(1))?
+            if refused.contains(&img.cid) {
+                return None;
+            }
+            let picture = (|| {
+                let a = inline.get(img.cid.as_str())?;
+                // Signature pictures become ordinary body pictures on reopen. Allocate above every
+                // existing pic- id so a signature id cannot collide with one later in the document.
+                let id = if let Some(id) = img.cid.strip_prefix(PICTURE_CID) {
+                    id.split('.').next()?.parse().ok()?
+                } else {
+                    img.cid.strip_prefix("sig-")?.split('.').next()?.parse::<u32>().ok()?;
+                    let highest = m
+                        .attachments
+                        .iter()
+                        .filter_map(|a| a.content_id.strip_prefix(PICTURE_CID)?.split('.').next()?.parse::<u32>().ok())
+                        .chain(pictures.iter().map(|p| p.id))
+                        .max();
+                    highest.map_or(Some(mailcraft_model::pictures::FIRST_ID), |id| id.checked_add(1))?
+                };
+                mailcraft_model::pictures::take(&pictures, id, &a.name, a.data.to_vec(), &img.alt, img.width)
+            })();
+            let Some(picture) = picture else {
+                refused.insert(img.cid.clone());
+                return None;
             };
-            let picture = mailcraft_model::pictures::take(&pictures, id, &a.name, a.data.to_vec(), &img.alt, img.width)?;
+            let id = picture.id;
             pictures.push(picture);
             taken.push(img.cid.clone());
             Some(id)
