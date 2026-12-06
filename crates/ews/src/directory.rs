@@ -741,7 +741,11 @@ pub fn not_kept_whole(node: &Node, notes: bool, people: bool) -> Option<&'static
     if notes && let Some(body) = node.child_in(TYPES, "Body") {
         let html = body.attribute("BodyType").is_some_and(|kind| kind.eq_ignore_ascii_case("HTML"));
         // (A body the server says it cut is not whole either, though nothing here asks it to cut.)
-        let truncated = body.attribute("IsTruncated").is_some_and(|said| said.trim().eq_ignore_ascii_case("true"));
+        // `xs:boolean`: "true" or "1".
+        let truncated = body.attribute("IsTruncated").is_some_and(|said| {
+            let said = said.trim();
+            said.eq_ignore_ascii_case("true") || said == "1"
+        });
         if truncated || body.text_cut || body.text.chars().count() > MAX_TEXT || (html && !body.text.trim().is_empty()) {
             return Some("its notes on the server are longer than are kept here");
         }
