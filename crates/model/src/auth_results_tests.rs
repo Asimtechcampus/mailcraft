@@ -877,3 +877,79 @@ fn icloud_results_in_one_header_per_check_vouch_for_the_sender() {
     let spammed = Message { from: Address { name: String::new(), email: "alert@bank.example".into() }, ..message(forged) };
     assert!(!vouched(Some(&icloud), &spammed));
 }
+
+/// The block is read only when it is whole: a check iCloud left out is not one a sender may add,
+/// and a verdict its id does not name (`compauth` under `spf.icloud.com`) is nobody's.
+#[test]
+fn a_sender_cannot_complete_or_extend_the_providers_block() {
+    let icloud = Account {
+        kind: AccountKind::Imap,
+        email: "ada@icloud.example".into(),
+        incoming: Some(Server { host: "imap.mail.me.com".into(), port: 993, security: Security::Tls }),
+        ..Account::default()
+    };
+    let message = |email: &str, headers: Vec<(String, String)>| Message {
+        uid: 7,
+        from: Address { name: String::new(), email: email.into() },
+        headers,
+        ..Message::default()
+    };
+    // iCloud wrote four of its five checks and left `dmarc` out; the sender supplies it.
+    let partial = || {
+        vec![
+            h("Authentication-Results", "bimi.icloud.com; bimi=none"),
+            h("Authentication-Results", "arc.icloud.com; arc=none"),
+            h("Authentication-Results", "dkim-verifier.icloud.com; dkim=pass header.d=bank.example header.i=@bank.example"),
+            h("Authentication-Results", "spf.icloud.com; spf=pass smtp.mailfrom=alerts@bank.example"),
+            h("Authentication-Results", "dmarc.icloud.com; dmarc=pass header.from=bank.example"),
+        ]
+    };
+    assert!(!vouched(Some(&icloud), &message("alerts@bank.example", partial())));
+    // A whole block the sender extends with a verdict the id does not name adds nothing.
+    let mut extended = vec![
+        h("Authentication-Results", "bimi.icloud.com; bimi=none"),
+        h("Authentication-Results", "arc.icloud.com; arc=none"),
+        h("Authentication-Results", "dmarc.icloud.com; dmarc=fail header.from=bank.example"),
+        h("Authentication-Results", "dkim-verifier.icloud.com; dkim=pass header.d=bank.example header.i=@bank.example"),
+        h("Authentication-Results", "spf.icloud.com; spf=pass smtp.mailfrom=alerts@bank.example"),
+    ];
+    extended.push(h("Authentication-Results", "dmarc.icloud.com; dmarc=pass header.from=bank.example"));
+    assert!(!vouched(Some(&icloud), &message("alerts@bank.example", extended)));
+    // A verifier that checked two signatures writes two headers, and the block is still whole.
+    let mut twice = vec![
+        h("Authentication-Results", "bimi.icloud.com; bimi=none"),
+        h("Authentication-Results", "arc.icloud.com; arc=none"),
+        h("Authentication-Results", "dmarc.icloud.com; dmarc=pass header.from=bank.example"),
+        h("Authentication-Results", "dkim-verifier.icloud.com; dkim=pass header.d=bank.example header.i=@bank.example"),
+        h("Authentication-Results", "dkim-verifier.icloud.com; dkim=pass header.d=mailer.example header.i=@mailer.example"),
+        h("Authentication-Results", "spf.icloud.com; spf=pass smtp.mailfrom=alerts@bank.example"),
+    ];
+    assert!(vouched(Some(&icloud), &message("alerts@bank.example", twice.clone())));
+    // Without its last check the block is not whole, and only the topmost header counts.
+    twice.pop();
+    assert!(!vouched(Some(&icloud), &message("alerts@bank.example", twice)));
+}
+
+/// A DMARC failure with the server's own id below the topmost header keeps a DKIM pass from
+/// counting, also where the block does not reach (a block with a check left out, #2393).
+#[test]
+fn a_dmarc_failure_below_the_topmost_header_stops_the_dkim_fallback() {
+    let own = Account {
+        kind: AccountKind::Imap,
+        email: "ada@lumen.example".into(),
+        incoming: Some(Server { host: "imap.mail.example".into(), port: 993, security: Security::Tls }),
+        ..Account::default()
+    };
+    let m = Message {
+        uid: 7,
+        hops_kept: true,
+        from: Address { name: String::new(), email: "alerts@billing.bank.example".into() },
+        headers: vec![
+            h("Authentication-Results", "mx.mail.example; dkim=pass header.d=bank.example header.i=@bank.example"),
+            h("Authentication-Results", "mx.mail.example; dmarc=fail header.from=billing.bank.example"),
+            h("Received", "from mail.bank.example by mx.mail.example with ESMTPS; Tue, 5 Dec 2026 10:00:00 +0000"),
+        ],
+        ..Message::default()
+    };
+    assert!(!vouched(Some(&own), &m));
+}
