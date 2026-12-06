@@ -4003,6 +4003,11 @@ msgstr ""
 msgid "Create Rule"
 msgstr ""
 
+#. interface
+#: crates/ui-egui/src/ribbon.rs
+msgid "Create Rule…"
+msgstr ""
+
 #. command label
 #: crates/engine/src/cmd/signature.rs
 msgid "Create from Details"
@@ -6051,6 +6056,11 @@ msgstr ""
 #. interface
 #: crates/ui-egui/src/tasks_view.rs
 msgid "From {name}"
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/forms.rs
+msgid "From {sender}"
 msgstr ""
 
 #. interface, what a command says
@@ -13114,7 +13124,7 @@ msgid "Rule Changes to Send"
 msgstr ""
 
 #. interface, ribbon
-#: crates/ui-egui/src/forms.rs crates/ui-egui/src/ribbon.rs
+#: crates/ui-egui/src/forms.rs crates/ui-egui/src/mail_view.rs crates/ui-egui/src/ribbon.rs
 msgid "Rules"
 msgstr ""
 
@@ -14187,6 +14197,11 @@ msgstr ""
 #. interface
 #: crates/ui-egui/src/report_problem.rs
 msgid "Sent to the MailCraft team privately. If it's a real problem we may make it public on GitHub, with what you wrote and the diagnostics, so we can track it. Leave out anything private."
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/forms.rs
+msgid "Sent to {address}"
 msgstr ""
 
 #. what a command says
@@ -15381,7 +15396,7 @@ msgstr ""
 msgid "Subject"
 msgstr ""
 
-#. name
+#. interface, name
 #: crates/ui-egui/src/forms.rs
 msgid "Subject contains"
 msgstr ""

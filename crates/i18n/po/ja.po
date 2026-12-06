@@ -4818,6 +4818,12 @@ msgstr "メッセージの作成"
 msgid "Create Rule"
 msgstr "ルールの作成"
 
+#. interface
+#: crates/ui-egui/src/ribbon.rs
+#, fuzzy
+msgid "Create Rule…"
+msgstr "ルールの作成…"
+
 #. command label
 #: crates/engine/src/cmd/signature.rs
 #, fuzzy
@@ -7281,6 +7287,12 @@ msgstr "{account}の組織のアドレス一覧からです。表示中のみ使
 #, fuzzy
 msgid "From {name}"
 msgstr "{name}から"
+
+#. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "From {sender}"
+msgstr "差出人: {sender}"
 
 #. interface, what a command says
 #: crates/engine/src/cmd/compose.rs crates/ui-egui/src/printing.rs
@@ -15805,7 +15817,7 @@ msgid "Rule Changes to Send"
 msgstr "送信するルールの変更"
 
 #. interface, ribbon
-#: crates/ui-egui/src/forms.rs crates/ui-egui/src/ribbon.rs
+#: crates/ui-egui/src/forms.rs crates/ui-egui/src/mail_view.rs crates/ui-egui/src/ribbon.rs
 #, fuzzy
 msgid "Rules"
 msgstr "ルール"
@@ -17100,6 +17112,12 @@ msgstr "宛先"
 #, fuzzy
 msgid "Sent to the MailCraft team privately. If it's a real problem we may make it public on GitHub, with what you wrote and the diagnostics, so we can track it. Leave out anything private."
 msgstr "MailCraft チームに非公開で送信しました。実際の問題であれば、追跡のために、記入内容と診断情報とともに GitHub で公開する場合があります。個人的な内容は含めないでください。"
+
+#. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "Sent to {address}"
+msgstr "宛先: {address}"
 
 #. what a command says
 #: crates/model/src/sync/progress.rs
@@ -18541,7 +18559,7 @@ msgstr "サブフォルダー"
 msgid "Subject"
 msgstr "件名"
 
-#. name
+#. interface, name
 #: crates/ui-egui/src/forms.rs
 #, fuzzy
 msgid "Subject contains"

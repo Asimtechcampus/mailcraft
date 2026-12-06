@@ -4827,6 +4827,12 @@ msgstr "Ustvari sporočilo"
 msgid "Create Rule"
 msgstr "Ustvari pravilo"
 
+#. interface
+#: crates/ui-egui/src/ribbon.rs
+#, fuzzy
+msgid "Create Rule…"
+msgstr "Ustvari pravilo…"
+
 #. command label
 #: crates/engine/src/cmd/signature.rs
 #, fuzzy
@@ -7326,6 +7332,12 @@ msgstr "Iz seznama naslovov organizacije računa {account}. Prikazano, dokler gl
 #, fuzzy
 msgid "From {name}"
 msgstr "Od {name}"
+
+#. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "From {sender}"
+msgstr "Od {sender}"
 
 #. interface, what a command says
 #: crates/engine/src/cmd/compose.rs crates/ui-egui/src/printing.rs
@@ -15880,7 +15892,7 @@ msgid "Rule Changes to Send"
 msgstr "Spremembe pravil za pošiljanje"
 
 #. interface, ribbon
-#: crates/ui-egui/src/forms.rs crates/ui-egui/src/ribbon.rs
+#: crates/ui-egui/src/forms.rs crates/ui-egui/src/mail_view.rs crates/ui-egui/src/ribbon.rs
 #, fuzzy
 msgid "Rules"
 msgstr "Pravila"
@@ -17190,6 +17202,12 @@ msgstr "Poslano na"
 #, fuzzy
 msgid "Sent to the MailCraft team privately. If it's a real problem we may make it public on GitHub, with what you wrote and the diagnostics, so we can track it. Leave out anything private."
 msgstr "Poslano zasebno ekipi MailCraft. Če gre za resnično težavo, jo lahko objavimo na GitHubu, skupaj z vašim besedilom in diagnostiko, da jo lahko spremljamo. Izpustite vse zasebno."
+
+#. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "Sent to {address}"
+msgstr "Poslano na {address}"
 
 #. what a command says
 #: crates/model/src/sync/progress.rs
@@ -18631,7 +18649,7 @@ msgstr "Podmape"
 msgid "Subject"
 msgstr "Zadeva"
 
-#. name
+#. interface, name
 #: crates/ui-egui/src/forms.rs
 #, fuzzy
 msgid "Subject contains"

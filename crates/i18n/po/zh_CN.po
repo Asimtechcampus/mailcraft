@@ -4816,6 +4816,12 @@ msgstr "创建邮件"
 msgid "Create Rule"
 msgstr "创建规则"
 
+#. interface
+#: crates/ui-egui/src/ribbon.rs
+#, fuzzy
+msgid "Create Rule…"
+msgstr "创建规则…"
+
 #. command label
 #: crates/engine/src/cmd/signature.rs
 #, fuzzy
@@ -7278,6 +7284,12 @@ msgstr "来自 {account} 所在组织的地址列表。仅在查看时显示，�
 #, fuzzy
 msgid "From {name}"
 msgstr "来自 {name}"
+
+#. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "From {sender}"
+msgstr "发件人：{sender}"
 
 #. interface, what a command says
 #: crates/engine/src/cmd/compose.rs crates/ui-egui/src/printing.rs
@@ -15798,7 +15810,7 @@ msgid "Rule Changes to Send"
 msgstr "要发送的规则更改"
 
 #. interface, ribbon
-#: crates/ui-egui/src/forms.rs crates/ui-egui/src/ribbon.rs
+#: crates/ui-egui/src/forms.rs crates/ui-egui/src/mail_view.rs crates/ui-egui/src/ribbon.rs
 #, fuzzy
 msgid "Rules"
 msgstr "规则"
@@ -17093,6 +17105,12 @@ msgstr "发送至"
 #, fuzzy
 msgid "Sent to the MailCraft team privately. If it's a real problem we may make it public on GitHub, with what you wrote and the diagnostics, so we can track it. Leave out anything private."
 msgstr "报告将私下发送给 MailCraft 团队。如果确属问题，我们可能会在 GitHub 公开您填写的内容和诊断信息，以便跟踪。请勿填写任何隐私信息。"
+
+#. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "Sent to {address}"
+msgstr "发送至 {address}"
 
 #. what a command says
 #: crates/model/src/sync/progress.rs
@@ -18530,7 +18548,7 @@ msgstr "子文件夹"
 msgid "Subject"
 msgstr "主题"
 
-#. name
+#. interface, name
 #: crates/ui-egui/src/forms.rs
 #, fuzzy
 msgid "Subject contains"

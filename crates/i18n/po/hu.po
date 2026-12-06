@@ -4816,6 +4816,12 @@ msgstr "Üzenet létrehozása"
 msgid "Create Rule"
 msgstr "Szabály létrehozása"
 
+#. interface
+#: crates/ui-egui/src/ribbon.rs
+#, fuzzy
+msgid "Create Rule…"
+msgstr "Szabály létrehozása…"
+
 #. command label
 #: crates/engine/src/cmd/signature.rs
 #, fuzzy
@@ -7279,6 +7285,12 @@ msgstr "A(z) {account} szervezetének címlistájából. Csak keresés közben l
 #, fuzzy
 msgid "From {name}"
 msgstr "Feladó: {name}"
+
+#. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "From {sender}"
+msgstr "Feladó: {sender}"
 
 #. interface, what a command says
 #: crates/engine/src/cmd/compose.rs crates/ui-egui/src/printing.rs
@@ -15801,7 +15813,7 @@ msgid "Rule Changes to Send"
 msgstr "A elküldendő módosítások szabálya"
 
 #. interface, ribbon
-#: crates/ui-egui/src/forms.rs crates/ui-egui/src/ribbon.rs
+#: crates/ui-egui/src/forms.rs crates/ui-egui/src/mail_view.rs crates/ui-egui/src/ribbon.rs
 #, fuzzy
 msgid "Rules"
 msgstr "Szabályok"
@@ -17099,6 +17111,12 @@ msgstr "Elküldve"
 #, fuzzy
 msgid "Sent to the MailCraft team privately. If it's a real problem we may make it public on GitHub, with what you wrote and the diagnostics, so we can track it. Leave out anything private."
 msgstr "A jelentést a MailCraft csapata bizalmasan kapja meg. Ha követni kell a hibát, a leírást és a diagnosztikai adatokat közzétehetjük a GitHubon. Bizalmas adatot ne adjon meg."
+
+#. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "Sent to {address}"
+msgstr "Címzett: {address}"
 
 #. what a command says
 #: crates/model/src/sync/progress.rs
@@ -18538,7 +18556,7 @@ msgstr "Almappák"
 msgid "Subject"
 msgstr "Tárgy"
 
-#. name
+#. interface, name
 #: crates/ui-egui/src/forms.rs
 #, fuzzy
 msgid "Subject contains"

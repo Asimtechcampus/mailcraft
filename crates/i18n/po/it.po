@@ -4812,6 +4812,12 @@ msgstr "Crea messaggio"
 msgid "Create Rule"
 msgstr "Crea regola"
 
+#. interface
+#: crates/ui-egui/src/ribbon.rs
+#, fuzzy
+msgid "Create Rule…"
+msgstr "Crea regola…"
+
 #. command label
 #: crates/engine/src/cmd/signature.rs
 #, fuzzy
@@ -7285,6 +7291,12 @@ msgstr "Dall'elenco indirizzi dell'organizzazione di {account}. Mostrato durante
 #, fuzzy
 msgid "From {name}"
 msgstr "Da {name}"
+
+#. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "From {sender}"
+msgstr "Da {sender}"
 
 #. interface, what a command says
 #: crates/engine/src/cmd/compose.rs crates/ui-egui/src/printing.rs
@@ -15797,7 +15809,7 @@ msgid "Rule Changes to Send"
 msgstr "Modifiche alle regole da inviare"
 
 #. interface, ribbon
-#: crates/ui-egui/src/forms.rs crates/ui-egui/src/ribbon.rs
+#: crates/ui-egui/src/forms.rs crates/ui-egui/src/mail_view.rs crates/ui-egui/src/ribbon.rs
 #, fuzzy
 msgid "Rules"
 msgstr "Regole"
@@ -17094,6 +17106,12 @@ msgstr "Inviato a"
 #, fuzzy
 msgid "Sent to the MailCraft team privately. If it's a real problem we may make it public on GitHub, with what you wrote and the diagnostics, so we can track it. Leave out anything private."
 msgstr "Inviata privatamente al team di MailCraft. Se è un problema reale potremmo renderla pubblica su GitHub, con ciò che hai scritto e la diagnostica, per tenerne traccia. Non includere nulla di privato."
+
+#. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "Sent to {address}"
+msgstr "Inviato a {address}"
 
 #. what a command says
 #: crates/model/src/sync/progress.rs
@@ -18528,7 +18546,7 @@ msgstr "Sottocartelle"
 msgid "Subject"
 msgstr "Oggetto"
 
-#. name
+#. interface, name
 #: crates/ui-egui/src/forms.rs
 #, fuzzy
 msgid "Subject contains"

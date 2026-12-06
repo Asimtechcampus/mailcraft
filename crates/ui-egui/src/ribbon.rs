@@ -1794,6 +1794,42 @@ fn new_items(ui: &mut Ui, app: &mut MailApp) {
     mi(ui, app, "Folder…", "folder.new", json!({}));
 }
 
+/// Home › Rules, and Rules on a message's right-click menu (#2257): Create Rule… and Always Move
+/// Messages From This Sender for `message` (none: the two are left out), then Run Rules Now and
+/// Manage Rules….
+pub(crate) fn rules_menu(ui: &mut Ui, app: &mut MailApp, message: Option<Id>) {
+    let mb = &app.session.mailbox;
+    // A draft has no sender to build a rule from yet.
+    if let Some((id, shared)) =
+        message.and_then(|id| mb.message(id)).filter(|m| !m.draft).map(|m| (m.id, mb.account(m.account).is_some_and(|a| a.is_shared())))
+    {
+        // A shared mailbox's rules are its own, which this version doesn't make: one for the
+        // owner's account would move the owner's own mail into the shared mailbox.
+        if shared {
+            let why = tl!("A shared mailbox's rules are its own: this version doesn't make them");
+            ui.add_enabled(false, egui::Button::new(tl!("Create Rule…")).min_size(vec2(190.0, 0.0))).on_disabled_hover_text(why);
+            ui.add_enabled(false, egui::Button::new(tl!("Always Move Messages From This Sender")).min_size(vec2(190.0, 0.0)))
+                .on_disabled_hover_text(why);
+        } else {
+            // The New rule offering the message's sender, subject and address, to tick.
+            if plain_item(ui, tl!("Create Rule…")) {
+                let _ = app.run("ui.dialog", json!({"name": "rules", "message": id}));
+            }
+            ui.menu_button(tl!("Always Move Messages From This Sender"), |ui| {
+                folder_menu(ui, app, |app, folder| {
+                    // The New rule filled in, for the owner to see and add, where it is kept too.
+                    let _ = app.run("ui.dialog", json!({"name": "rules", "folder": folder, "id": id}));
+                });
+            });
+        }
+        ui.separator();
+    }
+    mi(ui, app, "Run Rules Now", "rules.run", json!({}));
+    if plain_item(ui, tl!("Manage Rules…")) {
+        let _ = app.run("ui.dialog", json!({"name": "rules"}));
+    }
+}
+
 /// A menu item that isn't a command of its own: `true` when it is chosen.
 fn plain_item(ui: &mut Ui, label: &str) -> bool {
     let chosen = ui.add(egui::Button::new(label).min_size(vec2(190.0, 0.0))).clicked();
@@ -1868,29 +1904,9 @@ pub(crate) fn menu_contents(ui: &mut Ui, app: &mut MailApp, menu: Menu) {
         }
         Menu::Rules => {
             // The sender is the one of the message being read, which a collapsed group's row is
-            // not (#929): the item would open the dialog with nothing to build a rule from.
-            if app.session.reading().is_some() {
-                // A shared mailbox's rules are its own, which this version doesn't make: one for
-                // the owner's account would move the owner's own mail into the shared mailbox.
-                let mb = &app.session.mailbox;
-                let shared = app.session.sel.focus().and_then(|m| mb.message(m)).and_then(|m| mb.account(m.account)).is_some_and(|a| a.is_shared());
-                if shared {
-                    ui.add_enabled(false, egui::Button::new(tl!("Always Move Messages From This Sender")).min_size(vec2(190.0, 0.0)))
-                        .on_disabled_hover_text(tl!("A shared mailbox's rules are its own: this version doesn't make them"));
-                } else {
-                    ui.menu_button(tl!("Always Move Messages From This Sender"), |ui| {
-                        folder_menu(ui, app, |app, folder| {
-                            // The New rule filled in, for the owner to see and add, where it is kept too.
-                            let _ = app.run("ui.dialog", json!({"name": "rules", "folder": folder}));
-                        });
-                    });
-                }
-                ui.separator();
-            }
-            mi(ui, app, "Run Rules Now", "rules.run", json!({}));
-            if plain_item(ui, tl!("Manage Rules…")) {
-                let _ = app.run("ui.dialog", json!({"name": "rules"}));
-            }
+            // not (#929): the items would open the dialog with nothing to build a rule from.
+            let reading = app.session.reading();
+            rules_menu(ui, app, reading);
         }
         Menu::Junk => junk_menu(ui, app),
         Menu::OpenCalendar => {
