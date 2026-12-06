@@ -1076,6 +1076,7 @@ fn message(app: &MailApp) -> Tab {
 fn options(app: &MailApp) -> Tab {
     let compose = app.session.compose.as_ref();
     let read_receipt = compose.is_some_and(|c| c.read_receipt);
+    let delivery_receipt = compose.is_some_and(|c| c.delivery_receipt);
     let delayed = crate::send_later::delay_is_on(app);
     let sign = compose
         .is_some_and(|c| app.session.mailbox.account(c.account).or(app.session.mailbox.default_account()).is_some_and(|a| a.signing.signs(c.sign)));
@@ -1098,7 +1099,15 @@ fn options(app: &MailApp) -> Tab {
             "Tracking",
             vec![
                 Item::pending("compose.voting", "Use Voting Buttons", 1),
-                Item::pending("compose.deliveryReceipt", "Request a Delivery Receipt", 1),
+                Item::small(
+                    "delivery",
+                    "Request a Delivery Receipt",
+                    "Ask to be told when the message reaches the recipient's mailbox. A JMAP account does not ask yet",
+                    "compose.deliveryReceipt",
+                    no(),
+                )
+                .checked(delivery_receipt)
+                .at(1, 3),
                 Item::small("read", "Request a Read Receipt", "Ask to be told when the message is read", "compose.readReceipt", no())
                     .checked(read_receipt)
                     .at(1, 3),
