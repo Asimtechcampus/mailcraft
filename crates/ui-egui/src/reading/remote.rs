@@ -133,8 +133,9 @@ pub struct RemotePictures {
     /// Messages the owner said "Download pictures" for.
     asked: VecDeque<Mark>,
     /// Addresses that messages on screen are waiting for. Gathered while they are laid out and
-    /// taken up at the next frame: what is no longer on screen is no longer asked for.
-    waiting: Vec<(Id, Arc<str>)>,
+    /// taken up at the next frame: what is no longer on screen is no longer asked for. With
+    /// whether it was an opened Encrypted message's (#2413).
+    waiting: Vec<(Id, Arc<str>, bool)>,
     flying: Vec<Flight>,
     spent: VecDeque<(Id, Spent)>,
     /// The frame arrivals were last looked for in.
@@ -160,6 +161,11 @@ impl RemotePictures {
         self.waiting.clear();
         self.spent.clear();
         Pictures::of(ctx).lock().unwrap_or_else(|e| e.into_inner()).let_go();
+    }
+
+    #[cfg(test)]
+    pub(crate) fn waiting_len(&self) -> usize {
+        self.waiting.len()
     }
 
     fn spent(&self, message: Id) -> Spent {
@@ -356,7 +362,11 @@ pub fn tick(app: &mut MailApp, ctx: &egui::Context) {
     // that was taken back in between is taken back for these too.
     let waiting = std::mem::take(&mut state.waiting);
     let allowed = |message: &Id| app.session.mailbox.messages.get(message).is_some_and(|m| access(app, m) == Access::Allowed);
-    let waiting: Vec<(Id, Arc<str>)> = waiting.into_iter().filter(|(message, _)| allowed(message)).collect();
+    // A picture of an opened Encrypted message that has been let go of since is not asked for:
+    // its address came from what the message opened to, which the switches never stand for.
+    let still_opened = |message: &Id, opened: bool| !opened || app.session.decrypted_authenticated(*message).is_some();
+    let waiting: Vec<(Id, Arc<str>, bool)> =
+        waiting.into_iter().filter(|(message, _, opened)| still_opened(message, *opened) && allowed(message)).collect();
     let state = &mut app.remote_pictures;
     if let Some(download) = &app.services.pictures
         && !waiting.is_empty()
@@ -364,7 +374,7 @@ pub fn tick(app: &mut MailApp, ctx: &egui::Context) {
     {
         let pictures = Pictures::of(ctx);
         let pictures = pictures.lock().unwrap_or_else(|e| e.into_inner());
-        for (message, url) in waiting {
+        for (message, url, opened) in waiting {
             if state.flying.len() >= AT_A_TIME {
                 // The rest is asked for again by its message, for as long as that is on screen.
                 break;
@@ -374,7 +384,10 @@ pub fn tick(app: &mut MailApp, ctx: &egui::Context) {
                 continue;
             }
             state.spend(message, 1, 0);
-            let answer = download(url.to_string());
+            // What an Encrypted message opened to is held in memory only, never kept on disk
+            // (#2413): not its pictures, nor the addresses they came from.
+            let keep = !opened && app.session.decrypted_authenticated(message).is_none();
+            let answer = download(url.to_string(), keep);
             state.flying.push(Flight { message, url, answer, since: now });
         }
     }
@@ -408,6 +421,7 @@ pub fn want(app: &mut MailApp, ctx: &egui::Context, m: &Message, doc: &Doc) -> P
         }
         app.remote_pictures.refund(m.id, again);
     }
+    let opened = app.session.decrypted_authenticated(m.id).is_some();
     let state = &mut app.remote_pictures;
     let out = state.spent(m.id).out();
     for url in &doc.remote {
@@ -418,8 +432,8 @@ pub fn want(app: &mut MailApp, ctx: &egui::Context, m: &Message, doc: &Doc) -> P
             None if out => progress.left_out += 1,
             None => {
                 progress.waiting += 1;
-                if state.waiting.len() < MAX_WAITING && !state.waiting.iter().any(|(_, waiting)| waiting == url) {
-                    state.waiting.push((m.id, url.clone()));
+                if state.waiting.len() < MAX_WAITING && !state.waiting.iter().any(|(_, waiting, _)| waiting == url) {
+                    state.waiting.push((m.id, url.clone(), opened));
                 }
             }
         }
