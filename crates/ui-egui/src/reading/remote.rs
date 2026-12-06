@@ -98,6 +98,9 @@ struct Flight {
     answer: Receiver<Result<Vec<u8>, String>>,
     /// When it was asked for (milliseconds).
     since: f64,
+    /// Whether the host may keep it: not one of an opened Encrypted message's (#2413), whose
+    /// address is then neither logged nor touched in the host's cache.
+    keep: bool,
 }
 
 /// What downloading for one message has come to.
@@ -322,12 +325,15 @@ pub fn tick(app: &mut MailApp, ctx: &egui::Context) {
         ctx.request_repaint();
     }
     let now = crate::now_ms();
-    let mut landed: Vec<(Id, Arc<str>, Result<Vec<u8>, Arc<str>>)> = Vec::new();
+    let mut landed: Vec<(Id, Arc<str>, Result<Vec<u8>, Arc<str>>, bool)> = Vec::new();
     state.flying.retain(|flight| {
         let answer = match flight.answer.try_recv() {
             Ok(Ok(bytes)) => Ok(bytes),
             Ok(Err(why)) => {
-                log::debug!("a picture was not downloaded: {}", why.chars().take(200).collect::<String>());
+                // (Why may name the server: not for what an Encrypted message opened to.)
+                if flight.keep {
+                    log::debug!("a picture was not downloaded: {}", why.chars().take(200).collect::<String>());
+                }
                 Err(images::reason(&why))
             }
             // The host went away, or is taking longer than anything should.
@@ -335,13 +341,13 @@ pub fn tick(app: &mut MailApp, ctx: &egui::Context) {
             Err(TryRecvError::Empty) if now - flight.since > PATIENCE_MS => Err(Arc::from(tl!("it took too long"))),
             Err(TryRecvError::Empty) => return true,
         };
-        landed.push((flight.message, flight.url.clone(), answer));
+        landed.push((flight.message, flight.url.clone(), answer, flight.keep));
         false
     });
     if !landed.is_empty() {
         let pictures = Pictures::of(ctx);
         let mut pictures = pictures.lock().unwrap_or_else(|e| e.into_inner());
-        for (message, url, answer) in landed {
+        for (message, url, answer, keep) in landed {
             state.spend(message, 0, answer.as_ref().map_or(0, Vec::len));
             // Whatever came is a stranger's bytes: a picture within the limits, or nothing.
             let outcome = match answer {
@@ -350,7 +356,7 @@ pub fn tick(app: &mut MailApp, ctx: &egui::Context) {
                 Ok(bytes) => Err(Arc::from(images::not_a_picture(&bytes))),
                 Err(why) => Err(why),
             };
-            if let (Err(_), Some(kept)) = (&outcome, &app.services.picture_cache) {
+            if let (Err(_), Some(kept), true) = (&outcome, &app.services.picture_cache, keep) {
                 // Whatever the host may have kept from there is no use: it is not kept on.
                 kept.forget(&url);
             }
@@ -388,7 +394,7 @@ pub fn tick(app: &mut MailApp, ctx: &egui::Context) {
             // (#2413): not its pictures, nor the addresses they came from.
             let keep = !opened && app.session.decrypted_authenticated(message).is_none();
             let answer = download(url.to_string(), keep);
-            state.flying.push(Flight { message, url, answer, since: now });
+            state.flying.push(Flight { message, url, answer, since: now, keep });
         }
     }
     if !state.flying.is_empty() {
@@ -406,6 +412,8 @@ pub fn want(app: &mut MailApp, ctx: &egui::Context, m: &Message, doc: &Doc) -> P
     let frame = images::frame(ctx);
     let pictures = Pictures::of(ctx);
     let mut pictures = pictures.lock().unwrap_or_else(|e| e.into_inner());
+    // A picture of what an Encrypted message opened to is held in memory only (#2413).
+    let opened = app.session.decrypted_authenticated(m.id).is_some();
     // "Try again": what failed of this message's pictures is forgotten, here and by the host,
     // and so asked for once more, below.
     if let Some(at) = app.remote_pictures.retry.iter().position(|id| *id == m.id) {
@@ -414,14 +422,14 @@ pub fn want(app: &mut MailApp, ctx: &egui::Context, m: &Message, doc: &Doc) -> P
         for url in &doc.remote {
             if pictures.forget_failure(url) {
                 again += 1;
-                if let Some(kept) = &app.services.picture_cache {
+                // (Not for what an Encrypted message opened to: the host's cache is not touched.)
+                if let Some(kept) = app.services.picture_cache.as_ref().filter(|_| !opened) {
                     kept.forget(url);
                 }
             }
         }
         app.remote_pictures.refund(m.id, again);
     }
-    let opened = app.session.decrypted_authenticated(m.id).is_some();
     let state = &mut app.remote_pictures;
     let out = state.spent(m.id).out();
     for url in &doc.remote {

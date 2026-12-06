@@ -542,10 +542,15 @@ fn the_pictures_of_an_opened_message_are_never_asked_to_be_kept() {
     let id = ids[0];
     let asked: Arc<Mutex<Vec<(String, bool)>>> = Arc::default();
     let sink = asked.clone();
+    // Each download fails, as one whose server can't be reached does.
     app.services.pictures = Some(Box::new(move |url: String, keep: bool| {
         sink.lock().unwrap().push((url, keep));
-        channel().1
+        let (tx, rx) = channel();
+        tx.send(Err("its server couldn't be reached".to_string())).unwrap();
+        rx
     }));
+    let forgotten: Arc<Mutex<Vec<String>>> = Arc::default();
+    app.services.picture_cache = Some(Box::new(Cache(forgotten.clone())));
     assert!(app.ui.keep_pictures, "keeping pictures is on by default");
     app.run("mail.select", json!({"id": id})).unwrap();
     let mut harness = super::tests::window(app, (1280.0, 1000.0));
@@ -564,8 +569,30 @@ fn the_pictures_of_an_opened_message_are_never_asked_to_be_kept() {
         harness.step();
     }
     harness.run_steps(6);
-    let asked = asked.lock().unwrap().clone();
-    assert_eq!(asked, vec![("https://tracker.example/p.png".to_string(), false)]);
+    let wanted = ("https://tracker.example/p.png".to_string(), false);
+    assert_eq!(asked.lock().unwrap().clone(), vec![wanted.clone()]);
+    // Nor is the host's cache touched for it when it fails, here or on Try again.
+    harness.state_mut().run("ui.retryPictures", json!({"message": id})).unwrap();
+    harness.run_steps(6);
+    assert_eq!(asked.lock().unwrap().clone(), vec![wanted.clone(), wanted], "Try again asked nothing");
+    assert!(forgotten.lock().unwrap().is_empty(), "the host's cache was touched for an opened message's picture");
+}
+
+/// A stand-in for the host's picture cache: it notes what it is told to forget.
+struct Cache(Arc<Mutex<Vec<String>>>);
+
+impl crate::PictureCache for Cache {
+    fn usage(&self) -> (usize, u64) {
+        (0, 0)
+    }
+
+    fn forget(&self, url: &str) {
+        self.0.lock().unwrap().push(url.to_string());
+    }
+
+    fn clear(&self) -> Result<(), String> {
+        Ok(())
+    }
 }
 
 /// A picture an opened message was waiting for is not downloaded once the message has been let
