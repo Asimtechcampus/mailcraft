@@ -141,6 +141,36 @@ fn a_message_that_is_not_there_offers_nothing() {
     assert!(f.run_in.is_none());
 }
 
+/// The ticks and the subject as edited name the rule until the owner writes a name of their own,
+/// even one the ticks would give (#2447 review).
+#[test]
+fn the_offers_name_the_rule_until_the_owner_names_it() {
+    let mut s = Session::empty();
+    let me = account(&mut s, "me@example.org");
+    let inbox = s.mailbox.folder_of_kind(me, FolderKind::Inbox).unwrap();
+    let from = Address::new("Alice", "alice@example.org");
+    let m = s.mailbox.add_message(Message { folder: inbox, account: me, from, subject: "Invoice 4711".into(), ..Default::default() }).unwrap();
+    let mut f = RulesForm::new(&s, &json!({"message": m}));
+    assert!(f.offers_name);
+    f.offers[1].ticked = true;
+    f.name_from_offers();
+    assert_eq!(f.name, "Invoice 4711");
+    // The subject edited: the name follows it.
+    f.offers[1].cond.text = "Invoice".into();
+    f.name_from_offers();
+    assert_eq!(f.name, "Invoice");
+    // The owner writes a name, even the one the ticks give: it stays theirs.
+    f.offers_name = false;
+    f.name = "Alice".into();
+    f.offers[0].ticked = true;
+    f.offers[1].ticked = false;
+    f.name_from_offers();
+    assert_eq!(f.name, "Alice");
+    f.offers[1].ticked = true;
+    f.name_from_offers();
+    assert_eq!(f.name, "Alice");
+}
+
 /// Starting a new rule over drops what the message offered.
 #[test]
 fn a_new_rule_forgets_the_offers() {
@@ -152,7 +182,7 @@ fn a_new_rule_forgets_the_offers() {
     let mut f = RulesForm::new(&s, &json!({"message": m}));
     f.offers[0].ticked = true;
     f.reset();
-    assert!(f.offers.is_empty() && f.offer_name.is_none());
+    assert!(f.offers.is_empty() && !f.offers_name);
     assert_eq!(f.conds, vec![Cond::default()]);
     assert_eq!(f.command().1["conditions"], json!([{"type": "fromContains", "value": []}]));
 }

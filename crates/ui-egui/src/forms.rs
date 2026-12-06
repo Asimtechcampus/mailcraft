@@ -5519,8 +5519,8 @@ pub(crate) mod rules {
         /// Opened by Create Rule… on a message (#2257): its values offered as conditions, ticked
         /// ones before the conditions of `conds`.
         offers: Vec<Offer>,
-        /// The name the ticked offers gave the rule, followed while the owner hasn't changed it.
-        offer_name: Option<String>,
+        /// The ticked offers name the rule, until the owner writes in its name field.
+        offers_name: bool,
         /// The folders a move can go to: id and path.
         folders: Vec<(Id, String)>,
         /// The folder and category a fresh action starts with.
@@ -5679,7 +5679,7 @@ pub(crate) mod rules {
             // What else to look for is the owner's to add.
             self.conds.clear();
             self.name.clear();
-            self.offer_name = Some(String::new());
+            self.offers_name = true;
             self.open = true;
             self.focus = true;
             // Offered, not ticked: Outlook's Create Rule asks too.
@@ -5695,6 +5695,14 @@ pub(crate) mod rules {
             }
             let parts: Vec<&str> = self.offers.iter().filter(|o| o.ticked).map(part).filter(|p| !p.is_empty()).collect();
             parts.join(", ").chars().take(mailcraft_model::MAX_NAME).collect()
+        }
+
+        /// A tick or the subject changed: the rule is named after the ticked offers again, unless
+        /// the owner has written in its name field since Create Rule… opened it.
+        fn name_from_offers(&mut self) {
+            if self.offers_name {
+                self.name = self.offered_name();
+            }
         }
 
         /// The rule's conditions: the ticked offers, then those of the builder's rows.
@@ -5743,7 +5751,7 @@ pub(crate) mod rules {
             self.then_run = false;
             self.named_for = None;
             self.offers.clear();
-            self.offer_name = None;
+            self.offers_name = false;
             self.conds = vec![Cond::default()];
             self.acts = vec![self.fresh_action()];
             self.editing = 0;
@@ -6025,29 +6033,34 @@ pub(crate) mod rules {
             // A rule kept on the server looks at addresses alone, as the server does; one kept here
             // at names too.
             let on_server = self.server && place.is_some_and(|(_, cannot)| cannot.is_none());
+            let mut named_by_hand = false;
             row(ui, tl!("Name"), |ui| {
                 let resp = pass.text(ui, "rule_name", &mut self.name, f32::INFINITY, "");
+                named_by_hand = resp.changed();
                 if std::mem::take(&mut self.focus) {
                     resp.request_focus();
                 }
             });
+            // A name the owner wrote is theirs: the ticks no longer name the rule.
+            if named_by_hand {
+                self.offers_name = false;
+            }
             // Create Rule…: the message's values, each with a box to tick (#2257).
-            let mut ticks_changed = false;
+            let mut offers_changed = false;
             for (i, o) in self.offers.iter_mut().enumerate() {
                 row(ui, if i == 0 { tl!("When") } else { "" }, |ui| {
                     if o.cond.kind == When::Subject {
-                        ticks_changed |= ui.checkbox(&mut o.ticked, tl!("Subject contains")).changed();
+                        offers_changed |= ui.checkbox(&mut o.ticked, tl!("Subject contains")).changed();
                         let width = ui.available_width().max(60.0);
-                        pass.text(ui, ("offer_subject", i), &mut o.cond.text, width, "");
+                        // The subject edited names the rule as edited, when it is ticked.
+                        offers_changed |= pass.text(ui, ("offer_subject", i), &mut o.cond.text, width, "").changed() && o.ticked;
                     } else {
-                        ticks_changed |= ui.checkbox(&mut o.ticked, shown(&o.shown, 200)).changed();
+                        offers_changed |= ui.checkbox(&mut o.ticked, shown(&o.shown, 200)).changed();
                     }
                 });
             }
-            if ticks_changed && self.offer_name.as_deref().is_some_and(|given| given == self.name) {
-                let name = self.offered_name();
-                self.name.clone_from(&name);
-                self.offer_name = Some(name);
+            if offers_changed {
+                self.name_from_offers();
             }
             let offered = !self.offers.is_empty();
             let mut drop_cond = None;
