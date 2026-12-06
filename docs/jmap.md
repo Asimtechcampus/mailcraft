@@ -107,7 +107,8 @@ to its server, and sends mail through it. The command line has no way to reach a
   the server has it, and the invitation says the answer you gave from here;
   one that isn't there yet goes into a calendar on this computer until the server's copy comes, which
   then takes its place, so the meeting shows once (what you changed in the copy here, a reminder or
-  categories, goes with it).
+  categories, goes with it). A whole series answered here gives way to the server's occurrences, so
+  its dates before or after the stretch no longer show.
 
 Not yet: what you change in an account's folders doesn't go up.
 Renaming, moving or deleting one of the server's mailboxes, deleting a folder that holds the
