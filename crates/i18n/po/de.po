@@ -10198,6 +10198,12 @@ msgstr "Microsoft antwortete: {words}"
 msgid "Microsoft application ID"
 msgstr "Microsoft-Anwendungs-ID"
 
+#. interface
+#: crates/ui-egui/src/server_search.rs
+#, fuzzy
+msgid "Microsoft did not return valid mail authorization for this account"
+msgstr "Microsoft hat keine gültige E-Mail-Autorisierung für dieses Konto zurückgegeben"
+
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/Accounts.kt
 msgid "Microsoft doesn't offer this for this kind of account."
@@ -10252,6 +10258,24 @@ msgid "Microsoft keeps three email addresses for a contact; this one stays on th
 msgstr "Microsoft speichert drei E-Mail-Adressen pro Kontakt; diese bleibt auf diesem Computer."
 
 #. interface
+#: crates/ui-egui/src/server_search.rs
+#, fuzzy
+msgid "Microsoft mail authorization is busy; retry shortly"
+msgstr "Die Microsoft-E-Mail-Autorisierung läuft bereits; versuchen Sie es in Kürze erneut"
+
+#. interface
+#: crates/ui-egui/src/server_search.rs
+#, fuzzy
+msgid "Microsoft mail authorization temporarily unavailable"
+msgstr "Microsoft-E-Mail-Autorisierung vorübergehend nicht verfügbar"
+
+#. interface
+#: crates/ui-egui/src/server_search.rs
+#, fuzzy
+msgid "Microsoft mail authorization unavailable; check your sign-in"
+msgstr "Microsoft-E-Mail-Autorisierung nicht verfügbar; prüfen Sie Ihre Anmeldung"
+
+#. interface
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "Microsoft needs an application ID"
@@ -10273,6 +10297,24 @@ msgstr "Microsoft akzeptiert Ihre Anmeldung nicht mehr. Melden Sie sich erneut a
 #, fuzzy
 msgid "Microsoft only lets a registered application show its sign-in page, and this build of MailCraft has no registration of its own yet."
 msgstr "Microsoft lässt nur eine registrierte Anwendung seine Anmeldeseite anzeigen, und dieser Build von MailCraft hat noch keine eigene Registrierung."
+
+#. interface
+#: crates/ui-egui/src/server_search.rs
+#, fuzzy
+msgid "Microsoft sign-in changed during authorization; retry"
+msgstr "Die Microsoft-Anmeldung hat sich während der Autorisierung geändert; versuchen Sie es erneut"
+
+#. interface
+#: crates/ui-egui/src/server_search.rs
+#, fuzzy
+msgid "Microsoft sign-in or consent required"
+msgstr "Microsoft-Anmeldung oder Zustimmung erforderlich"
+
+#. interface
+#: crates/ui-egui/src/server_search.rs
+#, fuzzy
+msgid "Microsoft sign-in or mailbox changed"
+msgstr "Microsoft-Anmeldung oder Postfach hat sich geändert"
 
 #. interface
 #: crates/ui-egui/src/shared_mailboxes.rs
@@ -19431,6 +19473,12 @@ msgstr "Der Bereich braucht ein Startdatum"
 #, fuzzy
 msgid "The recipients changed while you were asked: it wasn't sent. Press Send again."
 msgstr "Die Empfänger haben sich geändert, während Sie gefragt wurden: Die Nachricht wurde nicht gesendet. Klicken Sie erneut auf Senden."
+
+#. interface
+#: crates/ui-egui/src/server_search.rs
+#, fuzzy
+msgid "The renewed sign-in could not be saved. It is kept for this session only."
+msgstr "Die erneuerte Anmeldung konnte nicht gespeichert werden. Sie bleibt nur für diese Sitzung erhalten."
 
 #. interface
 #: crates/ui-egui/src/report_problem.rs

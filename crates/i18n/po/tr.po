@@ -10797,6 +10797,12 @@ msgstr "Microsoft yanıtladı: {words}"
 msgid "Microsoft application ID"
 msgstr "Microsoft uygulama kimliği"
 
+#. interface
+#: crates/ui-egui/src/server_search.rs
+#, fuzzy
+msgid "Microsoft did not return valid mail authorization for this account"
+msgstr "Microsoft bu hesap için geçerli bir posta yetkilendirmesi döndürmedi"
+
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/Accounts.kt
 #, fuzzy
@@ -10852,6 +10858,24 @@ msgid "Microsoft keeps three email addresses for a contact; this one stays on th
 msgstr "Microsoft bir kişi için üç e-posta adresi tutar; bu adres bu bilgisayarda kalır."
 
 #. interface
+#: crates/ui-egui/src/server_search.rs
+#, fuzzy
+msgid "Microsoft mail authorization is busy; retry shortly"
+msgstr "Microsoft posta yetkilendirmesi sürüyor; kısa süre sonra yeniden deneyin"
+
+#. interface
+#: crates/ui-egui/src/server_search.rs
+#, fuzzy
+msgid "Microsoft mail authorization temporarily unavailable"
+msgstr "Microsoft posta yetkilendirmesi geçici olarak kullanılamıyor"
+
+#. interface
+#: crates/ui-egui/src/server_search.rs
+#, fuzzy
+msgid "Microsoft mail authorization unavailable; check your sign-in"
+msgstr "Microsoft posta yetkilendirmesi kullanılamıyor; oturum açma durumunuzu kontrol edin"
+
+#. interface
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "Microsoft needs an application ID"
@@ -10874,6 +10898,24 @@ msgstr "Microsoft artık oturum açmanızı kabul etmiyor. Otomatik yanıtların
 #, fuzzy
 msgid "Microsoft only lets a registered application show its sign-in page, and this build of MailCraft has no registration of its own yet."
 msgstr "Microsoft yalnızca kayıtlı bir uygulamanın oturum açma sayfasını göstermesine izin verir ve MailCraft'ın bu derlemesinin henüz kendi kaydı yoktur."
+
+#. interface
+#: crates/ui-egui/src/server_search.rs
+#, fuzzy
+msgid "Microsoft sign-in changed during authorization; retry"
+msgstr "Yetkilendirme sırasında Microsoft oturum açma bilgileri değişti; yeniden deneyin"
+
+#. interface
+#: crates/ui-egui/src/server_search.rs
+#, fuzzy
+msgid "Microsoft sign-in or consent required"
+msgstr "Microsoft oturum açma veya onay gerekiyor"
+
+#. interface
+#: crates/ui-egui/src/server_search.rs
+#, fuzzy
+msgid "Microsoft sign-in or mailbox changed"
+msgstr "Microsoft oturum açma bilgileri veya posta kutusu değişti"
 
 #. interface
 #: crates/ui-egui/src/shared_mailboxes.rs
@@ -20534,6 +20576,12 @@ msgstr "Aralık için bir başlangıç günü gerekli"
 #, fuzzy
 msgid "The recipients changed while you were asked: it wasn't sent. Press Send again."
 msgstr "Siz sorulurken alıcılar değişti: gönderilmedi. Yeniden Gönder'e basın."
+
+#. interface
+#: crates/ui-egui/src/server_search.rs
+#, fuzzy
+msgid "The renewed sign-in could not be saved. It is kept for this session only."
+msgstr "Yenilenen oturum açma bilgileri kaydedilemedi. Yalnızca bu oturum için saklanıyor."
 
 #. interface
 #: crates/ui-egui/src/report_problem.rs

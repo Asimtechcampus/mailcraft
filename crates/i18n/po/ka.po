@@ -10795,6 +10795,12 @@ msgstr "Microsoft-მა უპასუხა: {words}"
 msgid "Microsoft application ID"
 msgstr "Microsoft-ის აპლიკაციის ID"
 
+#. interface
+#: crates/ui-egui/src/server_search.rs
+#, fuzzy
+msgid "Microsoft did not return valid mail authorization for this account"
+msgstr "Microsoft-მა ამ ანგარიშისთვის ფოსტის მოქმედი ავტორიზაცია არ დააბრუნა"
+
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/Accounts.kt
 #, fuzzy
@@ -10850,6 +10856,24 @@ msgid "Microsoft keeps three email addresses for a contact; this one stays on th
 msgstr "Microsoft კონტაქტისთვის სამ ელფოსტის მისამართს ინახავს; ეს ამ კომპიუტერზე რჩება."
 
 #. interface
+#: crates/ui-egui/src/server_search.rs
+#, fuzzy
+msgid "Microsoft mail authorization is busy; retry shortly"
+msgstr "Microsoft-ის ფოსტის ავტორიზაცია მიმდინარეობს; ცოტა ხანში სცადეთ ხელახლა"
+
+#. interface
+#: crates/ui-egui/src/server_search.rs
+#, fuzzy
+msgid "Microsoft mail authorization temporarily unavailable"
+msgstr "Microsoft-ის ფოსტის ავტორიზაცია დროებით მიუწვდომელია"
+
+#. interface
+#: crates/ui-egui/src/server_search.rs
+#, fuzzy
+msgid "Microsoft mail authorization unavailable; check your sign-in"
+msgstr "Microsoft-ის ფოსტის ავტორიზაცია მიუწვდომელია; შეამოწმეთ ანგარიშში შესვლა"
+
+#. interface
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "Microsoft needs an application ID"
@@ -10872,6 +10896,24 @@ msgstr "Microsoft თქვენს შესვლას აღარ იღ�
 #, fuzzy
 msgid "Microsoft only lets a registered application show its sign-in page, and this build of MailCraft has no registration of its own yet."
 msgstr "Microsoft შესვლის გვერდის ჩვენების უფლებას მხოლოდ რეგისტრირებულ აპლიკაციას აძლევს, MailCraft-ის ამ ანაწყობს კი საკუთარი რეგისტრაცია ჯერ არ აქვს."
+
+#. interface
+#: crates/ui-egui/src/server_search.rs
+#, fuzzy
+msgid "Microsoft sign-in changed during authorization; retry"
+msgstr "ავტორიზაციის დროს Microsoft-ის ანგარიშში შესვლის მონაცემები შეიცვალა; სცადეთ ხელახლა"
+
+#. interface
+#: crates/ui-egui/src/server_search.rs
+#, fuzzy
+msgid "Microsoft sign-in or consent required"
+msgstr "საჭიროა Microsoft-ის ანგარიშში შესვლა ან თანხმობა"
+
+#. interface
+#: crates/ui-egui/src/server_search.rs
+#, fuzzy
+msgid "Microsoft sign-in or mailbox changed"
+msgstr "Microsoft-ის ანგარიშში შესვლა ან საფოსტო ყუთი შეიცვალა"
 
 #. interface
 #: crates/ui-egui/src/shared_mailboxes.rs
@@ -20532,6 +20574,12 @@ msgstr "პერიოდს დაწყების დღე სჭირდ
 #, fuzzy
 msgid "The recipients changed while you were asked: it wasn't sent. Press Send again."
 msgstr "მიმღებები შეიცვალა, სანამ გეკითხებოდით: შეტყობინება არ გაიგზავნა. კვლავ დააჭირეთ გაგზავნას."
+
+#. interface
+#: crates/ui-egui/src/server_search.rs
+#, fuzzy
+msgid "The renewed sign-in could not be saved. It is kept for this session only."
+msgstr "განახლებული შესვლის მონაცემების შენახვა ვერ მოხერხდა. ისინი მხოლოდ ამ სესიისთვის ინახება."
 
 #. interface
 #: crates/ui-egui/src/report_problem.rs
