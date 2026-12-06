@@ -429,10 +429,26 @@ fn secure<'a>(mut tcp: TcpStream, host: &str, tls: Option<Arc<ClientConfig>>, ha
             return Err(failed(said!("the server took too long")));
         }
         waits(&tcp, io.min(left))?;
-        connection.complete_io(&mut tcp).map_err(|e| failed(handshake_problem(&e)))?;
+        handshake_step(&mut connection, &mut tcp).map_err(|e| failed(handshake_problem(&e)))?;
     }
     waits(&tcp, io)?;
     Ok(Stream::over(Io::Tls(Box::new(StreamOwned::new(connection, tcp)))))
+}
+
+/// One write or one read of a handshake, so that the time left is looked at before each: a
+/// server that sends a byte now and then gets no longer than one that sends nothing.
+fn handshake_step(connection: &mut ClientConnection, tcp: &mut TcpStream) -> std::io::Result<()> {
+    if connection.wants_write() {
+        return connection.write_tls(tcp).map(|_| ());
+    }
+    if connection.read_tls(tcp)? == 0 {
+        return Err(ErrorKind::UnexpectedEof.into());
+    }
+    connection.process_new_packets().map(|_| ()).map_err(|e| {
+        // (The alert that says why, if the server still listens.)
+        let _ = connection.write_tls(tcp);
+        std::io::Error::new(ErrorKind::InvalidData, e)
+    })
 }
 
 /// An error from the middle of an encrypted connection, with a record that failed its check said
@@ -485,6 +501,10 @@ mod tls_error_tests;
 #[cfg(test)]
 #[path = "transport_dial_tests.rs"]
 mod dial_tests;
+
+#[cfg(test)]
+#[path = "transport_handshake_tests.rs"]
+mod handshake_tests;
 
 #[cfg(test)]
 mod tests {
@@ -597,40 +617,6 @@ mod tests {
 
     fn patience(io: u64, command: u64) -> Patience {
         Patience { io: Duration::from_millis(io), command: Duration::from_millis(command), ..Patience::default() }
-    }
-
-    #[test]
-    fn a_handshake_gets_no_more_time_than_it_is_given() {
-        // It takes the connection and never shakes hands.
-        let (hold, held) = std::sync::mpsc::channel::<()>();
-        let quiet = Server {
-            security: Security::Tls,
-            ..serving(move |peer| {
-                let _ = held.recv();
-                drop(peer);
-            })
-        };
-        let started = Instant::now();
-        let brief = Patience { handshake: Duration::from_millis(300), ..Patience::default() };
-        assert!(matches!(open(&quiet, Service::Http, &brief), Err(NetError::Tls { .. })));
-        assert!(started.elapsed() < Duration::from_secs(5), "{:?}", started.elapsed());
-        drop(hold);
-    }
-
-    #[test]
-    fn a_name_with_an_address_that_is_not_public_is_not_reached_when_only_public_ones_may_be() {
-        let at = |text: &str| -> SocketAddr { text.parse().unwrap() };
-        let public = at("93.184.216.34:443");
-        assert_eq!(allowed(vec![public], false, Reach::Public).ok(), Some(vec![public]));
-        for inside in
-            ["127.0.0.1:443", "10.1.2.3:443", "192.168.0.10:443", "169.254.169.254:443", "[::1]:443", "[fd00::1]:443", "[::ffff:10.0.0.1]:443"]
-        {
-            // One such address refuses them all.
-            assert!(allowed(vec![public, at(inside)], false, Reach::Public).is_err(), "{inside}");
-            assert_eq!(allowed(vec![at(inside)], false, Reach::Any).ok(), Some(vec![at(inside)]), "{inside}");
-        }
-        // Without encryption, this machine alone, as ever.
-        assert_eq!(allowed(vec![public, at("127.0.0.1:80")], true, Reach::Any).ok(), Some(vec![at("127.0.0.1:80")]));
     }
 
     #[test]
