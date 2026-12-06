@@ -618,8 +618,9 @@ pub struct FolderDelta {
     /// the folder has been read whole once ([`crate::Folder::read_whole`]).
     #[serde(skip_serializing_if = "is_false")]
     pub complete: bool,
-    /// Older messages were left out by the limit of how many to have here: one the server has may
-    /// be missing from what was read even when it is `complete` (#1884).
+    /// The limit of how many to have here left out messages newer than the folder's last reading:
+    /// one the server put there since may be missing from what was read even when it is
+    /// `complete` (#1884). The older ones a folder past the limit always leaves out don't set it.
     #[serde(skip_serializing_if = "is_false")]
     pub left_out: bool,
     /// With the piece that ends a folder's reading whole: what the server's STATUS said of it

@@ -3238,7 +3238,7 @@ fn take_in(
     }
     if delta.complete {
         waited_for(mb, account, on_server, folder, &delta.remote, counts);
-        // (A copy may be among what the limit left out: the message waits for it to be raised.)
+        // (A copy may be among newer mail the limit left out: the message waits for a reading that has it.)
         if !delta.left_out {
             keep_vanished(mb, on_server, folder, counts);
         }
