@@ -70,3 +70,23 @@ fn commands_that_save_over_a_held_mailbox_are_refused() {
     assert!(cli().args(["run", "--file", f, "--cmd", "file.save"]).output().unwrap().status.success(), "let go of");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A run that saves one file under two spellings takes its lock once: a second lock of the same
+/// file would be refused, and the run with it. (Where names ignore case, as on macOS and Windows
+/// as they come, `A.mailcraft` and `a.mailcraft` are one file; elsewhere they are two, each with
+/// its own lock, and the run goes through as well. CodeRabbit on #2445.)
+#[test]
+fn a_file_saved_under_two_spellings_is_locked_once() {
+    let dir = std::env::temp_dir().join(format!("mailcraft-saves-lock-twice-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("sub")).unwrap();
+    let file = dir.join("A.mailcraft");
+    let f = file.to_str().unwrap();
+    assert!(cli().args(["run", "--save", f]).output().unwrap().status.success());
+    for other in [dir.join("a.mailcraft"), dir.join("sub/../A.mailcraft")] {
+        let args = ["run", "--file", f, "--cmd", "file.save", "--save", other.to_str().unwrap()];
+        let out = cli().args(args).output().unwrap();
+        assert!(out.status.success(), "{args:?}: {}", String::from_utf8_lossy(&out.stderr));
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

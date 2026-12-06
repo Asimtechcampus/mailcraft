@@ -113,17 +113,26 @@ impl Held {
     /// Hold the lock of the mailbox file `path`, unless it is held already.
     fn take(&mut self, path: &str) -> Result<(), String> {
         let lock = mailcraft_engine::mailbox_lock::lock_path(std::path::Path::new(path));
-        // (The folder it is in spelled one way, whatever way the path spells it.)
-        let dir = lock.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(std::path::Path::new("."));
-        let key = match (std::fs::canonicalize(dir), lock.file_name()) {
-            (Ok(dir), Some(name)) => dir.join(name),
-            _ => lock.clone(),
-        };
-        if !self.0.iter().any(|(k, _)| *k == key) {
+        if !self.0.iter().any(|(k, _)| *k == Self::key(&lock)) {
             let file = hold(path)?;
-            self.0.push((key, file));
+            // (Found again now that the lock file is there.)
+            self.0.push((Self::key(&lock), file));
         }
         Ok(())
+    }
+
+    /// The lock file `lock` spelled one way, whatever way the path spells it: once it is there,
+    /// as the system spells it (in a folder whose names ignore case, `A.mailcraft.lock` and
+    /// `a.mailcraft.lock` are one file), else the folder it goes in.
+    fn key(lock: &std::path::Path) -> std::path::PathBuf {
+        if let Ok(key) = std::fs::canonicalize(lock) {
+            return key;
+        }
+        let dir = lock.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(std::path::Path::new("."));
+        match (std::fs::canonicalize(dir), lock.file_name()) {
+            (Ok(dir), Some(name)) => dir.join(name),
+            _ => lock.to_path_buf(),
+        }
     }
 }
 
