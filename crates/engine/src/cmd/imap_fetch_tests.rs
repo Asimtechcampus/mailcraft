@@ -4,7 +4,7 @@
 //! preview, is fetched whole again by its UID, and is never moved or copied as what is here of it.
 
 use mailcraft_model::sync::{GraphFetchResult, GraphFetched, ImapFetchKey};
-use mailcraft_model::{Body, FolderKind, Id, KeepOffline, Mailbox, Message};
+use mailcraft_model::{Body, FolderKind, Id, KeepOffline, MAX_IMAP_MESSAGE, Mailbox, Message};
 use serde_json::json;
 
 use crate::Session;
@@ -411,6 +411,27 @@ fn a_message_too_large_to_download_again_is_not_thinned() {
     let (large, small) = (s.mailbox.message(large).unwrap(), s.mailbox.message(small).unwrap());
     assert!(!large.unfetched && large.attachments.len() == 1);
     assert!(small.unfetched);
+}
+
+/// Text that isn't ASCII goes up as quoted-printable, about three bytes for each: 9 MB of Cyrillic
+/// is 12 MB here counted as files are (+37%), and 28 MB on the server, over what is downloaded
+/// whole. It stays whole, as one of the same size in files does; a smaller one still goes back.
+#[test]
+fn a_long_text_that_is_not_ascii_is_not_thinned_though_its_size_here_is_small() {
+    let (mut s, account, ids) = aged("1m", &[400, 400]);
+    let (long, short) = (ids[0], ids[1]);
+    s.mailbox.message_mut(long).unwrap().body.text = "ж".repeat(4_500_000);
+    s.mailbox.message_mut(short).unwrap().body.text = "ж".repeat(1_000_000);
+    // What it says: under the line counted as files, over it as the server has it.
+    let here = s.mailbox.message(long).unwrap().size();
+    let on_server = crate::mime::write(s.mailbox.message(long).unwrap(), &crate::mime::WriteOptions::default()).len() as u64;
+    assert!(here * 137 / 100 <= MAX_IMAP_MESSAGE && on_server > MAX_IMAP_MESSAGE, "{here} here, {on_server} on the server");
+    let size = s.run("account.offlineSize", &json!({"account": account, "keepOffline": "1m"})).unwrap();
+    assert_eq!(size["messages"], 1, "{size}");
+    s.run("account.thinOffline", &json!({"account": account})).unwrap();
+    let thinned = |id| s.mailbox.message(id).unwrap().unfetched;
+    assert!(!thinned(long) && s.mailbox.message(long).unwrap().body.text.chars().count() == 4_500_000);
+    assert!(thinned(short));
 }
 
 /// Attach Item doesn't attach a preview as if it were the message (#653), as Forward as

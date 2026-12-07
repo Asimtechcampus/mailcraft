@@ -36,6 +36,9 @@ const BATCH: usize = FETCH_BATCH;
 /// Most messages of an IMAP account one background request asks for (the server is signed in to
 /// once for them, and a request brings at most 64 MB).
 const IMAP_BATCH: usize = 100;
+/// Messages an Exchange server's background asks for at a time: one request each, and every round
+/// first signs in again (about 15 s with an old server), so a round of ten is mostly that wait.
+const EWS_BATCH: usize = 100;
 // How long the background waits before looking again when there was nothing to fetch, and how
 // long at most after batches that brought nothing, one after another, are the engine's
 // ([`mailcraft_engine::sync_driver::fetch`]), as are the decisions about which messages a command
@@ -298,7 +301,13 @@ impl MailApp {
             let cancel = Arc::new(AtomicBool::new(false));
             // An IMAP request signs in once for all it brings: more at a time, so that a long
             // window isn't thousands of sign-ins (#653). What it brings is capped by size too.
-            let most = if matches!(way, Way::Imap(_)) { IMAP_BATCH } else { BATCH };
+            let most = if matches!(way, Way::Imap(_)) {
+                IMAP_BATCH
+            } else if matches!(way, Way::Ews(_)) {
+                EWS_BATCH
+            } else {
+                BATCH
+            };
             let Some(answer) = self.hand_over(account, way, &[], most, cancel.clone()) else { continue };
             self.fetching.cancel = cancel;
             self.fetching.background = Some((account, self.session.openings(), answer));
@@ -441,6 +450,9 @@ fn asked<R>(messages: &[Id], request: impl Fn(Option<Id>) -> Option<R>, ids: fn(
     }
     if ids(&mut all).is_empty() { None } else { Some(all) }
 }
+
+#[cfg(test)]
+mod ews_round_tests;
 
 #[cfg(test)]
 mod forward_several_tests;

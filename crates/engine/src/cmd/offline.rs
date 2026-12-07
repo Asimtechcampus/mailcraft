@@ -107,6 +107,12 @@ fn outside(s: &Session, account: Option<Id>) -> Vec<Id> {
     outside_of(s, account, &OfflineWindow::of(&s.mailbox, s.now()))
 }
 
+fn can_thin(s: &Session, account: Id) -> bool {
+    // A kind behind a switch is never thinned in this stage: `sync.zimbraFetchRequest` is not
+    // built yet, so a body its window dropped could not be fetched back.
+    s.mailbox.account(account).is_none_or(|a| !a.kind.needs_switch())
+}
+
 /// [`outside`], of `window`.
 fn outside_of(s: &Session, account: Option<Id>, window: &OfflineWindow) -> Vec<Id> {
     let mb = &s.mailbox;
@@ -117,7 +123,7 @@ fn outside_of(s: &Session, account: Option<Id>, window: &OfflineWindow) -> Vec<I
         account.map(|a| mb.accounts.iter().filter(|x| x.id == a || mb.owner_of(x.id).is_some_and(|o| o.id == a)).map(|x| x.id).collect());
     mb.messages
         .values()
-        .filter(|m| !m.unfetched && accounts.as_ref().is_none_or(|set| set.contains(&m.account)))
+        .filter(|m| !m.unfetched && can_thin(s, m.account) && accounts.as_ref().is_none_or(|set| set.contains(&m.account)))
         .filter(|m| !window.within(m) && !s.kept_for_now.contains(&m.id) && !s.sel.messages.contains(&m.id))
         .filter(|m| !too_large_to_fetch_again(s, m))
         .map(|m| m.id)
@@ -127,9 +133,18 @@ fn outside_of(s: &Session, account: Option<Id>, window: &OfflineWindow) -> Vec<I
 /// Whether IMAP message `m`, whole here, is too large on its server to be downloaded again once
 /// it is its preview (#653): it stays whole. A message moved or copied in, or a sent one matched
 /// with the server's copy, has its UID but no note that it is too large. There its files are in
-/// base64, with a line break every 76 characters: about 37% larger than here.
+/// base64, with a line break every 76 characters: about 37% larger than here. Its text and HTML
+/// are counted at the worst quoted-printable can make them, which is what non-ASCII text is
+/// written as: every byte three characters, and a soft line break after 25 of them (78 for 25,
+/// a little over three times).
 fn too_large_to_fetch_again(s: &Session, m: &Message) -> bool {
-    s.mailbox.account(m.account).is_some_and(|a| a.kind == AccountKind::Imap) && m.size().saturating_mul(137) / 100 > MAX_IMAP_MESSAGE
+    s.mailbox.account(m.account).is_some_and(|a| a.kind == AccountKind::Imap) && on_server_at_most(m) > MAX_IMAP_MESSAGE
+}
+
+/// The most bytes message `m` can be on its server, as MailCraft writes it there.
+fn on_server_at_most(m: &Message) -> u64 {
+    let text = m.body_size();
+    text.saturating_mul(78) / 25 + m.size().saturating_sub(text).saturating_mul(137) / 100
 }
 
 /// The bytes of content message `m` has, in memory and kept on disk.
@@ -173,8 +188,8 @@ pub(crate) fn thin_these(s: &mut Session, ids: impl IntoIterator<Item = Id>) -> 
     #[cfg_attr(target_arch = "wasm32", allow(unused_mut))]
     let mut refs: Vec<mailcraft_model::ContentRef> = Vec::new();
     for id in ids {
+        let Some(m) = s.mailbox.messages.get(&id).filter(|m| can_thin(s, m.account)) else { continue };
         let preview = preview_of(s, id);
-        let Some(m) = s.mailbox.messages.get(&id) else { continue };
         done.bytes = done.bytes.saturating_add(content_bytes(m));
         #[cfg(not(target_arch = "wasm32"))]
         if s.path.is_some() {
