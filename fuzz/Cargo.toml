@@ -37,6 +37,7 @@ mailcraft-smime = { path = "../crates/smime" }
 mailcraft-spell = { path = "../crates/spell" }
 mailcraft-tnef = { path = "../crates/tnef" }
 mailcraft-vcard = { path = "../crates/vcard" }
+mailcraft-zimbra = { path = "../crates/zimbra" }
 # The SVG reader (`svg`) is the reading pane's own file, built here without its window.
 egui = { version = "0.37", default-features = false }
 resvg = { version = "0.45", default-features = false }
@@ -141,6 +142,13 @@ bench = false
 [[bin]]
 name = "jmap_response"
 path = "fuzz_targets/jmap_response.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "jmap_event_stream"
+path = "fuzz_targets/jmap_event_stream.rs"
 test = false
 doc = false
 bench = false
@@ -295,6 +303,13 @@ bench = false
 [[bin]]
 name = "svg"
 path = "fuzz_targets/svg.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "zimbra"
+path = "fuzz_targets/zimbra.rs"
 test = false
 doc = false
 bench = false
