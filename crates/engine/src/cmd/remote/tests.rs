@@ -3101,6 +3101,8 @@ fn a_calendar_that_goes_keeps_what_was_not_sent_yet_on_this_computer() {
     run(&mut s, "calendar.edit", json!({"id": offsite, "title": "Offsite, moved"}));
     assert_eq!(s.mailbox.event_changes.len(), 2);
 
+    // (On their way to the server when the list comes.)
+    let sending = event_upload(&s, account).unwrap();
     let merged = super::apply_calendars(&mut s, &list(vec![entry("cal-main", true)])).unwrap();
     assert_eq!(merged["removed"], 1);
     assert!(s.mailbox.calendar(team).is_none() && s.mailbox.event(standup).is_none());
@@ -3114,4 +3116,31 @@ fn a_calendar_that_goes_keeps_what_was_not_sent_yet_on_this_computer() {
     let said = said.join("\n");
     assert!(said.contains("\"Retro\" was in a calendar the server no longer lists") && said.contains("Offsite, moved"), "{said}");
     assert!(s.mailbox.clone().repair().is_empty());
+    // The server's answer to what was on its way doesn't take them back there.
+    apply_event_outcomes(&mut s, &all_done(&sending)).unwrap();
+    for id in [made, offsite] {
+        assert!(s.mailbox.event(id).is_some_and(|kept| kept.origin.is_local()), "{id}");
+    }
+    assert!(s.mailbox.event_changes.iter().all(|change| change.event != made && change.event != offsite));
+
+    // A mailbox with as many calendars as it may have still keeps them: the one that goes
+    // makes the room.
+    let (mut s, account, _, _, _) = served();
+    super::apply_calendars(&mut s, &list(vec![entry("cal-main", true), entry("cal-team", false)])).unwrap();
+    let team = s.mailbox.calendars.iter().find(|c| c.origin.account == account && c.origin.id == "cal-team").map(|c| c.id).unwrap();
+    let made = run(&mut s, "calendar.new", json!({"title": "Retro", "start": "2026-10-21T10:00", "calendar": team}))["id"].as_u64().unwrap();
+    // (Every other calendar is another account's server's: none is the mailbox's own.)
+    let other = s.mailbox.accounts.iter().map(|a| a.id).find(|id| *id != account).unwrap();
+    let mut others = 0;
+    for calendar in s.mailbox.calendars.iter_mut().filter(|c| c.origin.is_local()) {
+        others += 1;
+        calendar.origin = Origin { account: other, id: format!("x-{others}"), ..Default::default() };
+    }
+    while s.mailbox.calendars.len() < super::MAX_CALENDARS {
+        let id = s.mailbox.alloc_id();
+        let origin = Origin { account: other, id: format!("y-{id}"), ..Default::default() };
+        s.mailbox.calendars.push(mailcraft_model::Calendar { id, name: format!("Other {id}"), origin, ..Default::default() });
+    }
+    super::apply_calendars(&mut s, &list(vec![entry("cal-main", true)])).unwrap();
+    assert!(s.mailbox.event(made).is_some_and(|kept| kept.origin.is_local() && s.mailbox.calendar(kept.calendar).is_some()));
 }

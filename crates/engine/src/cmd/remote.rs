@@ -3813,12 +3813,14 @@ pub fn apply_calendars(s: &mut Session, download: &CalendarsDownload) -> CmdResu
     };
     let mut dropped: Vec<Dropped> = Vec::new();
     if !gone.is_empty() {
+        // (The calendars go first: a mailbox with as many calendars as it may have then has room
+        // for one of its own to keep what wasn't sent.)
+        mailbox.calendars.retain(|calendar| !gone.contains(&calendar.id));
         dropped = keep_unsent(mailbox, account, &gone);
         let events: Vec<Id> = mailbox.events.values().filter(|event| gone.contains(&event.calendar)).map(|event| event.id).collect();
         for id in events {
             let _ = mailbox.remove_event(id);
         }
-        mailbox.calendars.retain(|calendar| !gone.contains(&calendar.id));
         dropped.extend(tidy_changes(mailbox));
     }
     settle_calendars(mailbox);
@@ -3854,7 +3856,7 @@ fn keep_unsent(mailbox: &mut Mailbox, account: Id, gone: &[Id]) -> Vec<Dropped> 
     let mut told = Vec::new();
     for (id, kind) in unsent {
         let name = called(mailbox.event(id));
-        // (No room for a calendar of the mailbox's own: it goes with the server's, as before.)
+        // (The calendars that went made room for one of the mailbox's own, so this holds.)
         if !keep_on_this_computer(mailbox, id) {
             continue;
         }
