@@ -210,3 +210,22 @@ fn a_folder_name_is_held_to_one_size_in_a_listing_and_a_change() {
     piece.listing.as_mut().unwrap().folders[0].name = "n".repeat(MAX_TEXT + 1);
     assert!(piece.check().is_err());
 }
+
+#[test]
+fn messages_read_back_count_toward_a_pieces_bytes() {
+    // #2428: with no pages, what changes read back is held to the same total.
+    let mut big = message("260", "2");
+    big.to = vec![crate::Address { name: "n".repeat(8 * 1024), email: "e".repeat(8 * 1024) }; 1000];
+    let one = crate::sync::MessageChangeDone {
+        change: crate::sync::MessageChange::Delete { id: "260".into() },
+        outcome: crate::sync::MessageOutcome::Gone,
+        there: Some(Box::new(big)),
+    };
+    let done = |n: usize| vec![one.clone(); n];
+    let mut piece = result();
+    piece.pages.clear();
+    piece.messages = done(1);
+    assert_eq!(piece.check(), Ok(()));
+    piece.messages = done(5);
+    assert!(piece.check().is_err());
+}

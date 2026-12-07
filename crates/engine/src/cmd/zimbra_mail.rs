@@ -104,6 +104,9 @@ fn apply(s: &mut Session, v: &Value) -> CmdResult {
     // The server too, which every result names (a run's pieces carry its request's): one produced
     // for another host, whose `from` token still matches, would apply its pages and its token
     // here, and one that names none can't be told from it.
+    if result.url.trim().is_empty() {
+        return Err(fail("the result names no Zimbra server"));
+    }
     if !a.zimbra.as_ref().is_some_and(|server| server.same_server(&result.url)) {
         return Err(fail("the result is for another Zimbra server"));
     }

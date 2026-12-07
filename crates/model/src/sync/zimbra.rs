@@ -302,8 +302,9 @@ fn message_content_ok(m: &GraphMessage) -> bool {
         && m.to.iter().chain(&m.cc).all(person)
 }
 
-/// The bytes of a message's text that [`message_content_ok`] holds to sizes, all together.
-fn message_bytes(m: &GraphMessage) -> usize {
+/// The bytes of a message's text that [`message_content_ok`] holds to sizes, all together: what a
+/// piece holds of them is held to [`MAX_ZIMBRA_PIECE_BYTES`].
+pub fn zimbra_message_bytes(m: &GraphMessage) -> usize {
     let person = |a: &crate::Address| a.name.len().saturating_add(a.email.len());
     [m.subject.len(), m.preview.len(), m.message_id.len(), person(&m.from)]
         .into_iter()
@@ -442,7 +443,12 @@ impl ZimbraMailResult {
                 return Err(ODD_ID);
             }
         }
-        let (mut held, mut bytes) = (0usize, 0usize);
+        // (The messages read back after a change count toward the piece's bytes too, #2428.)
+        let mut bytes = self.messages.iter().filter_map(|done| done.there.as_deref()).map(zimbra_message_bytes).fold(0usize, usize::saturating_add);
+        if bytes > MAX_ZIMBRA_PIECE_BYTES {
+            return Err(TOO_MANY);
+        }
+        let mut held = 0usize;
         for page in &self.pages {
             if page.messages.len() > MAX_ZIMBRA_PAGE_MESSAGES || page.removed.len() > MAX_ZIMBRA_PAGE_MESSAGES {
                 return Err(TOO_MANY);
@@ -454,7 +460,7 @@ impl ZimbraMailResult {
             if page.messages.iter().any(|m| !message_content_ok(m)) {
                 return Err("has a message whose text is longer than is taken in");
             }
-            bytes = page.messages.iter().map(message_bytes).fold(bytes, usize::saturating_add);
+            bytes = page.messages.iter().map(zimbra_message_bytes).fold(bytes, usize::saturating_add);
             if bytes > MAX_ZIMBRA_PIECE_BYTES {
                 return Err(TOO_MANY);
             }

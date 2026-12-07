@@ -76,11 +76,11 @@ fn a_result_for_another_zimbra_server_is_refused() {
     }
     // (A path is the server's own: another one is another service at that host.)
     assert!(said(s.run("sync.applyZimbra", &result("https://zimbra.example.org/other"))).contains("another Zimbra server"));
-    // A result that names no server can't be told from one for another (#2428).
+    // A result that names no server is refused, and said to name none (#2428).
     for url in ["", "  "] {
-        assert!(said(s.run("sync.applyZimbra", &result(url))).contains("another Zimbra server"), "{url:?}");
+        assert!(said(s.run("sync.applyZimbra", &result(url))).contains("names no Zimbra server"), "{url:?}");
     }
-    assert!(said(s.run("sync.applyZimbra", &json!({"result": {"account": id, "email": "ada@example.org"}}))).contains("another Zimbra server"));
+    assert!(said(s.run("sync.applyZimbra", &json!({"result": {"account": id, "email": "ada@example.org"}}))).contains("names no Zimbra server"));
 }
 
 #[test]
