@@ -463,7 +463,7 @@ fn quoted(s: &Session, m: &Message) -> String {
 fn quote_text(marker: &str, quoted_html: &str) -> String {
     let text = mailcraft_html::quote_to_text(quoted_html);
     // (The rule above the header lines is for the eye.)
-    let text = if quoted_html.starts_with(concat!("<div id=\"mailcraft-quote\">", "<hr")) { text.trim_start_matches('-') } else { &text };
+    let text = if after_generated_headers(quoted_html).is_some() { text.trim_start_matches('-') } else { &text };
     let text = text.trim();
     format!("\n\n{marker}\n{text}\n")
 }
@@ -481,7 +481,11 @@ fn forward_without_headers(q: &Quote) -> Option<&str> {
     if !q.forward {
         return None;
     }
-    let header = q.html.strip_prefix(QUOTE_MARK)?.strip_prefix(QUOTE_HEADER)?;
+    after_generated_headers(&q.html)
+}
+
+fn after_generated_headers(html: &str) -> Option<&str> {
+    let header = html.strip_prefix(QUOTE_MARK)?.strip_prefix(QUOTE_HEADER)?;
     let (_, original) = header.split_once(QUOTE_HEADER_END)?;
     Some(original)
 }
@@ -495,7 +499,11 @@ fn remove_forward_headers(s: &mut Session, _: &Value) -> CmdResult {
     let c = compose_mut(s)?;
     let Some(q) = &mut c.quote else { return Ok(json!({"removed": false})) };
     let Some(rest) = forward_without_headers(q) else { return Ok(json!({"removed": false})) };
-    q.html = format!("{QUOTE_MARK}{rest}");
+    // Keep the original inside a separate block after removal. The outer quote
+    // still opens as a quote from a saved draft, but even matching sender markup
+    // inside it cannot occupy the generated header's position again.
+    let original = rest.strip_suffix("</div>").unwrap_or(rest);
+    q.html = format!("{QUOTE_MARK}<div>{original}</div></div>");
     q.text = quote_text(marker, &q.html);
     c.dirty = true;
     Ok(json!({"removed": true}))

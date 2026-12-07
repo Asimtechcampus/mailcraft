@@ -467,3 +467,36 @@ fn a_forward_can_leave_out_its_generated_headers() {
         }
     }
 }
+
+#[test]
+fn removing_forward_headers_keeps_an_original_leading_rule_after_reopening() {
+    let mut s = session();
+    let original = "<hr><p>Keep me</p>";
+    let id = in_inbox(&mut s, original.into());
+    run(&mut s, "mail.forward", json!({"id": id}));
+    run(&mut s, "compose.removeForwardHeaders", json!({}));
+    let draft = run(&mut s, "compose.saveDraft", json!({}))["draft"].as_u64().unwrap();
+    run(&mut s, "compose.close", json!({}));
+    run(&mut s, "mail.editDraft", json!({"id": draft}));
+    let q = compose(&s).quote.as_ref().unwrap();
+    let expected = mailcraft_html::quote_to_text(original);
+    assert!(expected.starts_with('-'), "{expected:?}");
+    assert!(q.text.contains(expected.trim()), "{:?}", q.text);
+    assert!(!s.enabled("compose.removeForwardHeaders"));
+}
+
+#[test]
+fn removing_forward_headers_cannot_remove_matching_original_markup() {
+    let mut s = session();
+    let original = "<hr style=\"border:none;border-top:solid #E1E1E1 1.0pt\"><div><b>Invoice</b></div><br>\r\n<p>Keep me</p>";
+    let id = in_inbox(&mut s, original.into());
+    run(&mut s, "mail.forward", json!({"id": id}));
+    run(&mut s, "compose.removeForwardHeaders", json!({}));
+    assert!(!s.enabled("compose.removeForwardHeaders"));
+    let draft = run(&mut s, "compose.saveDraft", json!({}))["draft"].as_u64().unwrap();
+    run(&mut s, "compose.close", json!({}));
+    run(&mut s, "mail.editDraft", json!({"id": draft}));
+    assert!(!s.enabled("compose.removeForwardHeaders"));
+    let q = compose(&s).quote.as_ref().unwrap();
+    assert!(q.text.contains("Invoice") && q.html.contains("<b>Invoice</b>"));
+}
