@@ -230,7 +230,6 @@ fn a_calendar_read_too_big_never_costs_what_became_of_the_changes() {
     assert_eq!(result.check(), Ok(()));
 }
 
-<<<<<<< HEAD
 /// A calendar read names the account as a mail run does, counted in characters: an address or a
 /// user name the account's settings take is never one every calendar read is refused for, and a
 /// user name past them is refused (#2416).
@@ -243,7 +242,8 @@ fn a_calendar_read_counts_names_as_a_mail_run_does() {
     assert_eq!(result.check(), Ok(()));
     let long = EwsDirectoryResult { account: 3, email: ME.into(), username: "u".repeat(crate::EwsServer::MAX_USERNAME + 1), ..Default::default() };
     assert!(long.check().is_err());
-=======
+}
+
 /// #2424: pieces absorbed keep the sends each held unsigned, with why.
 #[test]
 fn absorbing_keeps_the_sends_held_unsigned() {
@@ -251,5 +251,4 @@ fn absorbing_keeps_the_sends_held_unsigned() {
     let mut all = EwsMailResult { unsigned: vec![held(1)], ..Default::default() };
     all.absorb(EwsMailResult { unsigned: vec![held(2)], ..Default::default() });
     assert_eq!(all.unsigned, vec![held(1), held(2)]);
->>>>>>> origin/main
 }
