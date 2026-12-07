@@ -3072,3 +3072,46 @@ fn a_download_rehomes_only_strays_never_what_is_on_its_way_to_the_server() {
     assert!([made, mine].iter().all(|id| s.mailbox.event(*id).is_some_and(|e| e.origin.account == account && !e.origin.id.is_empty())));
     assert!(!creating(&s, made) && !creating(&s, mine));
 }
+
+/// A calendar the server no longer lists goes, with what the server had in it (#2416: one the
+/// owner deleted elsewhere). What was made or changed in it here and not sent yet is the owner's
+/// alone: it is kept on this computer, the owner is told, and nothing is sent for it.
+#[test]
+fn a_calendar_that_goes_keeps_what_was_not_sent_yet_on_this_computer() {
+    use mailcraft_model::remote::{CalendarsDownload, RemoteCalendar};
+    let (mut s, account, _, _, _) = served();
+    let entry = |id: &str, main: bool| RemoteCalendar { id: id.into(), name: id.into(), main, ..Default::default() };
+    let list = |calendars: Vec<RemoteCalendar>| CalendarsDownload {
+        account,
+        email: "ada@example.org".into(),
+        complete: true,
+        calendars,
+        ..Default::default()
+    };
+    super::apply_calendars(&mut s, &list(vec![entry("cal-main", true), entry("cal-team", false)])).unwrap();
+    let team = s.mailbox.calendars.iter().find(|c| c.origin.account == account && c.origin.id == "cal-team").map(|c| c.id).unwrap();
+    let download = EventsDownload {
+        calendar: "cal-team".into(),
+        ..october(account, vec![remote("t-1", "Offsite", at(2026, 10, 20, 13, 0), 60), remote("t-2", "Standup", at(2026, 10, 21, 9, 0), 15)])
+    };
+    apply_events(&mut s, &download).unwrap();
+    let (offsite, standup) = (event_called(&s, account, "t-1").id, event_called(&s, account, "t-2").id);
+    // Made here, and changed here: neither sent yet. The stand-up is as the server has it.
+    let made = run(&mut s, "calendar.new", json!({"title": "Retro", "start": "2026-10-21T10:00", "calendar": team}))["id"].as_u64().unwrap();
+    run(&mut s, "calendar.edit", json!({"id": offsite, "title": "Offsite, moved"}));
+    assert_eq!(s.mailbox.event_changes.len(), 2);
+
+    let merged = super::apply_calendars(&mut s, &list(vec![entry("cal-main", true)])).unwrap();
+    assert_eq!(merged["removed"], 1);
+    assert!(s.mailbox.calendar(team).is_none() && s.mailbox.event(standup).is_none());
+    for (id, title) in [(made, "Retro"), (offsite, "Offsite, moved")] {
+        let kept = s.mailbox.event(id).unwrap_or_else(|| panic!("{title} is kept"));
+        assert_eq!(kept.title, title);
+        assert!(kept.origin.is_local() && s.mailbox.calendar(kept.calendar).is_some_and(|c| c.origin.is_local()), "{title}");
+    }
+    assert!(s.mailbox.event_changes.is_empty(), "nothing is sent for them");
+    let said: Vec<&str> = merged["dropped"]["messages"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
+    let said = said.join("\n");
+    assert!(said.contains("\"Retro\" was in a calendar the server no longer lists") && said.contains("Offsite, moved"), "{said}");
+    assert!(s.mailbox.clone().repair().is_empty());
+}
