@@ -437,11 +437,16 @@ impl<E: HttpExchange> Run<'_, E> {
                 })
                 .collect()),
             // (An answer that can't be read, or one short of a message for each, may follow
-            // deletes that were done: none is refused and put back for it; each is asked for
-            // again next run, as a move's lost answer is, #2417.)
+            // deletes that were done: none is refused and put back for it. Each is asked alone,
+            // which a delete done already answers as gone, #2417.)
             Err(Asked::Bad | Asked::Unreadable | Asked::TooLarge) => {
-                log::warn!("ews up: a batch of deletes got an answer that could not be read; they are asked for again next run");
-                Ok(deletes.iter().map(|_| None).collect())
+                log::warn!("ews up: a batch of deletes got an answer that could not be read; each is asked alone");
+                let none = HashMap::new();
+                let mut each = Vec::with_capacity(deletes.len());
+                for (change, _) in deletes {
+                    each.push(self.message_change(change, &none).await?);
+                }
+                Ok(each)
             }
             Err(error) => {
                 let all = settle(error)?;

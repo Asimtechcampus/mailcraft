@@ -384,24 +384,47 @@ fn a_busy_delete_beside_done_ones_is_left_for_the_next_run_not_refused() {
     assert_eq!(result.messages.len(), 1, "and nothing is said of it: it is worked out again next run");
 }
 
+/// Answers a `DeleteItem` of more than one item with `answer`, the server having done nothing;
+/// every other request goes to the stand-in.
+struct BatchAnswering<'a> {
+    inner: &'a StandIn,
+    answer: HttpResponse,
+}
+
+impl HttpExchange for BatchAnswering<'_> {
+    fn exchange(&self, request: &HttpRequest) -> impl Future<Output = Result<HttpResponse, TransportError>> {
+        let body = String::from_utf8_lossy(request.body()).into_owned();
+        let hit = body.contains("<m:DeleteItem ") && body.matches("<t:ItemId ").count() > 1;
+        std::future::ready(if hit { Ok(self.answer.clone()) } else { block_on(self.inner.exchange(request)).unwrap() })
+    }
+}
+
+/// The deletes of `ids` through a run whose batch of deletes is answered with `answer`.
+fn deletes_answered(standin: &StandIn, ids: &[String], answer: HttpResponse) -> EwsMailResult {
+    let changes: Vec<MessageChange> = ids.iter().map(|id| MessageChange::Delete { id: id.clone() }).collect();
+    let (pieces, _) = run_with(&BatchAnswering { inner: standin, answer }, &EwsMailRequest { messages: changes, ..base() });
+    let mut result = EwsMailResult::default();
+    pieces.into_iter().for_each(|piece| result.absorb(piece));
+    result
+}
+
 /// A batch of deletes answered short (fewer messages than ids) may have been done in part: none is
-/// refused and put back for it, each is left for the next run (#2417).
+/// refused and put back for it; each is asked alone (#2417).
 #[test]
 fn a_short_answer_to_a_batch_of_deletes_refuses_none() {
     let standin = StandIn::new();
     let ids: Vec<String> = ["One", "Two", "Three"].iter().map(|subject| mail(&standin, subject)).collect();
-    let changes: Vec<MessageChange> = ids.iter().map(|id| MessageChange::Delete { id: id.clone() }).collect();
     let short = answer_of("DeleteItem", &(message_of("DeleteItem", "Success", "NoError") + &message_of("DeleteItem", "Success", "NoError")));
-    let (pieces, _) =
-        run_with(&Answering { inner: &standin, operation: "DeleteItem", answer: short }, &EwsMailRequest { messages: changes, ..base() });
-    let mut result = EwsMailResult::default();
-    pieces.into_iter().for_each(|piece| result.absorb(piece));
-    assert!(result.messages.is_empty(), "nothing is said of any: {:?}", result.messages);
+    let result = deletes_answered(&standin, &ids, short);
+    assert!((0..3).all(|at| matches!(done(&result, at), MessageOutcome::Done { .. })), "{:?}", result.messages);
+    let state = standin.state();
+    assert_eq!(state.requests.iter().filter(|r| r.operation == "DeleteItem").count(), 3, "each was asked alone");
+    assert!(state.items.is_empty());
 }
 
 /// One `ErrorItemNotFound` for a batch is no item's answer: it can be a single item's, and spread
-/// over all it would have every one taken as gone from the server. It is a truncated answer, and
-/// nothing is said of any; a folder's refusal is still each one's (#2417).
+/// over all it would have every one taken as gone from the server. It is a truncated answer; a
+/// folder's refusal is still each one's (#2417).
 #[test]
 fn one_item_not_found_for_a_batch_is_no_answer_for_each() {
     use crate::error::{Error, ResponseCode};
@@ -420,14 +443,10 @@ fn one_item_not_found_for_a_batch_is_no_answer_for_each() {
     let to_gone = message_of("MoveItem", "Error", "ErrorToFolderNotFound");
     let answers = moves.answers(&call("MoveItem", &moves.element(), to_gone)).unwrap();
     assert!(answers.iter().all(|a| matches!(a, Err(ResponseCode::Other(name)) if name == "ErrorToFolderNotFound")), "{answers:?}");
-    // Through a run: no message is taken as gone.
+    // Through a run: no message is taken as gone; each is asked alone, and deleted.
     let ids: Vec<String> = ["One", "Two"].iter().map(|subject| mail(&standin, subject)).collect();
-    let changes: Vec<MessageChange> = ids.iter().map(|id| MessageChange::Delete { id: id.clone() }).collect();
-    let answering = Answering { inner: &standin, operation: "DeleteItem", answer: answer_of("DeleteItem", &gone("DeleteItem")) };
-    let (pieces, _) = run_with(&answering, &EwsMailRequest { messages: changes, ..base() });
-    let mut result = EwsMailResult::default();
-    pieces.into_iter().for_each(|piece| result.absorb(piece));
-    assert!(result.messages.iter().all(|m| !matches!(m.outcome, MessageOutcome::Gone)), "{:?}", result.messages);
+    let result = deletes_answered(&standin, &ids, answer_of("DeleteItem", &gone("DeleteItem")));
+    assert!((0..2).all(|at| matches!(done(&result, at), MessageOutcome::Done { .. })), "{:?}", result.messages);
 }
 
 /// No request carries more than 25 items.
