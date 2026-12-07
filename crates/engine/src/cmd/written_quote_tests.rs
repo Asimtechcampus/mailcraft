@@ -445,3 +445,25 @@ fn a_plain_text_draft_whose_original_is_gone_still_sends_the_pictures() {
     let m = s.mailbox.message(sent).unwrap();
     assert_eq!(m.attachments.len(), 3, "{:?}", m.attachments.iter().map(|a| &a.name).collect::<Vec<_>>());
 }
+
+#[test]
+fn a_forward_can_leave_out_its_generated_headers() {
+    let mut s = session();
+    let id = in_inbox(&mut s, chart_html().replace("The figures:", "- The figures:"));
+    run(&mut s, "mail.forward", json!({"id": id}));
+    let before = compose(&s).quote.clone().unwrap();
+    assert!(before.text.contains("kit@lumen.example"));
+    run(&mut s, "compose.removeForwardHeaders", json!({}));
+    let after = compose(&s).quote.as_ref().unwrap();
+    assert_eq!(before.pictures, after.pictures);
+    assert!(after.html.contains("<p>Regards, Rowan</p>"));
+    run(&mut s, "compose.set", json!({"to": "new@example.org"}));
+    let sent = run(&mut s, "compose.send", json!({}))["id"].as_u64().unwrap();
+    let message = s.mailbox.message(sent).unwrap();
+    for body in [&message.body.text, message.body.html.as_ref().unwrap()] {
+        assert!(body.contains("- The figures:") && body.contains("Regards, Rowan"));
+        for address in ["kit@lumen.example", "rowan@rowan.example"] {
+            assert!(!body.contains(address), "{body}");
+        }
+    }
+}

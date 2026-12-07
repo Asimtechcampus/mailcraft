@@ -15158,6 +15158,11 @@ msgstr "הסרת קובץ מצורף"
 msgid "Remove Everything"
 msgstr "הסרת הכול"
 
+#. command label, interface
+#: crates/engine/src/cmd/compose.rs crates/ui-egui/src/compose.rs
+msgid "Remove Forwarded Headers"
+msgstr ""
+
 #. ribbon
 #: crates/ui-egui/src/ribbon.rs
 #, fuzzy

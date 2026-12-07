@@ -232,6 +232,7 @@ const SAFE: &[&str] = &[
     "insert.picture",
     "compose.picture.set",
     "compose.removeAttachment",
+    "compose.removeForwardHeaders",
     "compose.signature",
     "compose.signatureAsText",
     "compose.checkNames",
