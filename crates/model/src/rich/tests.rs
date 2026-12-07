@@ -1236,3 +1236,17 @@ fn a_manual_line_break_capitalises_and_ends_the_typing_step_as_enter_does() {
         assert!(body.plain().starts_with("Hello. World") && !body.plain().contains("next"), "{end:?}: {:?}", body.plain());
     }
 }
+
+/// Typed without capitalising, a manual line break is a typing step's end too: Undo takes back
+/// what came after it, then the break, each alone (#2429).
+#[test]
+fn a_manual_line_break_ends_a_plain_typing_step() {
+    let mut body = RichBody::default();
+    body.type_text("abc").unwrap();
+    body.type_text(&LINE_BREAK.to_string()).unwrap();
+    body.type_text("next").unwrap();
+    assert!(body.undo());
+    assert_eq!(body.plain(), "abc\n", "the break is kept");
+    assert!(body.undo());
+    assert_eq!(body.plain(), "abc");
+}
