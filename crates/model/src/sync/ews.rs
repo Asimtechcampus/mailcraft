@@ -602,6 +602,10 @@ pub struct EwsMailResult {
     /// What became of the messages sent.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub sent: Vec<SendDone>,
+    /// The sends that were to be Digitally signed or Encrypted and couldn't be: not sent, and held
+    /// in the Outbox with why, as an IMAP run's are (#2424).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub unsigned: Vec<crate::signing::Unsigned>,
     /// What became of each look for clear copies ([`EwsMailRequest::clear_copies`]).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub cleared: Vec<crate::sync::ClearCopies>,

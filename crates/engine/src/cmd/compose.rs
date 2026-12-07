@@ -2171,6 +2171,10 @@ pub(super) fn send_now(s: &mut Session) -> CmdResult {
             let listed = s.mailbox.clear_markers.iter().any(|c| c.account == d.account && c.marker == sd.marker);
             if !sd.marker.is_empty() && (listed || d.local_only) {
                 retired = Some(std::mem::take(&mut sd.marker));
+                // (Nor is the server's copy, which still carries that marker until this goes: a
+                // look during the wait would take the draft waiting to be sent. It goes as a new
+                // draft, the old copy taken away by the look, #2424.)
+                m.server = None;
             }
         }
     }

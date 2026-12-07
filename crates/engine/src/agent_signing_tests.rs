@@ -111,3 +111,18 @@ fn moving_a_signed_message_to_another_account_keeps_sign_on() {
     s.run("compose.set", &json!({"account": b})).unwrap();
     assert_eq!(s.compose.as_ref().unwrap().sign, None);
 }
+
+/// #2424: Send Later's question says how it is signed and from where, as Send's does, so that a
+/// signing change between the question and the yes is another question.
+#[test]
+fn the_question_about_sending_later_says_how_it_is_signed() {
+    let mut s = writing(true);
+    let later = json!({"at": 2_000_000_000});
+    let d = describe(&s, "compose.sendLater", &later);
+    assert!(d.contains("Digitally signed with the S/MIME certificate") && d.contains("not before"), "{d}");
+    s.compose.as_mut().unwrap().from = "team@mail.example".into();
+    assert!(describe(&s, "compose.sendLater", &later).contains("from team@mail.example"));
+    let a = s.compose.as_ref().unwrap().account;
+    s.mailbox.account_mut(a).unwrap().signing.key = None;
+    assert!(describe(&s, "compose.sendLater", &later).contains("can't be yet"));
+}
