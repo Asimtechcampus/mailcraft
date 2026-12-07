@@ -284,6 +284,22 @@ msgid "+{n} more"
 msgstr "+{n} weitere"
 
 #. interface
+#: crates/ui-egui/src/encryption.rs
+#, fuzzy
+msgid "+{n} more key"
+msgid_plural "+{n} more keys"
+msgstr[0] "+{n} weiterer Schlüssel"
+msgstr[1] "+{n} weitere Schlüssel"
+
+#. interface
+#: crates/ui-egui/src/encryption.rs
+#, fuzzy
+msgid "+{n} more recipient"
+msgid_plural "+{n} more recipients"
+msgstr[0] "+{n} weiterer Empfänger"
+msgstr[1] "+{n} weitere Empfänger"
+
+#. interface
 #: crates/ui-egui/src/lib.rs
 msgid ", stopped at a limit"
 msgstr ", an einer Limitierung angehalten"
@@ -15304,6 +15320,12 @@ msgid "Save as iCalendar…"
 msgstr "Als iCalendar speichern…"
 
 #. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "Save doesn't keep what was found on {hosts}: MailCraft didn't ask you about it. Type its address to use it."
+msgstr "Speichern behält nicht, was auf {hosts} gefunden wurde: MailCraft hat Sie dazu nicht gefragt. Geben Sie die Adresse ein, um es zu verwenden."
+
+#. interface
 #: crates/ui-egui/src/compose.rs
 #, fuzzy
 msgid "Save draft"
@@ -18469,6 +18491,12 @@ msgstr "Der Kalender „{name}“ ist eine Kopie eines Kalenders im Web: Er kann
 #. what a command says
 #: crates/engine/src/cmd/remote.rs
 #, fuzzy
+msgid "The calendar \"{name}\" is on a JMAP server: this version reads it but can't send changes to it yet."
+msgstr "Der Kalender \"{name}\" liegt auf einem JMAP-Server: Diese Version liest ihn, kann aber noch keine Änderungen an ihn senden."
+
+#. what a command says
+#: crates/engine/src/cmd/remote.rs
+#, fuzzy
 msgid "The calendar \"{name}\" is on a calendar server: this version reads it but can't send changes to it yet."
 msgstr "Der Kalender \"{name}\" liegt auf einem Kalenderserver: Diese Version liest ihn, kann aber noch keine Änderungen an ihn senden."
 
@@ -20605,6 +20633,12 @@ msgstr "Die Favoriten dieses Kontos stammen aus Outlook und werden dort geänder
 #, fuzzy
 msgid "This account's calendar can't be asked yet: Send/Receive signs it in first."
 msgstr "Der Kalender dieses Kontos kann noch nicht abgefragt werden: Senden/Empfangen meldet es zuerst an."
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "This account's sign-in never goes to these servers: they need a password of their own."
+msgstr "Die Anmeldedaten dieses Kontos werden nie an diese Server gesendet: Sie brauchen ein eigenes Kennwort."
 
 #. interface
 #: crates/ui-egui/src/attachment_preview.rs
@@ -25845,7 +25879,7 @@ msgid "the encrypted connection was damaged on the way (this is usually antiviru
 msgstr "die verschlüsselte Verbindung wurde unterwegs beschädigt (meist liegt das an Antiviren- oder Firewall-Software, die Mailverbindungen prüft: schalten Sie deren Mail- oder SSL-Prüfung für MailCraft aus oder fragen Sie den Mailanbieter)"
 
 #. what a command says
-#: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar_extra.rs crates/engine/src/cmd/zones.rs
+#: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar_extra.rs crates/engine/src/cmd/zones.rs crates/engine/src/print_views.rs
 #, fuzzy
 msgid "the end is before the start"
 msgstr "das Ende liegt vor dem Beginn"
@@ -29395,6 +29429,12 @@ msgstr "„{subject}“ stammt von seinem Server, konnte aber auf diesem Compute
 #, fuzzy
 msgid "“{subject}” came from its server but couldn't be kept on this computer, so it can't be printed"
 msgstr "„{subject}“ kam von seinem Server, konnte aber auf diesem Computer nicht gespeichert werden, daher kann die Nachricht nicht gedruckt werden"
+
+#. what a command says
+#: crates/engine/src/print.rs
+#, fuzzy
+msgid "“{subject}” is Encrypted: what it says is held in memory only, so it isn't printed or saved as a PDF"
+msgstr "„{subject}“ ist verschlüsselt: Der Inhalt wird nur im Arbeitsspeicher gehalten und daher weder gedruckt noch als PDF gespeichert"
 
 #. what a command says
 #: crates/engine/src/cmd/compose.rs

@@ -297,6 +297,22 @@ msgid "+{n} more"
 msgstr "ועוד {n}"
 
 #. interface
+#: crates/ui-egui/src/encryption.rs
+#, fuzzy
+msgid "+{n} more key"
+msgid_plural "+{n} more keys"
+msgstr[0] "+{n} מפתח נוסף"
+msgstr[1] "+{n} מפתחות נוספים"
+
+#. interface
+#: crates/ui-egui/src/encryption.rs
+#, fuzzy
+msgid "+{n} more recipient"
+msgid_plural "+{n} more recipients"
+msgstr[0] "+{n} נמען נוסף"
+msgstr[1] "+{n} נמענים נוספים"
+
+#. interface
 #: crates/ui-egui/src/lib.rs
 #, fuzzy
 msgid ", stopped at a limit"
@@ -16181,6 +16197,12 @@ msgid "Save as iCalendar…"
 msgstr "שמירה כ־iCalendar…"
 
 #. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "Save doesn't keep what was found on {hosts}: MailCraft didn't ask you about it. Type its address to use it."
+msgstr "השמירה לא שומרת את מה שנמצא ב־{hosts}: MailCraft לא שאל אותך על כך. הקלד את הכתובת כדי להשתמש בו."
+
+#. interface
 #: crates/ui-egui/src/compose.rs
 #, fuzzy
 msgid "Save draft"
@@ -19515,6 +19537,12 @@ msgstr "לוח השנה \"{name}\" הוא עותק של לוח שנה באינט
 #. what a command says
 #: crates/engine/src/cmd/remote.rs
 #, fuzzy
+msgid "The calendar \"{name}\" is on a JMAP server: this version reads it but can't send changes to it yet."
+msgstr "לוח השנה \"{name}\" נמצא בשרת JMAP: גרסה זו קוראת אותו אך עדיין אינה יכולה לשלוח אליו שינויים."
+
+#. what a command says
+#: crates/engine/src/cmd/remote.rs
+#, fuzzy
 msgid "The calendar \"{name}\" is on a calendar server: this version reads it but can't send changes to it yet."
 msgstr "לוח השנה \"{name}\" נמצא בשרת לוח שנה: גרסה זו קוראת אותו אך עדיין אינה יכולה לשלוח אליו שינויים."
 
@@ -21781,6 +21809,12 @@ msgstr "המועדפים של חשבון זה מגיעים מ־Outlook ומשת�
 #, fuzzy
 msgid "This account's calendar can't be asked yet: Send/Receive signs it in first."
 msgstr "עדיין לא ניתן לתשאל את לוח השנה של חשבון זה: שלח/קבל מחבר אותו תחילה."
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "This account's sign-in never goes to these servers: they need a password of their own."
+msgstr "פרטי הכניסה של חשבון זה לעולם אינם נשלחים לשרתים אלה: הם צריכים סיסמה משלהם."
 
 #. interface
 #: crates/ui-egui/src/attachment_preview.rs
@@ -27270,7 +27304,7 @@ msgid "the encrypted connection was damaged on the way (this is usually antiviru
 msgstr "החיבור המוצפן נפגע בדרך (בדרך כלל מדובר בתוכנת אנטי־וירוס או חומת אש הסורקת חיבורי דואר: יש לכבות את סריקת הדואר או ה־SSL שלה עבור MailCraft, או לפנות לספק הדואר)"
 
 #. what a command says
-#: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar_extra.rs crates/engine/src/cmd/zones.rs
+#: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar_extra.rs crates/engine/src/cmd/zones.rs crates/engine/src/print_views.rs
 #, fuzzy
 msgid "the end is before the start"
 msgstr "הסיום מוקדם מההתחלה"
@@ -30990,6 +31024,12 @@ msgstr "\"{subject}\" הגיעה מהשרת שלה אך לא ניתן היה ל�
 #, fuzzy
 msgid "“{subject}” came from its server but couldn't be kept on this computer, so it can't be printed"
 msgstr "“{subject}” הגיע מהשרת, אך לא ניתן היה לשמור אותו במחשב הזה, ולכן אי אפשר להדפיס אותו"
+
+#. what a command says
+#: crates/engine/src/print.rs
+#, fuzzy
+msgid "“{subject}” is Encrypted: what it says is held in memory only, so it isn't printed or saved as a PDF"
+msgstr "“{subject}” מוצפן: תוכנו מוחזק בזיכרון בלבד, ולכן אינו מודפס ואינו נשמר כ-PDF"
 
 #. what a command says
 #: crates/engine/src/cmd/compose.rs

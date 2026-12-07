@@ -301,6 +301,22 @@ msgid "+{n} more"
 msgstr "+{n} további"
 
 #. interface
+#: crates/ui-egui/src/encryption.rs
+#, fuzzy
+msgid "+{n} more key"
+msgid_plural "+{n} more keys"
+msgstr[0] "+{n} további kulcs"
+msgstr[1] "+{n} további kulcs"
+
+#. interface
+#: crates/ui-egui/src/encryption.rs
+#, fuzzy
+msgid "+{n} more recipient"
+msgid_plural "+{n} more recipients"
+msgstr[0] "+{n} további címzett"
+msgstr[1] "+{n} további címzett"
+
+#. interface
 #: crates/ui-egui/src/lib.rs
 #, fuzzy
 msgid ", stopped at a limit"
@@ -16153,6 +16169,12 @@ msgid "Save as iCalendar…"
 msgstr "Mentés iCalendarként…"
 
 #. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "Save doesn't keep what was found on {hosts}: MailCraft didn't ask you about it. Type its address to use it."
+msgstr "A mentés nem tartja meg, amit itt talált: {hosts}. A MailCraft nem kérdezte meg Önt róla. Használatához írja be a címét."
+
+#. interface
 #: crates/ui-egui/src/compose.rs
 #, fuzzy
 msgid "Save draft"
@@ -19483,6 +19505,12 @@ msgstr "A(z) „{name}” naptár egy weben lévő naptár másolata: itt csak o
 #. what a command says
 #: crates/engine/src/cmd/remote.rs
 #, fuzzy
+msgid "The calendar \"{name}\" is on a JMAP server: this version reads it but can't send changes to it yet."
+msgstr "A(z) \"{name}\" naptár egy JMAP-kiszolgálón van: ez a verzió olvassa, de még nem tud módosításokat küldeni rá."
+
+#. what a command says
+#: crates/engine/src/cmd/remote.rs
+#, fuzzy
 msgid "The calendar \"{name}\" is on a calendar server: this version reads it but can't send changes to it yet."
 msgstr "A(z) \"{name}\" naptár egy naptárkiszolgálón van: ez a verzió olvassa, de még nem tud módosításokat küldeni rá."
 
@@ -21749,6 +21777,12 @@ msgstr "A fiók kedvencei az Outlookból származnak, és ott módosíthatók. A
 #, fuzzy
 msgid "This account's calendar can't be asked yet: Send/Receive signs it in first."
 msgstr "A fiók naptára még nem érhető el. Előbb jelentkezzen be a Küldés/fogadás paranccsal."
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "This account's sign-in never goes to these servers: they need a password of their own."
+msgstr "A fiók bejelentkezési adatai sosem jutnak el ezekhez a kiszolgálókhoz: saját jelszó kell nekik."
 
 #. interface
 #: crates/ui-egui/src/attachment_preview.rs
@@ -27230,7 +27264,7 @@ msgid "the encrypted connection was damaged on the way (this is usually antiviru
 msgstr "a titkosított kapcsolat útközben megsérült (ezt általában a levelezési kapcsolatokat átvizsgáló víruskereső vagy tűzfal okozza: kapcsolja ki a MailCraftra vonatkozó levél- vagy SSL-vizsgálatot, vagy kérdezze meg a levelezési szolgáltatót)"
 
 #. what a command says
-#: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar_extra.rs crates/engine/src/cmd/zones.rs
+#: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar_extra.rs crates/engine/src/cmd/zones.rs crates/engine/src/print_views.rs
 #, fuzzy
 msgid "the end is before the start"
 msgstr "a vég a kezdet előtt van"
@@ -30950,6 +30984,12 @@ msgstr "a(z) „{subject}” üzenet megérkezett a kiszolgálóról, de helyben
 #, fuzzy
 msgid "“{subject}” came from its server but couldn't be kept on this computer, so it can't be printed"
 msgstr "a(z) „{subject}” üzenet megérkezett a kiszolgálóról, de helyben nem sikerült menteni, ezért nem nyomtatható"
+
+#. what a command says
+#: crates/engine/src/print.rs
+#, fuzzy
+msgid "“{subject}” is Encrypted: what it says is held in memory only, so it isn't printed or saved as a PDF"
+msgstr "a(z) „{subject}” üzenet titkosított: a tartalma csak a memóriában marad, ezért nem nyomtatható és nem menthető PDF-ként"
 
 #. what a command says
 #: crates/engine/src/cmd/compose.rs

@@ -249,6 +249,20 @@ msgid "+{n} more"
 msgstr ""
 
 #. interface
+#: crates/ui-egui/src/encryption.rs
+msgid "+{n} more key"
+msgid_plural "+{n} more keys"
+msgstr[0] ""
+msgstr[1] ""
+
+#. interface
+#: crates/ui-egui/src/encryption.rs
+msgid "+{n} more recipient"
+msgid_plural "+{n} more recipients"
+msgstr[0] ""
+msgstr[1] ""
+
+#. interface
 #: crates/ui-egui/src/lib.rs
 msgid ", stopped at a limit"
 msgstr ""
@@ -13402,6 +13416,11 @@ msgid "Save as iCalendar…"
 msgstr ""
 
 #. interface
+#: crates/ui-egui/src/dav_settings.rs
+msgid "Save doesn't keep what was found on {hosts}: MailCraft didn't ask you about it. Type its address to use it."
+msgstr ""
+
+#. interface
 #: crates/ui-egui/src/compose.rs
 msgid "Save draft"
 msgstr ""
@@ -16168,6 +16187,11 @@ msgstr ""
 
 #. what a command says
 #: crates/engine/src/cmd/remote.rs
+msgid "The calendar \"{name}\" is on a JMAP server: this version reads it but can't send changes to it yet."
+msgstr ""
+
+#. what a command says
+#: crates/engine/src/cmd/remote.rs
 msgid "The calendar \"{name}\" is on a calendar server: this version reads it but can't send changes to it yet."
 msgstr ""
 
@@ -18055,6 +18079,11 @@ msgstr ""
 #. interface
 #: crates/ui-egui/src/calendar_sync.rs
 msgid "This account's calendar can't be asked yet: Send/Receive signs it in first."
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+msgid "This account's sign-in never goes to these servers: they need a password of their own."
 msgstr ""
 
 #. interface
@@ -22617,7 +22646,7 @@ msgid "the encrypted connection was damaged on the way (this is usually antiviru
 msgstr ""
 
 #. what a command says
-#: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar_extra.rs crates/engine/src/cmd/zones.rs
+#: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar_extra.rs crates/engine/src/cmd/zones.rs crates/engine/src/print_views.rs
 msgid "the end is before the start"
 msgstr ""
 
@@ -25765,6 +25794,11 @@ msgstr ""
 #. what a command says
 #: crates/engine/src/print.rs
 msgid "“{subject}” came from its server but couldn't be kept on this computer, so it can't be printed"
+msgstr ""
+
+#. what a command says
+#: crates/engine/src/print.rs
+msgid "“{subject}” is Encrypted: what it says is held in memory only, so it isn't printed or saved as a PDF"
 msgstr ""
 
 #. what a command says

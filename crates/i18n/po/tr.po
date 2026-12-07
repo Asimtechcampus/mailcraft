@@ -300,6 +300,22 @@ msgid "+{n} more"
 msgstr "+{n} daha"
 
 #. interface
+#: crates/ui-egui/src/encryption.rs
+#, fuzzy
+msgid "+{n} more key"
+msgid_plural "+{n} more keys"
+msgstr[0] "+{n} anahtar daha"
+msgstr[1] "+{n} anahtar daha"
+
+#. interface
+#: crates/ui-egui/src/encryption.rs
+#, fuzzy
+msgid "+{n} more recipient"
+msgid_plural "+{n} more recipients"
+msgstr[0] "+{n} alıcı daha"
+msgstr[1] "+{n} alıcı daha"
+
+#. interface
 #: crates/ui-egui/src/lib.rs
 #, fuzzy
 msgid ", stopped at a limit"
@@ -16184,6 +16200,12 @@ msgid "Save as iCalendar…"
 msgstr "iCalendar olarak kaydet…"
 
 #. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "Save doesn't keep what was found on {hosts}: MailCraft didn't ask you about it. Type its address to use it."
+msgstr "Kaydet, {hosts} üzerinde bulunanları tutmaz: MailCraft bunu size sormadı. Kullanmak için adresini yazın."
+
+#. interface
 #: crates/ui-egui/src/compose.rs
 #, fuzzy
 msgid "Save draft"
@@ -19518,6 +19540,12 @@ msgstr "\"{name}\" takvimi web üzerindeki bir takvimin kopyasıdır: burada yal
 #. what a command says
 #: crates/engine/src/cmd/remote.rs
 #, fuzzy
+msgid "The calendar \"{name}\" is on a JMAP server: this version reads it but can't send changes to it yet."
+msgstr "\"{name}\" takvimi bir JMAP sunucusunda: bu sürüm onu okur ancak henüz değişiklik gönderemez."
+
+#. what a command says
+#: crates/engine/src/cmd/remote.rs
+#, fuzzy
 msgid "The calendar \"{name}\" is on a calendar server: this version reads it but can't send changes to it yet."
 msgstr "\"{name}\" takvimi bir takvim sunucusunda: bu sürüm onu okur ancak henüz değişiklik gönderemez."
 
@@ -21784,6 +21812,12 @@ msgstr "Bu hesabın Sık Kullanılanları Outlook'tan gelir ve orada değiştiri
 #, fuzzy
 msgid "This account's calendar can't be asked yet: Send/Receive signs it in first."
 msgstr "Bu hesabın takvimi henüz sorgulanamıyor: Gönder/Al önce oturum açar."
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "This account's sign-in never goes to these servers: they need a password of their own."
+msgstr "Bu hesabın oturum açma bilgileri bu sunuculara asla gönderilmez: kendi parolaları gerekir."
 
 #. interface
 #: crates/ui-egui/src/attachment_preview.rs
@@ -27271,7 +27305,7 @@ msgid "the encrypted connection was damaged on the way (this is usually antiviru
 msgstr "şifreli bağlantı yolda bozuldu (buna genellikle posta bağlantılarını tarayan antivirüs veya güvenlik duvarı yazılımları yol açar: MailCraft için posta veya SSL taramasını kapatın ya da posta sağlayıcınıza danışın)"
 
 #. what a command says
-#: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar_extra.rs crates/engine/src/cmd/zones.rs
+#: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar_extra.rs crates/engine/src/cmd/zones.rs crates/engine/src/print_views.rs
 #, fuzzy
 msgid "the end is before the start"
 msgstr "bitiş, başlangıçtan önce"
@@ -30990,6 +31024,12 @@ msgstr "“{subject}” sunucusundan alındı ancak bu bilgisayarda saklanamadı
 #, fuzzy
 msgid "“{subject}” came from its server but couldn't be kept on this computer, so it can't be printed"
 msgstr "“{subject}” sunucusundan geldi ama bu bilgisayarda tutulamadı, bu yüzden yazdırılamıyor"
+
+#. what a command says
+#: crates/engine/src/print.rs
+#, fuzzy
+msgid "“{subject}” is Encrypted: what it says is held in memory only, so it isn't printed or saved as a PDF"
+msgstr "“{subject}” şifreli: söyledikleri yalnızca bellekte tutulur, bu yüzden yazdırılmaz ve PDF olarak kaydedilmez"
 
 #. what a command says
 #: crates/engine/src/cmd/compose.rs
