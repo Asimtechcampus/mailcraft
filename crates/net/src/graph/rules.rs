@@ -438,6 +438,41 @@ fn actions_body(rule: &RemoteRule) -> Result<Map<String, Value>, &'static str> {
     Ok(actions)
 }
 
+/// The server's names of the conditions (and exceptions) known here.
+const PREDICATES: &[&str] = &[
+    "senderContains",
+    "recipientContains",
+    "subjectContains",
+    "bodyContains",
+    "bodyOrSubjectContains",
+    "headerContains",
+    "categories",
+    "fromAddresses",
+    "sentToAddresses",
+    "hasAttachments",
+    "importance",
+    "sensitivity",
+    "withinSizeRange",
+    "isMeetingRequest",
+    "isAutomaticReply",
+    "sentOnlyToMe",
+    "sentToMe",
+    "sentCcMe",
+    "sentToOrCcMe",
+    "notSentToMe",
+];
+
+/// And of the actions known here.
+const ACTIONS: &[&str] = &["assignCategories", "markAsRead", "markImportance", "delete", MOVE, COPY, "stopProcessingRules"];
+
+/// `part` with each of `names` it hasn't said as `null`.
+fn whole(mut part: Map<String, Value>, names: &[&str]) -> Value {
+    for name in names {
+        part.entry(*name).or_insert(Value::Null);
+    }
+    Value::Object(part)
+}
+
 /// The body of a change: only what it changes, the switch and the place and the parts of the rule
 /// it says ([`RuleOp::parts`] of [`RuleOp::body`]; none: all of them), each looked at alone (a part
 /// not sent isn't); why not when one of them can't be sent (never the rest alone, which the server
@@ -454,15 +489,16 @@ fn change_body(op: &RuleOp) -> Result<Option<Value>, &'static str> {
         if sent(RulePart::Name) {
             body.insert("displayName".into(), json!(rule.name));
         }
+        // A part sends every kind it knows, those the rule hasn't as `null`: what was taken away
+        // goes from the server's too, whether it replaces the part or merges it in (#2430).
         if sent(RulePart::Conditions) {
-            body.insert("conditions".into(), Value::Object(conditions_of_rule(&rule)?));
+            body.insert("conditions".into(), whole(conditions_of_rule(&rule)?, PREDICATES));
         }
         if sent(RulePart::Exceptions) {
-            // (None left: an empty set of them, so that the server's go too.)
-            body.insert("exceptions".into(), Value::Object(exceptions_body(&rule.exceptions)?));
+            body.insert("exceptions".into(), whole(exceptions_body(&rule.exceptions)?, PREDICATES));
         }
         if sent(RulePart::Actions) {
-            body.insert("actions".into(), Value::Object(actions_body(&rule)?));
+            body.insert("actions".into(), whole(actions_body(&rule)?, ACTIONS));
         }
     }
     if let Some(enabled) = op.enabled {
