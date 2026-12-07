@@ -136,6 +136,10 @@ fn a_microsoft_client_id_entered_in_another_case_is_still_ours() {
     refused(&with(from_microsoft(WORK), "aud", json!("0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f1")), ours);
     // Not a GUID: as it is written.
     refused(&with(from_microsoft(WORK), "aud", json!("CLIENT-1")), microsoft());
+    // Nor hex of a GUID's length without its dashes where they go.
+    let shapeless = Expected { provider: OAuthProvider::Microsoft, client_id: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" };
+    assert!(taken(&with(from_microsoft(WORK), "aud", json!("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")), shapeless).is_ok());
+    refused(&with(from_microsoft(WORK), "aud", json!("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")), shapeless);
 }
 
 #[test]

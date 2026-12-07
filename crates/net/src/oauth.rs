@@ -1719,7 +1719,8 @@ fn claims(id_token: &str) -> Option<Value> {
 
 /// Whether `tid` is shaped like the id of a Microsoft directory (a GUID).
 fn directory_id(tid: &str) -> bool {
-    tid.len() == 36 && tid.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-')
+    // (8-4-4-4-12 hex digits: the dashes where a GUID has them, and nowhere else.)
+    tid.len() == 36 && tid.bytes().enumerate().all(|(i, b)| if matches!(i, 8 | 13 | 18 | 23) { b == b'-' } else { b.is_ascii_hexdigit() })
 }
 
 /// Whether an identity token is from the provider, for this program and still good (OpenID

@@ -789,6 +789,10 @@ fn a_policy_refusal_from_a_relay_without_sign_in_is_held() {
     assert!(crate::send::asks_for_sign_in("550 5.7.54 SMTP; Unable to relay recipient in non-accepted domain"));
     assert!(crate::send::asks_for_sign_in("530 5.7.57 Client not authenticated to send mail"));
     assert!(crate::send::asks_for_sign_in("554 5.7.1 Relaying denied"));
+    assert!(crate::send::asks_for_sign_in("550 5.7.1 SMTP AUTH required"));
+    assert!(crate::send::asks_for_sign_in("550 5.7.1 Authentication/Authorization required"));
+    assert!(!crate::send::asks_for_sign_in("550 5.1.1 <auth@example.org>: Recipient address rejected"));
+    assert!(!crate::send::asks_for_sign_in("530 5.7.0 Must issue a STARTTLS command first"));
     // The refusal that is held says nothing of a sign-in (#2426): the owner has nothing to untick.
     assert!(!result.refused[0].1.contains("untick"), "{:?}", result.refused);
     assert!(!result.errors.iter().any(|e| e.contains("untick")), "{:?}", result.errors);

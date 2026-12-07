@@ -198,14 +198,16 @@ pub(crate) fn refused_for_good(smtp: &Smtp<Stream<'_>>, account: &Account, e: &N
 pub(crate) fn asks_for_sign_in(said: &str) -> bool {
     let reply: Vec<&str> = said.split_whitespace().skip_while(|word| !(word.len() == 3 && word.bytes().all(|b| b.is_ascii_digit()))).collect();
     let lower = reply.join(" ").to_ascii_lowercase();
-    // A word alone: letters only once the punctuation around it is off, so never an address.
-    let names = |part: &str| {
+    // Words of its own: never an address, and split at any punctuation ("Authentication/Authorization").
+    let words = || {
         lower
             .split_whitespace()
-            .map(|word| word.trim_matches(|c: char| !c.is_alphanumeric()))
-            .any(|word| word.contains(part) && word.chars().all(char::is_alphabetic))
+            .filter(|word| !word.contains('@'))
+            .flat_map(|word| word.split(|c: char| !c.is_alphanumeric()))
+            .filter(|word| !word.is_empty() && word.chars().all(char::is_alphabetic))
     };
-    !lower.contains("starttls") && (reply.first() == Some(&"530") || names("authenticat") || names("relay"))
+    let names = |part: &str| words().any(|word| word.contains(part));
+    !lower.contains("starttls") && (reply.first() == Some(&"530") || names("authenticat") || names("relay") || words().any(|word| word == "auth"))
 }
 
 /// Hand one message to an open session.
