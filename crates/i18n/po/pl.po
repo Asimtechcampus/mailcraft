@@ -16171,6 +16171,12 @@ msgid "Save as iCalendar…"
 msgstr "Zapisz jako iCalendar…"
 
 #. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "Save doesn't keep what was found on {hosts}: MailCraft didn't ask you about it. Type its address to use it."
+msgstr "Zapisanie nie zachowuje tego, co znaleziono na {hosts}: MailCraft nie zapytał Cię o to. Aby tego użyć, wpisz jego adres."
+
+#. interface
 #: crates/ui-egui/src/compose.rs
 #, fuzzy
 msgid "Save draft"
