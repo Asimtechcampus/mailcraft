@@ -297,6 +297,22 @@ msgid "+{n} more"
 msgstr "+{n} meer"
 
 #. interface
+#: crates/ui-egui/src/encryption.rs
+#, fuzzy
+msgid "+{n} more key"
+msgid_plural "+{n} more keys"
+msgstr[0] "+{n} andere sleutel"
+msgstr[1] "+{n} andere sleutels"
+
+#. interface
+#: crates/ui-egui/src/encryption.rs
+#, fuzzy
+msgid "+{n} more recipient"
+msgid_plural "+{n} more recipients"
+msgstr[0] "+{n} andere ontvanger"
+msgstr[1] "+{n} andere ontvangers"
+
+#. interface
 #: crates/ui-egui/src/lib.rs
 #, fuzzy
 msgid ", stopped at a limit"
@@ -20883,8 +20899,8 @@ msgstr "Er is niets te vervangen: de wijzigingen van dit venster worden gaandewe
 #. interface
 #: crates/ui-egui/src/reading/encrypted.rs
 #, fuzzy
-msgid "There was also text and files that weren't encrypted, and nobody signed them. They aren't shown here."
-msgstr "Er stonden ook tekst en bestanden in die niet versleuteld waren en die niemand heeft ondertekend. Ze worden hier niet getoond."
+msgid "There was also text and files that weren't encrypted, and nobody signed them. The text isn't shown here; the files are listed first, marked not encrypted."
+msgstr "Er was ook tekst en waren er bestanden die niet versleuteld waren en die niemand heeft ondertekend. De tekst wordt hier niet getoond; de bestanden staan bovenaan, gemarkeerd als niet versleuteld."
 
 #. interface
 #: crates/ui-egui/src/reading/encrypted.rs
@@ -20895,10 +20911,10 @@ msgstr "Er stond ook tekst in die niet versleuteld was en die niemand heeft onde
 #. interface
 #: crates/ui-egui/src/reading/encrypted.rs
 #, fuzzy
-msgid "There was also {n} file that wasn't encrypted. It isn't shown here."
-msgid_plural "There were also {n} files that weren't encrypted. They aren't shown here."
-msgstr[0] "Er was ook {n} bestand dat niet versleuteld was. Het wordt hier niet getoond."
-msgstr[1] "Er waren ook {n} bestanden die niet versleuteld waren. Ze worden hier niet getoond."
+msgid "There was also {n} file that wasn't encrypted. It is listed first, marked not encrypted."
+msgid_plural "There were also {n} files that weren't encrypted. They are listed first, marked not encrypted."
+msgstr[0] "Er was ook {n} bestand dat niet versleuteld was. Het staat bovenaan, gemarkeerd als niet versleuteld."
+msgstr[1] "Er waren ook {n} bestanden die niet versleuteld waren. Ze staan bovenaan, gemarkeerd als niet versleuteld."
 
 #. interface
 #: crates/ui-egui/src/reading/signature.rs
@@ -27788,6 +27804,12 @@ msgstr "deze download was voor een ander account, niet voor {name}"
 #. what a command says
 #: crates/engine/src/cmd/compose.rs
 #, fuzzy
+msgid "this draft is kept Encrypted to your own key, and opening a draft kept Encrypted to edit isn't possible in this version of MailCraft yet: what you wrote is safe here, and it can still be deleted"
+msgstr "dit concept wordt versleuteld met uw eigen sleutel bewaard, en een versleuteld bewaard concept openen om te bewerken is in deze versie van MailCraft nog niet mogelijk: wat u hebt geschreven is hier veilig, en het concept kan nog steeds worden verwijderd"
+
+#. what a command says
+#: crates/engine/src/cmd/compose.rs
+#, fuzzy
 msgid "this draft isn't downloaded yet: open it once you're online, then edit it"
 msgstr "dit concept is nog niet gedownload: open het zodra u online bent en bewerk het daarna"
 
@@ -30350,6 +30372,16 @@ msgstr "−Bin"
 #, fuzzy
 msgid "−Lines"
 msgstr "−Regels"
+
+#, fuzzy
+#~ msgid "There was also text and files that weren't encrypted, and nobody signed them. They aren't shown here."
+#~ msgstr "Er stonden ook tekst en bestanden in die niet versleuteld waren en die niemand heeft ondertekend. Ze worden hier niet getoond."
+
+#, fuzzy
+#~ msgid "There was also {n} file that wasn't encrypted. It isn't shown here."
+#~ msgid_plural "There were also {n} files that weren't encrypted. They aren't shown here."
+#~ msgstr[0] "Er was ook {n} bestand dat niet versleuteld was. Het wordt hier niet getoond."
+#~ msgstr[1] "Er waren ook {n} bestanden die niet versleuteld waren. Ze worden hier niet getoond."
 
 #, fuzzy
 #~ msgid "Off: each time a message is opened, its pictures are downloaded again, and their server sees each opening."

@@ -298,6 +298,20 @@ msgid "+{n} more"
 msgstr "+另外 {n} 项"
 
 #. interface
+#: crates/ui-egui/src/encryption.rs
+#, fuzzy
+msgid "+{n} more key"
+msgid_plural "+{n} more keys"
+msgstr[0] "另外 {n} 个密钥"
+
+#. interface
+#: crates/ui-egui/src/encryption.rs
+#, fuzzy
+msgid "+{n} more recipient"
+msgid_plural "+{n} more recipients"
+msgstr[0] "另外 {n} 位收件人"
+
+#. interface
 #: crates/ui-egui/src/lib.rs
 #, fuzzy
 msgid ", stopped at a limit"
@@ -21434,8 +21448,8 @@ msgstr "没有可替换的内容：此窗口的更改会随时保存在此浏览
 #. interface
 #: crates/ui-egui/src/reading/encrypted.rs
 #, fuzzy
-msgid "There was also text and files that weren't encrypted, and nobody signed them. They aren't shown here."
-msgstr "其中还有未加密且无人签名的文本和文件。此处不显示。"
+msgid "There was also text and files that weren't encrypted, and nobody signed them. The text isn't shown here; the files are listed first, marked not encrypted."
+msgstr "还有未加密且无人签名的文本和文件。文本不在此处显示；文件列在最前面，并标为未加密。"
 
 #. interface
 #: crates/ui-egui/src/reading/encrypted.rs
@@ -21446,9 +21460,9 @@ msgstr "其中还有未加密且无人签名的文本。此处不显示。"
 #. interface
 #: crates/ui-egui/src/reading/encrypted.rs
 #, fuzzy
-msgid "There was also {n} file that wasn't encrypted. It isn't shown here."
-msgid_plural "There were also {n} files that weren't encrypted. They aren't shown here."
-msgstr[0] "其中还有 {n} 个未加密的文件。此处不显示。"
+msgid "There was also {n} file that wasn't encrypted. It is listed first, marked not encrypted."
+msgid_plural "There were also {n} files that weren't encrypted. They are listed first, marked not encrypted."
+msgstr[0] "还有 {n} 个未加密的文件。它们列在最前面，并标为未加密。"
 
 #. interface
 #: crates/ui-egui/src/reading/signature.rs
@@ -28387,6 +28401,12 @@ msgstr "此次下载针对的是另一个账户，不是 {name}"
 #. what a command says
 #: crates/engine/src/cmd/compose.rs
 #, fuzzy
+msgid "this draft is kept Encrypted to your own key, and opening a draft kept Encrypted to edit isn't possible in this version of MailCraft yet: what you wrote is safe here, and it can still be deleted"
+msgstr "此草稿已用你自己的密钥加密保存，此版本的 MailCraft 尚无法打开加密保存的草稿进行编辑：你写的内容在这里是安全的，草稿仍可删除"
+
+#. what a command says
+#: crates/engine/src/cmd/compose.rs
+#, fuzzy
 msgid "this draft isn't downloaded yet: open it once you're online, then edit it"
 msgstr "此草稿尚未下载：请联网后打开并编辑"
 
@@ -30810,6 +30830,15 @@ msgstr "−二进制"
 #, fuzzy
 msgid "−Lines"
 msgstr "−行"
+
+#, fuzzy
+#~ msgid "There was also text and files that weren't encrypted, and nobody signed them. They aren't shown here."
+#~ msgstr "其中还有未加密且无人签名的文本和文件。此处不显示。"
+
+#, fuzzy
+#~ msgid "There was also {n} file that wasn't encrypted. It isn't shown here."
+#~ msgid_plural "There were also {n} files that weren't encrypted. They aren't shown here."
+#~ msgstr[0] "其中还有 {n} 个未加密的文件。此处不显示。"
 
 #, fuzzy
 #~ msgid "Off: each time a message is opened, its pictures are downloaded again, and their server sees each opening."
