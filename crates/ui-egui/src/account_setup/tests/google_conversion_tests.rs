@@ -538,3 +538,37 @@ fn a_late_answer_is_judged_by_the_client_the_sign_in_started_with() {
     assert!(w.error.contains("removed"), "{}", w.error);
     assert!(sent.lock().unwrap().is_empty(), "the remaining account's grant is kept");
 }
+
+/// A late answer for a user another account still signs in as with the client of the moment is
+/// kept: that account's grant may be of the client the sign-in started with (#2427).
+#[test]
+fn a_late_answer_for_a_user_still_signed_in_with_the_default_client_is_kept() {
+    let (mut a, id, _) = existing_google_password_account();
+    let held: Arc<Mutex<Vec<std::sync::mpsc::Sender<Result<SignedIn, String>>>>> = Default::default();
+    let keep = held.clone();
+    a.services.sign_in = Some(Box::new(move |_| {
+        let (tx, rx) = std::sync::mpsc::channel();
+        keep.lock().unwrap().push(tx);
+        rx
+    }));
+    let sent: Arc<Mutex<Vec<String>>> = Default::default();
+    let recorded = sent.clone();
+    a.services.revoke_google = Some(Box::new(move |token| {
+        recorded.lock().unwrap().push(token);
+        let (tx, rx) = std::sync::mpsc::channel();
+        tx.send(true).unwrap();
+        rx
+    }));
+    let mut w = AccountSetup::open(&a, &json!({"id":id})).unwrap();
+    assert!(!w.act(&mut a, Action::ConvertToGoogle));
+    let mut other = a.session.mailbox.account(id).unwrap().clone();
+    other.id = id + 1000;
+    other.oauth = Some(mailcraft_model::OAuth { provider: mailcraft_model::OAuthProvider::Google, ..Default::default() });
+    a.session.mailbox.accounts.push(other);
+    a.ui.google_client_id = "synthetic-other.apps.googleusercontent.com".into();
+    a.execute("account.remove", json!({"id": id})).unwrap();
+    held.lock().unwrap()[0].send(Ok(tokens("owner@example.org"))).unwrap();
+    a.poll_sign_in();
+    w.poll_sign_in(&mut a);
+    assert!(sent.lock().unwrap().is_empty(), "a grant that may be the remaining account's is kept");
+}

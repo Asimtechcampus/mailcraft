@@ -107,7 +107,15 @@ impl MailApp {
     pub(crate) fn revoke_called_off_sign_in(&mut self, oauth: Option<mailcraft_model::OAuth>, address: &str, tokens: &Tokens) {
         let Some(oauth) = oauth.filter(|o| o.provider == OAuthProvider::Google) else { return };
         let removed = Account { email: address.to_string(), username: address.to_string(), oauth: Some(oauth), ..Account::default() };
-        if self.google_revocable(&signer(&removed, &tokens.email)) {
+        let signer = signer(&removed, &tokens.email);
+        // (An account still here that signs in as that user with the client of the moment may hold
+        // a grant of the client the sign-in started with, chosen before: whose it is can't be
+        // told, so it is kept.)
+        let unknown = |b: &Account| {
+            (b.email.trim().eq_ignore_ascii_case(signer.email.trim()) || b.login().eq_ignore_ascii_case(signer.login()))
+                && b.oauth.as_ref().is_some_and(|o| o.provider == OAuthProvider::Google && o.client_id.is_empty())
+        };
+        if !self.session.mailbox.accounts.iter().any(unknown) && self.google_revocable(&signer) {
             self.revoke_google_grants(vec![tokens.refresh.clone()], false);
         }
     }
