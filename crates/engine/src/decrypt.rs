@@ -318,6 +318,25 @@ impl Session {
         self.classify(id).ok().flatten()
     }
 
+    /// Whether `m` is an Encrypted message as it is stored, without remembering anything: by the
+    /// bytes it came as, else (they can't be read, or there are none) by its parts. A draft never.
+    pub(crate) fn stored_encrypted(&self, m: &Message) -> bool {
+        if m.draft {
+            return false;
+        }
+        if !m.has_original() {
+            return looks_encrypted(m);
+        }
+        let basis = self.decryptions.basis_of(m);
+        if basis.1.is_some()
+            && let Some((kept, kind)) = self.decryptions.kinds.get(&m.id)
+            && *kept == basis
+        {
+            return kind.is_some();
+        }
+        self.content(m.id, Part::Original).map_or_else(|_| looks_encrypted(m), |bytes| kind_of(&bytes).is_some())
+    }
+
     /// [`Session::encryption_of`], and `Err` when the bytes it came as couldn't be read (asked
     /// for again, and nothing remembered: a later read may find them).
     fn classify(&mut self, id: Id) -> Result<Option<SignatureFormat>, ()> {
@@ -578,7 +597,9 @@ impl Session {
         // (Certificates and keys other checks found are kept first, so that this check rests on
         // them, a revoked key among them included.)
         self.keep_found_certificates();
-        let signature = self.signature_inside(stored, format, entity, plain, !outside.text);
+        // (The whole message is what was signed only when nothing is beside it: text or files in
+        // the clear, which the view lists too, are outside the signature, CodeRabbit on #1116.)
+        let signature = self.signature_inside(stored, format, entity, plain, !outside.any());
         // The signature file isn't one of the files, as in a message that was not encrypted.
         let mut attachments = read.attachments;
         attachments.retain(|a| {
@@ -624,18 +645,27 @@ impl Session {
         plain: &Plain,
         whole: bool,
     ) -> Option<Arc<DigitalSignature>> {
-        match format {
-            SignatureFormat::Smime => self.check_signed_bytes(stored, entity).result,
-            SignatureFormat::OpenPgp => {
-                let outer = self.content(stored.id, Part::Original).ok()?;
-                if !plain.signatures.is_empty() {
-                    self.check_openpgp(stored, &outer, None, Some((&plain.data, &plain.signatures, whole))).result
-                } else {
-                    self.check_signed_bytes(stored, entity).result
-                }
+        // The signature is for the sender the stored message names, as one outside an encryption
+        // is: what is inside usually names nobody, and one that names someone else is nobody's
+        // word for them (#2420).
+        let outer = self.content(stored.id, Part::Original).ok();
+        let sender = outer.as_deref().and_then(|o| crate::digital_signature::sender_inside(o, entity)).unwrap_or_default();
+        let found = match format {
+            SignatureFormat::OpenPgp if !plain.signatures.is_empty() => {
+                let outer = outer?;
+                self.check_openpgp(stored, &outer, &sender, None, Some((&plain.data, &plain.signatures, whole))).result
             }
-        }
+            _ => self.check_signed_inside(stored, entity, &sender).result,
+        };
+        // Text or files in the clear beside what was encrypted: whatever was signed inside is
+        // only part of what the message shows, in every format (CodeRabbit and review of #1116).
+        found.map(|d| if whole { d } else { Arc::new(partly(&d)) })
     }
+}
+
+/// `d` for a signature that covers only part of what the message shows.
+pub(crate) fn partly(d: &DigitalSignature) -> DigitalSignature {
+    d.clone().covering(mailcraft_model::digital_signature::Coverage::Part)
 }
 
 /// What `stored` had beside what was encrypted. Inline: any text but white space outside the
