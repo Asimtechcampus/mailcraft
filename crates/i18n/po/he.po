@@ -153,6 +153,12 @@ msgid "'{subject}' couldn't be Encrypted, so it wasn't sent: {why}. It is held i
 msgstr "לא ניתן היה להצפין את '{subject}', ולכן הוא לא נשלח: {why}. ההודעה נשמרת בתיבת הדואר היוצא."
 
 #. what a command says
+#: crates/engine/src/cmd/account.rs
+#, fuzzy
+msgid "'{subject}' isn't moved on its mail server, which has moved or removed it since: it's kept on this computer only."
+msgstr "'{subject}' לא הועברה בשרת הדואר, שהעביר או הסיר אותה מאז: היא נשמרת במחשב זה בלבד."
+
+#. what a command says
 #: crates/engine/src/undo.rs
 #, fuzzy
 msgid "'{subject}' isn't moved: its mail server has moved or removed it since, or the folder it was to go to is gone or won't take it."
@@ -7115,7 +7121,7 @@ msgid "Format Painter"
 msgstr "מברשת עיצוב"
 
 #. ribbon location
-#: crates/engine/src/cmd/edit.rs crates/engine/src/cmd/format.rs
+#: crates/engine/src/cmd/edit.rs crates/engine/src/cmd/format.rs crates/ui-egui/src/lib.rs
 #, fuzzy
 msgid "Format Text"
 msgstr "עיצוב טקסט"
@@ -10794,6 +10800,12 @@ msgstr "תשובת Microsoft: {words}"
 msgid "Microsoft application ID"
 msgstr "מזהה יישום של Microsoft"
 
+#. interface
+#: crates/ui-egui/src/server_search.rs
+#, fuzzy
+msgid "Microsoft did not return valid mail authorization for this account"
+msgstr "Microsoft לא החזירה הרשאת דואר תקפה לחשבון זה"
+
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/Accounts.kt
 #, fuzzy
@@ -10849,6 +10861,24 @@ msgid "Microsoft keeps three email addresses for a contact; this one stays on th
 msgstr "Microsoft שומרת שלוש כתובות דוא\"ל לאיש קשר; כתובת זו נשארת במחשב זה."
 
 #. interface
+#: crates/ui-egui/src/server_search.rs
+#, fuzzy
+msgid "Microsoft mail authorization is busy; retry shortly"
+msgstr "מתבצע כעת תהליך הרשאה לדואר של Microsoft; יש לנסות שוב בעוד רגע"
+
+#. interface
+#: crates/ui-egui/src/server_search.rs
+#, fuzzy
+msgid "Microsoft mail authorization temporarily unavailable"
+msgstr "הרשאת הדואר של Microsoft אינה זמינה באופן זמני"
+
+#. interface
+#: crates/ui-egui/src/server_search.rs
+#, fuzzy
+msgid "Microsoft mail authorization unavailable; check your sign-in"
+msgstr "הרשאת הדואר של Microsoft אינה זמינה; יש לבדוק את הכניסה לחשבון"
+
+#. interface
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "Microsoft needs an application ID"
@@ -10871,6 +10901,24 @@ msgstr "Microsoft אינה מקבלת עוד את הכניסה. יש להיכנ�
 #, fuzzy
 msgid "Microsoft only lets a registered application show its sign-in page, and this build of MailCraft has no registration of its own yet."
 msgstr "Microsoft מאפשרת רק ליישום רשום להציג את דף הכניסה שלה, ולגרסה זו של MailCraft עדיין אין רישום משלה."
+
+#. interface
+#: crates/ui-egui/src/server_search.rs
+#, fuzzy
+msgid "Microsoft sign-in changed during authorization; retry"
+msgstr "הכניסה לחשבון Microsoft השתנתה במהלך מתן ההרשאה; יש לנסות שוב"
+
+#. interface
+#: crates/ui-egui/src/server_search.rs
+#, fuzzy
+msgid "Microsoft sign-in or consent required"
+msgstr "נדרשת כניסה לחשבון Microsoft או מתן הסכמה"
+
+#. interface
+#: crates/ui-egui/src/server_search.rs
+#, fuzzy
+msgid "Microsoft sign-in or mailbox changed"
+msgstr "הכניסה לחשבון Microsoft או תיבת הדואר השתנו"
 
 #. interface
 #: crates/ui-egui/src/shared_mailboxes.rs
@@ -13992,8 +14040,8 @@ msgstr "עמודים:"
 msgid "Paper"
 msgstr "נייר"
 
-#. ribbon
-#: crates/ui-egui/src/ribbon.rs
+#. ribbon, ribbon location
+#: crates/ui-egui/src/lib.rs crates/ui-egui/src/ribbon.rs
 #, fuzzy
 msgid "Paragraph"
 msgstr "פסקה"
@@ -16109,6 +16157,12 @@ msgid "Save as iCalendar…"
 msgstr "שמירה כ־iCalendar…"
 
 #. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "Save doesn't keep what was found on {hosts}: MailCraft didn't ask you about it. Type its address to use it."
+msgstr "השמירה לא שומרת את מה שנמצא ב־{hosts}: MailCraft לא שאל אותך על כך. הקלד את הכתובת כדי להשתמש בו."
+
+#. interface
 #: crates/ui-egui/src/compose.rs
 #, fuzzy
 msgid "Save draft"
@@ -17677,6 +17731,18 @@ msgstr "הצגת שמות משתמש, שמות תצוגה או שמות אמית
 #, fuzzy
 msgid "Show week numbers in the Month view and the date navigator"
 msgstr "הצגת מספרי שבועות בתצוגת החודש ובנווט התאריכים"
+
+#. command label, interface, ribbon
+#: crates/ui-egui/src/lib.rs crates/ui-egui/src/ribbon.rs crates/ui-egui/src/signatures.rs
+#, fuzzy
+msgid "Show/Hide formatting marks"
+msgstr "הצג או הסתר סימני עיצוב"
+
+#. interface, ribbon
+#: crates/ui-egui/src/ribbon.rs crates/ui-egui/src/signatures.rs
+#, fuzzy
+msgid "Show/Hide ¶"
+msgstr "הצג/הסתר ¶"
 
 #. interface
 #: crates/ui-egui/src/forms.rs
@@ -19443,6 +19509,12 @@ msgstr "לוח השנה \"{name}\" הוא עותק של לוח שנה באינט
 #. what a command says
 #: crates/engine/src/cmd/remote.rs
 #, fuzzy
+msgid "The calendar \"{name}\" is on a JMAP server: this version reads it but can't send changes to it yet."
+msgstr "לוח השנה \"{name}\" נמצא בשרת JMAP: גרסה זו קוראת אותו אך עדיין אינה יכולה לשלוח אליו שינויים."
+
+#. what a command says
+#: crates/engine/src/cmd/remote.rs
+#, fuzzy
 msgid "The calendar \"{name}\" is on a calendar server: this version reads it but can't send changes to it yet."
 msgstr "לוח השנה \"{name}\" נמצא בשרת לוח שנה: גרסה זו קוראת אותו אך עדיין אינה יכולה לשלוח אליו שינויים."
 
@@ -20537,6 +20609,12 @@ msgstr "הטווח דורש תאריך התחלה"
 #, fuzzy
 msgid "The recipients changed while you were asked: it wasn't sent. Press Send again."
 msgstr "הנמענים השתנו בזמן שנשאלתם: ההודעה לא נשלחה. לחצו שוב על שליחה."
+
+#. interface
+#: crates/ui-egui/src/server_search.rs
+#, fuzzy
+msgid "The renewed sign-in could not be saved. It is kept for this session only."
+msgstr "לא ניתן היה לשמור את פרטי הכניסה המחודשים. הם נשמרים להפעלה זו בלבד."
 
 #. interface
 #: crates/ui-egui/src/report_problem.rs
@@ -21703,6 +21781,12 @@ msgstr "המועדפים של חשבון זה מגיעים מ־Outlook ומשת�
 #, fuzzy
 msgid "This account's calendar can't be asked yet: Send/Receive signs it in first."
 msgstr "עדיין לא ניתן לתשאל את לוח השנה של חשבון זה: שלח/קבל מחבר אותו תחילה."
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "This account's sign-in never goes to these servers: they need a password of their own."
+msgstr "פרטי הכניסה של חשבון זה לעולם אינם נשלחים לשרתים אלה: הם צריכים סיסמה משלהם."
 
 #. interface
 #: crates/ui-egui/src/attachment_preview.rs
@@ -27192,7 +27276,7 @@ msgid "the encrypted connection was damaged on the way (this is usually antiviru
 msgstr "החיבור המוצפן נפגע בדרך (בדרך כלל מדובר בתוכנת אנטי־וירוס או חומת אש הסורקת חיבורי דואר: יש לכבות את סריקת הדואר או ה־SSL שלה עבור MailCraft, או לפנות לספק הדואר)"
 
 #. what a command says
-#: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar_extra.rs crates/engine/src/cmd/zones.rs
+#: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar_extra.rs crates/engine/src/cmd/zones.rs crates/engine/src/print_views.rs
 #, fuzzy
 msgid "the end is before the start"
 msgstr "הסיום מוקדם מההתחלה"
@@ -28355,6 +28439,12 @@ msgstr "הקטגוריות של חשבון זה אינן מסונכרנות עם
 msgid "this account's sign-in is managed by GNOME Online Accounts"
 msgstr "הכניסה של חשבון זה מנוהלת על ידי חשבונות GNOME מקוונים"
 
+#. name
+#: crates/model/src/sync.rs
+#, fuzzy
+msgid "this address is a Microsoft 365 group's, and MailCraft can't open a group's mailbox yet"
+msgstr "כתובת זו שייכת לקבוצת Microsoft 365, ו-MailCraft עדיין לא יכול לפתוח תיבת דואר של קבוצה"
+
 #. interface
 #: crates/ui-egui/src/reading/unsubscribe.rs
 #, fuzzy
@@ -28820,6 +28910,18 @@ msgstr "לא ניתן לפתוח את {address}."
 #, fuzzy
 msgid "{address} couldn't be opened: {error}"
 msgstr "לא ניתן לפתוח את {address}: {error}"
+
+#. interface
+#: crates/ui-egui/src/shared_mailboxes.rs
+#, fuzzy
+msgid "{address} is a Microsoft 365 group, not a shared mailbox. MailCraft can't open a group's mailbox yet."
+msgstr "{address} היא קבוצת Microsoft 365, לא תיבת דואר משותפת. MailCraft עדיין לא יכול לפתוח תיבת דואר של קבוצה."
+
+#. interface
+#: crates/ui-egui/src/open_shared.rs
+#, fuzzy
+msgid "{address} is a Microsoft 365 group. MailCraft can't open a group's calendar yet."
+msgstr "{address} היא קבוצת Microsoft 365. MailCraft עדיין לא יכול לפתוח לוח שנה של קבוצה."
 
 #. what a command says
 #: crates/engine/src/cmd/calendar_opened.rs
@@ -30054,6 +30156,14 @@ msgstr[0] "{n} הודעה כבר נמצאת כאן והיא הושמטה"
 msgstr[1] "{n} הודעות כבר נמצאות כאן והן הושמטו"
 
 #. what a command says
+#: crates/engine/src/cmd/account.rs
+#, fuzzy
+msgid "{n} message isn't moved on its mail server, which has moved or removed it since: it's kept on this computer only."
+msgid_plural "{n} messages aren't moved on their mail server, which has moved or removed them since: they're kept on this computer only."
+msgstr[0] "הודעה {n} לא הועברה בשרת הדואר, שהעביר או הסיר אותה מאז: היא נשמרת במחשב זה בלבד."
+msgstr[1] "{n} הודעות לא הועברו בשרת הדואר, שהעביר או הסיר אותן מאז: הן נשמרות במחשב זה בלבד."
+
+#. what a command says
 #: crates/engine/src/undo.rs
 #, fuzzy
 msgid "{n} message isn't moved: its mail server has moved or removed it since, or the folder it was to go to is gone or won't take it."
@@ -30866,6 +30976,12 @@ msgstr "\"{subject}\" הגיעה מהשרת שלה אך לא ניתן היה ל�
 #, fuzzy
 msgid "“{subject}” came from its server but couldn't be kept on this computer, so it can't be printed"
 msgstr "“{subject}” הגיע מהשרת, אך לא ניתן היה לשמור אותו במחשב הזה, ולכן אי אפשר להדפיס אותו"
+
+#. what a command says
+#: crates/engine/src/print.rs
+#, fuzzy
+msgid "“{subject}” is Encrypted: what it says is held in memory only, so it isn't printed or saved as a PDF"
+msgstr "“{subject}” מוצפן: תוכנו מוחזק בזיכרון בלבד, ולכן אינו מודפס ואינו נשמר כ-PDF"
 
 #. what a command says
 #: crates/engine/src/cmd/compose.rs

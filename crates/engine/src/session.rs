@@ -733,11 +733,17 @@ pub struct Quote {
     /// The original's header lines and its HTML made fit to quote (the inside of its `<body>`,
     /// with only the elements and attributes that give it its look), for the HTML part.
     pub html: String,
-    /// The original's pictures its HTML shows (`cid:`), sent with a reply so the quote keeps
-    /// them (a forward carries every attachment anyway), and those written into it (`data:`),
-    /// each made a part of its own that the quote refers to (#602), sent with both.
+    /// The original's pictures its HTML shows (`cid:`), sent with a reply or forward so the quote
+    /// keeps them, and those written into it (`data:`), each made a part of its own that the quote
+    /// refers to (#602). In Plain Text a reply sends none; a forward sends them all as ordinary
+    /// files (#2424).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub pictures: Vec<Attachment>,
+    /// It is the original of a forward, which carries all of it ([`Quote::pictures`] too) in
+    /// Plain Text as well: as written, or a draft of a forward opened again (or one that doesn't
+    /// say what it answers: then its pictures go rather than are lost).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub forward: bool,
 }
 
 /// One step of undo in the message being written: a body edit (the text keeps the snapshot) or a
@@ -1423,6 +1429,9 @@ pub struct Session {
     /// that was the whole of the mailbox, once: at its end, only what those whole windows left out is
     /// removed. Never saved.
     pub(crate) jmap_read: std::collections::HashMap<Id, std::collections::HashMap<String, bool>>,
+    /// When each JMAP account's calendars were last read (#1072): a run asks for them again a quarter
+    /// of an hour later. Empty when a mailbox is opened, so the first run reads them. Never saved.
+    pub(crate) jmap_calendars_read: std::collections::HashMap<Id, Timestamp>,
     /// Set while a command an agent asked for runs (with what the owner allowed it): what the
     /// command did is checked against that ([`crate::agent`]), and undone when it oversteps.
     pub agent: Option<Vec<crate::agent::Class>>,
@@ -1788,6 +1797,7 @@ impl Session {
             graph_swept: Default::default(),
             graph_listed_short: Default::default(),
             jmap_read: Default::default(),
+            jmap_calendars_read: Default::default(),
             agent: None,
             owner_changing: Vec::new(),
             only_shown: None,
@@ -4232,6 +4242,7 @@ impl Session {
         self.graph_listed_short.clear();
         self.run_had.clear();
         self.jmap_read.clear();
+        self.jmap_calendars_read.clear();
         self.auto_replies.clear();
         // When a calendar server was asked, and what of it was read, is of the old mailbox's accounts.
         self.dav_listed.clear();

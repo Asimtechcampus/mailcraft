@@ -154,6 +154,12 @@ msgid "'{subject}' couldn't be Encrypted, so it wasn't sent: {why}. It is held i
 msgstr "„{subject}” nu a putut fi criptat, deci nu a fost trimis: {why}. Este păstrat în Mesaje de trimis."
 
 #. what a command says
+#: crates/engine/src/cmd/account.rs
+#, fuzzy
+msgid "'{subject}' isn't moved on its mail server, which has moved or removed it since: it's kept on this computer only."
+msgstr "„{subject}” nu este mutat pe serverul de e-mail, care l-a mutat sau l-a eliminat între timp: este păstrat doar pe acest computer."
+
+#. what a command says
 #: crates/engine/src/undo.rs
 #, fuzzy
 msgid "'{subject}' isn't moved: its mail server has moved or removed it since, or the folder it was to go to is gone or won't take it."
@@ -7125,7 +7131,7 @@ msgid "Format Painter"
 msgstr "Descriptor de formate"
 
 #. ribbon location
-#: crates/engine/src/cmd/edit.rs crates/engine/src/cmd/format.rs
+#: crates/engine/src/cmd/edit.rs crates/engine/src/cmd/format.rs crates/ui-egui/src/lib.rs
 #, fuzzy
 msgid "Format Text"
 msgstr "Formatare text"
@@ -10812,6 +10818,12 @@ msgstr "Microsoft a răspuns: {words}"
 msgid "Microsoft application ID"
 msgstr "ID aplicație Microsoft"
 
+#. interface
+#: crates/ui-egui/src/server_search.rs
+#, fuzzy
+msgid "Microsoft did not return valid mail authorization for this account"
+msgstr "Microsoft nu a returnat o autorizare validă pentru e-mail pentru acest cont"
+
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/Accounts.kt
 #, fuzzy
@@ -10867,6 +10879,24 @@ msgid "Microsoft keeps three email addresses for a contact; this one stays on th
 msgstr "Microsoft păstrează trei adrese de e-mail pentru un contact; aceasta rămâne pe acest computer."
 
 #. interface
+#: crates/ui-egui/src/server_search.rs
+#, fuzzy
+msgid "Microsoft mail authorization is busy; retry shortly"
+msgstr "Autorizarea e-mailului Microsoft este în curs; încercați din nou în scurt timp"
+
+#. interface
+#: crates/ui-egui/src/server_search.rs
+#, fuzzy
+msgid "Microsoft mail authorization temporarily unavailable"
+msgstr "Autorizarea e-mailului Microsoft este temporar indisponibilă"
+
+#. interface
+#: crates/ui-egui/src/server_search.rs
+#, fuzzy
+msgid "Microsoft mail authorization unavailable; check your sign-in"
+msgstr "Autorizarea e-mailului Microsoft nu este disponibilă; verificați autentificarea"
+
+#. interface
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "Microsoft needs an application ID"
@@ -10889,6 +10919,24 @@ msgstr "Microsoft nu mai acceptă conectarea dvs. Conectați-vă din nou ca să 
 #, fuzzy
 msgid "Microsoft only lets a registered application show its sign-in page, and this build of MailCraft has no registration of its own yet."
 msgstr "Microsoft permite doar unei aplicații înregistrate să-și afișeze pagina de conectare, iar această versiune MailCraft nu are încă o înregistrare proprie."
+
+#. interface
+#: crates/ui-egui/src/server_search.rs
+#, fuzzy
+msgid "Microsoft sign-in changed during authorization; retry"
+msgstr "Autentificarea Microsoft s-a schimbat în timpul autorizării; încercați din nou"
+
+#. interface
+#: crates/ui-egui/src/server_search.rs
+#, fuzzy
+msgid "Microsoft sign-in or consent required"
+msgstr "Este necesară autentificarea Microsoft sau acordarea consimțământului"
+
+#. interface
+#: crates/ui-egui/src/server_search.rs
+#, fuzzy
+msgid "Microsoft sign-in or mailbox changed"
+msgstr "Autentificarea Microsoft sau cutia poștală s-a schimbat"
 
 #. interface
 #: crates/ui-egui/src/shared_mailboxes.rs
@@ -14012,8 +14060,8 @@ msgstr "Pagini:"
 msgid "Paper"
 msgstr "Hârtie"
 
-#. ribbon
-#: crates/ui-egui/src/ribbon.rs
+#. ribbon, ribbon location
+#: crates/ui-egui/src/lib.rs crates/ui-egui/src/ribbon.rs
 #, fuzzy
 msgid "Paragraph"
 msgstr "Paragraf"
@@ -16131,6 +16179,12 @@ msgid "Save as iCalendar…"
 msgstr "Salvare ca iCalendar…"
 
 #. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "Save doesn't keep what was found on {hosts}: MailCraft didn't ask you about it. Type its address to use it."
+msgstr "Salvarea nu păstrează ce s-a găsit pe {hosts}: MailCraft nu v-a întrebat despre asta. Tastați adresa pentru a-l folosi."
+
+#. interface
 #: crates/ui-egui/src/compose.rs
 #, fuzzy
 msgid "Save draft"
@@ -17704,6 +17758,18 @@ msgstr "Afișare nume de utilizator, nume afișate sau nume reale"
 #, fuzzy
 msgid "Show week numbers in the Month view and the date navigator"
 msgstr "Afișați numerele săptămânilor în vizualizarea Lună și în navigatorul de date"
+
+#. command label, interface, ribbon
+#: crates/ui-egui/src/lib.rs crates/ui-egui/src/ribbon.rs crates/ui-egui/src/signatures.rs
+#, fuzzy
+msgid "Show/Hide formatting marks"
+msgstr "Afișează sau ascunde semnele de formatare"
+
+#. interface, ribbon
+#: crates/ui-egui/src/ribbon.rs crates/ui-egui/src/signatures.rs
+#, fuzzy
+msgid "Show/Hide ¶"
+msgstr "Afișare/Ascundere ¶"
 
 #. interface
 #: crates/ui-egui/src/forms.rs
@@ -19470,6 +19536,12 @@ msgstr "Calendarul „{name}” este o copie a unuia de pe web: aici poate fi do
 #. what a command says
 #: crates/engine/src/cmd/remote.rs
 #, fuzzy
+msgid "The calendar \"{name}\" is on a JMAP server: this version reads it but can't send changes to it yet."
+msgstr "Calendarul \"{name}\" este pe un server JMAP: această versiune îl citește, dar nu îi poate trimite încă modificări."
+
+#. what a command says
+#: crates/engine/src/cmd/remote.rs
+#, fuzzy
 msgid "The calendar \"{name}\" is on a calendar server: this version reads it but can't send changes to it yet."
 msgstr "Calendarul \"{name}\" este pe un server de calendar: această versiune îl citește, dar nu îi poate trimite încă modificări."
 
@@ -20567,6 +20639,12 @@ msgstr "Intervalul are nevoie de o zi de început"
 #, fuzzy
 msgid "The recipients changed while you were asked: it wasn't sent. Press Send again."
 msgstr "Destinatarii s-au schimbat în timp ce erați întrebat: mesajul nu a fost trimis. Apăsați din nou Trimitere."
+
+#. interface
+#: crates/ui-egui/src/server_search.rs
+#, fuzzy
+msgid "The renewed sign-in could not be saved. It is kept for this session only."
+msgstr "Autentificarea reînnoită nu a putut fi salvată. Este păstrată doar pentru această sesiune."
 
 #. interface
 #: crates/ui-egui/src/report_problem.rs
@@ -21740,6 +21818,12 @@ msgstr "Favoritele acestui cont vin din Outlook și se modifică acolo (Fișier 
 #, fuzzy
 msgid "This account's calendar can't be asked yet: Send/Receive signs it in first."
 msgstr "Calendarul acestui cont nu poate fi interogat încă: Trimitere/primire îl conectează întâi."
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "This account's sign-in never goes to these servers: they need a password of their own."
+msgstr "Datele de conectare ale acestui cont nu ajung niciodată la aceste servere: au nevoie de o parolă proprie."
 
 #. interface
 #: crates/ui-egui/src/attachment_preview.rs
@@ -27243,7 +27327,7 @@ msgid "the encrypted connection was damaged on the way (this is usually antiviru
 msgstr "conexiunea criptată a fost deteriorată pe drum (de obicei vinovat este un antivirus sau un firewall care scanează conexiunile de e-mail: dezactivați scanarea e-mailului sau SSL pentru MailCraft ori întrebați furnizorul de e-mail)"
 
 #. what a command says
-#: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar_extra.rs crates/engine/src/cmd/zones.rs
+#: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar_extra.rs crates/engine/src/cmd/zones.rs crates/engine/src/print_views.rs
 #, fuzzy
 msgid "the end is before the start"
 msgstr "sfârșitul este înainte de început"
@@ -28405,6 +28489,12 @@ msgstr "categoriile acestui cont nu sunt sincronizate cu serverul său"
 msgid "this account's sign-in is managed by GNOME Online Accounts"
 msgstr "conectarea acestui cont este gestionată de Conturile online GNOME"
 
+#. name
+#: crates/model/src/sync.rs
+#, fuzzy
+msgid "this address is a Microsoft 365 group's, and MailCraft can't open a group's mailbox yet"
+msgstr "această adresă este a unui grup Microsoft 365, iar MailCraft nu poate încă deschide cutia poștală a unui grup"
+
 #. interface
 #: crates/ui-egui/src/reading/unsubscribe.rs
 #, fuzzy
@@ -28873,6 +28963,18 @@ msgstr "{address} nu a putut fi deschis."
 #, fuzzy
 msgid "{address} couldn't be opened: {error}"
 msgstr "{address} nu a putut fi deschis: {error}"
+
+#. interface
+#: crates/ui-egui/src/shared_mailboxes.rs
+#, fuzzy
+msgid "{address} is a Microsoft 365 group, not a shared mailbox. MailCraft can't open a group's mailbox yet."
+msgstr "{address} este un grup Microsoft 365, nu o cutie poștală partajată. MailCraft nu poate încă deschide cutia poștală a unui grup."
+
+#. interface
+#: crates/ui-egui/src/open_shared.rs
+#, fuzzy
+msgid "{address} is a Microsoft 365 group. MailCraft can't open a group's calendar yet."
+msgstr "{address} este un grup Microsoft 365. MailCraft nu poate încă deschide calendarul unui grup."
 
 #. what a command says
 #: crates/engine/src/cmd/calendar_opened.rs
@@ -30177,6 +30279,15 @@ msgstr[1] "{n} mesaje sunt deja aici și sunt omise"
 msgstr[2] "{n} de mesaje sunt deja aici și sunt omise"
 
 #. what a command says
+#: crates/engine/src/cmd/account.rs
+#, fuzzy
+msgid "{n} message isn't moved on its mail server, which has moved or removed it since: it's kept on this computer only."
+msgid_plural "{n} messages aren't moved on their mail server, which has moved or removed them since: they're kept on this computer only."
+msgstr[0] "{n} mesaj nu este mutat pe serverul de e-mail, care l-a mutat sau l-a eliminat între timp: este păstrat doar pe acest computer."
+msgstr[1] "{n} mesaje nu sunt mutate pe serverul de e-mail, care le-a mutat sau le-a eliminat între timp: sunt păstrate doar pe acest computer."
+msgstr[2] "{n} de mesaje nu sunt mutate pe serverul de e-mail, care le-a mutat sau le-a eliminat între timp: sunt păstrate doar pe acest computer."
+
+#. what a command says
 #: crates/engine/src/undo.rs
 #, fuzzy
 msgid "{n} message isn't moved: its mail server has moved or removed it since, or the folder it was to go to is gone or won't take it."
@@ -31057,6 +31168,12 @@ msgstr "„{subject}” a venit de pe server, dar nu a putut fi păstrat pe aces
 #, fuzzy
 msgid "“{subject}” came from its server but couldn't be kept on this computer, so it can't be printed"
 msgstr "„{subject}” a venit de pe server, dar nu a putut fi păstrat pe acest computer, deci nu poate fi imprimat"
+
+#. what a command says
+#: crates/engine/src/print.rs
+#, fuzzy
+msgid "“{subject}” is Encrypted: what it says is held in memory only, so it isn't printed or saved as a PDF"
+msgstr "„{subject}” este criptat: ce spune este păstrat doar în memorie, deci nu este imprimat și nici salvat ca PDF"
 
 #. what a command says
 #: crates/engine/src/cmd/compose.rs
