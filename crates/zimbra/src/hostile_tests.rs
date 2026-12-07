@@ -459,7 +459,8 @@ fn a_delta_page_past_its_limits_reads_afresh_instead_of_sticking() {
         let response = answer(200, &json!({"Body": {"SyncResponse": {"token": "5", "deleted": [group]}}}));
         assert_eq!(delta::answer(&response, false), Err(Error::MustResync));
     }
-    let ids = (1..=1000).map(|id| id.to_string()).collect::<Vec<_>>().join(",");
+    // Another mailbox's ids don't count against the limit.
+    let ids = (1..=1000).map(|id| id.to_string()).chain(["x:9".to_string()]).collect::<Vec<_>>().join(",");
     let full = answer(200, &json!({"Body": {"SyncResponse": {"token": "5", "deleted": [{"m": [{"ids": ids}]}]}}}));
     assert_eq!(delta::answer(&full, false).map(|d| d.deleted.len()), Ok(1000));
 }

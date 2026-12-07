@@ -96,11 +96,15 @@ pub fn answer(response: &HttpResponse, first: bool) -> Result<Delta, Error> {
             }
             for entry in json::list(Some(list)) {
                 let room = DELETES.saturating_sub(deleted_ids);
-                // More than asked for: read afresh, as for too many changes.
-                if json::raw(entry.get("ids")).is_some_and(|raw| raw.split(',').count() > room) {
-                    return Err(Error::MustResync);
-                }
-                let ids = json::ids(entry.get("ids"), room).ok_or(Error::Unreadable)?;
+                // More than asked for (own ids; another mailbox's don't count): read afresh, as
+                // for too many changes. A list too long to be read as one is more than asked
+                // for too.
+                let ids = match json::ids(entry.get("ids"), usize::MAX) {
+                    Some(ids) if ids.len() > room => return Err(Error::MustResync),
+                    Some(ids) => ids,
+                    None if json::raw(entry.get("ids")).is_some_and(|raw| raw.split(',').count() > room) => return Err(Error::MustResync),
+                    None => return Err(Error::Unreadable),
+                };
                 deleted_ids += ids.len();
                 typed = true;
                 if kind == "m" {

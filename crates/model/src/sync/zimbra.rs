@@ -61,9 +61,10 @@ pub const MAX_ZIMBRA_PAGES: usize = 10_000;
 
 /// Most messages and removals one piece holds, all its pages together, and most bytes of their
 /// text: each page within its own cap is not enough, since a piece of many pages would be taken
-/// in all at once.
+/// in all at once. (A host hands over a page a piece, read from answers of at most 16 MiB each;
+/// a piece past these is refused whole, and nothing of it is taken in.)
 pub const MAX_ZIMBRA_PIECE_MESSAGES: usize = 10_000;
-pub const MAX_ZIMBRA_PIECE_BYTES: usize = 32 * 1024 * 1024;
+pub const MAX_ZIMBRA_PIECE_BYTES: usize = 64 * 1024 * 1024;
 
 /// Most problems one piece of an answer reports, and the longest, in characters.
 pub const MAX_ZIMBRA_ERRORS: usize = 100;

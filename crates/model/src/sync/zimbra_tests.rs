@@ -194,7 +194,7 @@ fn a_piece_is_held_to_a_total_and_its_progress_to_a_size() {
     let mut piece = result();
     piece.pages = vec![ZimbraMessagePage { folder: "2".into(), messages: vec![big.clone()], ..Default::default() }];
     assert_eq!(piece.check(), Ok(()));
-    piece.pages[0].messages = vec![big; 3];
+    piece.pages[0].messages = vec![big; 5];
     assert!(piece.check().is_err());
     let mut piece = result();
     piece.progress = Some(crate::sync::GraphProgress { folder: "f".repeat(MAX_TEXT + 1), ..Default::default() });
