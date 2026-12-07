@@ -623,7 +623,11 @@ fn open_imap_attempt<'a>(
         if !imap.capabilities()?.iter().any(|c| c == "STARTTLS") {
             return Err(NetError::Tls { host, reason: said!("the server doesn't offer STARTTLS") });
         }
-        let plain = imap.starttls()?;
+        // A NO to STARTTLS is the same as no offer: never a refused session to try again (#2426).
+        let plain = imap.starttls().map_err(|e| match e {
+            ProtoError::Rejected(_) => NetError::Tls { host: host.clone(), reason: said!("the server doesn't offer STARTTLS") },
+            other => other.into(),
+        })?;
         imap = Imap::resume(transport::upgrade(plain, &host)?);
     }
     if imap.is_authenticated() {
@@ -1157,12 +1161,12 @@ fn folder_statuses<'r>(run: &mut Run<'r>, imap: &mut Imap<Stream<'r>>, plan: &[(
             // Closed first, so a server that allows one session at a time takes the new one; a
             // server slow to let the old one go is tried again, a few times (and not once stopped).
             // Only a refusal of the session (BYE, UNAVAILABLE) or a dropped connection is tried
-            // again: a refused sign-in or a bad certificate is not, so a changed password is never
-            // sent over and over (#2426).
+            // again: a refused sign-in, STARTTLS or handshake (a bad certificate) is not, so a
+            // changed password is never sent over and over, nor a refused server asked (#2426).
             imap.get_mut().close();
             let mut fresh = open_imap_with(&run.request.account, run.request.secret(), &run.limits.patience, Some(run.cancel));
             for _ in 0..SESSION_RETRIES {
-                let passing = |e: &NetError| e.is_unreachable() || matches!(e, NetError::Proto(ProtoError::Rejected(_)));
+                let passing = |e: &NetError| matches!(e, NetError::Connect { .. } | NetError::Proto(ProtoError::Io(_) | ProtoError::Rejected(_)));
                 // Asked first, so a stop is noted whatever the error.
                 if run.cancelled() || !fresh.as_ref().err().is_some_and(passing) {
                     break;

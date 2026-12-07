@@ -314,6 +314,8 @@ pub(crate) struct ImapWorld {
     pub(crate) mailboxes: Vec<FakeMailbox>,
     /// Say STARTTLS is on offer (it isn't: what follows the go-ahead is no handshake).
     pub(crate) offer_starttls: bool,
+    /// How many STARTTLS commands are agreed to; after that each is answered NO.
+    pub(crate) starttls_good_for: Option<usize>,
     /// Know UID MOVE (RFC 6851), and say so.
     pub(crate) can_move: bool,
     /// Know UID EXPUNGE and tell where copied and appended messages went (RFC 4315), and say so.
@@ -687,7 +689,11 @@ fn serve_imap(stream: TcpStream, shared: Arc<Mutex<ImapWorld>>) {
                     reply.extend(format!("{tag} BAD not offered\r\n").bytes());
                 }
             }
+            "STARTTLS" if world.offer_starttls && world.starttls_good_for == Some(0) => {
+                reply.extend(format!("{tag} NO TLS not available\r\n").bytes())
+            }
             "STARTTLS" if world.offer_starttls => {
+                world.starttls_good_for = world.starttls_good_for.map(|n| n - 1);
                 let upgrade = world.starttls_upgrade.clone();
                 drop(world);
                 let _ = reader.get_mut().write_all(format!("{tag} OK begin TLS now\r\n").as_bytes());
