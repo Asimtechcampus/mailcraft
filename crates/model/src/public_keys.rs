@@ -309,31 +309,44 @@ impl PublicKeys {
     /// it came from as `from` has it, and Verified only when both say so.
     pub fn put_back(&mut self, from: &PublicKeys, names: &[KeyName]) {
         let mut changed = false;
-        for (address, format, fingerprint) in names {
-            let target = from.of(address).iter().find(|k| k.is(*format, fingerprint));
-            let current = self.keys.get_mut(address).and_then(|keys| keys.iter_mut().find(|k| k.is(*format, fingerprint)));
-            match (target, current) {
-                (Some(t), Some(c)) => {
-                    let verified = c.verified && t.verified;
-                    if c.source != t.source || c.verified != verified {
-                        c.source = t.source;
-                        c.verified = verified;
-                        changed = true;
-                    }
+        // Keys that go first, then those that change, then those that come back: one coming back
+        // never meets a key that is going (an imported one would end its choice again, and the
+        // cap evict it: CodeRabbit on #2453).
+        for pass in 0..3u8 {
+            for (address, format, fingerprint) in names {
+                let target = from.of(address).iter().find(|k| k.is(*format, fingerprint));
+                let current = self.keys.get_mut(address).and_then(|keys| keys.iter_mut().find(|k| k.is(*format, fingerprint)));
+                let step = match (&target, &current) {
+                    (None, Some(_)) => 0,
+                    (Some(_), Some(_)) => 1,
+                    _ => 2,
+                };
+                if step != pass {
+                    continue;
                 }
-                (Some(t), None) => {
-                    changed |= self.insert(address, PublicKey { verified: false, ..t.clone() }, false);
-                }
-                (None, Some(_)) => {
-                    if let Some(keys) = self.keys.get_mut(address) {
-                        keys.retain(|k| !k.is(*format, fingerprint));
-                        if keys.is_empty() {
-                            self.keys.remove(address);
+                match (target, current) {
+                    (Some(t), Some(c)) => {
+                        let verified = c.verified && t.verified;
+                        if c.source != t.source || c.verified != verified {
+                            c.source = t.source;
+                            c.verified = verified;
+                            changed = true;
                         }
                     }
-                    changed = true;
+                    (Some(t), None) => {
+                        changed |= self.insert(address, PublicKey { verified: false, ..t.clone() }, false);
+                    }
+                    (None, Some(_)) => {
+                        if let Some(keys) = self.keys.get_mut(address) {
+                            keys.retain(|k| !k.is(*format, fingerprint));
+                            if keys.is_empty() {
+                                self.keys.remove(address);
+                            }
+                        }
+                        changed = true;
+                    }
+                    (None, None) => {}
                 }
-                (None, None) => {}
             }
         }
         // At most one key chosen for an address and form, and the latest choice stands: one put back

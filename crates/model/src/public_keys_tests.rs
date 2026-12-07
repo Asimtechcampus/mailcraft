@@ -331,3 +331,24 @@ fn a_file_never_opens_with_a_choice_beside_an_imported_key() {
     let owners: Vec<&str> = read.of("bob@example.org").iter().filter(|k| k.is_owners()).map(|k| k.fingerprint.as_str()).collect();
     assert_eq!(owners, ["CC"]);
 }
+
+/// #2422 (CodeRabbit on #2453): an undo of an import gives the earlier choice back even when newer
+/// collected keys pushed the demoted key out since: the imported key goes before the chosen one
+/// comes back, so the choice is never ended again and evicted on the way.
+#[test]
+fn an_undo_of_an_import_gives_back_a_choice_evicted_since() {
+    let mut keys = PublicKeys::default();
+    keys.add("bob@example.org", key("AA", 100));
+    assert!(keys.choose("bob@example.org", SignatureFormat::Smime, "AA"));
+    let before = keys.clone();
+    keys.add("bob@example.org", PublicKey { source: KeySource::Imported, ..key("BB", 90) });
+    let step = keys.differences(&before);
+    for i in 0..7 {
+        keys.add("bob@example.org", key(&format!("N{i}"), 101 + i));
+    }
+    assert!(!keys.of("bob@example.org").iter().any(|k| k.fingerprint == "AA"));
+    keys.put_back(&before, &step);
+    let kept = keys.of("bob@example.org");
+    assert!(kept.iter().any(|k| k.fingerprint == "AA" && k.source == KeySource::Chosen));
+    assert!(!kept.iter().any(|k| k.fingerprint == "BB"));
+}
