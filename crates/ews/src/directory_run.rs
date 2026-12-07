@@ -753,7 +753,10 @@ impl<E: HttpExchange> Run<'_, E> {
         // left for the next read.)
         let by_name = series_ids.get(series_ids.len().saturating_sub(asked_by_name)..).unwrap_or_default();
         download.gone = gone.into_iter().filter(|id| by_name.contains(id)).collect();
-        download.events.extend(masters.into_iter().filter(|event| event.recurrence.is_some()));
+        // (Every series, one whose rule can't be kept here too: the merge drops the rule it had
+        // here, and its occurrences are events of their own. Left out, a series known here would
+        // keep its old rule, and its old days, CodeRabbit on #2471.)
+        download.events.extend(masters);
         if room.spent() {
             // (The run holds as many events as one run may: the stretch is not listed, and what
             // is here is not whole.)

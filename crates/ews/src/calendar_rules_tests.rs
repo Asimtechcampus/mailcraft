@@ -844,3 +844,26 @@ fn a_new_event_in_a_shared_mailbox_is_found_by_its_mark_and_not_made_twice() {
     assert_eq!((outcome.result, outcome.remote.as_str()), (EventResult::Done, "e-9"));
     assert!(server.0.asked().iter().all(|sent| !sent.contains("<m:CreateItem")));
 }
+
+/// A series whose rule on the server can't be kept here comes down with no rule (CodeRabbit on
+/// #2471): the merge then drops the rule kept here, and its occurrences are events of their own.
+/// Left out, a series known here would keep its old rule, and its old days with it.
+#[test]
+fn a_series_whose_rule_cant_be_kept_comes_down_with_no_rule() {
+    let master = r#"<t:CalendarItem><t:ItemId Id="s-1" ChangeKey="sk-2"/><t:Subject>Stand-up</t:Subject><t:Start>2026-10-05T09:00:00Z</t:Start><t:End>2026-10-05T09:30:00Z</t:End><t:UID>uid-1</t:UID><t:CalendarItemType>RecurringMaster</t:CalendarItemType><t:Recurrence><t:RelativeMonthlyRecurrence><t:Interval>1</t:Interval><t:DaysOfWeek>Weekday</t:DaysOfWeek><t:DayOfWeekIndex>Last</t:DayOfWeekIndex></t:RelativeMonthlyRecurrence><t:NoEndRecurrence><t:StartDate>2026-10-05</t:StartDate></t:NoEndRecurrence></t:Recurrence></t:CalendarItem>"#;
+    let listed = r#"<t:CalendarItem><t:ItemId Id="s-1" ChangeKey="sk-2"/><t:Start>2026-10-05T09:00:00Z</t:Start><t:End>2026-10-05T09:30:00Z</t:End><t:CalendarItemType>RecurringMaster</t:CalendarItemType></t:CalendarItem>"#;
+    let days = [occurrence("o-30", "k-30", "uid-1", "2026-10-30T09:00:00Z")];
+    let server = Script::new(&[view(listed), whole(&[Some(master.to_owned())]), view(&days.concat()), whole(&[Some(days[0].clone())])]);
+    let client = crate::Client::new("http://127.0.0.1/EWS/Exchange.asmx", crate::Secret::new("test")).unwrap();
+    let mut run = test_run(&client, &server);
+    let Some(Ok(read)) =
+        crate::standin::block_on(run.read_events(&calendar_folder(), "", 0, 2_000_000_000, false, &[], &mut crate::directory_run::EventsRoom::new()))
+    else {
+        panic!("not read")
+    };
+    let series = read.events.iter().find(|e| e.id == "s-1").expect("the series comes down");
+    assert_eq!((series.kind, series.recurrence.is_none()), (mailcraft_model::remote::RemoteEventKind::SeriesMaster, true));
+    let day = read.events.iter().find(|e| e.id == "o-30").expect("its occurrence comes down");
+    assert_eq!(day.series, "s-1");
+    assert!(read.complete);
+}
