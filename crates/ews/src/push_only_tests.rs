@@ -71,5 +71,5 @@ fn a_push_only_run_asks_for_no_archive_and_no_signature() {
     let result = run(&standin, &asking);
     assert!(result.archive.is_none() && result.signature.is_none());
     let state = standin.state();
-    assert!(!state.requests.iter().any(|r| r.operation == "GetUserOptions" || r.body.contains("archivemsgfolderroot")), "it asked for more");
+    assert!(!state.requests.iter().any(|r| r.operation == "GetUserConfiguration" || r.body.contains("archivemsgfolderroot")), "it asked for more");
 }

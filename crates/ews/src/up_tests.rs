@@ -1252,3 +1252,40 @@ fn the_clear_copies_of_a_marker_are_moved_to_deleted_items() {
     let (found, whole) = crate::compose::FindDraft::new(None, "mark-7").all(&reply).unwrap();
     assert_eq!((found.len(), whole), (1, false));
 }
+
+/// Asked alone after a batch it couldn't read, a delete done is kept with the piece when a later
+/// one finds the server gone (#2417): the run stops, and what was done is told.
+struct BatchThenAway<'a> {
+    inner: &'a StandIn,
+    answer: HttpResponse,
+    alone: std::sync::atomic::AtomicUsize,
+}
+
+impl HttpExchange for BatchThenAway<'_> {
+    fn exchange(&self, request: &HttpRequest) -> impl Future<Output = Result<HttpResponse, TransportError>> {
+        let body = String::from_utf8_lossy(request.body()).into_owned();
+        let deleting = body.contains("<m:DeleteItem ");
+        let many = body.matches("<t:ItemId ").count() > 1;
+        std::future::ready(if deleting && many {
+            Ok(self.answer.clone())
+        } else if deleting && self.alone.fetch_add(1, std::sync::atomic::Ordering::Relaxed) > 0 {
+            Err(TransportError::Unreachable)
+        } else {
+            block_on(self.inner.exchange(request)).unwrap()
+        })
+    }
+}
+
+#[test]
+fn a_delete_done_alone_is_kept_when_a_later_one_stops_the_run() {
+    let standin = StandIn::new();
+    let ids: Vec<String> = ["One", "Two", "Three"].iter().map(|subject| mail(&standin, subject)).collect();
+    let changes: Vec<MessageChange> = ids.iter().map(|id| MessageChange::Delete { id: id.clone() }).collect();
+    let short = answer_of("DeleteItem", &message_of("DeleteItem", "Success", "NoError"));
+    let away = BatchThenAway { inner: &standin, answer: short, alone: Default::default() };
+    let (pieces, _) = run_with(&away, &EwsMailRequest { messages: changes, ..base() });
+    let mut result = EwsMailResult::default();
+    pieces.into_iter().for_each(|piece| result.absorb(piece));
+    assert_eq!(result.messages.len(), 1, "{:?}", result.messages);
+    assert!(matches!(done(&result, 0), MessageOutcome::Done { .. }), "{:?}", result.messages);
+}
