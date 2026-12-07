@@ -782,3 +782,13 @@ fn opened_in_a_window_with_the_pane_off_it_is_read_and_the_selection_stays() {
     assert!(s.mailbox.message(newer).unwrap().read);
     assert_eq!((s.sel.whole.clone(), s.sel.focus_row), (whole, focus));
 }
+
+#[test]
+fn unread_dot_does_not_overlap_the_conversation_arrow() {
+    let (mut w, newer, _, _) = release_checklist();
+    w.state_mut().execute("mail.markUnread", json!({"ids": [newer]})).unwrap();
+    w.run_steps(2);
+    let dot = w.state().hit.rect("messageUnreadDot", newer).expect("unread dot is drawn");
+    let arrow = w.state().hit.rect("conversationArrow", newer).expect("conversation arrow is drawn");
+    assert!(dot.max.x <= arrow.min.x, "unread dot {dot:?} overlaps conversation arrow {arrow:?}");
+}

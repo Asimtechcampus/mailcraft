@@ -1123,10 +1123,11 @@ fn message_row_content(app: &mut MailApp, ui: &mut Ui, row: &Row, rect: Rect, lo
     };
     let lift = row_tightening(app.session.prefs.tight_spacing, t.dense, one) / 2.0 - drop;
     let (line1, line2) = if one { (line1, line2) } else { (line1 - lift, line2 - lift) };
-    // A conversation's row has an arrow between the read switch and the text (#503): a click opens
-    // or closes it, as Right and Left do.
+    // A conversation's row has an arrow between the unread dot and the text (#503, #2475):
+    // shifted past the unread dot so they never overlap, as Right and Left do.
     let conversation = row.conversation();
-    let arrow_rect = Rect::from_min_max(pos2(strip.max.x, line1 - 11.0), pos2(rect.min.x + TEXT_LEFT, line1 + 11.0));
+    let arrow_shift = if conversation { 12.0 } else { 0.0 };
+    let arrow_rect = Rect::from_min_max(pos2(rect.min.x + 21.0, line1 - 11.0), pos2(rect.min.x + TEXT_LEFT + arrow_shift, line1 + 11.0));
     let arrow = conversation.then(|| {
         let tip = if row.open { tl!("Hide the messages of this conversation") } else { tl!("Show the messages of this conversation") };
         app.hit.add("conversationArrow", row.id, arrow_rect);
@@ -1217,6 +1218,7 @@ fn message_row_content(app: &mut MailApp, ui: &mut Ui, row: &Row, rect: Rect, lo
     let dot = pos2(body.min.x + 13.0, line1);
     if unread {
         p.circle_filled(dot, 4.0, t.accent);
+        app.hit.add("messageUnreadDot", row.id, Rect::from_center_size(dot, vec2(8.0, 8.0)));
     } else if read_resp.hovered() {
         p.circle_stroke(dot, 3.5, Stroke::new(1.2, t.selection_edge_unfocused));
     }
@@ -1387,8 +1389,9 @@ fn row_lines(app: &mut MailApp, ui: &mut Ui, m: Arc<Message>, row: &Row, rect: R
     let who = who(&app.session, &m, row.under.is_some());
     // The picture (or the initials) of who wrote it, or of who it went to.
     let pictured = app.ui.sender_images && !one;
-    // A message under its open conversation starts a step further in (#503).
-    let text_left = TEXT_LEFT + if row.under.is_some() { UNDER_INDENT } else { 0.0 };
+    // A message under its open conversation starts a step further in (#503); a conversation's
+    // header row leaves room for its arrow past the unread dot (#2475).
+    let text_left = TEXT_LEFT + if row.conversation() { 12.0 } else { 0.0 } + if row.under.is_some() { UNDER_INDENT } else { 0.0 };
     if pictured {
         let pictured_who = if outgoing(&app.session, &m, row.under.is_some()) { m.to.first().unwrap_or(&m.from) } else { &m.from };
         let center = pos2(rect.min.x + text_left + AVATAR_RADIUS, rect.min.y + AVATAR_Y);
