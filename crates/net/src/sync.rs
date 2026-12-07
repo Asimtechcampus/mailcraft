@@ -1163,7 +1163,8 @@ fn folder_statuses<'r>(run: &mut Run<'r>, imap: &mut Imap<Stream<'r>>, plan: &[(
             let mut fresh = open_imap_with(&run.request.account, run.request.secret(), &run.limits.patience, Some(run.cancel));
             for _ in 0..SESSION_RETRIES {
                 let passing = |e: &NetError| e.is_unreachable() || matches!(e, NetError::Proto(ProtoError::Rejected(_)));
-                if !fresh.as_ref().err().is_some_and(passing) || run.cancelled() {
+                // Asked first, so a stop is noted whatever the error.
+                if run.cancelled() || !fresh.as_ref().err().is_some_and(passing) {
                     break;
                 }
                 std::thread::sleep(Duration::from_millis(250));
