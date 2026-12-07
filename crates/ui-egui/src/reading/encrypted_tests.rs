@@ -636,3 +636,67 @@ fn a_picture_waiting_when_its_opened_message_is_let_go_of_is_not_downloaded() {
     harness.run_steps(6);
     assert_eq!(asked.lock().unwrap().clone(), Vec::<(String, bool)>::new(), "a picture of the let-go message was downloaded");
 }
+
+/// Try Again asks the owner's key holder again (a PIN or passphrase box): only for the owner's
+/// own click, never for one the control channel injected (#2423).
+#[test]
+fn an_injected_click_on_try_again_does_nothing_and_the_owners_opens_it_again() {
+    let (mut app, ids, host) = app_with(1);
+    let id = ids[0];
+    app.run("mail.select", json!({"id": id})).unwrap();
+    let mut harness = super::tests::window(app, (1280.0, 1000.0));
+    harness.run_steps(4);
+    std::thread::sleep(std::time::Duration::from_millis(400));
+    harness.run_steps(3);
+    let waiting: Vec<_> = host.answers.lock().unwrap().drain(..).collect();
+    assert_eq!(waiting.len(), 1, "the message was not asked for");
+    for (_, tx) in waiting {
+        tx.send(Err(Failure::Cancelled)).unwrap();
+    }
+    harness.run_steps(6);
+    let failed = |harness: &mut egui_kittest::Harness<'static, MailApp>| {
+        matches!(harness.state_mut().session.decryption(id), mailcraft_engine::decrypt::Decryption::Failed(_, Failure::Cancelled))
+    };
+    assert!(failed(&mut harness));
+    let at = harness.state().hit.rect("decryptAgain", id).expect("no Try Again").center();
+    let click = |harness: &mut egui_kittest::Harness<'static, MailApp>| {
+        for pressed in [true, false] {
+            harness.event(egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE });
+            harness.step();
+        }
+        harness.run_steps(3);
+    };
+    // A click the control channel injected (the window marks such a frame driven).
+    harness.state_mut().driven = true;
+    click(&mut harness);
+    harness.state_mut().driven = false;
+    assert!(failed(&mut harness), "an injected click tried again");
+    click(&mut harness);
+    assert!(!failed(&mut harness), "the owner's click did not try again");
+}
+
+/// Save Picture As on an Encrypted message saves the bytes the window shows, never a part of the
+/// stored message that has the picture's address: that one is outside what was encrypted (#2423).
+#[test]
+fn save_picture_on_an_encrypted_message_sends_the_bytes_shown() {
+    let raw = "From: alice@smime.example\r\nTo: bob@smime.example\r\nSubject: Vault\r\nMIME-Version: 1.0\r\n\
+        Content-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\n\
+        Content-Type: application/pkcs7-mime; smime-type=enveloped-data; name=smime.p7m\r\nContent-Transfer-Encoding: base64\r\n\
+        Content-Disposition: attachment; filename=smime.p7m\r\n\r\nMA8GCSqGSIb3DQEHA6ACMAA=\r\n--b\r\n\
+        Content-Type: image/png\r\nContent-ID: <x>\r\nContent-Disposition: inline\r\nContent-Transfer-Encoding: base64\r\n\r\nAAAA\r\n--b--\r\n";
+    let mut mb = Mailbox::with_local_account("Bob", "bob@smime.example");
+    let inbox = mb.inbox().unwrap();
+    let mut m = mailcraft_mime_model::parse_fetched(raw.as_bytes());
+    m.folder = inbox;
+    let id = mb.add_message(m).unwrap();
+    let session = Session::at(mb, NOW, 0);
+    let shown = super::layout::PictureItem {
+        data: Arc::new(vec![1, 2, 3]),
+        alt: String::new(),
+        link: None,
+        paper: super::colors::Paper::window(&crate::theme::Tokens::light()),
+        cid: Some("cid:x".into()),
+    };
+    let params = super::select::Pick::new(id, &shown).params(&session);
+    assert_eq!(params, json!({"data": mailcraft_engine::cmd::base64_encode(&[1, 2, 3])}));
+}
