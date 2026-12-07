@@ -1188,11 +1188,18 @@ fn replace_session<'r>(run: &mut Run<'r>, imap: &mut Imap<Stream<'r>>) -> Result
     imap.get_mut().close();
     let mut fresh = open_imap_with(&run.request.account, run.request.secret(), &run.limits.patience, Some(run.cancel));
     for _ in 0..SESSION_RETRIES {
-        if fresh.is_ok() || fresh.as_ref().is_err_and(NetError::is_refused_sign_in) || run.cancelled() {
+        if run.cancelled() || fresh.is_ok() || fresh.as_ref().is_err_and(NetError::is_refused_sign_in) {
             break;
         }
         std::thread::sleep(Duration::from_millis(250));
+        if run.cancelled() {
+            break;
+        }
         fresh = open_imap_with(&run.request.account, run.request.secret(), &run.limits.patience, Some(run.cancel));
+    }
+    // Keep an explicit refusal even when stopping and record cancellation after the last attempt.
+    if run.cancelled() && !fresh.as_ref().is_err_and(NetError::is_refused_sign_in) {
+        return Err(NetError::Proto(ProtoError::Io(transport::STOPPED.into())));
     }
     // The old one is dropped, not said goodbye to: nothing there is worth waiting for.
     drop(std::mem::replace(imap, fresh?));
