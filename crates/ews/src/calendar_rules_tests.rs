@@ -763,3 +763,28 @@ fn the_series_id_an_occurrence_is_given_spends_the_budget() {
     assert!(held <= budget, "{held} held in {budget}: {:?}", read.events.iter().map(|e| (&e.id, &e.series)).collect::<Vec<_>>());
     assert!(!read.complete, "what the budget left out is not whole");
 }
+
+/// A rule the schema can't say as it is (#2415): the change is refused with the reason, and
+/// nothing is sent, so the series on the server and the people invited are left as they are.
+#[test]
+fn a_series_rule_the_server_cant_keep_is_refused_before_anything_is_sent() {
+    let first = Date { year: 2026, month: 10, day: 30 };
+    let fifth = Recurrence { freq: Freq::Monthly, interval: 1, by_day: vec![mailcraft_time::Weekday::Fri], nth: Some(5), ..Recurrence::default() };
+    let repeat = Some(EventRepeat { rule: Some(fifth), first });
+    let server = Script::new(&[]);
+    let outcome = push(&server, update(EventFields { repeat: repeat.clone(), ..Default::default() }));
+    assert_eq!((outcome.result, outcome.error.as_str()), (EventResult::Refused, "it repeats in a way the server has no way of keeping"));
+    let server = Script::new(&[]);
+    let create = EventOp {
+        kind: EventChangeKind::Create,
+        remote: String::new(),
+        change_key: String::new(),
+        token: "tok-1".into(),
+        ..update(EventFields { title: Some("Board".into()), repeat, ..Default::default() })
+    };
+    let outcome = push(&server, create);
+    assert_eq!((outcome.result, outcome.error.as_str()), (EventResult::Refused, "it repeats in a way the server has no way of keeping"));
+    for sent in server.asked() {
+        assert!(!sent.contains("UpdateItem") && !sent.contains("CreateItem") && !sent.contains("FindItem"), "{sent}");
+    }
+}
