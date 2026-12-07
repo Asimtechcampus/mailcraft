@@ -232,9 +232,12 @@ pub fn apply_ews_directory(s: &mut Session, result: &EwsDirectoryResult) -> CmdR
             Err(e) => said.push(e.to_string()),
         }
     }
+    // (Whether the calendar list was taken in: one with no main calendar takes nothing in.)
+    let mut list_taken = false;
     if let Some(list) = &result.calendars {
         let applied = super::remote::apply_calendars(s, list)?;
         counts["calendars"] = applied.get("added").cloned().unwrap_or_else(|| json!(0));
+        list_taken = applied.get("complete").and_then(Value::as_bool) != Some(false);
     }
     let mut events = 0usize;
     // (Folders and calendars the merge refused: what is said of them is beside what is only told.
@@ -285,6 +288,8 @@ pub fn apply_ews_directory(s: &mut Session, result: &EwsDirectoryResult) -> CmdR
         "contactsUpdated": counts["contactsUpdated"],
         "refused": refused,
         "calendarsRefused": calendars_refused,
+        // The calendars came whole: their list taken in and none of them refused (#2416).
+        "calendarsTaken": list_taken && calendars_refused == 0,
         "errors": said,
         "busyFor": result.busy_for,
         "authRefused": result.auth_refused,

@@ -622,3 +622,21 @@ fn an_address_book_refused_is_no_calendar_refused() {
     result.events.push(EventsDownload { account, email: ME.into(), calendar: "no such id".into(), from: 0, to: 10, ..Default::default() });
     assert_eq!(apply_ews_directory(&mut s, &result).unwrap()["calendarsRefused"], 1);
 }
+
+/// The calendars count as taken in only when their list was taken in and no calendar was refused:
+/// a list that names no main calendar takes nothing in, nor does a run with no list (#2416 review).
+#[test]
+fn calendars_are_taken_only_when_their_list_was() {
+    let (mut s, account) = session();
+    assert_eq!(apply_ews_directory(&mut s, &a_result(account)).unwrap()["calendarsTaken"], true);
+    let mut result = a_result(account);
+    if let Some(list) = result.calendars.as_mut() {
+        list.calendars.iter_mut().for_each(|calendar| calendar.main = false);
+    }
+    assert_eq!(apply_ews_directory(&mut s, &result).unwrap()["calendarsTaken"], false, "no main calendar: nothing taken");
+    let result = EwsDirectoryResult { calendars: None, ..a_result(account) };
+    assert_eq!(apply_ews_directory(&mut s, &result).unwrap()["calendarsTaken"], false, "no list read");
+    let mut result = a_result(account);
+    result.events.push(EventsDownload { account, email: ME.into(), calendar: "no such id".into(), from: 0, to: 10, ..Default::default() });
+    assert_eq!(apply_ews_directory(&mut s, &result).unwrap()["calendarsTaken"], false, "a calendar refused");
+}
