@@ -42,8 +42,9 @@ const MAX_RUN_BYTES: usize = 256 * 1024 * 1024;
 /// Most messages downloaded in such a run, however small.
 const MAX_RUN_MESSAGES: usize = 100_000;
 /// The largest message that is downloaded whole. Of a larger one only the header is, and a note
-/// takes the place of its text ([`too_large`]).
-pub(crate) const MAX_MESSAGE: u64 = 25 * 1024 * 1024;
+/// takes the place of its text ([`too_large`]). The model knows it too: a message larger on the
+/// server is never thinned to its preview, since it could not be downloaded again (#653).
+pub(crate) const MAX_MESSAGE: u64 = mailcraft_model::MAX_IMAP_MESSAGE;
 /// Most messages of a Gmail account's Inbox whose Gmail category is read in one run, the newest
 /// (#911); older ones keep what they had.
 const MAX_GMAIL_SORTED: usize = 200_000;

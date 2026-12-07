@@ -5,7 +5,8 @@
 //!
 //! - **What goes back** is mail outside its account's window ([`OfflineWindow`]) that is here
 //!   whole: never mail the server lacks (a local folder's, a draft, the Outbox's, a held
-//!   message), never one being shown, and not one the owner had fetched this session
+//!   message), never one being shown, never an IMAP message too large on its server to be
+//!   downloaded again, and not one the owner had fetched this session
 //!   ([`Session::kept_for_now`]), which goes back the next time the mailbox is opened.
 //! - **What stays** is everything but its content: where it is, read, flag, categories,
 //!   importance, the server's state of it and the changes waiting to go up, its headers and a
@@ -17,7 +18,7 @@
 
 use std::collections::HashSet;
 
-use mailcraft_model::{Id, KeepOffline, Message, OfflineWindow, size_label};
+use mailcraft_model::{AccountKind, Id, KeepOffline, MAX_IMAP_MESSAGE, Message, OfflineWindow, size_label};
 use serde_json::{Value, json};
 
 use super::{bad, fail, graph_down};
@@ -118,8 +119,17 @@ fn outside_of(s: &Session, account: Option<Id>, window: &OfflineWindow) -> Vec<I
         .values()
         .filter(|m| !m.unfetched && accounts.as_ref().is_none_or(|set| set.contains(&m.account)))
         .filter(|m| !window.within(m) && !s.kept_for_now.contains(&m.id) && !s.sel.messages.contains(&m.id))
+        .filter(|m| !too_large_to_fetch_again(s, m))
         .map(|m| m.id)
         .collect()
+}
+
+/// Whether IMAP message `m`, whole here, is too large on its server to be downloaded again once
+/// it is its preview (#653): it stays whole. A message moved or copied in, or a sent one matched
+/// with the server's copy, has its UID but no note that it is too large. There its files are in
+/// base64, with a line break every 76 characters: about 37% larger than here.
+fn too_large_to_fetch_again(s: &Session, m: &Message) -> bool {
+    s.mailbox.account(m.account).is_some_and(|a| a.kind == AccountKind::Imap) && m.size().saturating_mul(137) / 100 > MAX_IMAP_MESSAGE
 }
 
 /// The bytes of content message `m` has, in memory and kept on disk.

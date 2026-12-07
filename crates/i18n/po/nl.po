@@ -28532,7 +28532,7 @@ msgid "“{subject}” came from its server but couldn't be kept on this compute
 msgstr "„{subject}” kwam van de server maar kon niet op deze computer worden bewaard, dus het kan niet als bijlage worden doorgestuurd"
 
 #. what a command says
-#: crates/engine/src/cmd/compose.rs
+#: crates/engine/src/cmd/attach_item.rs crates/engine/src/cmd/compose.rs
 #, fuzzy
 msgid "“{subject}” isn't downloaded yet: open it once you're online, then forward it as an attachment"
 msgstr "„{subject}” is nog niet gedownload: open het zodra u online bent en stuur het daarna als bijlage door"

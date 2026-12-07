@@ -29186,7 +29186,7 @@ msgid "“{subject}” came from its server but couldn't be kept on this compute
 msgstr "“{subject}” veio do servidor, mas não pôde ser guardada neste computador, então não pode ser encaminhada como anexo"
 
 #. what a command says
-#: crates/engine/src/cmd/compose.rs
+#: crates/engine/src/cmd/attach_item.rs crates/engine/src/cmd/compose.rs
 #, fuzzy
 msgid "“{subject}” isn't downloaded yet: open it once you're online, then forward it as an attachment"
 msgstr "“{subject}” ainda não foi transferida: abra-a quando estiver online e encaminhe como anexo"

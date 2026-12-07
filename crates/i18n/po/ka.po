@@ -29202,7 +29202,7 @@ msgid "“{subject}” came from its server but couldn't be kept on this compute
 msgstr "„{subject}“ სერვერიდან მოვიდა, მაგრამ ამ კომპიუტერზე ვერ შეინახა, ამიტომ მისი დანართად გადაგზავნა შეუძლებელია"
 
 #. what a command says
-#: crates/engine/src/cmd/compose.rs
+#: crates/engine/src/cmd/attach_item.rs crates/engine/src/cmd/compose.rs
 #, fuzzy
 msgid "“{subject}” isn't downloaded yet: open it once you're online, then forward it as an attachment"
 msgstr "„{subject}“ ჯერ არ ჩამოტვირთულა: გახსენით, როცა ონლაინ იქნებით, შემდეგ გადააგზავნეთ დანართად"

@@ -395,3 +395,36 @@ fn a_message_id_the_listing_could_not_read_is_not_asked_of_the_fetch() {
     let said = s.run("sync.applyImapFetch", &json!({"result": came})).unwrap();
     assert_eq!(said["fetched"], 1, "{said}");
 }
+
+/// A whole message whose server copy is over what is downloaded whole (an attachment of 20 MB
+/// is about 27 MB there in base64) stays whole: thinned, it could never come back. A smaller
+/// one of the same age still goes back to its preview.
+#[test]
+fn a_message_too_large_to_download_again_is_not_thinned() {
+    let (mut s, account, ids) = aged("1m", &[400, 400]);
+    let (large, small) = (ids[0], ids[1]);
+    let m = s.mailbox.message_mut(large).unwrap();
+    m.attachments.push(mailcraft_model::Attachment::new("survey.bin", "application/octet-stream", vec![7; 20 << 20]));
+    let size = s.run("account.offlineSize", &json!({"account": account, "keepOffline": "1m"})).unwrap();
+    assert_eq!(size["messages"], 1, "{size}");
+    s.run("account.thinOffline", &json!({"account": account})).unwrap();
+    let (large, small) = (s.mailbox.message(large).unwrap(), s.mailbox.message(small).unwrap());
+    assert!(!large.unfetched && large.attachments.len() == 1);
+    assert!(small.unfetched);
+}
+
+/// Attach Item doesn't attach a preview as if it were the message (#653), as Forward as
+/// Attachment doesn't: a CLI, MCP or agent call fetches nothing first. A whole one attaches.
+#[test]
+fn attach_item_refuses_a_preview() {
+    let (mut s, account, ids) = aged("1m", &[1, 400]);
+    s.run("account.thinOffline", &json!({})).unwrap();
+    let (recent, old) = (ids[0], ids[1]);
+    assert!(s.mailbox.message(old).unwrap().unfetched);
+    s.run("mail.new", &json!({"account": account})).unwrap();
+    let refused = s.run("compose.attachItem", &json!({"id": old})).unwrap_err();
+    assert!(refused.to_string().contains("isn't downloaded yet"), "{refused}");
+    assert_eq!(s.compose.as_ref().unwrap().attachments.len(), 0);
+    s.run("compose.attachItem", &json!({"id": recent})).unwrap();
+    assert_eq!(s.compose.as_ref().unwrap().attachments.len(), 1);
+}

@@ -126,6 +126,10 @@ impl KeepOffline {
     }
 }
 
+/// The largest IMAP message that is downloaded whole, as its server says its size; of a larger
+/// one only the header is, and a note takes the place of its text (`mailcraft-net`).
+pub const MAX_IMAP_MESSAGE: u64 = 25 * 1024 * 1024;
+
 /// Which mail of a mailbox is within its **mail to keep offline** at one time, worked out once
 /// for the whole mailbox.
 ///

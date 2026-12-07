@@ -29564,7 +29564,7 @@ msgid "“{subject}” came from its server but couldn't be kept on this compute
 msgstr "„{subject}“ je prišlo s svojega strežnika, vendar ga na tem računalniku ni bilo mogoče obdržati, zato ga ni mogoče posredovati kot prilogo"
 
 #. what a command says
-#: crates/engine/src/cmd/compose.rs
+#: crates/engine/src/cmd/attach_item.rs crates/engine/src/cmd/compose.rs
 #, fuzzy
 msgid "“{subject}” isn't downloaded yet: open it once you're online, then forward it as an attachment"
 msgstr "„{subject}“ še ni preneseno: odprite ga, ko boste povezani, nato ga posredujte kot prilogo"

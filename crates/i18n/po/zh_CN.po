@@ -29004,7 +29004,7 @@ msgid "“{subject}” came from its server but couldn't be kept on this compute
 msgstr "“{subject}”来自其服务器，但无法保留在这台计算机上，因此无法作为附件转发"
 
 #. what a command says
-#: crates/engine/src/cmd/compose.rs
+#: crates/engine/src/cmd/attach_item.rs crates/engine/src/cmd/compose.rs
 #, fuzzy
 msgid "“{subject}” isn't downloaded yet: open it once you're online, then forward it as an attachment"
 msgstr "“{subject}”尚未下载：请联网后打开，再将其作为附件转发"

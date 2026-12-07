@@ -29189,7 +29189,7 @@ msgid "“{subject}” came from its server but couldn't be kept on this compute
 msgstr "\"{subject}\" הגיעה מהשרת שלה אך לא ניתן היה לשמור אותה במחשב זה, ולכן אי אפשר להעביר אותה כקובץ מצורף"
 
 #. what a command says
-#: crates/engine/src/cmd/compose.rs
+#: crates/engine/src/cmd/attach_item.rs crates/engine/src/cmd/compose.rs
 #, fuzzy
 msgid "“{subject}” isn't downloaded yet: open it once you're online, then forward it as an attachment"
 msgstr "\"{subject}\" טרם הורדה: יש לפתוח אותה בעת חיבור לרשת, ולאחר מכן להעביר אותה כקובץ מצורף"
