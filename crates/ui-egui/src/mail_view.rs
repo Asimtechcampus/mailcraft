@@ -1504,7 +1504,11 @@ fn row_lines(app: &mut MailApp, ui: &mut Ui, m: Arc<Message>, row: &Row, rect: R
     let one_tags =
         if one { plan_tags(p, &labels, labels_more, x - 4.0 - size_room - tail_after - (left + ONE_LINE_SENDER_MIN)) } else { TagPlan::default() };
     let who_font = if unread { semibold(SENDER_TEXT) } else { regular(SENDER_TEXT) };
-    let who_end = if one { (left + one_line_sender_width(time_end - left)).min(x - 4.0 - size_room - one_tags.width) } else { text_end.min(x - 4.0) };
+    let who_end = if one {
+        (left + one_line_sender_width(time_end - left)).min(x - 4.0 - size_room - tail_after - one_tags.width)
+    } else {
+        text_end.min(x - 4.0)
+    };
     let mut who_x = left;
     if m.draft {
         let w = paint_clipped(p, pos2(left, line1), (who_end - left).max(0.0), tl!("[Draft]"), regular(SENDER_TEXT), ink(t.red));
@@ -1580,11 +1584,9 @@ fn row_lines(app: &mut MailApp, ui: &mut Ui, m: Arc<Message>, row: &Row, rect: R
         let n = row.size().to_string();
         let w = n.len() as f32 * 6.5 + 10.0;
         let br = Rect::from_min_max(pos2(sx - w, tail_y - 7.0), pos2(sx, tail_y + 7.0));
-        if !one || br.min.x >= left {
-            p.rect_filled(br, 7.0, t.pressed);
-            p.text(br.center(), Align2::CENTER_CENTER, n, regular(10.0), t.text_dim);
-            sx -= w + 5.0;
-        }
+        p.rect_filled(br, 7.0, t.pressed);
+        p.text(br.center(), Align2::CENTER_CENTER, n, regular(10.0), t.text_dim);
+        sx -= w + 5.0;
     }
     if tail_on_subject {
         subject_end = subject_end.min(sx - 6.0);
