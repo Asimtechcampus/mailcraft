@@ -133,6 +133,11 @@ fn a_rule_the_schema_cant_say_as_it_is_is_refused() {
         // More occurrences than a server is told, or none.
         Recurrence { count: Some(1_000), ..rule(Freq::Daily, 1, &[], None) },
         Recurrence { count: Some(0), ..rule(Freq::Daily, 1, &[], None) },
+        // Both a count and a last day (a range ends one way).
+        Recurrence { count: Some(10), until: Some(Date { year: 2026, month: 10, day: 14 }), ..rule(Freq::Daily, 1, &[], None) },
+        // Every other week on Sunday, from a Monday: a week from Sunday has that Sunday in the
+        // first week, one from Monday not.
+        rule(Freq::Weekly, 2, &[Weekday::Sun], None),
     ];
     for rule in refused {
         assert!(recurrence_element(&rule, Some(monday)).is_none(), "{rule:?}");
@@ -173,6 +178,8 @@ fn a_weekly_rule_on_a_kind_of_day_is_read_as_those_days() {
     assert_eq!(weekly("Day").map(|rule| rule.by_day.len()), Some(7));
     // A day it doesn't know, or none: not a rule it can keep.
     assert_eq!(weekly("Monday Funday"), None);
+    // A list longer than any way of naming days is not cut short and read as fewer days.
+    assert_eq!(weekly(&format!("{}Tuesday", "Monday ".repeat(16))), None);
     assert_eq!(weekly(""), None);
 }
 
@@ -203,6 +210,10 @@ fn a_rule_whose_weeks_start_on_sunday_is_kept_only_when_that_changes_nothing() {
     assert!(weekly(2, "Sunday Monday", "Monday").is_some());
     assert!(weekly(1, "Sunday Monday", "Sunday").is_some());
     assert!(weekly(2, "Monday Tuesday", "Sunday").is_some());
+    // Weeks from Tuesday split Monday and Tuesday apart, as weeks from Monday don't.
+    assert_eq!(weekly(2, "Monday Tuesday", "Tuesday"), None);
+    assert!(weekly(2, "Tuesday Wednesday", "Tuesday").is_none(), "the first day, a Monday, is before Tuesday");
+    assert_eq!(weekly(2, "Monday", "Funday"), None);
     // Not said: not known to be Monday.
     let unsaid = "<t:WeeklyRecurrence><t:Interval>2</t:Interval><t:DaysOfWeek>Sunday Monday</t:DaysOfWeek></t:WeeklyRecurrence>";
     assert_eq!(pattern(unsaid, "2026-10-12"), None);

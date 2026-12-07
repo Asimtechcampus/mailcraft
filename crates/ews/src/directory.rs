@@ -926,11 +926,14 @@ fn read_recurrence(node: &Node) -> Option<Recurrence> {
             rule.freq = Freq::Weekly;
             // (The days it falls on: a series on Mondays and Wednesdays is not one on Mondays.)
             rule.by_day = days_of_week(child_text(pattern, "DaysOfWeek"))?;
-            // Weeks are counted from Monday here: every other week on a Sunday and another day
-            // is a different series when the server's weeks start on another day (or it doesn't
-            // say which, as Exchange 2010 doesn't).
-            let monday = child_text(pattern, "FirstDayOfWeek") == "Monday";
-            if interval > 1 && rule.by_day.len() > 1 && rule.by_day.contains(&Weekday::Sun) && !monday {
+            // Weeks are counted from Monday here; every other week is another series when the
+            // server's weeks start on another day that falls between its days. (Not said, as
+            // Exchange 2010 doesn't: Sunday, as what is written here is taken.)
+            let week_start = match child_text(pattern, "FirstDayOfWeek") {
+                "" => Weekday::Sun,
+                named => weekday_named(named)?,
+            };
+            if interval > 1 && !same_weeks(&rule.by_day, first, week_start) {
                 return None;
             }
         }
@@ -997,7 +1000,11 @@ fn month_is_first(pattern: &Node, first: Option<Date>) -> bool {
 fn days_of_week(text: &str) -> Option<Vec<Weekday>> {
     const WEEK: [Weekday; 7] = [Weekday::Mon, Weekday::Tue, Weekday::Wed, Weekday::Thu, Weekday::Fri, Weekday::Sat, Weekday::Sun];
     let mut days = Vec::new();
-    for name in text.split([' ', ',', ';']).map(str::trim).filter(|name| !name.is_empty()).take(16) {
+    for (n, name) in text.split([' ', ',', ';']).map(str::trim).filter(|name| !name.is_empty()).enumerate() {
+        // (More names than there are ways of naming days: not a list this program reads.)
+        if n >= 16 {
+            return None;
+        }
         match name {
             "Day" => days.extend(WEEK),
             "Weekday" => days.extend(&WEEK[..5]),
@@ -1008,6 +1015,19 @@ fn days_of_week(text: &str) -> Option<Vec<Weekday>> {
     days.sort();
     days.dedup();
     (!days.is_empty()).then_some(days)
+}
+
+/// Whether every other (third, ...) week on `days`, from `first`, falls on the same days with
+/// weeks that start on `week_start` as with weeks that start on Monday, as the model counts them:
+/// so when the days (and the first one's) all lie on the same side of `week_start`.
+fn same_weeks(days: &[Weekday], first: Option<Date>, week_start: Weekday) -> bool {
+    let start = week_start.index();
+    let mut all = days.iter().copied().chain(first.map(Date::weekday));
+    let after = |day: Weekday| day.index() >= start;
+    match all.next() {
+        Some(one) => all.all(|day| after(day) == after(one)),
+        None => true,
+    }
 }
 
 /// The weekday a `DayOfWeekType` names, when it is one day.
@@ -1293,9 +1313,10 @@ fn recurrence_element(rule: &Recurrence, first: Option<Date>) -> Option<Element>
     let names = || days.iter().map(|day| weekday_name(*day)).collect::<Vec<_>>().join(" ");
     let interval_element = || Element::new("t:Interval").text(&interval.to_string());
     let weekly = |every: u32| {
-        // Weeks are counted from Monday here, and the schema's oldest versions can't say so:
-        // every other week on a Sunday and another day would fall on other days there.
-        if every > 1 && days.len() > 1 && days.contains(&Weekday::Sun) {
+        // Weeks are counted from Monday here, and the schema's oldest versions can't say so: a
+        // server counts them from Sunday, and every other week on a Sunday and another day
+        // would fall on other days there.
+        if every > 1 && !same_weeks(&days, Some(first), Weekday::Sun) {
             return None;
         }
         Some(
@@ -1331,6 +1352,10 @@ fn recurrence_element(rule: &Recurrence, first: Option<Date>) -> Option<Element>
             .child(Element::new("t:Month").text(month_name(first.month)?)),
     };
     let start = Element::new("t:StartDate").text(&first.iso());
+    // (A range ends one way: a rule with both a count and a last day has no way of being said.)
+    if rule.count.is_some() && rule.until.is_some() {
+        return None;
+    }
     let range = if let Some(count) = rule.count {
         if !(1..=MAX_OCCURRENCES).contains(&count) {
             return None;
