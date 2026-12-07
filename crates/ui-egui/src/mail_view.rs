@@ -1580,9 +1580,11 @@ fn row_lines(app: &mut MailApp, ui: &mut Ui, m: Arc<Message>, row: &Row, rect: R
         let n = row.size().to_string();
         let w = n.len() as f32 * 6.5 + 10.0;
         let br = Rect::from_min_max(pos2(sx - w, tail_y - 7.0), pos2(sx, tail_y + 7.0));
-        p.rect_filled(br, 7.0, t.pressed);
-        p.text(br.center(), Align2::CENTER_CENTER, n, regular(10.0), t.text_dim);
-        sx -= w + 5.0;
+        if !one || br.min.x >= left {
+            p.rect_filled(br, 7.0, t.pressed);
+            p.text(br.center(), Align2::CENTER_CENTER, n, regular(10.0), t.text_dim);
+            sx -= w + 5.0;
+        }
     }
     if tail_on_subject {
         subject_end = subject_end.min(sx - 6.0);
