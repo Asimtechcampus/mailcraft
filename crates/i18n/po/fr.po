@@ -14148,14 +14148,6 @@ msgstr[0] "Impression de {n} page sur {printer}"
 msgstr[1] "Impression de {n} pages sur {printer}"
 
 #. interface
-#: crates/ui-egui/src/printing.rs
-#, fuzzy
-msgid "Printing {n} page on {printer}. Only the first {n} page is printed: the rest is left out"
-msgid_plural "Printing {n} pages on {printer}. Only the first {n} pages are printed: the rest is left out"
-msgstr[0] "Impression de {n} page sur {printer}. Seule la première page est imprimée : le reste est omis"
-msgstr[1] "Impression de {n} pages sur {printer}. Seules les {n} premières pages sont imprimées : le reste est omis"
-
-#. interface
 #: crates/ui-egui/src/mail_view.rs
 #, fuzzy
 msgid "Print…"
@@ -30522,6 +30514,12 @@ msgstr "−Bin"
 #: crates/ui-egui/src/credits.rs
 msgid "−Lines"
 msgstr "−Lignes"
+
+#, fuzzy
+#~ msgid "Printing {n} page on {printer}. Only the first {n} page is printed: the rest is left out"
+#~ msgid_plural "Printing {n} pages on {printer}. Only the first {n} pages are printed: the rest is left out"
+#~ msgstr[0] "Impression de {n} page sur {printer}. Seule la première page est imprimée : le reste est omis"
+#~ msgstr[1] "Impression de {n} pages sur {printer}. Seules les {n} premières pages sont imprimées : le reste est omis"
 
 #~ msgid "The colour is set in Outlook"
 #~ msgstr "La couleur est définie dans Outlook"

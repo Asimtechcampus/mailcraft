@@ -204,6 +204,17 @@ pub fn pages_in_range(text: &str, total: usize) -> usize {
     picked.len()
 }
 
+/// What the report says of a print sent to `{printer}`: the `chosen` pages it prints and, for a
+/// print cut at the most pages (#2263), how many the print kept, which a range doesn't change (#2431).
+pub fn printing_said(chosen: usize, pages: usize, cut: bool) -> String {
+    let printing = tln!(chosen, "Printing {n} page on {printer}", "Printing {n} pages on {printer}");
+    if !cut {
+        return printing;
+    }
+    let kept = tln!(pages, "Only the first {n} page is printed: the rest is left out", "Only the first {n} pages are printed: the rest is left out");
+    format!("{printing}. {kept}")
+}
+
 /// A print laid out for one paper: its bytes, page count and whether it stops at the most pages
 /// with the rest left out, or why it couldn't be.
 type Laid = Result<(Arc<Vec<u8>>, usize, bool), String>;
@@ -619,18 +630,8 @@ impl PrintDialog {
                     paper: if self.letter { "Letter" } else { "A4" },
                 };
                 // What the range picks is what prints, not the whole print (#2431).
-                let pages = if self.all_pages { pages } else { pages_in_range(&self.range, pages) };
-                // The report outlives the dialog (#2263): a print cut at the most pages says so.
-                let said = if cut {
-                    tln!(
-                        pages,
-                        "Printing {n} page on {printer}. Only the first {n} page is printed: the rest is left out",
-                        "Printing {n} pages on {printer}. Only the first {n} pages are printed: the rest is left out"
-                    )
-                } else {
-                    tln!(pages, "Printing {n} page on {printer}", "Printing {n} pages on {printer}")
-                };
-                let said = crate::i18n::fmt(&said, &[("printer", &printer.label)]);
+                let chosen = if self.all_pages { pages } else { pages_in_range(&self.range, pages) };
+                let said = crate::i18n::fmt(&printing_said(chosen, pages, cut), &[("printer", &printer.label)]);
                 let submit = host.submit.clone();
                 app.print_job = Some(Sending { answer: background("print-job", move || submit(job)), said });
                 self.sent = true;
