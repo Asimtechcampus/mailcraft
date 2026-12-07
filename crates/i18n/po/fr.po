@@ -258,6 +258,22 @@ msgid "+{n} more"
 msgstr "+{n} autres"
 
 #. interface
+#: crates/ui-egui/src/encryption.rs
+#, fuzzy
+msgid "+{n} more key"
+msgid_plural "+{n} more keys"
+msgstr[0] "+{n} autre clé"
+msgstr[1] "+{n} autres clés"
+
+#. interface
+#: crates/ui-egui/src/encryption.rs
+#, fuzzy
+msgid "+{n} more recipient"
+msgid_plural "+{n} more recipients"
+msgstr[0] "+{n} autre destinataire"
+msgstr[1] "+{n} autres destinataires"
+
+#. interface
 #: crates/ui-egui/src/lib.rs
 msgid ", stopped at a limit"
 msgstr ", arrêté à une limite"
@@ -14148,14 +14164,6 @@ msgstr[0] "Impression de {n} page sur {printer}"
 msgstr[1] "Impression de {n} pages sur {printer}"
 
 #. interface
-#: crates/ui-egui/src/printing.rs
-#, fuzzy
-msgid "Printing {n} page on {printer}. Only the first {n} page is printed: the rest is left out"
-msgid_plural "Printing {n} pages on {printer}. Only the first {n} pages are printed: the rest is left out"
-msgstr[0] "Impression de {n} page sur {printer}. Seule la première page est imprimée : le reste est omis"
-msgstr[1] "Impression de {n} pages sur {printer}. Seules les {n} premières pages sont imprimées : le reste est omis"
-
-#. interface
 #: crates/ui-egui/src/mail_view.rs
 #, fuzzy
 msgid "Print…"
@@ -19548,6 +19556,12 @@ msgstr "Le fichier est plus volumineux qu'une clé OpenPGP ne peut l'être."
 #. interface
 #: crates/ui-egui/src/printing.rs
 #, fuzzy
+msgid "The file to print couldn't be written."
+msgstr "Le fichier à imprimer n'a pas pu être écrit."
+
+#. interface
+#: crates/ui-egui/src/printing.rs
+#, fuzzy
 msgid "The file to print couldn't be written: {error}"
 msgstr "Le fichier à imprimer n'a pas pu être écrit : {error}"
 
@@ -21043,8 +21057,8 @@ msgstr "Il n'y a rien à remplacer : les modifications de cette fenêtre sont co
 #. interface
 #: crates/ui-egui/src/reading/encrypted.rs
 #, fuzzy
-msgid "There was also text and files that weren't encrypted, and nobody signed them. They aren't shown here."
-msgstr "Il y avait aussi du texte et des fichiers non chiffrés, que personne n'a signés. Ils ne sont pas affichés ici."
+msgid "There was also text and files that weren't encrypted, and nobody signed them. The text isn't shown here; the files are listed first, marked not encrypted."
+msgstr "Il y avait aussi du texte et des fichiers non chiffrés, que personne n'a signés. Le texte n'est pas affiché ici ; les fichiers sont listés en premier, marqués non chiffrés."
 
 #. interface
 #: crates/ui-egui/src/reading/encrypted.rs
@@ -21055,10 +21069,10 @@ msgstr "Il y avait aussi du texte non chiffré, que personne n'a signé. Il n'es
 #. interface
 #: crates/ui-egui/src/reading/encrypted.rs
 #, fuzzy
-msgid "There was also {n} file that wasn't encrypted. It isn't shown here."
-msgid_plural "There were also {n} files that weren't encrypted. They aren't shown here."
-msgstr[0] "Il y avait aussi {n} fichier non chiffré. Il n'est pas affiché ici."
-msgstr[1] "Il y avait aussi {n} fichiers non chiffrés. Ils ne sont pas affichés ici."
+msgid "There was also {n} file that wasn't encrypted. It is listed first, marked not encrypted."
+msgid_plural "There were also {n} files that weren't encrypted. They are listed first, marked not encrypted."
+msgstr[0] "Il y avait aussi {n} fichier non chiffré. Il est listé en premier, marqué non chiffré."
+msgstr[1] "Il y avait aussi {n} fichiers non chiffrés. Ils sont listés en premier, marqués non chiffrés."
 
 #. interface
 #: crates/ui-egui/src/reading/signature.rs
@@ -27144,6 +27158,12 @@ msgid "the result is for another account"
 msgstr "le résultat est pour un autre compte"
 
 #. what a command says
+#: crates/engine/src/cmd/zimbra_mail.rs
+#, fuzzy
+msgid "the result names no Zimbra server"
+msgstr "le résultat n'indique aucun serveur Zimbra"
+
+#. what a command says
 #: crates/engine/src/cmd/ews_mail.rs
 #, fuzzy
 msgid "the result would make this account keep more sync state than is taken in"
@@ -27952,6 +27972,12 @@ msgstr "cet annuaire a été lu depuis un autre serveur ou utilisateur que celui
 #, fuzzy
 msgid "this download was for another account, not for {name}"
 msgstr "ce téléchargement était destiné à un autre compte, pas à {name}"
+
+#. what a command says
+#: crates/engine/src/cmd/compose.rs
+#, fuzzy
+msgid "this draft is kept Encrypted to your own key, and opening a draft kept Encrypted to edit isn't possible in this version of MailCraft yet: what you wrote is safe here, and it can still be deleted"
+msgstr "ce brouillon est conservé chiffré avec votre propre clé, et ouvrir pour modification un brouillon conservé chiffré n'est pas encore possible dans cette version de MailCraft : ce que vous avez écrit est en sécurité ici, et le brouillon peut toujours être supprimé"
 
 #. what a command says
 #: crates/engine/src/cmd/compose.rs
@@ -30516,6 +30542,21 @@ msgstr "−Bin"
 #: crates/ui-egui/src/credits.rs
 msgid "−Lines"
 msgstr "−Lignes"
+
+#, fuzzy
+#~ msgid "Printing {n} page on {printer}. Only the first {n} page is printed: the rest is left out"
+#~ msgid_plural "Printing {n} pages on {printer}. Only the first {n} pages are printed: the rest is left out"
+#~ msgstr[0] "Impression de {n} page sur {printer}. Seule la première page est imprimée : le reste est omis"
+#~ msgstr[1] "Impression de {n} pages sur {printer}. Seules les {n} premières pages sont imprimées : le reste est omis"
+
+#~ msgid "There was also text and files that weren't encrypted, and nobody signed them. They aren't shown here."
+#~ msgstr "Il y avait aussi du texte et des fichiers non chiffrés, que personne n'a signés. Ils ne sont pas affichés ici."
+
+#, fuzzy
+#~ msgid "There was also {n} file that wasn't encrypted. It isn't shown here."
+#~ msgid_plural "There were also {n} files that weren't encrypted. They aren't shown here."
+#~ msgstr[0] "Il y avait aussi {n} fichier non chiffré. Il n'est pas affiché ici."
+#~ msgstr[1] "Il y avait aussi {n} fichiers non chiffrés. Ils ne sont pas affichés ici."
 
 #~ msgid "The colour is set in Outlook"
 #~ msgstr "La couleur est définie dans Outlook"

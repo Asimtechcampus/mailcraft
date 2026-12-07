@@ -249,6 +249,20 @@ msgid "+{n} more"
 msgstr ""
 
 #. interface
+#: crates/ui-egui/src/encryption.rs
+msgid "+{n} more key"
+msgid_plural "+{n} more keys"
+msgstr[0] ""
+msgstr[1] ""
+
+#. interface
+#: crates/ui-egui/src/encryption.rs
+msgid "+{n} more recipient"
+msgid_plural "+{n} more recipients"
+msgstr[0] ""
+msgstr[1] ""
+
+#. interface
 #: crates/ui-egui/src/lib.rs
 msgid ", stopped at a limit"
 msgstr ""
@@ -12063,13 +12077,6 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. interface
-#: crates/ui-egui/src/printing.rs
-msgid "Printing {n} page on {printer}. Only the first {n} page is printed: the rest is left out"
-msgid_plural "Printing {n} pages on {printer}. Only the first {n} pages are printed: the rest is left out"
-msgstr[0] ""
-msgstr[1] ""
-
-#. interface
 #: crates/ui-egui/src/mail_view.rs
 msgid "Print…"
 msgstr ""
@@ -16558,6 +16565,11 @@ msgstr ""
 
 #. interface
 #: crates/ui-egui/src/printing.rs
+msgid "The file to print couldn't be written."
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/printing.rs
 msgid "The file to print couldn't be written: {error}"
 msgstr ""
 
@@ -17807,7 +17819,7 @@ msgstr ""
 
 #. interface
 #: crates/ui-egui/src/reading/encrypted.rs
-msgid "There was also text and files that weren't encrypted, and nobody signed them. They aren't shown here."
+msgid "There was also text and files that weren't encrypted, and nobody signed them. The text isn't shown here; the files are listed first, marked not encrypted."
 msgstr ""
 
 #. interface
@@ -17817,8 +17829,8 @@ msgstr ""
 
 #. interface
 #: crates/ui-egui/src/reading/encrypted.rs
-msgid "There was also {n} file that wasn't encrypted. It isn't shown here."
-msgid_plural "There were also {n} files that weren't encrypted. They aren't shown here."
+msgid "There was also {n} file that wasn't encrypted. It is listed first, marked not encrypted."
+msgid_plural "There were also {n} files that weren't encrypted. They are listed first, marked not encrypted."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -22922,6 +22934,11 @@ msgid "the result is for another account"
 msgstr ""
 
 #. what a command says
+#: crates/engine/src/cmd/zimbra_mail.rs
+msgid "the result names no Zimbra server"
+msgstr ""
+
+#. what a command says
 #: crates/engine/src/cmd/ews_mail.rs
 msgid "the result would make this account keep more sync state than is taken in"
 msgstr ""
@@ -23599,6 +23616,11 @@ msgstr ""
 #. what a command says
 #: crates/engine/src/cmd/remote.rs
 msgid "this download was for another account, not for {name}"
+msgstr ""
+
+#. what a command says
+#: crates/engine/src/cmd/compose.rs
+msgid "this draft is kept Encrypted to your own key, and opening a draft kept Encrypted to edit isn't possible in this version of MailCraft yet: what you wrote is safe here, and it can still be deleted"
 msgstr ""
 
 #. what a command says
