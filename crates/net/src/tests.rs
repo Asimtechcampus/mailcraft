@@ -272,6 +272,48 @@ fn a_partial_body_batch_keeps_received_messages_and_fetches_only_the_missing_one
 }
 
 #[test]
+fn messages_downloaded_alone_after_a_partial_group_are_handed_over_when_due() {
+    let mut world = batch_inbox();
+    let body = &inbox(&mut world).messages.iter().find(|m| m.uid == 1).unwrap().body;
+    let reply = format!("* 1 FETCH (UID 1 FLAGS () BODY[] {{{}}}\r\n{})\r\n{{tag}} OK done\r\n", body.len(), String::from_utf8_lossy(body));
+    world.answers.push(("UID FETCH 1:11 (UID FLAGS INTERNALDATE BODY.PEEK[])".into(), reply));
+    let imap = Fake::imap(world);
+    let ask = request(account(Some(&imap), None), local_folders());
+    let mut delivered = Vec::new();
+    let limits = Limits { batch_wait: Duration::ZERO, ..batches_of(50) };
+    sync_as(&ask, limits, Host::default(), &AtomicBool::new(false), &mut |piece| {
+        assert!(piece.errors.is_empty(), "{:?}", piece.errors);
+        for folder in piece.folders.iter().filter(|f| f.remote == "INBOX" && !f.new.is_empty()) {
+            let mut got = uids(&folder.new);
+            got.sort_unstable();
+            delivered.push(got);
+        }
+    });
+    // UIDs 11 to 2 each need a request of their own and go as soon as they are due; UID 1, which
+    // came with the group, waits for the last of them.
+    let mut expected = vec![vec![12]];
+    expected.extend((3..=11).rev().map(|uid| vec![uid]));
+    expected.push(vec![1, 2]);
+    assert_eq!(delivered, expected);
+}
+
+#[test]
+fn a_group_that_stalls_on_a_one_session_server_is_downloaded_one_by_one() {
+    let imap = Fake::imap(batch_inbox());
+    imap.world().max_sessions = Some(1);
+    imap.world().stall_on = Some("UID FETCH 1:11 (".into());
+    let ask = request(account(Some(&imap), None), local_folders());
+    let result = whole(&ask, impatient(Duration::from_millis(300), Duration::from_secs(60)), Host::default());
+    assert_eq!(result.errors, Vec::<String>::new());
+    let inbox = delta(&result, "INBOX");
+    let mut received = uids(&inbox.new);
+    received.sort_unstable();
+    assert_eq!(received, (1..=12).collect::<Vec<_>>());
+    assert_eq!((inbox.complete, inbox.uid_seen), (true, 12));
+    assert_eq!(sent(&imap, "UID FETCH 1:11 ("), 1);
+}
+
+#[test]
 fn the_first_sync_downloads_everything() {
     let imap = Fake::imap(imap_world());
     let result = sync(&request(account(Some(&imap), None), local_folders()));

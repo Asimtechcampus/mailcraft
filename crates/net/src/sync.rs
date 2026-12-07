@@ -1156,27 +1156,10 @@ fn folder_statuses<'r>(run: &mut Run<'r>, imap: &mut Imap<Stream<'r>>, plan: &[(
         Err(e) if !alone && raws.len() > 1 && !run.cancelled() && run.reconnects < MAX_RECONNECTS => {
             log::info!("STATUS of {} folders at once failed ({e}); asked again one at a time on a fresh connection", raws.len());
             run.reconnects += 1;
-            run.note(imap);
-            // Closed first, so a server that allows one session at a time takes the new one; a
-            // server slow to let the old one go is tried again, a few times (and not once stopped).
-            imap.get_mut().close();
-            let mut fresh = open_imap_with(&run.request.account, run.request.secret(), &run.limits.patience, Some(run.cancel));
-            for _ in 0..SESSION_RETRIES {
-                if fresh.is_ok() || run.cancelled() {
-                    break;
-                }
-                std::thread::sleep(Duration::from_millis(250));
-                fresh = open_imap_with(&run.request.account, run.request.secret(), &run.limits.patience, Some(run.cancel));
+            if let Err(why) = replace_session(run, imap) {
+                run.failed(said!("Couldn't read the list of folders"), &why);
+                return Err(());
             }
-            match fresh {
-                // The broken one is dropped, not said goodbye to: answers may still be on their way.
-                Ok(fresh) => drop(std::mem::replace(imap, fresh)),
-                Err(why) => {
-                    run.failed(said!("Couldn't read the list of folders"), &why);
-                    return Err(());
-                }
-            }
-            run.counted = 0;
             match imap.status_in_batches(&raws, 1) {
                 Ok(answers) => {
                     one_at_a_time(&server, true);
@@ -1195,6 +1178,26 @@ fn folder_statuses<'r>(run: &mut Run<'r>, imap: &mut Imap<Stream<'r>>, plan: &[(
     };
     run.note(imap);
     Ok(asked.into_iter().zip(answers).filter_map(|((remote, _), status)| Some((remote, status?))).collect())
+}
+
+/// A fresh connection in place of `imap`, which no longer serves. It is closed first, so a server
+/// that allows one session at a time takes the new one; a server slow to let the old one go is
+/// tried again, a few times (and not once stopped).
+fn replace_session<'r>(run: &mut Run<'r>, imap: &mut Imap<Stream<'r>>) -> Result<(), NetError> {
+    run.note(imap);
+    imap.get_mut().close();
+    let mut fresh = open_imap_with(&run.request.account, run.request.secret(), &run.limits.patience, Some(run.cancel));
+    for _ in 0..SESSION_RETRIES {
+        if fresh.is_ok() || run.cancelled() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(250));
+        fresh = open_imap_with(&run.request.account, run.request.secret(), &run.limits.patience, Some(run.cancel));
+    }
+    // The old one is dropped, not said goodbye to: nothing there is worth waiting for.
+    drop(std::mem::replace(imap, fresh?));
+    run.counted = 0;
+    Ok(())
 }
 
 /// Whether the IMAP server at `server` (`host:port:user`) is asked STATUS one folder at a time
@@ -1722,7 +1725,11 @@ impl FolderSync<'_> {
                 }
             }
             let full = delta.new.len() + delivered_early >= run.limits.batch_messages || waiting >= run.limits.batch_bytes;
-            let due = buffered.is_empty() && !delta.new.is_empty() && run.handed_over.elapsed() >= run.limits.batch_wait;
+            // Messages already downloaded in a group are handed over with the group; one that still
+            // needs a request of its own (a group the server answered in part) may be slow, so
+            // what is here goes first when it is due.
+            let next_waits = total.checked_sub(at + 2).and_then(|i| wanted.get(i)).is_some_and(|next| !buffered.contains_key(next));
+            let due = (buffered.is_empty() || next_waits) && !delta.new.is_empty() && run.handed_over.elapsed() >= run.limits.batch_wait;
             // The last of them go with what ends the mailbox, below.
             if at + 1 < total && (full || due) {
                 give_mail_piece(run, imap, &mut delta, SyncStep::new(SyncStage::Reading, &label, at + 1, total));
@@ -1888,11 +1895,9 @@ impl FolderSync<'_> {
 
     /// A fresh connection in place of one that broke, the mailbox opened again as it was (#1581).
     fn reconnect<'r>(&self, imap: &mut Imap<Stream<'r>>, run: &mut Run<'r>, validity: u32) -> Result<(), NetError> {
-        run.note(imap);
-        let fresh = open_imap_with(&run.request.account, run.request.secret(), &run.limits.patience, Some(run.cancel))?;
-        // The broken one is dropped, not said goodbye to: nothing there is worth waiting for.
-        drop(std::mem::replace(imap, fresh));
-        run.counted = 0;
+        // The broken one is closed first: on a server that allows one session at a time, the
+        // fresh one would be refused while it still counts (#2438).
+        replace_session(run, imap)?;
         let selected = imap.select(&self.mailbox.raw, true)?;
         if selected.uid_validity != validity {
             return Err(NetError::Config(said!("the folder was numbered anew while it was being read")));
