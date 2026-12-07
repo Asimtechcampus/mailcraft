@@ -20052,6 +20052,12 @@ msgstr "Datoteka je večja, kot sme biti ključ OpenPGP."
 #. interface
 #: crates/ui-egui/src/printing.rs
 #, fuzzy
+msgid "The file to print couldn't be written."
+msgstr "Datoteke za tiskanje ni bilo mogoče zapisati."
+
+#. interface
+#: crates/ui-egui/src/printing.rs
+#, fuzzy
 msgid "The file to print couldn't be written: {error}"
 msgstr "Datoteke za tiskanje ni bilo mogoče zapisati: {error}"
 

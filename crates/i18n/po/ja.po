@@ -19956,6 +19956,12 @@ msgstr "ファイルは OpenPGP 鍵として扱える大きさを超えていま
 #. interface
 #: crates/ui-egui/src/printing.rs
 #, fuzzy
+msgid "The file to print couldn't be written."
+msgstr "印刷するファイルを書き込めませんでした。"
+
+#. interface
+#: crates/ui-egui/src/printing.rs
+#, fuzzy
 msgid "The file to print couldn't be written: {error}"
 msgstr "印刷するファイルを書き込めませんでした: {error}"
 

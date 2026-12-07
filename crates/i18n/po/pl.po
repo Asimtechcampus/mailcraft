@@ -20020,6 +20020,12 @@ msgstr "Plik jest większy, niż może być klucz OpenPGP."
 #. interface
 #: crates/ui-egui/src/printing.rs
 #, fuzzy
+msgid "The file to print couldn't be written."
+msgstr "Nie udało się zapisać pliku do wydruku."
+
+#. interface
+#: crates/ui-egui/src/printing.rs
+#, fuzzy
 msgid "The file to print couldn't be written: {error}"
 msgstr "Nie można zapisać pliku do wydruku: {error}"
 

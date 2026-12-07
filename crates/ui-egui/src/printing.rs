@@ -73,6 +73,7 @@ impl PrintError {
         match self {
             PrintError::Printer => tl!("That printer can't be printed to.").to_string(),
             PrintError::Pages => tl!("The pages to print aren't a list of page numbers.").to_string(),
+            PrintError::File(e) if e.is_empty() => tl!("The file to print couldn't be written.").to_string(),
             PrintError::File(e) => crate::i18n::fmt(tl!("The file to print couldn't be written: {error}"), &[("error", e)]),
             PrintError::Refused => tl!("The printer didn't take the job. Check that it is on and connected, or Save as PDF instead.").to_string(),
             PrintError::NoAnswer => {
@@ -188,6 +189,19 @@ pub fn valid_range(text: &str) -> bool {
             _ => false,
         }
     })
+}
+
+/// How many of a print's `total` pages the range `text` (see [`valid_range`]) picks: each page
+/// once, none past the last.
+pub fn pages_in_range(text: &str, total: usize) -> usize {
+    let mut picked = std::collections::BTreeSet::new();
+    for part in text.split(',') {
+        let mut ends = part.splitn(2, '-').map(|n| n.trim().parse::<usize>().ok());
+        let (Some(Some(a)), b) = (ends.next(), ends.next()) else { continue };
+        let b = b.flatten().unwrap_or(a).min(total);
+        picked.extend(a.max(1)..=b);
+    }
+    picked.len()
 }
 
 /// A print laid out for one paper: its bytes, page count and whether it stops at the most pages
@@ -604,6 +618,8 @@ impl PrintDialog {
                     color: self.color,
                     paper: if self.letter { "Letter" } else { "A4" },
                 };
+                // What the range picks is what prints, not the whole print (#2431).
+                let pages = if self.all_pages { pages } else { pages_in_range(&self.range, pages) };
                 // The report outlives the dialog (#2263): a print cut at the most pages says so.
                 let said = if cut {
                     tln!(

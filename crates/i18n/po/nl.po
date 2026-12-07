@@ -19390,6 +19390,12 @@ msgstr "Het bestand is groter dan een OpenPGP-sleutel kan zijn."
 #. interface
 #: crates/ui-egui/src/printing.rs
 #, fuzzy
+msgid "The file to print couldn't be written."
+msgstr "Het te printen bestand kon niet worden geschreven."
+
+#. interface
+#: crates/ui-egui/src/printing.rs
+#, fuzzy
 msgid "The file to print couldn't be written: {error}"
 msgstr "Het bestand om af te drukken kon niet worden geschreven: {error}"
 

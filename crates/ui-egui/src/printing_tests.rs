@@ -9,7 +9,7 @@ use egui::PointerButton;
 use serde_json::json;
 
 use crate::people_view::testing::{self, Window, text};
-use crate::printing::{Host, Job, Printer, valid_range, with_labels};
+use crate::printing::{Host, Job, Printer, pages_in_range, valid_range, with_labels};
 
 /// A message of the sample mailbox.
 const INVOICE: u64 = 15;
@@ -364,4 +364,13 @@ fn the_web_pictures_a_message_shows_are_handed_to_the_print_and_none_is_fetched(
     assert_eq!(r.pictures_shown, vec![id]);
     assert_eq!(r.web_pictures.keys().collect::<Vec<_>>(), ["https://pictures.example/a.png"]);
     assert!(asked.lock().unwrap().is_empty(), "printing fetches nothing");
+}
+
+#[test]
+fn the_status_counts_the_pages_the_range_picks() {
+    assert_eq!(pages_in_range("1", 10), 1);
+    assert_eq!(pages_in_range("1-3, 5", 10), 4);
+    assert_eq!(pages_in_range("2-4,3-5", 10), 4, "a page once");
+    assert_eq!(pages_in_range("8-99, 20", 10), 3, "none past the last");
+    assert_eq!(pages_in_range("11", 10), 0);
 }

@@ -20018,6 +20018,12 @@ msgstr "Soubor je větší, než může být klíč OpenPGP."
 #. interface
 #: crates/ui-egui/src/printing.rs
 #, fuzzy
+msgid "The file to print couldn't be written."
+msgstr "Soubor k tisku se nepodařilo zapsat."
+
+#. interface
+#: crates/ui-egui/src/printing.rs
+#, fuzzy
 msgid "The file to print couldn't be written: {error}"
 msgstr "Soubor k tisku se nepodařilo zapsat: {error}"
 

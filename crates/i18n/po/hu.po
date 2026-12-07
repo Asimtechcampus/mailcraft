@@ -19955,6 +19955,12 @@ msgstr "A fájl nagyobb, mint egy OpenPGP kulcs lehet."
 #. interface
 #: crates/ui-egui/src/printing.rs
 #, fuzzy
+msgid "The file to print couldn't be written."
+msgstr "A nyomtatandó fájlt nem sikerült megírni."
+
+#. interface
+#: crates/ui-egui/src/printing.rs
+#, fuzzy
 msgid "The file to print couldn't be written: {error}"
 msgstr "A nyomtatandó fájlt nem sikerült megírni: {error}"
 

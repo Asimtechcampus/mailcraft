@@ -19945,6 +19945,12 @@ msgstr "文件超过 OpenPGP 密钥文件的大小上限。"
 #. interface
 #: crates/ui-egui/src/printing.rs
 #, fuzzy
+msgid "The file to print couldn't be written."
+msgstr "无法写入要打印的文件。"
+
+#. interface
+#: crates/ui-egui/src/printing.rs
+#, fuzzy
 msgid "The file to print couldn't be written: {error}"
 msgstr "无法写入要打印的文件：{error}"
 

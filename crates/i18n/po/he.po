@@ -19987,6 +19987,12 @@ msgstr "הקובץ גדול יותר מהגודל המרבי למפתח OpenPGP.
 #. interface
 #: crates/ui-egui/src/printing.rs
 #, fuzzy
+msgid "The file to print couldn't be written."
+msgstr "לא ניתן היה לכתוב את הקובץ להדפסה."
+
+#. interface
+#: crates/ui-egui/src/printing.rs
+#, fuzzy
 msgid "The file to print couldn't be written: {error}"
 msgstr "לא ניתן היה לכתוב את הקובץ להדפסה: {error}"
 

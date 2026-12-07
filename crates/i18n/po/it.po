@@ -19942,6 +19942,12 @@ msgstr "Il file è più grande di quanto possa essere una chiave OpenPGP."
 #. interface
 #: crates/ui-egui/src/printing.rs
 #, fuzzy
+msgid "The file to print couldn't be written."
+msgstr "Non è stato possibile scrivere il file da stampare."
+
+#. interface
+#: crates/ui-egui/src/printing.rs
+#, fuzzy
 msgid "The file to print couldn't be written: {error}"
 msgstr "Non è stato possibile scrivere il file da stampare: {error}"
 

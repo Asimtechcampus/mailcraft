@@ -19988,6 +19988,12 @@ msgstr "ფაილი იმაზე დიდია, ვიდრე OpenPGP
 #. interface
 #: crates/ui-egui/src/printing.rs
 #, fuzzy
+msgid "The file to print couldn't be written."
+msgstr "დასაბეჭდი ფაილის ჩაწერა ვერ მოხერხდა."
+
+#. interface
+#: crates/ui-egui/src/printing.rs
+#, fuzzy
 msgid "The file to print couldn't be written: {error}"
 msgstr "დასაბეჭდი ფაილის ჩაწერა ვერ მოხერხდა: {error}"
 

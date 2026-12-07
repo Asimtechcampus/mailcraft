@@ -16558,6 +16558,11 @@ msgstr ""
 
 #. interface
 #: crates/ui-egui/src/printing.rs
+msgid "The file to print couldn't be written."
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/printing.rs
 msgid "The file to print couldn't be written: {error}"
 msgstr ""
 

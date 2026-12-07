@@ -20016,6 +20016,12 @@ msgstr "Fișierul este mai mare decât poate fi o cheie OpenPGP."
 #. interface
 #: crates/ui-egui/src/printing.rs
 #, fuzzy
+msgid "The file to print couldn't be written."
+msgstr "Fișierul de tipărit nu a putut fi scris."
+
+#. interface
+#: crates/ui-egui/src/printing.rs
+#, fuzzy
 msgid "The file to print couldn't be written: {error}"
 msgstr "Fișierul de imprimat nu a putut fi scris: {error}"
 
