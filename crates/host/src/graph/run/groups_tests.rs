@@ -226,4 +226,13 @@ fn an_opened_groups_calendar_comes_down_before_the_accounts_own_when_they_fill_t
     let result = graph_in_with(request(vec![opened(TEAM, &id)], true, Vec::new()), "UTC", &|_, _| granted(), &|_, _| granted());
     assert!(result.more_events.iter().any(|download| download.calendar == opened_id(TEAM) && !download.events.is_empty()));
     assert_eq!(result.more_events.len(), 20, "within the same cap");
+    // Room is kept before the account's own come down: no more than the cap are fetched at all.
+    let fetched: std::collections::HashSet<String> = server
+        .state()
+        .requests
+        .iter()
+        .filter(|asked| asked.path.last().is_some_and(|last| last == "calendarView") && asked.path.join("/") != "v1.0/me/calendarView")
+        .map(|asked| asked.path.join("/"))
+        .collect();
+    assert_eq!(fetched.len(), 20, "{fetched:?}");
 }

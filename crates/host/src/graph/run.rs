@@ -285,11 +285,13 @@ fn graph_in_calendar(
         return (refused, String::new());
     }
     let handed = request.access.clone();
-    // (And a shared mailbox's calendar change that makes the server send mail from it.)
+    // (And a shared mailbox's calendar change that makes the server send mail from it.) The
+    // groups' calendars come down after the rest, in room kept for them.
+    let reserved = groups.reserved();
     let mut out = if shared_calendars {
-        graph_sending_with(request, zone, renew, &oauth::refresh_graph_shared_calendars_send)
+        graph_sending_reserving(request, zone, renew, &oauth::refresh_graph_shared_calendars_send, reserved)
     } else {
-        graph_sending_with(request, zone, renew, &oauth::refresh_graph_shared_send)
+        graph_sending_reserving(request, zone, renew, &oauth::refresh_graph_shared_send, reserved)
     };
     out.shared_calendars_consent_needed = opened.consent_needed;
     if out.tokens.is_none() {
@@ -382,7 +384,13 @@ pub type RenewSend<'a> = &'a dyn Fn(&mailcraft_model::OAuth, &str) -> Result<mai
 
 /// [`graph_in`], with the token coming from `renew` when the request brings none, and from
 /// `renew_send` for a shared mailbox's run that has mail to send.
-pub fn graph_sending_with(mut request: GraphRequest, zone: &str, renew: Renew<'_>, renew_send: RenewSend<'_>) -> GraphResult {
+pub fn graph_sending_with(request: GraphRequest, zone: &str, renew: Renew<'_>, renew_send: RenewSend<'_>) -> GraphResult {
+    graph_sending_reserving(request, zone, renew, renew_send, 0)
+}
+
+/// [`graph_sending_with`], bringing down `reserved` fewer of the account's other calendars than
+/// may come down in one job: that room is kept for calendars read after it (the groups').
+fn graph_sending_reserving(mut request: GraphRequest, zone: &str, renew: Renew<'_>, renew_send: RenewSend<'_>, reserved: usize) -> GraphResult {
     use mailcraft_model::remote::{FavoritesDownload, FavoritesOutcome};
     use mailcraft_net::{NetError, graph};
     let mut out = GraphResult { account: request.account.id, ..Default::default() };
@@ -681,9 +689,9 @@ pub fn graph_sending_with(mut request: GraphRequest, zone: &str, renew: Renew<'_
             Some(Err(e)) => out.errors.push(format!("Couldn't bring the calendar down: {e}")),
         }
         // Those opened by address come first (the owner asked for them by name): they count
-        // within the same cap as the account's other calendars.
+        // within the same cap as the account's other calendars, less the room kept for groups'.
         others.sort_by_key(|calendar| !calendar.starts_with(mailcraft_model::remote::OPENED_PREFIX));
-        for calendar in others.iter().take(MAX_OTHER_CALENDARS) {
+        for calendar in others.iter().take(MAX_OTHER_CALENDARS.saturating_sub(reserved)) {
             if refused {
                 break;
             }

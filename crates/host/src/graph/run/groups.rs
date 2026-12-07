@@ -73,6 +73,19 @@ impl GroupsAsk {
             signer: request.signer.clone(),
         }
     }
+
+    /// The known groups this job reads: with the list of calendars, all of them; otherwise those
+    /// the job asked for.
+    fn read_now(&self) -> impl Iterator<Item = &OpenedCalendar> {
+        self.known.iter().filter(|opened| self.directory || (self.stretch.is_some() && series_of(self, &opened.address).is_some()))
+    }
+
+    /// How many of the calendars that come down in this job are kept for the known groups'
+    /// ([`MAX_OTHER_CALENDARS`](super::MAX_OTHER_CALENDARS) in all): those opened by address come
+    /// first, so the rest of the job brings down no more than leave them room.
+    pub(super) fn reserved(&self) -> usize {
+        if self.stretch.is_none() { 0 } else { self.read_now().count().min(super::MAX_OTHER_CALENDARS) }
+    }
 }
 
 /// Read the groups' calendars into `out` after the rest of the job: with the list of calendars,
@@ -86,12 +99,7 @@ pub(super) fn read_groups(out: &mut GraphResult, ask: GroupsAsk, renew: RenewGro
         (Some(list), true) => list.refused.iter().filter(|refusal| refusal.why == OpenedWhy::IsGroup).map(|r| r.address.clone()).collect(),
         _ => Vec::new(),
     };
-    let known: Vec<(String, String)> = ask
-        .known
-        .iter()
-        .filter(|opened| ask.directory || (ask.stretch.is_some() && series_of(&ask, &opened.address).is_some()))
-        .map(|opened| (opened.address.clone(), opened.group.clone()))
-        .collect();
+    let known: Vec<(String, String)> = ask.read_now().map(|opened| (opened.address.clone(), opened.group.clone())).collect();
     if known.is_empty() && found.is_empty() {
         return None;
     }
@@ -193,14 +201,8 @@ fn read(
         groups = read;
     }
     let Some((from, to)) = ask.stretch else { return Ok(()) };
-    // No more calendars come down than are taken in. Those opened by address come first, as in
-    // the rest of the job: the account's own calendars that came down last make way for them.
-    let opened = |d: &mailcraft_model::remote::EventsDownload| d.calendar.starts_with(mailcraft_model::remote::OPENED_PREFIX);
-    let wanted = groups.len().min(super::MAX_OTHER_CALENDARS);
-    while out.more_events.len() + wanted > super::MAX_OTHER_CALENDARS {
-        let Some(last) = out.more_events.iter().rposition(|d| !opened(d)) else { break };
-        out.more_events.remove(last);
-    }
+    // No more calendars come down than are taken in: the rest of the job kept room for these
+    // ([`GroupsAsk::reserved`]); an address found to be a group's now has what is left.
     let room = super::MAX_OTHER_CALENDARS.saturating_sub(out.more_events.len());
     for (address, id) in groups.into_iter().take(room) {
         let series = series_of(ask, &address).unwrap_or_default();
