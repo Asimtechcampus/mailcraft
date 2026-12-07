@@ -47,7 +47,7 @@ example:
 - An S/MIME certificate's revocation isn't checked: MailCraft fetches no revocation list and asks
   no OCSP responder. An OpenPGP key's revocation is honoured when it comes with the key.
 - Private keys are kept by the system (the Windows certificate store, the macOS keychain, a PKCS#11
-  token, or the credential store, still under their passphrase) or by a gpg agent; MailCraft
+  token) or by a gpg agent; MailCraft
   doesn't protect against someone who already controls that store, token or agent.
 - The mailbox file on disk isn't encrypted by MailCraft; it relies on the operating system's disk
   encryption (BitLocker, FileVault, LUKS).
