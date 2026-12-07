@@ -21792,6 +21792,12 @@ msgid "This account's calendar can't be asked yet: Send/Receive signs it in firs
 msgstr "Kalendáře tohoto účtu se zatím nelze ptát: Odeslat/přijmout ho nejprve přihlásí."
 
 #. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "This account's sign-in never goes to these servers: they need a password of their own."
+msgstr "Přihlašovací údaje tohoto účtu se na tyto servery nikdy neposílají: potřebují vlastní heslo."
+
+#. interface
 #: crates/ui-egui/src/attachment_preview.rs
 #, fuzzy
 msgid "This attachment could not be previewed."

@@ -18033,6 +18033,11 @@ msgid "This account's calendar can't be asked yet: Send/Receive signs it in firs
 msgstr ""
 
 #. interface
+#: crates/ui-egui/src/dav_settings.rs
+msgid "This account's sign-in never goes to these servers: they need a password of their own."
+msgstr ""
+
+#. interface
 #: crates/ui-egui/src/attachment_preview.rs
 msgid "This attachment could not be previewed."
 msgstr ""
