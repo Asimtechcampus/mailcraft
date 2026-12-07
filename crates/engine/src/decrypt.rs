@@ -626,16 +626,17 @@ impl Session {
         plain: &Plain,
         whole: bool,
     ) -> Option<Arc<DigitalSignature>> {
+        // The signature is for the sender the stored message names, as one outside an encryption
+        // is: what is inside usually names nobody, and one that names someone else is nobody's
+        // word for them (#2420).
+        let outer = self.content(stored.id, Part::Original).ok();
+        let sender = outer.as_deref().and_then(|o| crate::digital_signature::sender_inside(o, entity)).unwrap_or_default();
         let found = match format {
-            SignatureFormat::Smime => self.check_signed_bytes(stored, entity).result,
-            SignatureFormat::OpenPgp => {
-                let outer = self.content(stored.id, Part::Original).ok()?;
-                if !plain.signatures.is_empty() {
-                    self.check_openpgp(stored, &outer, None, Some((&plain.data, &plain.signatures, whole))).result
-                } else {
-                    self.check_signed_bytes(stored, entity).result
-                }
+            SignatureFormat::OpenPgp if !plain.signatures.is_empty() => {
+                let outer = outer?;
+                self.check_openpgp(stored, &outer, &sender, None, Some((&plain.data, &plain.signatures, whole))).result
             }
+            _ => self.check_signed_inside(stored, entity, &sender).result,
         };
         // Text or files in the clear beside what was encrypted: whatever was signed inside is
         // only part of what the message shows, in every format (CodeRabbit and review of #1116).
