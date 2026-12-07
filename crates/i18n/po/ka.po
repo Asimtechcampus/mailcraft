@@ -16146,6 +16146,12 @@ msgid "Save as iCalendar…"
 msgstr "შენახვა iCalendar-ად…"
 
 #. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "Save doesn't keep what was found on {hosts}: MailCraft didn't ask you about it. Type its address to use it."
+msgstr "შენახვა არ ინახავს იმას, რაც {hosts}-ზე მოიძებნა: MailCraft-ს ამის შესახებ არ უკითხავს. გამოსაყენებლად აკრიფეთ მისი მისამართი."
+
+#. interface
 #: crates/ui-egui/src/compose.rs
 #, fuzzy
 msgid "Save draft"
@@ -21753,6 +21759,12 @@ msgid "This account's calendar can't be asked yet: Send/Receive signs it in firs
 msgstr "ამ ანგარიშის კალენდრის გამოკითხვა ჯერ შეუძლებელია: „გაგზავნა/მიღება“ ჯერ მასში შევა."
 
 #. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "This account's sign-in never goes to these servers: they need a password of their own."
+msgstr "ამ ანგარიშის შესვლის მონაცემები ამ სერვერებზე არასოდეს იგზავნება: მათ საკუთარი პაროლი სჭირდებათ."
+
+#. interface
 #: crates/ui-egui/src/attachment_preview.rs
 #, fuzzy
 msgid "This attachment could not be previewed."
@@ -27234,7 +27246,7 @@ msgid "the encrypted connection was damaged on the way (this is usually antiviru
 msgstr "დაშიფრული კავშირი გზაში დაზიანდა (როგორც წესი, ამას იწვევს ანტივირუსი ან ფაიერვოლი, რომელიც ფოსტის კავშირებს ამოწმებს: გამორთეთ მასში ფოსტის ან SSL-ის შემოწმება MailCraft-ისთვის, ან მიმართეთ ფოსტის პროვაიდერს)"
 
 #. what a command says
-#: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar_extra.rs crates/engine/src/cmd/zones.rs
+#: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar_extra.rs crates/engine/src/cmd/zones.rs crates/engine/src/print_views.rs
 #, fuzzy
 msgid "the end is before the start"
 msgstr "დასასრული დასაწყისზე ადრეა"

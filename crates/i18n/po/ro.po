@@ -16167,6 +16167,12 @@ msgid "Save as iCalendar…"
 msgstr "Salvare ca iCalendar…"
 
 #. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "Save doesn't keep what was found on {hosts}: MailCraft didn't ask you about it. Type its address to use it."
+msgstr "Salvarea nu păstrează ce s-a găsit pe {hosts}: MailCraft nu v-a întrebat despre asta. Tastați adresa pentru a-l folosi."
+
+#. interface
 #: crates/ui-egui/src/compose.rs
 #, fuzzy
 msgid "Save draft"
@@ -21790,6 +21796,12 @@ msgid "This account's calendar can't be asked yet: Send/Receive signs it in firs
 msgstr "Calendarul acestui cont nu poate fi interogat încă: Trimitere/primire îl conectează întâi."
 
 #. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "This account's sign-in never goes to these servers: they need a password of their own."
+msgstr "Datele de conectare ale acestui cont nu ajung niciodată la aceste servere: au nevoie de o parolă proprie."
+
+#. interface
 #: crates/ui-egui/src/attachment_preview.rs
 #, fuzzy
 msgid "This attachment could not be previewed."
@@ -27285,7 +27297,7 @@ msgid "the encrypted connection was damaged on the way (this is usually antiviru
 msgstr "conexiunea criptată a fost deteriorată pe drum (de obicei vinovat este un antivirus sau un firewall care scanează conexiunile de e-mail: dezactivați scanarea e-mailului sau SSL pentru MailCraft ori întrebați furnizorul de e-mail)"
 
 #. what a command says
-#: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar_extra.rs crates/engine/src/cmd/zones.rs
+#: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar_extra.rs crates/engine/src/cmd/zones.rs crates/engine/src/print_views.rs
 #, fuzzy
 msgid "the end is before the start"
 msgstr "sfârșitul este înainte de început"

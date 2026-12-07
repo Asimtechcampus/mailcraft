@@ -16196,6 +16196,12 @@ msgid "Save as iCalendar…"
 msgstr "Shrani kot iCalendar…"
 
 #. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "Save doesn't keep what was found on {hosts}: MailCraft didn't ask you about it. Type its address to use it."
+msgstr "Shranjevanje ne obdrži tega, kar je bilo najdeno na {hosts}: MailCraft vas o tem ni vprašal. Če ga želite uporabiti, vnesite njegov naslov."
+
+#. interface
 #: crates/ui-egui/src/compose.rs
 #, fuzzy
 msgid "Save draft"
@@ -21834,6 +21840,12 @@ msgid "This account's calendar can't be asked yet: Send/Receive signs it in firs
 msgstr "Koledarja tega računa še ni mogoče vprašati: Pošlji/prejmi najprej prijavi račun."
 
 #. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "This account's sign-in never goes to these servers: they need a password of their own."
+msgstr "Prijavni podatki tega računa nikoli ne gredo na te strežnike: potrebujejo lastno geslo."
+
+#. interface
 #: crates/ui-egui/src/attachment_preview.rs
 #, fuzzy
 msgid "This attachment could not be previewed."
@@ -27349,7 +27361,7 @@ msgid "the encrypted connection was damaged on the way (this is usually antiviru
 msgstr "šifrirana povezava se je na poti poškodovala (običajno je to protivirusna ali požarna programska oprema, ki pregleduje poštne povezave: za MailCraft izklopite njen pregled pošte ali SSL ali vprašajte ponudnika pošte)"
 
 #. what a command says
-#: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar_extra.rs crates/engine/src/cmd/zones.rs
+#: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar_extra.rs crates/engine/src/cmd/zones.rs crates/engine/src/print_views.rs
 #, fuzzy
 msgid "the end is before the start"
 msgstr "konec je pred začetkom"
