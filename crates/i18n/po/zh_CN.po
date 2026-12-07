@@ -298,6 +298,20 @@ msgid "+{n} more"
 msgstr "+另外 {n} 项"
 
 #. interface
+#: crates/ui-egui/src/encryption.rs
+#, fuzzy
+msgid "+{n} more key"
+msgid_plural "+{n} more keys"
+msgstr[0] "另外 {n} 个密钥"
+
+#. interface
+#: crates/ui-egui/src/encryption.rs
+#, fuzzy
+msgid "+{n} more recipient"
+msgid_plural "+{n} more recipients"
+msgstr[0] "另外 {n} 位收件人"
+
+#. interface
 #: crates/ui-egui/src/lib.rs
 #, fuzzy
 msgid ", stopped at a limit"
@@ -28383,6 +28397,12 @@ msgstr "此目录读取自与 {name} 不同的服务器或用户"
 #, fuzzy
 msgid "this download was for another account, not for {name}"
 msgstr "此次下载针对的是另一个账户，不是 {name}"
+
+#. what a command says
+#: crates/engine/src/cmd/compose.rs
+#, fuzzy
+msgid "this draft is kept Encrypted to your own key, and opening a draft kept Encrypted to edit isn't possible in this version of MailCraft yet: what you wrote is safe here, and it can still be deleted"
+msgstr "此草稿已用你自己的密钥加密保存，此版本的 MailCraft 尚无法打开加密保存的草稿进行编辑：你写的内容在这里是安全的，草稿仍可删除"
 
 #. what a command says
 #: crates/engine/src/cmd/compose.rs

@@ -298,6 +298,22 @@ msgid "+{n} more"
 msgstr "+ კიდევ {n}"
 
 #. interface
+#: crates/ui-egui/src/encryption.rs
+#, fuzzy
+msgid "+{n} more key"
+msgid_plural "+{n} more keys"
+msgstr[0] "+{n} სხვა გასაღები"
+msgstr[1] "+{n} სხვა გასაღები"
+
+#. interface
+#: crates/ui-egui/src/encryption.rs
+#, fuzzy
+msgid "+{n} more recipient"
+msgid_plural "+{n} more recipients"
+msgstr[0] "+{n} სხვა მიმღები"
+msgstr[1] "+{n} სხვა მიმღები"
+
+#. interface
 #: crates/ui-egui/src/lib.rs
 #, fuzzy
 msgid ", stopped at a limit"
@@ -28450,6 +28466,12 @@ msgstr "ეს კატალოგი წაკითხულია {name}-�
 #, fuzzy
 msgid "this download was for another account, not for {name}"
 msgstr "ეს ჩამოტვირთვა სხვა ანგარიშისთვის იყო და არა ანგარიშისთვის {name}"
+
+#. what a command says
+#: crates/engine/src/cmd/compose.rs
+#, fuzzy
+msgid "this draft is kept Encrypted to your own key, and opening a draft kept Encrypted to edit isn't possible in this version of MailCraft yet: what you wrote is safe here, and it can still be deleted"
+msgstr "ეს მონახაზი თქვენი საკუთარი გასაღებით დაშიფრული სახით ინახება, ხოლო დაშიფრული მონახაზის რედაქტირებისთვის გახსნა MailCraft-ის ამ ვერსიაში ჯერ შეუძლებელია: რაც დაწერეთ, აქ უსაფრთხოდაა და მონახაზის წაშლა კვლავ შესაძლებელია"
 
 #. what a command says
 #: crates/engine/src/cmd/compose.rs

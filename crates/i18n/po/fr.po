@@ -258,6 +258,22 @@ msgid "+{n} more"
 msgstr "+{n} autres"
 
 #. interface
+#: crates/ui-egui/src/encryption.rs
+#, fuzzy
+msgid "+{n} more key"
+msgid_plural "+{n} more keys"
+msgstr[0] "+{n} autre clé"
+msgstr[1] "+{n} autres clés"
+
+#. interface
+#: crates/ui-egui/src/encryption.rs
+#, fuzzy
+msgid "+{n} more recipient"
+msgid_plural "+{n} more recipients"
+msgstr[0] "+{n} autre destinataire"
+msgstr[1] "+{n} autres destinataires"
+
+#. interface
 #: crates/ui-egui/src/lib.rs
 msgid ", stopped at a limit"
 msgstr ", arrêté à une limite"
@@ -27952,6 +27968,12 @@ msgstr "cet annuaire a été lu depuis un autre serveur ou utilisateur que celui
 #, fuzzy
 msgid "this download was for another account, not for {name}"
 msgstr "ce téléchargement était destiné à un autre compte, pas à {name}"
+
+#. what a command says
+#: crates/engine/src/cmd/compose.rs
+#, fuzzy
+msgid "this draft is kept Encrypted to your own key, and opening a draft kept Encrypted to edit isn't possible in this version of MailCraft yet: what you wrote is safe here, and it can still be deleted"
+msgstr "ce brouillon est conservé chiffré avec votre propre clé, et ouvrir pour modification un brouillon conservé chiffré n'est pas encore possible dans cette version de MailCraft : ce que vous avez écrit est en sécurité ici, et le brouillon peut toujours être supprimé"
 
 #. what a command says
 #: crates/engine/src/cmd/compose.rs

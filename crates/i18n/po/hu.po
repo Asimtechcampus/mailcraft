@@ -301,6 +301,22 @@ msgid "+{n} more"
 msgstr "+{n} további"
 
 #. interface
+#: crates/ui-egui/src/encryption.rs
+#, fuzzy
+msgid "+{n} more key"
+msgid_plural "+{n} more keys"
+msgstr[0] "+{n} további kulcs"
+msgstr[1] "+{n} további kulcs"
+
+#. interface
+#: crates/ui-egui/src/encryption.rs
+#, fuzzy
+msgid "+{n} more recipient"
+msgid_plural "+{n} more recipients"
+msgstr[0] "+{n} további címzett"
+msgstr[1] "+{n} további címzett"
+
+#. interface
 #: crates/ui-egui/src/lib.rs
 #, fuzzy
 msgid ", stopped at a limit"
@@ -28410,6 +28426,12 @@ msgstr "ezt a könyvtárat más kiszolgálóról vagy más felhasználóként ol
 #, fuzzy
 msgid "this download was for another account, not for {name}"
 msgstr "ez a letöltés másik fiókhoz tartozik. A jelenlegi fiók: {name}"
+
+#. what a command says
+#: crates/engine/src/cmd/compose.rs
+#, fuzzy
+msgid "this draft is kept Encrypted to your own key, and opening a draft kept Encrypted to edit isn't possible in this version of MailCraft yet: what you wrote is safe here, and it can still be deleted"
+msgstr "ez a piszkozat a saját kulcsával titkosítva van tárolva, és titkosítva tárolt piszkozat megnyitása szerkesztésre a MailCraft ezen verziójában még nem lehetséges: amit írt, itt biztonságban van, és a piszkozat továbbra is törölhető"
 
 #. what a command says
 #: crates/engine/src/cmd/compose.rs

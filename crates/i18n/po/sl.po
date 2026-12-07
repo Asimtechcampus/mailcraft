@@ -298,6 +298,26 @@ msgid "+{n} more"
 msgstr "+{n} več"
 
 #. interface
+#: crates/ui-egui/src/encryption.rs
+#, fuzzy
+msgid "+{n} more key"
+msgid_plural "+{n} more keys"
+msgstr[0] "+{n} dodatni ključ"
+msgstr[1] "+{n} dodatna ključa"
+msgstr[2] "+{n} dodatni ključi"
+msgstr[3] "+{n} dodatnih ključev"
+
+#. interface
+#: crates/ui-egui/src/encryption.rs
+#, fuzzy
+msgid "+{n} more recipient"
+msgid_plural "+{n} more recipients"
+msgstr[0] "+{n} dodatni prejemnik"
+msgstr[1] "+{n} dodatna prejemnika"
+msgstr[2] "+{n} dodatni prejemniki"
+msgstr[3] "+{n} dodatnih prejemnikov"
+
+#. interface
 #: crates/ui-egui/src/lib.rs
 #, fuzzy
 msgid ", stopped at a limit"
@@ -28565,6 +28585,12 @@ msgstr "ta imenik je bil prebran z drugega strežnika ali kot drug uporabnik kot
 #, fuzzy
 msgid "this download was for another account, not for {name}"
 msgstr "ta prenos je bil za drug račun, ne za {name}"
+
+#. what a command says
+#: crates/engine/src/cmd/compose.rs
+#, fuzzy
+msgid "this draft is kept Encrypted to your own key, and opening a draft kept Encrypted to edit isn't possible in this version of MailCraft yet: what you wrote is safe here, and it can still be deleted"
+msgstr "ta osnutek se hrani šifriran z vašim lastnim ključem, odpiranje šifriranega osnutka za urejanje pa v tej različici MailCrafta še ni mogoče: kar ste napisali, je tu varno, osnutek pa je še vedno mogoče izbrisati"
 
 #. what a command says
 #: crates/engine/src/cmd/compose.rs

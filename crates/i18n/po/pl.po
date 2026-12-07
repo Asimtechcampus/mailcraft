@@ -298,6 +298,24 @@ msgid "+{n} more"
 msgstr "+{n} więcej"
 
 #. interface
+#: crates/ui-egui/src/encryption.rs
+#, fuzzy
+msgid "+{n} more key"
+msgid_plural "+{n} more keys"
+msgstr[0] "+{n} klucz więcej"
+msgstr[1] "+{n} klucze więcej"
+msgstr[2] "+{n} kluczy więcej"
+
+#. interface
+#: crates/ui-egui/src/encryption.rs
+#, fuzzy
+msgid "+{n} more recipient"
+msgid_plural "+{n} more recipients"
+msgstr[0] "+{n} odbiorca więcej"
+msgstr[1] "+{n} odbiorców więcej"
+msgstr[2] "+{n} odbiorców więcej"
+
+#. interface
 #: crates/ui-egui/src/lib.rs
 #, fuzzy
 msgid ", stopped at a limit"
@@ -28508,6 +28526,12 @@ msgstr "ten katalog odczytano z innego serwera lub jako inny użytkownik niż {n
 #, fuzzy
 msgid "this download was for another account, not for {name}"
 msgstr "to pobieranie dotyczyło innego konta, a nie konta {name}"
+
+#. what a command says
+#: crates/engine/src/cmd/compose.rs
+#, fuzzy
+msgid "this draft is kept Encrypted to your own key, and opening a draft kept Encrypted to edit isn't possible in this version of MailCraft yet: what you wrote is safe here, and it can still be deleted"
+msgstr "ta wersja robocza jest przechowywana zaszyfrowana Twoim własnym kluczem, a otwarcie zaszyfrowanej wersji roboczej do edycji nie jest jeszcze możliwe w tej wersji MailCraft: to, co napisano, jest tu bezpieczne, a wersję roboczą nadal można usunąć"
 
 #. what a command says
 #: crates/engine/src/cmd/compose.rs

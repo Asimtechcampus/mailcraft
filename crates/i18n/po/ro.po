@@ -298,6 +298,24 @@ msgid "+{n} more"
 msgstr "încă +{n}"
 
 #. interface
+#: crates/ui-egui/src/encryption.rs
+#, fuzzy
+msgid "+{n} more key"
+msgid_plural "+{n} more keys"
+msgstr[0] "+{n} cheie în plus"
+msgstr[1] "+{n} chei în plus"
+msgstr[2] "+{n} de chei în plus"
+
+#. interface
+#: crates/ui-egui/src/encryption.rs
+#, fuzzy
+msgid "+{n} more recipient"
+msgid_plural "+{n} more recipients"
+msgstr[0] "+{n} destinatar în plus"
+msgstr[1] "+{n} destinatari în plus"
+msgstr[2] "+{n} de destinatari în plus"
+
+#. interface
 #: crates/ui-egui/src/lib.rs
 #, fuzzy
 msgid ", stopped at a limit"
@@ -28500,6 +28518,12 @@ msgstr "acest director a fost citit de pe alt server sau alt utilizator decât a
 #, fuzzy
 msgid "this download was for another account, not for {name}"
 msgstr "această descărcare era pentru alt cont, nu pentru {name}"
+
+#. what a command says
+#: crates/engine/src/cmd/compose.rs
+#, fuzzy
+msgid "this draft is kept Encrypted to your own key, and opening a draft kept Encrypted to edit isn't possible in this version of MailCraft yet: what you wrote is safe here, and it can still be deleted"
+msgstr "această ciornă este păstrată criptată cu propria dumneavoastră cheie, iar deschiderea pentru editare a unei ciorne păstrate criptate nu este încă posibilă în această versiune de MailCraft: ce ați scris este în siguranță aici, iar ciorna poate fi încă ștearsă"
 
 #. what a command says
 #: crates/engine/src/cmd/compose.rs
