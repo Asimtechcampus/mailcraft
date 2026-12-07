@@ -4584,8 +4584,8 @@ msgstr "\"{subject}\" kon niet in \"{folder}\" op de server worden gezet"
 #. interface
 #: crates/ui-egui/src/open_shared.rs
 #, fuzzy
-msgid "Couldn't reach Microsoft to open the calendar of {address}. Try again in a moment."
-msgstr "Microsoft kon niet worden bereikt om de agenda van {address} te openen. Probeer het zo meteen opnieuw."
+msgid "Couldn't reach Microsoft to open the calendar of {address}. MailCraft keeps the address and tries again by itself."
+msgstr "Microsoft kon niet worden bereikt om de agenda van {address} te openen. MailCraft bewaart het adres en probeert het zelf opnieuw."
 
 #. why a mail server couldn't be used
 #: crates/net/src/push.rs crates/net/src/sync.rs
@@ -19332,8 +19332,8 @@ msgstr "Het concept is niet meer geopend"
 #. interface
 #: crates/ui-egui/src/dialogs.rs
 #, fuzzy
-msgid "The e-mail address of the person whose calendar you want to open"
-msgstr "Het e-mailadres van de persoon van wie u de agenda wilt openen"
+msgid "The e-mail address of the person or Microsoft 365 group whose calendar you want to open"
+msgstr "Het e-mailadres van de persoon of Microsoft 365-groep van wie u de agenda wilt openen"
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarController.kt
@@ -28250,8 +28250,14 @@ msgstr "{address} is een Microsoft 365-groep, geen gedeeld postvak. MailCraft ka
 #. interface
 #: crates/ui-egui/src/open_shared.rs
 #, fuzzy
-msgid "{address} is a Microsoft 365 group. MailCraft can't open a group's calendar yet."
-msgstr "{address} is een Microsoft 365-groep. MailCraft kan de agenda van een groep nog niet openen."
+msgid "{address} is a Microsoft 365 group. Its calendar opens once your organisation's administrator allows MailCraft to read groups (Group.Read.All); MailCraft keeps the address until then."
+msgstr "{address} is een Microsoft 365-groep. De agenda wordt geopend zodra de beheerder van uw organisatie MailCraft toestaat groepen te lezen (Group.Read.All); tot die tijd bewaart MailCraft het adres."
+
+#. interface
+#: crates/ui-egui/src/open_shared.rs
+#, fuzzy
+msgid "{address} is a group without a calendar of its own, such as a distribution list. Only a Microsoft 365 group's calendar can be opened."
+msgstr "{address} is een groep zonder eigen agenda, zoals een distributielijst. Alleen de agenda van een Microsoft 365-groep kan worden geopend."
 
 #. what a command says
 #: crates/engine/src/cmd/calendar_opened.rs
@@ -30378,6 +30384,18 @@ msgid "−Lines"
 msgstr "−Regels"
 
 #, fuzzy
+#~ msgid "Couldn't reach Microsoft to open the calendar of {address}. Try again in a moment."
+#~ msgstr "Microsoft kon niet worden bereikt om de agenda van {address} te openen. Probeer het zo meteen opnieuw."
+
+#, fuzzy
+#~ msgid "The e-mail address of the person whose calendar you want to open"
+#~ msgstr "Het e-mailadres van de persoon van wie u de agenda wilt openen"
+
+#, fuzzy
+#~ msgid "{address} is a Microsoft 365 group. MailCraft can't open a group's calendar yet."
+#~ msgstr "{address} is een Microsoft 365-groep. MailCraft kan de agenda van een groep nog niet openen."
+
+#, fuzzy
 #~ msgid "Printing {n} page on {printer}. Only the first {n} page is printed: the rest is left out"
 #~ msgid_plural "Printing {n} pages on {printer}. Only the first {n} pages are printed: the rest is left out"
 #~ msgstr[0] "{n} pagina afdrukken op {printer}. Alleen de eerste pagina wordt afgedrukt: de rest blijft weg"
@@ -30912,28 +30930,7 @@ msgstr "−Regels"
 #~ msgid "Double-click to open {name}; right-click to save it"
 #~ msgstr "Dubbelklik om {name} te openen; klik met de rechtermuisknop om het op te slaan"
 
-#. interface
-#: crates/ui-egui/src/printing.rs
 #, fuzzy
-msgid "Printing {n} page on {printer}. Only the first {n} page is printed: the rest is left out"
-msgid_plural "Printing {n} pages on {printer}. Only the first {n} pages are printed: the rest is left out"
-msgstr[0] "{n} pagina afdrukken op {printer}. Alleen de eerste pagina wordt afgedrukt: de rest blijft weg"
-msgstr[1] "{n} pagina's afdrukken op {printer}. Alleen de eerste {n} pagina's worden afgedrukt: de rest blijft weg"
+#~ msgid "{address} is a Microsoft 365 group. Its calendar opens once your organisation's administrator allows MailCraft to read groups (Group.Read.All); it waits on your list until then."
+#~ msgstr "{address} is een Microsoft 365-groep. De agenda wordt geopend zodra de beheerder van uw organisatie MailCraft toestaat groepen te lezen (Group.Read.All); tot die tijd wacht die in uw lijst."
 
-#. interface
-#: crates/ui-egui/src/dialogs.rs
-#, fuzzy
-msgid "The e-mail address of the person or Microsoft 365 group whose calendar you want to open"
-msgstr "Het e-mailadres van de persoon of Microsoft 365-groep van wie u de agenda wilt openen"
-
-#. interface
-#: crates/ui-egui/src/open_shared.rs
-#, fuzzy
-msgid "{address} is a Microsoft 365 group. Its calendar opens once your organisation's administrator allows MailCraft to read groups (Group.Read.All); it waits on your list until then."
-msgstr "{address} is een Microsoft 365-groep. De agenda wordt geopend zodra de beheerder van uw organisatie MailCraft toestaat groepen te lezen (Group.Read.All); tot die tijd wacht die in uw lijst."
-
-#. interface
-#: crates/ui-egui/src/open_shared.rs
-#, fuzzy
-msgid "{address} is a group without a calendar of its own, such as a distribution list. Only a Microsoft 365 group's calendar can be opened."
-msgstr "{address} is een groep zonder eigen agenda, zoals een distributielijst. Alleen de agenda van een Microsoft 365-groep kan worden geopend."

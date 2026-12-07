@@ -261,11 +261,12 @@ pub(crate) fn after_list(s: &mut Session, account: Id, refused: &[OpenedRefusal]
         }
         let id = opened_id(&refusal.address);
         let here = s.mailbox.calendars.iter().any(|c| c.origin.account == account && c.origin.id.eq_ignore_ascii_case(&id));
-        // One that was never read is taken off the list: nothing was added. One that was read
-        // before stays as it is, with what it had, and the window says why it isn't brought up
-        // to date. (Nothing is known when the server couldn't be asked.) One that waits for a
-        // permission (other people's calendars, or a Microsoft 365 group's, #2353) stays too.
-        let removed = !here && !matches!(refusal.why, OpenedWhy::NoPermission | OpenedWhy::GroupPermission);
+        // One that was never read is taken off the list when the server said why for good
+        // (nothing was added). One that was read before stays as it is, with what it had, and the
+        // window says why it isn't brought up to date. One that waits for a permission (other
+        // people's calendars, or a Microsoft 365 group's, #2353) stays too, and so does one the
+        // server couldn't be asked about just now: nothing is known of it yet.
+        let removed = !here && !matches!(refusal.why, OpenedWhy::NoPermission | OpenedWhy::GroupPermission | OpenedWhy::Unreachable);
         if removed && let Some(owner) = s.mailbox.account_mut(account).ok() {
             owner.opened_calendars.retain(|opened| !opened.address.eq_ignore_ascii_case(&refusal.address));
         }

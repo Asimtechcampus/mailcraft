@@ -175,3 +175,39 @@ fn a_refused_token_for_groups_leaves_the_jobs_own_and_the_group_waits_unread() {
     let refused = &result.calendars.as_ref().unwrap().refused;
     assert_eq!(refused.iter().map(|r| r.why).collect::<Vec<_>>(), [OpenedWhy::Unreachable], "not said to be a group without a calendar");
 }
+
+#[test]
+fn the_groups_renewed_refresh_token_goes_back_without_their_access_token() {
+    let server = stand_in();
+    let _route = server.route();
+    let id = server.state().add_group(TEAM, "Team", true);
+    let asks = vec![CalendarAsk { calendar: opened_id(TEAM), series: Vec::new() }];
+    let renewed = || granted().map(|got| GraphTokens { tokens: Tokens { refresh: "ref-groups".into(), ..got.tokens }, ..got });
+    // A job that used the token it was handed: the groups' refresh token alone comes back.
+    let result = graph_in_with(request(vec![opened(TEAM, &id)], false, asks.clone()), "UTC", &|_, _| granted(), &|_, _| renewed());
+    let tokens = result.tokens.expect("the newest refresh token comes back");
+    assert_eq!((tokens.refresh.as_str(), tokens.access.as_str()), ("ref-groups", ""), "never the groups' access token as the job's");
+    // A job that got tokens of its own keeps them, with the groups' newer refresh token.
+    let own = || granted().map(|got| GraphTokens { tokens: Tokens { expires_at: 7, ..got.tokens }, ..got });
+    let people = opened("lee@example.org", "");
+    server.state().add_person("lee@example.org", "Lee", Access::Read);
+    let result = graph_in_with(request(vec![people, opened(TEAM, &id)], true, asks), "UTC", &|_, _| own(), &|_, _| renewed());
+    let tokens = result.tokens.expect("the job's own tokens");
+    assert_eq!((tokens.refresh.as_str(), tokens.expires_at), ("ref-groups", 7));
+}
+
+#[test]
+fn an_address_found_to_be_a_groups_is_not_said_to_have_no_calendar_when_it_was_never_looked_up() {
+    let mut request = request(Vec::new(), true, Vec::new());
+    let ask = super::groups::GroupsAsk::take(&mut request);
+    let refused = vec![mailcraft_model::remote::OpenedRefusal { address: TEAM.into(), why: OpenedWhy::IsGroup }];
+    let mut out = GraphResult {
+        calendars: Some(mailcraft_model::remote::CalendarsDownload { refused, ..Default::default() }),
+        token_refused: true,
+        ..Default::default()
+    };
+    let never = |_: &OAuth, _: &str| -> Result<GraphTokens, NetError> { panic!("no token to read groups is wanted") };
+    assert!(super::groups::read_groups(&mut out, ask, &never).is_none());
+    let refused = &out.calendars.unwrap().refused;
+    assert_eq!(refused.iter().map(|r| r.why).collect::<Vec<_>>(), [OpenedWhy::Unreachable]);
+}

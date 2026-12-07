@@ -4725,8 +4725,8 @@ msgstr "无法将“{subject}”放入服务器上的“{folder}”中"
 #. interface
 #: crates/ui-egui/src/open_shared.rs
 #, fuzzy
-msgid "Couldn't reach Microsoft to open the calendar of {address}. Try again in a moment."
-msgstr "无法连接 Microsoft 以打开 {address} 的日历。请稍后重试。"
+msgid "Couldn't reach Microsoft to open the calendar of {address}. MailCraft keeps the address and tries again by itself."
+msgstr "无法连接 Microsoft 以打开 {address} 的日历。MailCraft 会保留该地址并自动重试。"
 
 #. why a mail server couldn't be used
 #: crates/net/src/push.rs crates/net/src/sync.rs
@@ -19886,8 +19886,8 @@ msgstr "草稿已不再打开"
 #. interface
 #: crates/ui-egui/src/dialogs.rs
 #, fuzzy
-msgid "The e-mail address of the person whose calendar you want to open"
-msgstr "要打开其日历的人的电子邮件地址"
+msgid "The e-mail address of the person or Microsoft 365 group whose calendar you want to open"
+msgstr "要打开其日历的人员或 Microsoft 365 组的电子邮件地址"
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarController.kt
@@ -28845,8 +28845,14 @@ msgstr "{address} 是 Microsoft 365 组，不是共享邮箱。MailCraft 暂时�
 #. interface
 #: crates/ui-egui/src/open_shared.rs
 #, fuzzy
-msgid "{address} is a Microsoft 365 group. MailCraft can't open a group's calendar yet."
-msgstr "{address} 是 Microsoft 365 组。MailCraft 暂时无法打开组的日历。"
+msgid "{address} is a Microsoft 365 group. Its calendar opens once your organisation's administrator allows MailCraft to read groups (Group.Read.All); MailCraft keeps the address until then."
+msgstr "{address} 是 Microsoft 365 组。组织管理员允许 MailCraft 读取组（Group.Read.All）后，其日历即可打开；在此之前，MailCraft 会保留该地址。"
+
+#. interface
+#: crates/ui-egui/src/open_shared.rs
+#, fuzzy
+msgid "{address} is a group without a calendar of its own, such as a distribution list. Only a Microsoft 365 group's calendar can be opened."
+msgstr "{address} 是没有自己日历的组，例如通讯组列表。只能打开 Microsoft 365 组的日历。"
 
 #. what a command says
 #: crates/engine/src/cmd/calendar_opened.rs
@@ -30837,6 +30843,18 @@ msgid "−Lines"
 msgstr "−行"
 
 #, fuzzy
+#~ msgid "Couldn't reach Microsoft to open the calendar of {address}. Try again in a moment."
+#~ msgstr "无法连接 Microsoft 以打开 {address} 的日历。请稍后重试。"
+
+#, fuzzy
+#~ msgid "The e-mail address of the person whose calendar you want to open"
+#~ msgstr "要打开其日历的人的电子邮件地址"
+
+#, fuzzy
+#~ msgid "{address} is a Microsoft 365 group. MailCraft can't open a group's calendar yet."
+#~ msgstr "{address} 是 Microsoft 365 组。MailCraft 暂时无法打开组的日历。"
+
+#, fuzzy
 #~ msgid "Printing {n} page on {printer}. Only the first {n} page is printed: the rest is left out"
 #~ msgid_plural "Printing {n} pages on {printer}. Only the first {n} pages are printed: the rest is left out"
 #~ msgstr[0] "正在 {printer} 上打印 {n} 页。仅打印前 {n} 页：其余部分被省略"
@@ -31202,27 +31220,7 @@ msgstr "−行"
 #~ msgid "Double-click to open {name}; right-click to save it"
 #~ msgstr "双击打开 {name}；右键单击可保存"
 
-#. interface
-#: crates/ui-egui/src/printing.rs
 #, fuzzy
-msgid "Printing {n} page on {printer}. Only the first {n} page is printed: the rest is left out"
-msgid_plural "Printing {n} pages on {printer}. Only the first {n} pages are printed: the rest is left out"
-msgstr[0] "正在 {printer} 上打印 {n} 页。仅打印前 {n} 页：其余部分被省略"
+#~ msgid "{address} is a Microsoft 365 group. Its calendar opens once your organisation's administrator allows MailCraft to read groups (Group.Read.All); it waits on your list until then."
+#~ msgstr "{address} 是 Microsoft 365 组。组织管理员允许 MailCraft 读取组（Group.Read.All）后，其日历即可打开；在此之前，它会在你的列表中等待。"
 
-#. interface
-#: crates/ui-egui/src/dialogs.rs
-#, fuzzy
-msgid "The e-mail address of the person or Microsoft 365 group whose calendar you want to open"
-msgstr "要打开其日历的人员或 Microsoft 365 组的电子邮件地址"
-
-#. interface
-#: crates/ui-egui/src/open_shared.rs
-#, fuzzy
-msgid "{address} is a Microsoft 365 group. Its calendar opens once your organisation's administrator allows MailCraft to read groups (Group.Read.All); it waits on your list until then."
-msgstr "{address} 是 Microsoft 365 组。组织管理员允许 MailCraft 读取组（Group.Read.All）后，其日历即可打开；在此之前，它会在你的列表中等待。"
-
-#. interface
-#: crates/ui-egui/src/open_shared.rs
-#, fuzzy
-msgid "{address} is a group without a calendar of its own, such as a distribution list. Only a Microsoft 365 group's calendar can be opened."
-msgstr "{address} 是没有自己日历的组，例如通讯组列表。只能打开 Microsoft 365 组的日历。"

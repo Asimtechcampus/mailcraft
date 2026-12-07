@@ -4734,8 +4734,8 @@ msgstr "\"{subject}\" sunucudaki \"{folder}\" klasörüne yerleştirilemedi"
 #. interface
 #: crates/ui-egui/src/open_shared.rs
 #, fuzzy
-msgid "Couldn't reach Microsoft to open the calendar of {address}. Try again in a moment."
-msgstr "{address} takvimini açmak için Microsoft'a ulaşılamadı. Biraz sonra yeniden deneyin."
+msgid "Couldn't reach Microsoft to open the calendar of {address}. MailCraft keeps the address and tries again by itself."
+msgstr "{address} takvimini açmak için Microsoft'a ulaşılamadı. MailCraft adresi saklar ve kendiliğinden yeniden dener."
 
 #. why a mail server couldn't be used
 #: crates/net/src/push.rs crates/net/src/sync.rs
@@ -19932,8 +19932,8 @@ msgstr "Taslak artık açık değil"
 #. interface
 #: crates/ui-egui/src/dialogs.rs
 #, fuzzy
-msgid "The e-mail address of the person whose calendar you want to open"
-msgstr "Takvimini açmak istediğiniz kişinin e-posta adresi"
+msgid "The e-mail address of the person or Microsoft 365 group whose calendar you want to open"
+msgstr "Takvimini açmak istediğiniz kişinin veya Microsoft 365 grubunun e-posta adresi"
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarController.kt
@@ -28917,8 +28917,14 @@ msgstr "{address} bir Microsoft 365 grubu, paylaşılan bir posta kutusu değil.
 #. interface
 #: crates/ui-egui/src/open_shared.rs
 #, fuzzy
-msgid "{address} is a Microsoft 365 group. MailCraft can't open a group's calendar yet."
-msgstr "{address} bir Microsoft 365 grubu. MailCraft henüz bir grubun takvimini açamıyor."
+msgid "{address} is a Microsoft 365 group. Its calendar opens once your organisation's administrator allows MailCraft to read groups (Group.Read.All); MailCraft keeps the address until then."
+msgstr "{address} bir Microsoft 365 grubu. Kuruluşunuzun yöneticisi MailCraft'ın grupları okumasına izin verdiğinde (Group.Read.All) takvimi açılır; o zamana kadar MailCraft adresi saklar."
+
+#. interface
+#: crates/ui-egui/src/open_shared.rs
+#, fuzzy
+msgid "{address} is a group without a calendar of its own, such as a distribution list. Only a Microsoft 365 group's calendar can be opened."
+msgstr "{address}, dağıtım listesi gibi kendi takvimi olmayan bir grup. Yalnızca bir Microsoft 365 grubunun takvimi açılabilir."
 
 #. what a command says
 #: crates/engine/src/cmd/calendar_opened.rs
@@ -31048,6 +31054,18 @@ msgid "−Lines"
 msgstr "−Satır"
 
 #, fuzzy
+#~ msgid "Couldn't reach Microsoft to open the calendar of {address}. Try again in a moment."
+#~ msgstr "{address} takvimini açmak için Microsoft'a ulaşılamadı. Biraz sonra yeniden deneyin."
+
+#, fuzzy
+#~ msgid "The e-mail address of the person whose calendar you want to open"
+#~ msgstr "Takvimini açmak istediğiniz kişinin e-posta adresi"
+
+#, fuzzy
+#~ msgid "{address} is a Microsoft 365 group. MailCraft can't open a group's calendar yet."
+#~ msgstr "{address} bir Microsoft 365 grubu. MailCraft henüz bir grubun takvimini açamıyor."
+
+#, fuzzy
 #~ msgid "Printing {n} page on {printer}. Only the first {n} page is printed: the rest is left out"
 #~ msgid_plural "Printing {n} pages on {printer}. Only the first {n} pages are printed: the rest is left out"
 #~ msgstr[0] "{printer} yazıcısında {n} sayfa yazdırılıyor. Yalnızca ilk {n} sayfa yazdırılır: geri kalanı dışarıda bırakılır"
@@ -31124,28 +31142,7 @@ msgstr "−Satır"
 #~ msgstr[0] "{n} ileti eşleşti"
 #~ msgstr[1] "{n} ileti eşleşti"
 
-#. interface
-#: crates/ui-egui/src/printing.rs
 #, fuzzy
-msgid "Printing {n} page on {printer}. Only the first {n} page is printed: the rest is left out"
-msgid_plural "Printing {n} pages on {printer}. Only the first {n} pages are printed: the rest is left out"
-msgstr[0] "{printer} yazıcısında {n} sayfa yazdırılıyor. Yalnızca ilk {n} sayfa yazdırılır: geri kalanı dışarıda bırakılır"
-msgstr[1] "{printer} yazıcısında {n} sayfa yazdırılıyor. Yalnızca ilk {n} sayfa yazdırılır: geri kalanı dışarıda bırakılır"
+#~ msgid "{address} is a Microsoft 365 group. Its calendar opens once your organisation's administrator allows MailCraft to read groups (Group.Read.All); it waits on your list until then."
+#~ msgstr "{address} bir Microsoft 365 grubu. Kuruluşunuzun yöneticisi MailCraft'ın grupları okumasına izin verdiğinde (Group.Read.All) takvimi açılır; o zamana kadar listenizde bekler."
 
-#. interface
-#: crates/ui-egui/src/dialogs.rs
-#, fuzzy
-msgid "The e-mail address of the person or Microsoft 365 group whose calendar you want to open"
-msgstr "Takvimini açmak istediğiniz kişinin veya Microsoft 365 grubunun e-posta adresi"
-
-#. interface
-#: crates/ui-egui/src/open_shared.rs
-#, fuzzy
-msgid "{address} is a Microsoft 365 group. Its calendar opens once your organisation's administrator allows MailCraft to read groups (Group.Read.All); it waits on your list until then."
-msgstr "{address} bir Microsoft 365 grubu. Kuruluşunuzun yöneticisi MailCraft'ın grupları okumasına izin verdiğinde (Group.Read.All) takvimi açılır; o zamana kadar listenizde bekler."
-
-#. interface
-#: crates/ui-egui/src/open_shared.rs
-#, fuzzy
-msgid "{address} is a group without a calendar of its own, such as a distribution list. Only a Microsoft 365 group's calendar can be opened."
-msgstr "{address}, dağıtım listesi gibi kendi takvimi olmayan bir grup. Yalnızca bir Microsoft 365 grubunun takvimi açılabilir."

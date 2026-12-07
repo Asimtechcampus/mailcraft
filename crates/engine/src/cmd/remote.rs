@@ -3580,8 +3580,10 @@ pub fn apply_events(s: &mut Session, download: &EventsDownload) -> CmdResult {
 pub fn take_in_events(s: &mut Session, download: &EventsDownload) -> Result<Merged, CmdError> {
     // A calendar opened by address takes events only once its list made it here, with its rights:
     // they never make one (writable by default), nor bring back one removed while they came down.
+    // (The calendar as `merge_events` takes it: trimmed.)
+    let calendar = download.calendar.trim();
     let here = |id: &str| s.mailbox.calendars.iter().any(|c| c.origin.account == download.account && c.origin.id.eq_ignore_ascii_case(id));
-    if download.calendar.starts_with(mailcraft_model::remote::OPENED_PREFIX) && !here(&download.calendar) {
+    if calendar.starts_with(mailcraft_model::remote::OPENED_PREFIX) && !here(calendar) {
         return Ok(Merged::default());
     }
     let (offset_at, now) = (offset_of(s), s.now());

@@ -112,7 +112,8 @@ pub fn graph_in_contacts(
     if out.consent_needed || out.sign_in_refused || out.token_refused || foreign || account.is_shared() {
         return out;
     }
-    let access = out.tokens.as_ref().map_or(handed, |t| t.access.clone());
+    // (Tokens with a refresh token only, the groups' newest: the job used the one it was handed.)
+    let access = out.tokens.as_ref().map(|t| t.access.clone()).filter(|a| !a.is_empty()).unwrap_or(handed);
     let renew = |shared: bool| {
         // (The newest refresh token there is: the run's own, when it got one.)
         let newest = out.tokens.as_ref().map(|t| t.refresh.clone()).filter(|r| !r.is_empty()).unwrap_or_else(|| refresh.clone());
@@ -152,9 +153,16 @@ fn refused_folders(
 }
 
 /// The run's `kept` tokens given the refresh token of `newer` (the contacts' own), or `newer`
-/// whole when the run has none.
+/// whole when the run has none, or only a refresh token ([`groups::hand_back`]).
 fn keep_newest(kept: &mut Option<Tokens>, newer: Option<Tokens>) {
     match (kept.as_mut(), newer) {
+        // (Only a refresh token kept: `newer` whole, with that refresh token when it has none.)
+        (Some(kept), Some(mut newer)) if kept.access.is_empty() => {
+            if newer.refresh.is_empty() {
+                newer.refresh = std::mem::take(&mut kept.refresh);
+            }
+            *kept = newer;
+        }
         (Some(kept), Some(newer)) if !newer.refresh.is_empty() => kept.refresh = newer.refresh,
         (None, Some(newer)) => *kept = Some(newer),
         _ => {}
@@ -287,7 +295,9 @@ fn graph_in_calendar(
     if out.tokens.is_none() {
         out.tokens = opened.tokens;
     }
-    groups::read_groups(&mut out, groups, renew_groups);
+    // (The groups' token gives back its refresh token alone: it reads groups, nothing else.)
+    let renewed = groups::read_groups(&mut out, groups, renew_groups);
+    groups::hand_back(&mut out.tokens, renewed);
     (out, handed)
 }
 

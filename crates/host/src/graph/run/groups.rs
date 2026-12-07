@@ -14,6 +14,7 @@
 //! only read, never written.
 
 use mailcraft_model::remote::{CalendarAsk, OpenedRefusal, OpenedWhy, RemoteCalendar, opened_id};
+use mailcraft_model::sync::Tokens;
 use mailcraft_model::{Account, OAuth, OpenedCalendar};
 use mailcraft_net::NetError;
 use mailcraft_net::graph::{self, GroupLookup, Opened};
@@ -77,8 +78,10 @@ impl GroupsAsk {
 /// Read the groups' calendars into `out` after the rest of the job: with the list of calendars,
 /// every group the mailbox knows and the addresses the job found to be groups'; otherwise the
 /// known groups the job asked for. Nothing, not even a token, when there are none, or when the
-/// job's sign-in was refused. When they can't be read now, each says why on the list.
-pub(super) fn read_groups(out: &mut GraphResult, ask: GroupsAsk, renew: RenewGroups<'_>) {
+/// job's sign-in was refused. When they can't be read now, each says why on the list. Answers
+/// the token renewed for groups, when one was: its refresh token is the account's newest
+/// ([`hand_back`]).
+pub(super) fn read_groups(out: &mut GraphResult, ask: GroupsAsk, renew: RenewGroups<'_>) -> Option<Tokens> {
     let found: Vec<String> = match (&out.calendars, ask.directory) {
         (Some(list), true) => list.refused.iter().filter(|refusal| refusal.why == OpenedWhy::IsGroup).map(|r| r.address.clone()).collect(),
         _ => Vec::new(),
@@ -89,15 +92,39 @@ pub(super) fn read_groups(out: &mut GraphResult, ask: GroupsAsk, renew: RenewGro
         .filter(|opened| ask.directory || (ask.stretch.is_some() && series_of(&ask, &opened.address).is_some()))
         .map(|opened| (opened.address.clone(), opened.group.clone()))
         .collect();
-    if (known.is_empty() && found.is_empty()) || out.token_refused || out.sign_in_refused {
-        return;
+    if known.is_empty() && found.is_empty() {
+        return None;
+    }
+    if out.token_refused || out.sign_in_refused {
+        // Not looked up: nothing says the addresses found to be groups' have no calendar.
+        for address in &found {
+            refuse(out, address, OpenedWhy::Unreachable);
+        }
+        return None;
     }
     let pending: Vec<String> = known.iter().map(|(address, _)| address.clone()).chain(found.iter().cloned()).collect();
-    if let Err(why) = read(out, &ask, renew, known, &found) {
+    let mut renewed = None;
+    if let Err(why) = read(out, &ask, renew, known, &found, &mut renewed) {
         // (Said by what happened, never by whom.)
         log::info!("calendar: the calendars of groups aren't read in this run ({why:?})");
         for address in &pending {
             refuse(out, address, why);
+        }
+    }
+    renewed
+}
+
+/// The refresh token of the token `renewed` for groups goes back with the job's `kept` tokens: it
+/// is the account's newest. Only the refresh token: the groups' access token is good for reading
+/// groups alone, so it never stands in for the job's. A job that got no tokens of its own (it used
+/// the one it was handed) hands back the refresh token with no access token, and whoever takes
+/// it keeps the access token it has.
+pub(super) fn hand_back(kept: &mut Option<Tokens>, renewed: Option<Tokens>) {
+    let Some(renewed) = renewed.filter(|tokens| !tokens.refresh.is_empty()) else { return };
+    match kept {
+        Some(kept) => kept.refresh = renewed.refresh,
+        None => {
+            *kept = Some(Tokens { refresh: renewed.refresh, name: renewed.name, email: renewed.email, tenant: renewed.tenant, ..Default::default() })
         }
     }
 }
@@ -108,14 +135,16 @@ fn series_of(ask: &GroupsAsk, address: &str) -> Option<Vec<String>> {
     ask.asks.iter().find(|a| a.calendar.eq_ignore_ascii_case(&calendar)).map(|a| a.series.clone())
 }
 
-/// [`read_groups`] with a token of the groups' own: `Err` when there is none to read them with now.
-/// A refusal of that token is the groups' alone: the job's own token stands.
+/// [`read_groups`] with a token of the groups' own (put in `renewed` once it is had): `Err` when
+/// there is none to read them with now. A refusal of that token is the groups' alone: the job's
+/// own token stands.
 fn read(
     out: &mut GraphResult,
     ask: &GroupsAsk,
     renew: RenewGroups<'_>,
     mut groups: Vec<(String, String)>,
     found: &[String],
+    renewed: &mut Option<Tokens>,
 ) -> Result<(), OpenedWhy> {
     // A sign-in that names somebody else reads nothing: the job's, or the one renewed for groups
     // (logged without naming anybody).
@@ -133,7 +162,8 @@ fn read(
         log::warn!("calendar: the renewed sign-in for groups is another account's; nothing of them is read");
         return Err(OpenedWhy::Unreachable);
     }
-    let access = tokens.access;
+    let access = tokens.access.clone();
+    *renewed = Some(tokens);
     for address in found.iter().take(mailcraft_model::MAX_OPENED_CALENDARS) {
         match graph::group_of(&access, address) {
             GroupLookup::Found(id) => groups.push((address.clone(), id)),

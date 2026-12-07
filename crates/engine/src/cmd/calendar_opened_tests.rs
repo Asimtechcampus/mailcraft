@@ -434,3 +434,38 @@ fn on_an_account_added_by_an_alias_its_own_main_address_opened_is_a_copy_under_s
     let shared = groups.iter().find(|g| g.title == "Shared Calendars").expect("a group of Shared Calendars");
     assert_eq!(shared.calendars, [copy.id]);
 }
+
+#[test]
+fn an_address_the_server_couldnt_be_asked_about_stays_on_the_list_unread() {
+    let (mut s, account) = served();
+    // A group waiting for its permission, then a run that couldn't ask (the token for groups
+    // didn't come): it still waits, as does a person's never read.
+    open(&mut s, "team@example.org").unwrap();
+    list(&mut s, account, vec![], vec![OpenedRefusal { address: "team@example.org".into(), why: OpenedWhy::GroupPermission }]);
+    open(&mut s, "cy@example.org").unwrap();
+    let unreachable = |address: &str| OpenedRefusal { address: address.into(), why: OpenedWhy::Unreachable };
+    let said = list(&mut s, account, vec![], vec![unreachable("team@example.org"), unreachable("cy@example.org")]);
+    assert_eq!((said["refused"][0]["removed"].as_bool(), said["refused"][1]["removed"].as_bool()), (Some(false), Some(false)));
+    let left: Vec<String> = s.mailbox.account(account).unwrap().opened_calendars.iter().map(|o| o.address.clone()).collect();
+    assert_eq!(left, ["team@example.org", "cy@example.org"]);
+}
+
+#[test]
+fn events_for_an_opened_calendar_with_spaces_around_its_id_make_no_calendar() {
+    let (mut s, account) = served();
+    open(&mut s, "eve@example.org").unwrap();
+    let event = RemoteEvent { id: "e-eve".into(), title: "Eve's".into(), start: NOW + 3_600, end: NOW + 7_200, ..Default::default() };
+    let download = EventsDownload {
+        account,
+        email: OWNER.into(),
+        calendar: format!(" {} ", opened_id("eve@example.org")),
+        from: NOW,
+        to: NOW + 86_400,
+        complete: true,
+        events: vec![event],
+        ..Default::default()
+    };
+    remote::take_in_events(&mut s, &download).unwrap();
+    assert!(!s.mailbox.calendars.iter().any(|c| c.origin.id.eq_ignore_ascii_case(&opened_id("eve@example.org"))));
+    assert!(!s.mailbox.events.values().any(|e| e.title == "Eve's"));
+}

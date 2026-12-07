@@ -1259,8 +1259,8 @@ pub struct CalendarsDownload {
     pub complete: bool,
     pub calendars: Vec<RemoteCalendar>,
     /// Calendars the owner opened by address that the server wouldn't give (#70): one that was
-    /// never read is taken off the list of those opened, with the reason said; one that was
-    /// read before stays as it is.
+    /// never read is taken off the list of those opened, with the reason said, unless it waits
+    /// for a permission or the server couldn't be asked; one that was read before stays as it is.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub refused: Vec<OpenedRefusal>,
 }
