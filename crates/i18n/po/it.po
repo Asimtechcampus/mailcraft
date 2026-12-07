@@ -298,6 +298,22 @@ msgid "+{n} more"
 msgstr "altri {n}"
 
 #. interface
+#: crates/ui-egui/src/encryption.rs
+#, fuzzy
+msgid "+{n} more key"
+msgid_plural "+{n} more keys"
+msgstr[0] "+{n} altra chiave"
+msgstr[1] "+{n} altre chiavi"
+
+#. interface
+#: crates/ui-egui/src/encryption.rs
+#, fuzzy
+msgid "+{n} more recipient"
+msgid_plural "+{n} more recipients"
+msgstr[0] "+{n} altro destinatario"
+msgstr[1] "+{n} altri destinatari"
+
+#. interface
 #: crates/ui-egui/src/lib.rs
 #, fuzzy
 msgid ", stopped at a limit"
@@ -21434,8 +21450,8 @@ msgstr "Non c'è niente da sostituire: le modifiche di questa finestra vengono c
 #. interface
 #: crates/ui-egui/src/reading/encrypted.rs
 #, fuzzy
-msgid "There was also text and files that weren't encrypted, and nobody signed them. They aren't shown here."
-msgstr "C'erano anche testo e file non crittografati, che nessuno ha firmato. Non vengono mostrati qui."
+msgid "There was also text and files that weren't encrypted, and nobody signed them. The text isn't shown here; the files are listed first, marked not encrypted."
+msgstr "C'erano anche testo e file non crittografati, che nessuno ha firmato. Il testo non è mostrato qui; i file sono elencati per primi, contrassegnati come non crittografati."
 
 #. interface
 #: crates/ui-egui/src/reading/encrypted.rs
@@ -21446,10 +21462,10 @@ msgstr "C'era anche del testo non crittografato, che nessuno ha firmato. Non vie
 #. interface
 #: crates/ui-egui/src/reading/encrypted.rs
 #, fuzzy
-msgid "There was also {n} file that wasn't encrypted. It isn't shown here."
-msgid_plural "There were also {n} files that weren't encrypted. They aren't shown here."
-msgstr[0] "C'era anche {n} file non crittografato. Non viene mostrato qui."
-msgstr[1] "C'erano anche {n} file non crittografati. Non vengono mostrati qui."
+msgid "There was also {n} file that wasn't encrypted. It is listed first, marked not encrypted."
+msgid_plural "There were also {n} files that weren't encrypted. They are listed first, marked not encrypted."
+msgstr[0] "C'era anche {n} file non crittografato. È elencato per primo, contrassegnato come non crittografato."
+msgstr[1] "C'erano anche {n} file non crittografati. Sono elencati per primi, contrassegnati come non crittografati."
 
 #. interface
 #: crates/ui-egui/src/reading/signature.rs
@@ -28391,6 +28407,12 @@ msgstr "questo download era per un altro account, non per {name}"
 #. what a command says
 #: crates/engine/src/cmd/compose.rs
 #, fuzzy
+msgid "this draft is kept Encrypted to your own key, and opening a draft kept Encrypted to edit isn't possible in this version of MailCraft yet: what you wrote is safe here, and it can still be deleted"
+msgstr "questa bozza è conservata crittografata con la tua chiave, e aprire per la modifica una bozza conservata crittografata non è ancora possibile in questa versione di MailCraft: ciò che hai scritto è al sicuro qui e la bozza può ancora essere eliminata"
+
+#. what a command says
+#: crates/engine/src/cmd/compose.rs
+#, fuzzy
 msgid "this draft isn't downloaded yet: open it once you're online, then edit it"
 msgstr "questa bozza non è ancora stata scaricata: aprirla quando si è online, poi modificarla"
 
@@ -30959,6 +30981,15 @@ msgstr "−Righe"
 #~ msgid_plural "Printing {n} pages on {printer}. Only the first {n} pages are printed: the rest is left out"
 #~ msgstr[0] "Stampa di {n} pagina su {printer}. Viene stampata solo la prima pagina: il resto è omesso"
 #~ msgstr[1] "Stampa di {n} pagine su {printer}. Vengono stampate solo le prime {n} pagine: il resto è omesso"
+
+#~ msgid "There was also text and files that weren't encrypted, and nobody signed them. They aren't shown here."
+#~ msgstr "C'erano anche testo e file non crittografati, che nessuno ha firmato. Non vengono mostrati qui."
+
+#, fuzzy
+#~ msgid "There was also {n} file that wasn't encrypted. It isn't shown here."
+#~ msgid_plural "There were also {n} files that weren't encrypted. They aren't shown here."
+#~ msgstr[0] "C'era anche {n} file non crittografato. Non viene mostrato qui."
+#~ msgstr[1] "C'erano anche {n} file non crittografati. Non vengono mostrati qui."
 
 #, fuzzy
 #~ msgid "Off: each time a message is opened, its pictures are downloaded again, and their server sees each opening."
