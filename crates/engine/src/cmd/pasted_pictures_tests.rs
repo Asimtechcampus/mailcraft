@@ -252,4 +252,18 @@ fn a_signature_picture_deleted_and_another_pasted_have_two_ids() {
     // The picture added from a file after that has one of its own too.
     let added = run(&mut s, "signature.picture.add", json!({"data": mailcraft_charset::base64::STANDARD.encode(png()), "file": "logo.png"}));
     assert!(!first.contains(&(added["id"].as_u64().unwrap() as u32)) && !second.contains(&(added["id"].as_u64().unwrap() as u32)));
+    // Opened with a picture it holds, that picture's id is not given out after it is deleted.
+    run(&mut s, "signature.close", json!({"discard": true}));
+    run(&mut s, "signature.set", json!({"name": "Home", "text": ""}));
+    run(&mut s, "signature.open", json!({"name": "Home"}));
+    run(&mut s, "edit.paste", json!({"html": copied(&png()), "text": "Avery Quinn"}));
+    run(&mut s, "signature.save", json!({}));
+    run(&mut s, "signature.close", json!({}));
+    run(&mut s, "signature.open", json!({"name": "Home"}));
+    let held = ids(&s);
+    let len = s.signature_edit.as_ref().unwrap().body.text().len();
+    run(&mut s, "compose.select", json!({"from": 0, "to": len}));
+    run(&mut s, "compose.delete", json!({}));
+    run(&mut s, "edit.paste", json!({"html": copied(&png()), "text": "Avery Quinn"}));
+    assert!(ids(&s).iter().all(|id| !held.contains(id)), "{held:?} {:?}", ids(&s));
 }
