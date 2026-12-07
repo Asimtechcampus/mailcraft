@@ -1126,8 +1126,9 @@ fn message_row_content(app: &mut MailApp, ui: &mut Ui, row: &Row, rect: Rect, lo
     // A conversation's row has an arrow between the unread dot and the text (#503, #2475):
     // shifted past the unread dot so they never overlap, as Right and Left do.
     let conversation = row.conversation();
-    let arrow_shift = if conversation { 12.0 } else { 0.0 };
-    let arrow_rect = Rect::from_min_max(pos2(rect.min.x + 21.0, line1 - 11.0), pos2(rect.min.x + TEXT_LEFT + arrow_shift, line1 + 11.0));
+    let arrow_shift = if conversation && !in_columns { 12.0 } else { 0.0 };
+    let arrow_left = if arrow_shift > 0.0 { rect.min.x + 21.0 } else { strip.max.x };
+    let arrow_rect = Rect::from_min_max(pos2(arrow_left, line1 - 11.0), pos2(rect.min.x + TEXT_LEFT + arrow_shift, line1 + 11.0));
     let arrow = conversation.then(|| {
         let tip = if row.open { tl!("Hide the messages of this conversation") } else { tl!("Show the messages of this conversation") };
         app.hit.add("conversationArrow", row.id, arrow_rect);
