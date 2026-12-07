@@ -27349,7 +27349,7 @@ msgid "the encrypted connection was damaged on the way (this is usually antiviru
 msgstr "šifrirana povezava se je na poti poškodovala (običajno je to protivirusna ali požarna programska oprema, ki pregleduje poštne povezave: za MailCraft izklopite njen pregled pošte ali SSL ali vprašajte ponudnika pošte)"
 
 #. what a command says
-#: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar_extra.rs crates/engine/src/cmd/zones.rs
+#: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar_extra.rs crates/engine/src/cmd/zones.rs crates/engine/src/print_views.rs
 #, fuzzy
 msgid "the end is before the start"
 msgstr "konec je pred začetkom"
