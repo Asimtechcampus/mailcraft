@@ -22,7 +22,7 @@
 use std::sync::atomic::AtomicBool;
 
 use mailcraft_model::contact_sync::{
-    ContactChangeKind, ContactOp, ContactOutcome, ContactResult, ContactsUploaded, FolderOwner, MAIN_FOLDER_NAME, RemoteContactFolder,
+    ContactChangeKind, ContactField, ContactOp, ContactOutcome, ContactResult, ContactsUploaded, FolderOwner, MAIN_FOLDER_NAME, RemoteContactFolder,
 };
 use mailcraft_model::remote::{
     CalendarsDownload, ContactsDownload, EventChangeKind, EventOp, EventOutcome, EventResult, EventsDownload, EventsUploaded, RemoteCalendar,
@@ -1018,6 +1018,14 @@ impl<E: HttpExchange> Run<'_, E> {
                 if op.remote.trim().is_empty() {
                     return Err(Asked::Code(ResponseCode::Other(NOT_KNOWN_CONTACT.to_owned())));
                 }
+                // Notes kept here only in part (cut, or too long to read) are never written back
+                // over what the server has whole; one that can't be asked about isn't either.
+                if op.fields.contains(&ContactField::Notes) {
+                    let get = directory::get_notes(&op.remote);
+                    if let Some(why) = self.ask(&get, &|reply| directory::read_kept(reply, true, false)).await? {
+                        return Err(Asked::Code(ResponseCode::Other(why.to_owned())));
+                    }
+                }
                 let element = directory::update_contact(&op.fields, &op.values, &op.remote, &op.values.change_key)
                     .ok_or(Asked::Code(ResponseCode::ChangeKeyRequired))?;
                 self.ask_once(&element, &|reply| directory::saved(reply, "UpdateItem")).await
@@ -1264,3 +1272,7 @@ mod tests;
 #[cfg(test)]
 #[path = "calendar_rules_tests.rs"]
 mod rules_tests;
+
+#[cfg(test)]
+#[path = "contact_notes_tests.rs"]
+mod contact_notes_tests;
