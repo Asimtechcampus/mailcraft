@@ -20,8 +20,6 @@ use std::future::Future;
 /// The most an answer may weigh, in octets. (Messages come down in pieces, never as one
 /// answer of this size.)
 pub const RESPONSE_LIMIT: usize = 16 * 1024 * 1024;
-/// The most an answer may ever weigh: [`HttpRequest::with_response_limit`] can't go past it.
-pub const MAX_RESPONSE_LIMIT: usize = 32 * 1024 * 1024;
 /// The longest address a request goes to.
 const MAX_ADDRESS: usize = 2_048;
 /// The longest header field value the response keeps; longer ones are dropped.
@@ -196,13 +194,6 @@ impl HttpRequest {
         self
     }
 
-    #[doc = "Explicitly sets a larger response budget for whole-message downloads, capped at [`MAX_RESPONSE_LIMIT`]."]
-    #[must_use]
-    pub fn with_larger_response_limit(mut self, bytes: usize) -> Self {
-        self.max_response = bytes.min(MAX_RESPONSE_LIMIT);
-        self
-    }
-
     /// Marks the request as one that is never sent twice: when its answer is lost after it went
     /// out, the program must not send it again ([`TransportError::Lost`]).
     #[must_use]
@@ -320,11 +311,6 @@ impl HttpResponse {
     /// The `Retry-After` field value.
     pub fn retry_after(&self) -> Option<&str> {
         self.header("retry-after")
-    }
-
-    /// The `Retry-After` field value as seconds (an HTTP-date is not read), at most a day.
-    pub fn retry_after_seconds(&self) -> Option<u32> {
-        self.retry_after()?.trim().parse::<u32>().ok().map(|s| s.min(86_400))
     }
 
     /// The `X-EWS-Policy-Reason` field value: why an organisation does not allow the service.

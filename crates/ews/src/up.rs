@@ -436,6 +436,13 @@ impl<E: HttpExchange> Run<'_, E> {
                     Err(code) => settle(Asked::Code(code)).ok().flatten(),
                 })
                 .collect()),
+            // (An answer that can't be read, or one short of a message for each, may follow
+            // deletes that were done: none is refused and put back for it; each is asked for
+            // again next run, as a move's lost answer is, #2417.)
+            Err(Asked::Bad | Asked::Unreadable | Asked::TooLarge) => {
+                log::warn!("ews up: a batch of deletes got an answer that could not be read; they are asked for again next run");
+                Ok(deletes.iter().map(|_| None).collect())
+            }
             Err(error) => {
                 let all = settle(error)?;
                 Ok(deletes.iter().map(|_| all.clone()).collect())
