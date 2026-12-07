@@ -385,3 +385,44 @@ fn a_reply_to_the_reply_carries_the_pictures_again_once_each() {
     assert_eq!(ids.iter().filter(|c| **c == "logo@rowan.example").count(), 1, "{ids:?}");
     assert_eq!(ids.len(), 2, "{ids:?}");
 }
+
+/// #2424: a forward in Plain Text still carries every part of the original, the pictures its HTML
+/// drew among them, as ordinary attachments (there is no HTML left to show them in place).
+#[test]
+fn a_forward_in_plain_text_carries_the_pictures_as_attachments() {
+    let mut s = session();
+    let id = in_inbox(&mut s, chart_html());
+    run(&mut s, "mail.forward", json!({"id": id}));
+    run(&mut s, "compose.set", json!({"to": "maya@lumen.example"}));
+    let pic = written(compose(&s))[0].clone();
+    run(&mut s, "compose.formatPlain", json!({}));
+    assert_eq!(compose(&s).format, BodyFormat::Plain);
+    let sent = run(&mut s, "compose.send", json!({}))["id"].as_u64().unwrap();
+    let m = s.mailbox.message(sent).unwrap();
+    assert!(m.body.html.is_none());
+    let mut names: Vec<&str> = m.attachments.iter().map(|a| a.name.as_str()).collect();
+    names.sort();
+    assert_eq!(names, ["figures.pdf", "logo.png", pic.name.as_str()], "{names:?}");
+    assert!(m.attachments.iter().all(|a| !a.inline), "{:?}", m.attachments);
+    let wire = wire(m);
+    assert!(wire.contains("logo.png") && wire.contains(&pic.name), "{wire}");
+}
+
+/// #2424: and kept as a draft in Plain Text first, the forward reopens and sends them all.
+#[test]
+fn a_plain_text_draft_of_the_forward_sends_the_pictures_too() {
+    let mut s = session();
+    let id = in_inbox(&mut s, chart_html());
+    run(&mut s, "mail.forward", json!({"id": id}));
+    run(&mut s, "compose.set", json!({"to": "maya@lumen.example"}));
+    run(&mut s, "compose.formatPlain", json!({}));
+    let d = run(&mut s, "compose.saveDraft", json!({}))["draft"].as_u64().unwrap();
+    run(&mut s, "compose.close", json!({}));
+    run(&mut s, "mail.editDraft", json!({"id": d}));
+    assert_eq!(compose(&s).format, BodyFormat::Plain);
+    let sent = run(&mut s, "compose.send", json!({}))["id"].as_u64().unwrap();
+    let m = s.mailbox.message(sent).unwrap();
+    assert!(m.body.html.is_none());
+    assert_eq!(m.attachments.len(), 3, "{:?}", m.attachments.iter().map(|a| &a.name).collect::<Vec<_>>());
+    assert!(m.attachments.iter().any(|a| a.name == "logo.png"));
+}
