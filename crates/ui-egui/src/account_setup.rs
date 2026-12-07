@@ -1517,6 +1517,8 @@ impl AccountSetup {
     fn convert_existing_google(&mut self, app: &mut MailApp, tokens: mailcraft_model::sync::Tokens) {
         let Some(id) = self.edit.as_ref().map(|edit| edit.id) else { return };
         let Some(existing) = app.session.mailbox.account(id).cloned() else {
+            // (Its removal couldn't revoke this grant: it came after. It is revoked now, #2427.)
+            app.revoke_called_off_sign_in(self.oauth.clone(), &self.email, &tokens);
             self.oauth = None;
             self.go(Page::Settings);
             self.error = tl!("This account was removed while Google sign-in was open").to_string();
@@ -1564,6 +1566,9 @@ impl AccountSetup {
                 && self.edit.as_ref().is_some_and(|edit| AccountSetup::edit(account).fields() == edit.baseline)
         });
         if !valid {
+            if app.session.mailbox.account(id).is_none() {
+                app.revoke_called_off_sign_in(self.oauth.clone(), &self.email, &tokens);
+            }
             self.oauth = app.session.mailbox.account(id).and_then(|account| account.oauth.clone());
             self.reconnecting_google = false;
             self.go(Page::Settings);

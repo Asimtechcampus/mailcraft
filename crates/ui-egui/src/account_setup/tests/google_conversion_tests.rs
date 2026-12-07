@@ -467,3 +467,34 @@ fn conversion_waits_for_an_unsaved_colour() {
     assert!(a.session.mailbox.account(id).unwrap().oauth.is_none());
     assert_eq!(a.session.mailbox.account(id).unwrap().color, was);
 }
+
+/// A Switch to Google sign-in whose account was removed before Google answered: what it brought
+/// is revoked, never left at Google unsaid (#2427).
+#[test]
+fn a_conversion_answering_after_its_account_was_removed_is_revoked() {
+    let (mut a, id, _) = existing_google_password_account();
+    let held: Arc<Mutex<Vec<std::sync::mpsc::Sender<Result<SignedIn, String>>>>> = Default::default();
+    let keep = held.clone();
+    a.services.sign_in = Some(Box::new(move |_| {
+        let (tx, rx) = std::sync::mpsc::channel();
+        keep.lock().unwrap().push(tx);
+        rx
+    }));
+    let sent: Arc<Mutex<Vec<String>>> = Default::default();
+    let recorded = sent.clone();
+    a.services.revoke_google = Some(Box::new(move |token| {
+        recorded.lock().unwrap().push(token);
+        let (tx, rx) = std::sync::mpsc::channel();
+        tx.send(true).unwrap();
+        rx
+    }));
+    let mut w = AccountSetup::open(&a, &json!({"id":id})).unwrap();
+    assert!(!w.act(&mut a, Action::ConvertToGoogle));
+    assert_eq!(held.lock().unwrap().len(), 1);
+    a.execute("account.remove", json!({"id": id})).unwrap();
+    held.lock().unwrap()[0].send(Ok(tokens("owner@example.org"))).unwrap();
+    a.poll_sign_in();
+    w.poll_sign_in(&mut a);
+    assert!(w.error.contains("removed"), "{}", w.error);
+    assert_eq!(*sent.lock().unwrap(), vec!["synthetic-refresh-token".to_string()]);
+}
