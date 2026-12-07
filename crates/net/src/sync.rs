@@ -1181,14 +1181,14 @@ fn folder_statuses<'r>(run: &mut Run<'r>, imap: &mut Imap<Stream<'r>>, plan: &[(
 }
 
 /// A fresh connection in place of `imap`, which no longer serves. It is closed first, so a server
-/// that allows one session at a time takes the new one; a server slow to let the old one go is
-/// tried again, a few times (and not once stopped).
+/// that allows one session at a time takes the new one. Retry while the server may still be
+/// releasing the old session, unless sign-in was refused or the run was stopped.
 fn replace_session<'r>(run: &mut Run<'r>, imap: &mut Imap<Stream<'r>>) -> Result<(), NetError> {
     run.note(imap);
     imap.get_mut().close();
     let mut fresh = open_imap_with(&run.request.account, run.request.secret(), &run.limits.patience, Some(run.cancel));
     for _ in 0..SESSION_RETRIES {
-        if fresh.is_ok() || run.cancelled() {
+        if fresh.is_ok() || fresh.as_ref().is_err_and(NetError::is_refused_sign_in) || run.cancelled() {
             break;
         }
         std::thread::sleep(Duration::from_millis(250));
