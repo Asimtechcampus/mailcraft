@@ -301,6 +301,22 @@ msgid "+{n} more"
 msgstr "+{n} további"
 
 #. interface
+#: crates/ui-egui/src/encryption.rs
+#, fuzzy
+msgid "+{n} more key"
+msgid_plural "+{n} more keys"
+msgstr[0] "+{n} további kulcs"
+msgstr[1] "+{n} további kulcs"
+
+#. interface
+#: crates/ui-egui/src/encryption.rs
+#, fuzzy
+msgid "+{n} more recipient"
+msgid_plural "+{n} more recipients"
+msgstr[0] "+{n} további címzett"
+msgstr[1] "+{n} további címzett"
+
+#. interface
 #: crates/ui-egui/src/lib.rs
 #, fuzzy
 msgid ", stopped at a limit"
@@ -14527,14 +14543,6 @@ msgstr[0] "{n} oldal nyomtatása ezen: {printer}"
 msgstr[1] "{n} oldal nyomtatása ezen: {printer}"
 
 #. interface
-#: crates/ui-egui/src/printing.rs
-#, fuzzy
-msgid "Printing {n} page on {printer}. Only the first {n} page is printed: the rest is left out"
-msgid_plural "Printing {n} pages on {printer}. Only the first {n} pages are printed: the rest is left out"
-msgstr[0] "{n} oldal nyomtatása ezen: {printer}. Csak az első oldal kerül nyomtatásra: a többi kimarad"
-msgstr[1] "{n} oldal nyomtatása ezen: {printer}. Csak az első {n} oldal kerül nyomtatásra: a többi kimarad"
-
-#. interface
 #: crates/ui-egui/src/mail_view.rs
 #, fuzzy
 msgid "Print…"
@@ -16115,6 +16123,12 @@ msgstr "Mentés kedvencként"
 #, fuzzy
 msgid "Save as iCalendar…"
 msgstr "Mentés iCalendarként…"
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "Save doesn't keep what was found on {hosts}: MailCraft didn't ask you about it. Type its address to use it."
+msgstr "A mentés nem tartja meg, amit itt talált: {hosts}. A MailCraft nem kérdezte meg Önt róla. Használatához írja be a címét."
 
 #. interface
 #: crates/ui-egui/src/compose.rs
@@ -19949,6 +19963,12 @@ msgstr "A fájl nagyobb, mint egy OpenPGP kulcs lehet."
 #. interface
 #: crates/ui-egui/src/printing.rs
 #, fuzzy
+msgid "The file to print couldn't be written."
+msgstr "A nyomtatandó fájlt nem sikerült megírni."
+
+#. interface
+#: crates/ui-egui/src/printing.rs
+#, fuzzy
 msgid "The file to print couldn't be written: {error}"
 msgstr "A nyomtatandó fájlt nem sikerült megírni: {error}"
 
@@ -21445,8 +21465,8 @@ msgstr "Nincs mit lecserélni: ennek az ablaknak a módosításai folyamatosan t
 #. interface
 #: crates/ui-egui/src/reading/encrypted.rs
 #, fuzzy
-msgid "There was also text and files that weren't encrypted, and nobody signed them. They aren't shown here."
-msgstr "Volt még szöveg és fájl is, amely nem volt titkosítva, és senki nem írta alá. Itt nem jelennek meg."
+msgid "There was also text and files that weren't encrypted, and nobody signed them. The text isn't shown here; the files are listed first, marked not encrypted."
+msgstr "Volt titkosítatlan szöveg és fájl is, amelyet senki sem írt alá. A szöveg itt nem látható; a fájlok elöl szerepelnek, nem titkosítottként jelölve."
 
 #. interface
 #: crates/ui-egui/src/reading/encrypted.rs
@@ -21457,10 +21477,10 @@ msgstr "Volt még szöveg is, amely nem volt titkosítva, és senki nem írta al
 #. interface
 #: crates/ui-egui/src/reading/encrypted.rs
 #, fuzzy
-msgid "There was also {n} file that wasn't encrypted. It isn't shown here."
-msgid_plural "There were also {n} files that weren't encrypted. They aren't shown here."
-msgstr[0] "Volt még {n} fájl, amely nem volt titkosítva. Itt nem jelenik meg."
-msgstr[1] "Volt még {n} fájl, amely nem volt titkosítva. Itt nem jelennek meg."
+msgid "There was also {n} file that wasn't encrypted. It is listed first, marked not encrypted."
+msgid_plural "There were also {n} files that weren't encrypted. They are listed first, marked not encrypted."
+msgstr[0] "Volt még {n} titkosítatlan fájl is. Elöl szerepel, nem titkosítottként jelölve."
+msgstr[1] "Volt még {n} titkosítatlan fájl is. Elöl szerepelnek, nem titkosítottként jelölve."
 
 #. interface
 #: crates/ui-egui/src/reading/signature.rs
@@ -21719,6 +21739,12 @@ msgstr "A fiók kedvencei az Outlookból származnak, és ott módosíthatók. A
 #, fuzzy
 msgid "This account's calendar can't be asked yet: Send/Receive signs it in first."
 msgstr "A fiók naptára még nem érhető el. Előbb jelentkezzen be a Küldés/fogadás paranccsal."
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "This account's sign-in never goes to these servers: they need a password of their own."
+msgstr "A fiók bejelentkezési adatai sosem jutnak el ezekhez a kiszolgálókhoz: saját jelszó kell nekik."
 
 #. interface
 #: crates/ui-egui/src/attachment_preview.rs
@@ -27194,7 +27220,7 @@ msgid "the encrypted connection was damaged on the way (this is usually antiviru
 msgstr "a titkosított kapcsolat útközben megsérült (ezt általában a levelezési kapcsolatokat átvizsgáló víruskereső vagy tűzfal okozza: kapcsolja ki a MailCraftra vonatkozó levél- vagy SSL-vizsgálatot, vagy kérdezze meg a levelezési szolgáltatót)"
 
 #. what a command says
-#: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar_extra.rs crates/engine/src/cmd/zones.rs
+#: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar_extra.rs crates/engine/src/cmd/zones.rs crates/engine/src/print_views.rs
 #, fuzzy
 msgid "the end is before the start"
 msgstr "a vég a kezdet előtt van"
@@ -27582,6 +27608,12 @@ msgstr "az eredmény egy másik Zimbra-kiszolgálóhoz tartozik"
 #, fuzzy
 msgid "the result is for another account"
 msgstr "az eredmény egy másik fiókhoz tartozik"
+
+#. what a command says
+#: crates/engine/src/cmd/zimbra_mail.rs
+#, fuzzy
+msgid "the result names no Zimbra server"
+msgstr "az eredmény nem nevez meg Zimbra-kiszolgálót"
 
 #. what a command says
 #: crates/engine/src/cmd/ews_mail.rs
@@ -28398,6 +28430,12 @@ msgstr "ezt a könyvtárat más kiszolgálóról vagy más felhasználóként ol
 #, fuzzy
 msgid "this download was for another account, not for {name}"
 msgstr "ez a letöltés másik fiókhoz tartozik. A jelenlegi fiók: {name}"
+
+#. what a command says
+#: crates/engine/src/cmd/compose.rs
+#, fuzzy
+msgid "this draft is kept Encrypted to your own key, and opening a draft kept Encrypted to edit isn't possible in this version of MailCraft yet: what you wrote is safe here, and it can still be deleted"
+msgstr "ez a piszkozat a saját kulcsával titkosítva van tárolva, és titkosítva tárolt piszkozat megnyitása szerkesztésre a MailCraft ezen verziójában még nem lehetséges: amit írt, itt biztonságban van, és a piszkozat továbbra is törölhető"
 
 #. what a command says
 #: crates/engine/src/cmd/compose.rs
@@ -30896,6 +30934,12 @@ msgid "“{subject}” came from its server but couldn't be kept on this compute
 msgstr "a(z) „{subject}” üzenet megérkezett a kiszolgálóról, de helyben nem sikerült menteni, ezért nem nyomtatható"
 
 #. what a command says
+#: crates/engine/src/print.rs
+#, fuzzy
+msgid "“{subject}” is Encrypted: what it says is held in memory only, so it isn't printed or saved as a PDF"
+msgstr "a(z) „{subject}” üzenet titkosított: a tartalma csak a memóriában marad, ezért nem nyomtatható és nem menthető PDF-ként"
+
+#. what a command says
 #: crates/engine/src/cmd/compose.rs
 #, fuzzy
 msgid "“{subject}” is kept Encrypted and its Encrypted message isn't on this computer, so it can't be forwarded as an attachment"
@@ -30962,6 +31006,21 @@ msgstr "−Bin"
 #, fuzzy
 msgid "−Lines"
 msgstr "−Sorok"
+
+#, fuzzy
+#~ msgid "Printing {n} page on {printer}. Only the first {n} page is printed: the rest is left out"
+#~ msgid_plural "Printing {n} pages on {printer}. Only the first {n} pages are printed: the rest is left out"
+#~ msgstr[0] "{n} oldal nyomtatása ezen: {printer}. Csak az első oldal kerül nyomtatásra: a többi kimarad"
+#~ msgstr[1] "{n} oldal nyomtatása ezen: {printer}. Csak az első {n} oldal kerül nyomtatásra: a többi kimarad"
+
+#~ msgid "There was also text and files that weren't encrypted, and nobody signed them. They aren't shown here."
+#~ msgstr "Volt még szöveg és fájl is, amely nem volt titkosítva, és senki nem írta alá. Itt nem jelennek meg."
+
+#, fuzzy
+#~ msgid "There was also {n} file that wasn't encrypted. It isn't shown here."
+#~ msgid_plural "There were also {n} files that weren't encrypted. They aren't shown here."
+#~ msgstr[0] "Volt még {n} fájl, amely nem volt titkosítva. Itt nem jelenik meg."
+#~ msgstr[1] "Volt még {n} fájl, amely nem volt titkosítva. Itt nem jelennek meg."
 
 #, fuzzy
 #~ msgid "Off: each time a message is opened, its pictures are downloaded again, and their server sees each opening."

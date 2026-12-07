@@ -298,6 +298,20 @@ msgid "+{n} more"
 msgstr "+另外 {n} 项"
 
 #. interface
+#: crates/ui-egui/src/encryption.rs
+#, fuzzy
+msgid "+{n} more key"
+msgid_plural "+{n} more keys"
+msgstr[0] "另外 {n} 个密钥"
+
+#. interface
+#: crates/ui-egui/src/encryption.rs
+#, fuzzy
+msgid "+{n} more recipient"
+msgid_plural "+{n} more recipients"
+msgstr[0] "另外 {n} 位收件人"
+
+#. interface
 #: crates/ui-egui/src/lib.rs
 #, fuzzy
 msgid ", stopped at a limit"
@@ -14519,13 +14533,6 @@ msgid_plural "Printing {n} pages on {printer}"
 msgstr[0] "正在 {printer} 上打印 {n} 页"
 
 #. interface
-#: crates/ui-egui/src/printing.rs
-#, fuzzy
-msgid "Printing {n} page on {printer}. Only the first {n} page is printed: the rest is left out"
-msgid_plural "Printing {n} pages on {printer}. Only the first {n} pages are printed: the rest is left out"
-msgstr[0] "正在 {printer} 上打印 {n} 页。仅打印前 {n} 页：其余部分被省略"
-
-#. interface
 #: crates/ui-egui/src/mail_view.rs
 #, fuzzy
 msgid "Print…"
@@ -16112,6 +16119,12 @@ msgstr "保存为收藏"
 #, fuzzy
 msgid "Save as iCalendar…"
 msgstr "另存为 iCalendar…"
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "Save doesn't keep what was found on {hosts}: MailCraft didn't ask you about it. Type its address to use it."
+msgstr "保存不会保留在 {hosts} 上找到的内容：MailCraft 没有就此询问你。要使用它，请输入其地址。"
 
 #. interface
 #: crates/ui-egui/src/compose.rs
@@ -19939,6 +19952,12 @@ msgstr "文件超过 OpenPGP 密钥文件的大小上限。"
 #. interface
 #: crates/ui-egui/src/printing.rs
 #, fuzzy
+msgid "The file to print couldn't be written."
+msgstr "无法写入要打印的文件。"
+
+#. interface
+#: crates/ui-egui/src/printing.rs
+#, fuzzy
 msgid "The file to print couldn't be written: {error}"
 msgstr "无法写入要打印的文件：{error}"
 
@@ -21428,8 +21447,8 @@ msgstr "没有可替换的内容：此窗口的更改会随时保存在此浏览
 #. interface
 #: crates/ui-egui/src/reading/encrypted.rs
 #, fuzzy
-msgid "There was also text and files that weren't encrypted, and nobody signed them. They aren't shown here."
-msgstr "其中还有未加密且无人签名的文本和文件。此处不显示。"
+msgid "There was also text and files that weren't encrypted, and nobody signed them. The text isn't shown here; the files are listed first, marked not encrypted."
+msgstr "还有未加密且无人签名的文本和文件。文本不在此处显示；文件列在最前面，并标为未加密。"
 
 #. interface
 #: crates/ui-egui/src/reading/encrypted.rs
@@ -21440,9 +21459,9 @@ msgstr "其中还有未加密且无人签名的文本。此处不显示。"
 #. interface
 #: crates/ui-egui/src/reading/encrypted.rs
 #, fuzzy
-msgid "There was also {n} file that wasn't encrypted. It isn't shown here."
-msgid_plural "There were also {n} files that weren't encrypted. They aren't shown here."
-msgstr[0] "其中还有 {n} 个未加密的文件。此处不显示。"
+msgid "There was also {n} file that wasn't encrypted. It is listed first, marked not encrypted."
+msgid_plural "There were also {n} files that weren't encrypted. They are listed first, marked not encrypted."
+msgstr[0] "还有 {n} 个未加密的文件。它们列在最前面，并标为未加密。"
 
 #. interface
 #: crates/ui-egui/src/reading/signature.rs
@@ -21701,6 +21720,12 @@ msgstr "此账户的收藏夹来自 Outlook，并在 Outlook 中更改（也可�
 #, fuzzy
 msgid "This account's calendar can't be asked yet: Send/Receive signs it in first."
 msgstr "暂时无法读取此账户的日历：“发送/接收”会先登录该账户。"
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "This account's sign-in never goes to these servers: they need a password of their own."
+msgstr "此账户的登录凭据绝不会发送到这些服务器：它们需要自己的密码。"
 
 #. interface
 #: crates/ui-egui/src/attachment_preview.rs
@@ -27167,7 +27192,7 @@ msgid "the encrypted connection was damaged on the way (this is usually antiviru
 msgstr "加密连接在传输途中被破坏（通常是扫描邮件连接的杀毒或防火墙软件所致：请为 MailCraft 关闭其邮件或 SSL 扫描，或咨询邮件服务商）"
 
 #. what a command says
-#: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar_extra.rs crates/engine/src/cmd/zones.rs
+#: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar_extra.rs crates/engine/src/cmd/zones.rs crates/engine/src/print_views.rs
 #, fuzzy
 msgid "the end is before the start"
 msgstr "结束时间早于开始时间"
@@ -27555,6 +27580,12 @@ msgstr "该结果属于另一台 Zimbra 服务器"
 #, fuzzy
 msgid "the result is for another account"
 msgstr "该结果属于另一个账户"
+
+#. what a command says
+#: crates/engine/src/cmd/zimbra_mail.rs
+#, fuzzy
+msgid "the result names no Zimbra server"
+msgstr "结果未指明任何 Zimbra 服务器"
 
 #. what a command says
 #: crates/engine/src/cmd/ews_mail.rs
@@ -28371,6 +28402,12 @@ msgstr "此目录读取自与 {name} 不同的服务器或用户"
 #, fuzzy
 msgid "this download was for another account, not for {name}"
 msgstr "此次下载针对的是另一个账户，不是 {name}"
+
+#. what a command says
+#: crates/engine/src/cmd/compose.rs
+#, fuzzy
+msgid "this draft is kept Encrypted to your own key, and opening a draft kept Encrypted to edit isn't possible in this version of MailCraft yet: what you wrote is safe here, and it can still be deleted"
+msgstr "此草稿已用你自己的密钥加密保存，此版本的 MailCraft 尚无法打开加密保存的草稿进行编辑：你写的内容在这里是安全的，草稿仍可删除"
 
 #. what a command says
 #: crates/engine/src/cmd/compose.rs
@@ -30727,6 +30764,12 @@ msgid "“{subject}” came from its server but couldn't be kept on this compute
 msgstr "“{subject}”来自其服务器，但无法保留在这台计算机上，因此无法打印"
 
 #. what a command says
+#: crates/engine/src/print.rs
+#, fuzzy
+msgid "“{subject}” is Encrypted: what it says is held in memory only, so it isn't printed or saved as a PDF"
+msgstr "“{subject}”已加密：其内容仅保留在内存中，因此不会打印或另存为 PDF"
+
+#. what a command says
 #: crates/engine/src/cmd/compose.rs
 #, fuzzy
 msgid "“{subject}” is kept Encrypted and its Encrypted message isn't on this computer, so it can't be forwarded as an attachment"
@@ -30792,6 +30835,19 @@ msgstr "−二进制"
 #, fuzzy
 msgid "−Lines"
 msgstr "−行"
+
+#, fuzzy
+#~ msgid "Printing {n} page on {printer}. Only the first {n} page is printed: the rest is left out"
+#~ msgid_plural "Printing {n} pages on {printer}. Only the first {n} pages are printed: the rest is left out"
+#~ msgstr[0] "正在 {printer} 上打印 {n} 页。仅打印前 {n} 页：其余部分被省略"
+
+#~ msgid "There was also text and files that weren't encrypted, and nobody signed them. They aren't shown here."
+#~ msgstr "其中还有未加密且无人签名的文本和文件。此处不显示。"
+
+#, fuzzy
+#~ msgid "There was also {n} file that wasn't encrypted. It isn't shown here."
+#~ msgid_plural "There were also {n} files that weren't encrypted. They aren't shown here."
+#~ msgstr[0] "其中还有 {n} 个未加密的文件。此处不显示。"
 
 #, fuzzy
 #~ msgid "Off: each time a message is opened, its pictures are downloaded again, and their server sees each opening."
