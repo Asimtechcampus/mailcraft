@@ -31553,3 +31553,29 @@ msgstr "−Řádky"
 #~ msgid "Show a notification when a calendar reminder falls due. Off, none is shown; the reminders themselves stay in the calendar."
 #~ msgstr "Zobrazit oznámení, když nastane čas připomenutí v kalendáři. Pokud je vypnuto, nezobrazí se žádné; samotná připomenutí zůstávají v kalendáři."
 
+#. interface
+#: crates/ui-egui/src/printing.rs
+#, fuzzy
+msgid "Printing {n} page on {printer}. Only the first {n} page is printed: the rest is left out"
+msgid_plural "Printing {n} pages on {printer}. Only the first {n} pages are printed: the rest is left out"
+msgstr[0] "Tiskne se {n} strana na {printer}. Vytiskne se jen první strana: zbytek se vynechá"
+msgstr[1] "Tisknou se {n} strany na {printer}. Vytisknou se jen první {n} strany: zbytek se vynechá"
+msgstr[2] "Tiskne se {n} stran na {printer}. Vytiskne se jen prvních {n} stran: zbytek se vynechá"
+
+#. interface
+#: crates/ui-egui/src/dialogs.rs
+#, fuzzy
+msgid "The e-mail address of the person or Microsoft 365 group whose calendar you want to open"
+msgstr "E-mailová adresa osoby nebo skupiny Microsoft 365, jejíž kalendář chcete otevřít"
+
+#. interface
+#: crates/ui-egui/src/open_shared.rs
+#, fuzzy
+msgid "{address} is a Microsoft 365 group. Its calendar opens once your organisation's administrator allows MailCraft to read groups (Group.Read.All); it waits on your list until then."
+msgstr "{address} je skupina Microsoft 365. Její kalendář se otevře, jakmile správce vaší organizace povolí aplikaci MailCraft číst skupiny (Group.Read.All); do té doby čeká ve vašem seznamu."
+
+#. interface
+#: crates/ui-egui/src/open_shared.rs
+#, fuzzy
+msgid "{address} is a group without a calendar of its own, such as a distribution list. Only a Microsoft 365 group's calendar can be opened."
+msgstr "{address} je skupina bez vlastního kalendáře, například distribuční seznam. Otevřít lze pouze kalendář skupiny Microsoft 365."

@@ -31139,3 +31139,28 @@ msgstr "−שורות"
 #~ msgstr[0] "נמצאה {n} הודעה תואמת"
 #~ msgstr[1] "נמצאו {n} הודעות תואמות"
 
+#. interface
+#: crates/ui-egui/src/printing.rs
+#, fuzzy
+msgid "Printing {n} page on {printer}. Only the first {n} page is printed: the rest is left out"
+msgid_plural "Printing {n} pages on {printer}. Only the first {n} pages are printed: the rest is left out"
+msgstr[0] "הדפסת עמוד {n} במדפסת {printer}. רק העמוד הראשון מודפס: השאר מושמט"
+msgstr[1] "הדפסת {n} עמודים במדפסת {printer}. רק {n} העמודים הראשונים מודפסים: השאר מושמט"
+
+#. interface
+#: crates/ui-egui/src/dialogs.rs
+#, fuzzy
+msgid "The e-mail address of the person or Microsoft 365 group whose calendar you want to open"
+msgstr "כתובת הדואר האלקטרוני של האדם או של קבוצת Microsoft 365 שאת לוח השנה שלהם ברצונך לפתוח"
+
+#. interface
+#: crates/ui-egui/src/open_shared.rs
+#, fuzzy
+msgid "{address} is a Microsoft 365 group. Its calendar opens once your organisation's administrator allows MailCraft to read groups (Group.Read.All); it waits on your list until then."
+msgstr "{address} היא קבוצת Microsoft 365. לוח השנה שלה ייפתח כשמנהל הארגון יאפשר ל-MailCraft לקרוא קבוצות (Group.Read.All); עד אז הוא ממתין ברשימה שלך."
+
+#. interface
+#: crates/ui-egui/src/open_shared.rs
+#, fuzzy
+msgid "{address} is a group without a calendar of its own, such as a distribution list. Only a Microsoft 365 group's calendar can be opened."
+msgstr "{address} היא קבוצה ללא לוח שנה משלה, למשל רשימת תפוצה. ניתן לפתוח רק לוח שנה של קבוצת Microsoft 365."

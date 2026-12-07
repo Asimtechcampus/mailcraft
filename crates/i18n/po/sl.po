@@ -31772,3 +31772,30 @@ msgstr "−Vrstice"
 #~ msgid "Your organisation's administrator has to approve reading shared mailboxes' calendars once: File › Info"
 #~ msgstr "Skrbnik vaše organizacije mora enkrat odobriti branje koledarjev nabiralnikov v skupni rabi: Datoteka › Informacije"
 
+#. interface
+#: crates/ui-egui/src/printing.rs
+#, fuzzy
+msgid "Printing {n} page on {printer}. Only the first {n} page is printed: the rest is left out"
+msgid_plural "Printing {n} pages on {printer}. Only the first {n} pages are printed: the rest is left out"
+msgstr[0] "Tiskanje {n} strani na {printer}. Natisne se samo prva stran: ostalo je izpuščeno"
+msgstr[1] "Tiskanje {n} strani na {printer}. Natisnjeni sta samo prvi {n} strani: ostalo je izpuščeno"
+msgstr[2] "Tiskanje {n} strani na {printer}. Natisnjene so samo prve {n} strani: ostalo je izpuščeno"
+msgstr[3] "Tiskanje {n} strani na {printer}. Natisne se samo prvih {n} strani: ostalo je izpuščeno"
+
+#. interface
+#: crates/ui-egui/src/dialogs.rs
+#, fuzzy
+msgid "The e-mail address of the person or Microsoft 365 group whose calendar you want to open"
+msgstr "E-poštni naslov osebe ali skupine Microsoft 365, katere koledar želite odpreti"
+
+#. interface
+#: crates/ui-egui/src/open_shared.rs
+#, fuzzy
+msgid "{address} is a Microsoft 365 group. Its calendar opens once your organisation's administrator allows MailCraft to read groups (Group.Read.All); it waits on your list until then."
+msgstr "{address} je skupina Microsoft 365. Njen koledar se odpre, ko skrbnik vaše organizacije dovoli MailCraftu branje skupin (Group.Read.All); do takrat čaka na vašem seznamu."
+
+#. interface
+#: crates/ui-egui/src/open_shared.rs
+#, fuzzy
+msgid "{address} is a group without a calendar of its own, such as a distribution list. Only a Microsoft 365 group's calendar can be opened."
+msgstr "{address} je skupina brez lastnega koledarja, na primer distribucijski seznam. Odpreti je mogoče samo koledar skupine Microsoft 365."

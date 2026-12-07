@@ -31411,3 +31411,28 @@ msgstr "−სტრ."
 #~ msgid "{not_sending_yet}: send this message from another account, or save it as a draft"
 #~ msgstr "{not_sending_yet}: ეს წერილი სხვა ანგარიშიდან გაგზავნეთ ან მონახაზად შეინახეთ"
 
+#. interface
+#: crates/ui-egui/src/printing.rs
+#, fuzzy
+msgid "Printing {n} page on {printer}. Only the first {n} page is printed: the rest is left out"
+msgid_plural "Printing {n} pages on {printer}. Only the first {n} pages are printed: the rest is left out"
+msgstr[0] "{printer}-ზე იბეჭდება {n} გვერდი. იბეჭდება მხოლოდ პირველი გვერდი: დანარჩენი გამოტოვებულია"
+msgstr[1] "{printer}-ზე იბეჭდება {n} გვერდი. იბეჭდება მხოლოდ პირველი {n} გვერდი: დანარჩენი გამოტოვებულია"
+
+#. interface
+#: crates/ui-egui/src/dialogs.rs
+#, fuzzy
+msgid "The e-mail address of the person or Microsoft 365 group whose calendar you want to open"
+msgstr "იმ პირის ან Microsoft 365 ჯგუფის ელფოსტის მისამართი, რომლის კალენდრის გახსნაც გსურთ"
+
+#. interface
+#: crates/ui-egui/src/open_shared.rs
+#, fuzzy
+msgid "{address} is a Microsoft 365 group. Its calendar opens once your organisation's administrator allows MailCraft to read groups (Group.Read.All); it waits on your list until then."
+msgstr "{address} არის Microsoft 365 ჯგუფი. მისი კალენდარი გაიხსნება, როგორც კი თქვენი ორგანიზაციის ადმინისტრატორი MailCraft-ს ჯგუფების წაკითხვის ნებას მისცემს (Group.Read.All); მანამდე ის თქვენს სიაში ელოდება."
+
+#. interface
+#: crates/ui-egui/src/open_shared.rs
+#, fuzzy
+msgid "{address} is a group without a calendar of its own, such as a distribution list. Only a Microsoft 365 group's calendar can be opened."
+msgstr "{address} არის ჯგუფი საკუთარი კალენდრის გარეშე, მაგალითად, დაგზავნის სია. მხოლოდ Microsoft 365 ჯგუფის კალენდრის გახსნაა შესაძლებელი."
