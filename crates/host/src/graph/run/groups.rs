@@ -193,7 +193,14 @@ fn read(
         groups = read;
     }
     let Some((from, to)) = ask.stretch else { return Ok(()) };
-    // No more calendars come down than are taken in: what the rest of the job brought counts.
+    // No more calendars come down than are taken in. Those opened by address come first, as in
+    // the rest of the job: the account's own calendars that came down last make way for them.
+    let opened = |d: &mailcraft_model::remote::EventsDownload| d.calendar.starts_with(mailcraft_model::remote::OPENED_PREFIX);
+    let wanted = groups.len().min(super::MAX_OTHER_CALENDARS);
+    while out.more_events.len() + wanted > super::MAX_OTHER_CALENDARS {
+        let Some(last) = out.more_events.iter().rposition(|d| !opened(d)) else { break };
+        out.more_events.remove(last);
+    }
     let room = super::MAX_OTHER_CALENDARS.saturating_sub(out.more_events.len());
     for (address, id) in groups.into_iter().take(room) {
         let series = series_of(ask, &address).unwrap_or_default();

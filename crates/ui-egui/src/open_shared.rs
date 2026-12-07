@@ -100,9 +100,10 @@ impl MailApp {
             let address = one.get("address").and_then(Value::as_str).unwrap_or_default();
             let why = serde_json::from_value::<OpenedWhy>(one.get("why").cloned().unwrap_or(Value::Null)).unwrap_or_default();
             let key = (account, address.to_ascii_lowercase());
+            // (A passing failure leaves a group that waits for the permission waiting.)
             if why == OpenedWhy::GroupPermission {
                 self.open_shared.group_waits.insert(key);
-            } else {
+            } else if why != OpenedWhy::Unreachable {
                 self.open_shared.group_waits.remove(&key);
             }
             let said = why_words(why, address);

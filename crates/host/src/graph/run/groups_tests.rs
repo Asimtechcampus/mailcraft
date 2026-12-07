@@ -211,3 +211,19 @@ fn an_address_found_to_be_a_groups_is_not_said_to_have_no_calendar_when_it_was_n
     let refused = &out.calendars.unwrap().refused;
     assert_eq!(refused.iter().map(|r| r.why).collect::<Vec<_>>(), [OpenedWhy::Unreachable]);
 }
+
+#[test]
+fn an_opened_groups_calendar_comes_down_before_the_accounts_own_when_they_fill_the_cap() {
+    let server = stand_in();
+    let _route = server.route();
+    let id = server.state().add_group(TEAM, "Team", true);
+    server.state().add_group_event(TEAM, "Sam: Off", mailcraft_time::now() + 3_600);
+    // As many calendars of the account's own as may come down in one job, each with an event.
+    for n in 0..20 {
+        let calendar = server.state().add_calendar(&format!("Rota {n}"), true, false);
+        server.state().add_event(&calendar, "Shift", mailcraft_time::now() + 7_200);
+    }
+    let result = graph_in_with(request(vec![opened(TEAM, &id)], true, Vec::new()), "UTC", &|_, _| granted(), &|_, _| granted());
+    assert!(result.more_events.iter().any(|download| download.calendar == opened_id(TEAM) && !download.events.is_empty()));
+    assert_eq!(result.more_events.len(), 20, "within the same cap");
+}
