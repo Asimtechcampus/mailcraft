@@ -300,6 +300,22 @@ fn the_month_in_view_prints_that_month_alone() {
 }
 
 #[test]
+fn a_month_view_of_chosen_weeks_prints_those_weeks() {
+    let mut s = sample();
+    s.view.module = crate::Module::Calendar;
+    s.view.calendar = crate::CalView::Month;
+    s.view.date = mailcraft_time::Date::parse_iso("2026-01-26").unwrap();
+    s.view.weeks = 3;
+    let (from, to) = crate::cmd::view::calendar_range(&s);
+    assert_eq!(to.month, 2, "the weeks run into February: {from:?} {to:?}");
+    let docs = s.print_docs(&Request { what: crate::print::What::Calendar { from: None, to: None, style: None }, ..Request::default() }).unwrap();
+    let text = page_text(&s, &Request { what: crate::print::What::Calendar { from: None, to: None, style: None }, ..Request::default() });
+    assert!(text.contains("January 2026") && text.contains("February 2026"), "{text}");
+    let said = &docs[0].fields[0].1;
+    assert!(said.contains("January") && said.contains("February"), "{said}");
+}
+
+#[test]
 fn an_item_over_several_days_is_in_each_of_them_in_the_month() {
     let mut s = sample();
     s.run("calendar.new", &json!({"title": "Holiday week", "start": "2026-09-28", "end": "2026-10-04", "allDay": true})).unwrap();
