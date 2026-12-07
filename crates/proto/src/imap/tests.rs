@@ -190,6 +190,14 @@ fn a_refused_token_is_an_auth_error_that_never_shows_it() {
 }
 
 #[test]
+fn an_unavailable_oauth_service_is_a_temporary_rejection() {
+    let mut s = Script::new("* OK [CAPABILITY IMAP4rev1 SASL-IR AUTH=XOAUTH2] ready\r\nA0001 NO [UNAVAILABLE] sign-in service unavailable\r\n");
+    let mut imap = Imap::connect(&mut s).unwrap();
+    assert_eq!(imap.authenticate_xoauth2("ada@example.org", TOKEN), Err(ProtoError::Rejected("[UNAVAILABLE] sign-in service unavailable".into())));
+    assert!(!imap.is_authenticated());
+}
+
+#[test]
 fn a_server_without_the_mechanism_never_sees_the_token() {
     for (server, expected) in [
         ("A0001 NO [CANNOT] unsupported authentication mechanism\r\n", ProtoError::Auth("[CANNOT] unsupported authentication mechanism".into())),
