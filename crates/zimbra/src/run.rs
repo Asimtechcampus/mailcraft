@@ -7,7 +7,7 @@
 //! 3. **The messages.** With a change token, what changed since (`SyncRequest`, a page at a time):
 //!    the messages new or changed are read as headers and a preview by id (`SearchRequest`), and
 //!    each page is a piece of changes. Without one, or when the server can no longer go on from it
-//!    (`mail.MUST_RESYNC`), a token is asked for first and then every folder is read from its start,
+//!    (`mail.MUST_RESYNC`, or a page of more than was asked for), a token is asked for first and then every folder is read from its start,
 //!    newest first, the Inbox first: each page of a folder is a piece, the first of them marked as
 //!    the start of a fresh read and the last as its end.
 //! 4. **The last piece** carries the token to go on from. A run that failed or was called off
@@ -428,17 +428,23 @@ async fn folder_tail<E: HttpExchange>(
 }
 
 /// The folders whose fresh read a run before this one had to stop in the middle of (`request`'s
-/// `resume`), read to their end — or to where they stop again, which is handed back.
+/// `resume`), read to their end — or to where they stop again, which is handed back. Once one
+/// stops again, the run's cap is reached: the rest are handed on as they were, as a fresh read
+/// hands on the folders it never reached.
 async fn resume_folders<E: HttpExchange>(
     run: &Run<'_, E>,
     request: &ZimbraMailRequest,
     listing: &folders::Listing,
     emit: &mut dyn FnMut(ZimbraMailResult),
 ) -> Result<Vec<ZimbraResume>, Stop> {
-    let mut left = Vec::new();
+    let mut left: Vec<ZimbraResume> = Vec::new();
     for entry in request.resume.iter().take(MAX_LISTED_FOLDERS) {
         // A folder no longer in the listing is gone, and its read with it.
         if !listing.folders.iter().any(|f| f.id == entry.folder) {
+            continue;
+        }
+        if !left.is_empty() {
+            left.push(entry.clone());
             continue;
         }
         let start = if entry.cursor.is_empty() { None } else { Some((entry.cursor.clone(), entry.sort)) };

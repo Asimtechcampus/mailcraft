@@ -1090,3 +1090,28 @@ fn a_listed_message_says_whether_it_has_attachments() {
     };
     assert_eq!((listed("a"), listed("us")), (Some(true), Some(false)));
 }
+
+#[test]
+fn resumed_folders_stop_at_the_first_that_reaches_the_cap_again() {
+    // #2428: the run's cap holds for resumed folders too: once one stops again, the rest are
+    // handed on as they were, not each read up to the cap in the same run.
+    let server = StandIn::new();
+    let projects = server.add_folder(2, "Projects");
+    for n in 0..1_100 {
+        server.deliver(2, &format!("Inbox {n}"), "");
+        server.deliver(projects, &format!("Projects {n}"), "");
+    }
+    let token = whole(&run(&server, &request(""), PASSWORD)).token;
+    let mut req = request(&token);
+    req.resume = vec![
+        mailcraft_model::sync::ZimbraResume { folder: "2".into(), ..Default::default() },
+        mailcraft_model::sync::ZimbraResume { folder: projects.to_string(), ..Default::default() },
+    ];
+    let all = whole(&run(&server, &req, PASSWORD));
+    assert_eq!(all.errors, Vec::<String>::new());
+    assert!(!all.whole);
+    assert!(!all.pages.iter().any(|p| p.folder == projects.to_string()));
+    let resume = all.resume.unwrap();
+    assert_eq!(resume.iter().map(|e| e.folder.as_str()).collect::<Vec<_>>(), ["2", projects.to_string().as_str()]);
+    assert!(!resume[0].cursor.is_empty() && resume[1].cursor.is_empty());
+}
