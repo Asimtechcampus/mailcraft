@@ -786,3 +786,23 @@ fn failures_kept_are_bounded() {
     assert_eq!(s.decryption(ids[0]), Decryption::Waiting(SignatureFormat::Smime), "forgotten");
     assert_eq!(s.decryption(ids[many - 1]), Decryption::Failed(SignatureFormat::Smime, Failure::NoKey));
 }
+
+/// #2420: a job finishing at the bound replaces its own entry, so the other jobs still waiting
+/// are kept and their answers are taken in.
+#[test]
+fn a_job_finishing_at_the_bound_keeps_the_others_waiting() {
+    let many = crate::decrypt::MAX_KINDS;
+    let messages: Vec<Vec<u8>> = (0..many).map(|i| smime("alice@smime.example", &format!("Vault {i}"))).collect();
+    let refs: Vec<&[u8]> = messages.iter().map(Vec::as_slice).collect();
+    let (mut s, ids) = session_with(&refs);
+    for id in &ids[..many - 2] {
+        let t = s.begin_decrypt(*id).unwrap().token;
+        s.finish_decrypt(*id, t, Err(Failure::NoKey));
+    }
+    let (b, c) = (ids[many - 2], ids[many - 1]);
+    let tb = s.begin_decrypt(b).unwrap().token;
+    let tc = s.begin_decrypt(c).unwrap().token;
+    s.finish_decrypt(b, tb, Err(Failure::NoKey));
+    s.finish_decrypt(c, tc, Err(Failure::NoKey));
+    assert_eq!(s.decryption(c), Decryption::Failed(SignatureFormat::Smime, Failure::NoKey));
+}

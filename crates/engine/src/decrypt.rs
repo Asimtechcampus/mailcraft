@@ -259,7 +259,9 @@ impl Decryptions {
     /// Note how far message `id` got, short of opened (asked of the host, or failed): bounded as
     /// `kinds` is (past the bound, what waits or failed is forgotten, and asked again when looked at).
     fn note(&mut self, id: Id, entry: Entry) {
-        if self.entries.len().saturating_sub(self.order.len()) >= MAX_KINDS {
+        // (Replacing what waited or failed for `id` adds nothing, and keeps the other jobs waiting.)
+        let replaces = self.entries.get(&id).is_some_and(|e| !matches!(e, Entry::Opened(_)));
+        if !replaces && self.entries.len().saturating_sub(self.order.len()) >= MAX_KINDS {
             self.entries.retain(|_, e| matches!(e, Entry::Opened(_)));
         }
         self.entries.insert(id, entry);
