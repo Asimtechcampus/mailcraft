@@ -740,7 +740,8 @@ pub struct Quote {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub pictures: Vec<Attachment>,
     /// It is the original of a forward, which carries all of it ([`Quote::pictures`] too) in
-    /// Plain Text as well: as written, or a draft of a forward opened again.
+    /// Plain Text as well: as written, or a draft of a forward opened again (or one that doesn't
+    /// say what it answers: then its pictures go rather than are lost).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub forward: bool,
 }

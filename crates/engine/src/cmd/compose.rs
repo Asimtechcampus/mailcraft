@@ -1260,8 +1260,9 @@ fn reopened(s: &Session, m: &Message) -> Compose {
             quoted_files = Some(files);
             (
                 Some(html.get(..at).unwrap_or("").to_string()),
-                // (A draft of a forward says so, `answers_of`.)
-                Some(Quote { text, html: quoted, pictures, forward: m.answers.as_ref().is_some_and(|a| a.forward) }),
+                // (A draft of a forward says so, `answers_of`; one that says nothing, its original
+                // gone before it was saved, is taken for one: its pictures go rather than are lost.)
+                Some(Quote { text, html: quoted, pictures, forward: m.answers.as_ref().is_none_or(|a| a.forward) }),
             )
         }
         None => (m.body.html.clone(), None),

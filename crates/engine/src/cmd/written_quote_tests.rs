@@ -426,3 +426,22 @@ fn a_plain_text_draft_of_the_forward_sends_the_pictures_too() {
     assert_eq!(m.attachments.len(), 3, "{:?}", m.attachments.iter().map(|a| &a.name).collect::<Vec<_>>());
     assert!(m.attachments.iter().any(|a| a.name == "logo.png"));
 }
+
+/// #2424: a draft that no longer says what it forwards (the original was deleted before it was
+/// saved) still sends the quote's pictures in Plain Text, rather than losing them.
+#[test]
+fn a_plain_text_draft_whose_original_is_gone_still_sends_the_pictures() {
+    let mut s = session();
+    let id = in_inbox(&mut s, chart_html());
+    run(&mut s, "mail.forward", json!({"id": id}));
+    run(&mut s, "compose.set", json!({"to": "maya@lumen.example"}));
+    run(&mut s, "compose.formatPlain", json!({}));
+    s.mailbox.messages.remove(&id);
+    let d = run(&mut s, "compose.saveDraft", json!({}))["draft"].as_u64().unwrap();
+    assert!(s.mailbox.message(d).unwrap().answers.is_none());
+    run(&mut s, "compose.close", json!({}));
+    run(&mut s, "mail.editDraft", json!({"id": d}));
+    let sent = run(&mut s, "compose.send", json!({}))["id"].as_u64().unwrap();
+    let m = s.mailbox.message(sent).unwrap();
+    assert_eq!(m.attachments.len(), 3, "{:?}", m.attachments.iter().map(|a| &a.name).collect::<Vec<_>>());
+}
