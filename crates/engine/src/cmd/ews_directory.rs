@@ -237,7 +237,8 @@ pub fn apply_ews_directory(s: &mut Session, result: &EwsDirectoryResult) -> CmdR
     if let Some(list) = &result.calendars {
         let applied = super::remote::apply_calendars(s, list)?;
         counts["calendars"] = applied.get("added").cloned().unwrap_or_else(|| json!(0));
-        list_taken = applied.get("complete").and_then(Value::as_bool) != Some(false);
+        // (Nor one with a calendar the mailbox had no room for.)
+        list_taken = applied.get("complete").and_then(Value::as_bool) != Some(false) && applied.get("skipped").and_then(Value::as_u64) == Some(0);
     }
     let mut events = 0usize;
     // (Folders and calendars the merge refused: what is said of them is beside what is only told.

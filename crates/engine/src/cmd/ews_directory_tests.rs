@@ -640,3 +640,23 @@ fn calendars_are_taken_only_when_their_list_was() {
     result.events.push(EventsDownload { account, email: ME.into(), calendar: "no such id".into(), from: 0, to: 10, ..Default::default() });
     assert_eq!(apply_ews_directory(&mut s, &result).unwrap()["calendarsTaken"], false, "a calendar refused");
 }
+
+/// A calendar the list names but the mailbox has no room for is not taken in: the calendars
+/// don't count as taken, so their days are read again (#2416 review).
+#[test]
+fn a_calendar_left_out_at_the_cap_is_not_taken() {
+    let (mut s, account) = session();
+    // The account's main calendar is here already; the mailbox then holds as many as it may (200).
+    assert_eq!(apply_ews_directory(&mut s, &a_result(account)).unwrap()["calendarsTaken"], true);
+    while s.mailbox.calendars.len() < 200 {
+        let id = s.mailbox.alloc_id();
+        s.mailbox.calendars.push(mailcraft_model::Calendar { id, ..Default::default() });
+    }
+    let mut result = a_result(account);
+    if let Some(list) = result.calendars.as_mut() {
+        list.calendars.push(RemoteCalendar { id: "cal-new".into(), rights: Rights::Edit, ..Default::default() });
+    }
+    assert_eq!(apply_ews_directory(&mut s, &result).unwrap()["calendarsTaken"], false);
+    // The same list with nothing to add is taken whole.
+    assert_eq!(apply_ews_directory(&mut s, &a_result(account)).unwrap()["calendarsTaken"], true);
+}
