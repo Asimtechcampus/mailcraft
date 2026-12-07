@@ -1848,6 +1848,7 @@ fn a_draft_whose_marker_is_looked_for_is_never_sent_as_its_server_copy() {
         let m = s.mailbox.message_mut(id).unwrap();
         m.server = Some(mailcraft_model::sync::ServerMessage { id: "AAMkAD-draft".into(), folder: "drafts".into(), ..Default::default() });
         m.server_draft.as_mut().unwrap().marker = marker.clone();
+        m.server_draft.as_mut().unwrap().synced = Some(Default::default());
     }
     crate::cmd::graph_drafts::add_marker(&mut s.mailbox, a, marker.clone(), NOW + 3600);
     s.run("compose.send", &json!({})).unwrap();
@@ -1855,6 +1856,8 @@ fn a_draft_whose_marker_is_looked_for_is_never_sent_as_its_server_copy() {
     let going = s.mailbox.messages.values().find(|m| m.folder == outbox).unwrap();
     assert!(going.server.is_none(), "{:?}", going.server);
     assert!(going.server_draft.as_ref().is_some_and(|sd| !sd.marker.is_empty() && sd.marker != marker));
+    // (Nor does what the old copy had stand for what the new one has: back in Drafts, it goes up whole.)
+    assert!(going.server_draft.as_ref().is_some_and(|sd| sd.synced.is_none()));
 }
 
 /// #2424: a message to be signed with no key to sign with is planned by the window as the run plans

@@ -736,6 +736,7 @@ impl EwsMailResult {
             || self.messages.len() > super::MAX_MESSAGE_CHANGES
             || self.drafts.len() > MAX_EWS_PAGE_MESSAGES
             || self.sent.len() > MAX_EWS_PAGE_MESSAGES
+            || self.unsigned.len() > MAX_EWS_PAGE_MESSAGES
             || self.placed.len() > MAX_EWS_PAGE_MESSAGES
         {
             return Err(TOO_MANY);
@@ -839,6 +840,7 @@ impl EwsMailResult {
         self.messages.extend(piece.messages);
         self.drafts.extend(piece.drafts);
         self.sent.extend(piece.sent);
+        self.unsigned.extend(piece.unsigned);
         self.cleared.extend(piece.cleared);
         self.placed.extend(piece.placed);
         if let Some(more) = piece.folders {

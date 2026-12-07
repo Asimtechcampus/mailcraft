@@ -615,7 +615,9 @@ fn take_in(s: &mut Session, result: EwsMailResult) -> CmdResult {
     if super::signing::hold_unsigned(&mut s.mailbox, account, &result.unsigned, s.interface_language, &mut unsigned) {
         taken.updated += 1;
     }
-    errors.extend(unsigned);
+    // (Said at the run's end too, as what was refused is: a later piece may end it.)
+    errors.extend(unsigned.iter().cloned());
+    s.graph_said.extend(unsigned);
     if let Some(deltas) = &result.folders {
         let lost;
         (down.removed, lost) = ews_down::take_folders(&mut s.mailbox, account, deltas, &mut taken);

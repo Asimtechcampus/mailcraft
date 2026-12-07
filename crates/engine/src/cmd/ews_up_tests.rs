@@ -475,4 +475,7 @@ fn a_send_that_couldnt_be_signed_is_held_with_its_reason_said_once() {
     assert_eq!(m.held, "It couldn't be Digitally signed: the smartcard needs its PIN. It wasn't sent; Send Again tries again.");
     assert!(m.sign_with.is_some(), "kept to be signed");
     assert!(said["errors"].to_string().contains("couldn't be Digitally signed"), "{said}");
+    // A later piece ending the run says it too: the run is not Up to date.
+    let end = took(&mut s, account, mailcraft_model::sync::EwsMailResult { partial: false, ..piece(account) });
+    assert_eq!(end["errors"].to_string().matches("couldn't be Digitally signed").count(), 1, "{end}");
 }
