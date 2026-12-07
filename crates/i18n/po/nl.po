@@ -26580,7 +26580,7 @@ msgid "the encrypted connection was damaged on the way (this is usually antiviru
 msgstr "de versleutelde verbinding is onderweg beschadigd (meestal komt dit door antivirus- of firewallsoftware die mailverbindingen scant: schakel de mail- of SSL-scan voor MailCraft uit of vraag het aan de mailprovider)"
 
 #. what a command says
-#: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar_extra.rs crates/engine/src/cmd/zones.rs
+#: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar_extra.rs crates/engine/src/cmd/zones.rs crates/engine/src/print_views.rs
 #, fuzzy
 msgid "the end is before the start"
 msgstr "het einde ligt vóór het begin"
