@@ -57,10 +57,6 @@ pub fn sends(s: &Session, account: Id) -> Vec<SendUp> {
     waiting.sort_unstable();
     waiting
         .into_iter()
-        // (One kept Encrypted is left out by what is here first; what is read from the store is
-        // bounded, not the whole Outbox at every run, #2425.)
-        .filter(|id| mb.message(*id).is_some_and(|m| !super::encrypting::kept_encrypted(m)))
-        .take(MAX_SENDS.saturating_mul(2))
         .filter_map(|id| match s.loaded_message(id) {
             Ok(m) => Some(m),
             Err(e) => {
@@ -71,7 +67,8 @@ pub fn sends(s: &Session, account: Id) -> Vec<SendUp> {
         // One kept as Encrypted bytes (a draft kept Encrypted, or a message sent Encrypted, moved
         // into the Outbox) holds a note where its text was: never sent, as what it says can't be
         // read here until decrypting is built (#30 part 7, review of #1116). Send Again refuses it.
-        // (Left out before the limit, so that such messages never keep the rest from going.)
+        // (Left out before the limit, so that such messages never keep the rest from going. The
+        // chain is lazy: what is read from the store stops once the limit is reached.)
         .filter(|m| !super::encrypting::kept_encrypted(m))
         .take(MAX_SENDS)
         .filter_map(|m| {
