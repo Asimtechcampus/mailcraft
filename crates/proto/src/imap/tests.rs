@@ -398,6 +398,17 @@ fn body_batches_obey_one_byte_budget_for_the_entire_command() {
 }
 
 #[test]
+fn body_batches_count_a_body_sent_twice_against_the_budget() {
+    let twice = "* 1 FETCH (UID 4 BODY[] \"old\")\r\n* 1 FETCH (UID 4 BODY[] \"mail\")\r\nA0001 OK done\r\n";
+    let mut s = Script::new(twice);
+    let result = Imap::resume(&mut s).uid_fetch_messages(&[4], 6);
+    assert!(matches!(result, Err(ProtoError::Rejected(_))));
+    let mut s = Script::new("* 1 FETCH (UID 4 BODY[] \"mail\")\r\nA0001 OK done\r\n");
+    let got = Imap::resume(&mut s).uid_fetch_messages(&[4], 6).unwrap();
+    assert_eq!(got[&4].body.as_deref(), Some(&b"mail"[..]));
+}
+
+#[test]
 fn fetch_items_come_in_any_order() {
     let body = b"From: ada@example.org\r\n\r\nBody\r\n";
     let mut server = with_literal(

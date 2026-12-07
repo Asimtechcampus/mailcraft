@@ -1105,8 +1105,8 @@ impl<S: Read + Write> Imap<S> {
                 let message = found.entry(item.uid).or_insert_with(|| Fetched { uid: item.uid, ..Default::default() });
                 // A server can quote a short body instead of sending it as a literal.
                 if let Some(body) = &item.body {
-                    let before = message.body.as_ref().map_or(0, Vec::len);
-                    let total = kept.saturating_sub(before).saturating_add(body.len());
+                    // Every body that arrives counts, also one that replaces an earlier body.
+                    let total = kept.saturating_add(body.len());
                     if total > budget {
                         too_much = true;
                         return;
