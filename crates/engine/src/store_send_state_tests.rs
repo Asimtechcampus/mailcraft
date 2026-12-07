@@ -72,3 +72,23 @@ fn a_file_of_the_format_before_opens_and_is_written_anew_the_old_one_kept() {
     let before = fs::read_dir(&tmp.0).unwrap().flatten().find(|e| e.file_name().to_string_lossy().contains(".before-")).unwrap();
     assert_eq!(fs::read(before.path()).unwrap(), bytes);
 }
+
+#[test]
+fn a_file_of_the_format_before_only_read_is_written_whole_in_this_one_at_its_next_save() {
+    let tmp = Temp::new("send-state-save");
+    let path = tmp.file();
+    save(&path, &mailbox(3)).unwrap();
+    let mut bytes = fs::read(&path).unwrap();
+    bytes.splice(16..20, BEFORE_SEND_STATE.to_le_bytes());
+    fs::write(&path, &bytes).unwrap();
+    clear_cache();
+    // Opened as the command line and an agent open it, then given send state: never appended to
+    // the file of the format before.
+    let mut mb = open(&path).unwrap().mailbox;
+    let id = *mb.messages.keys().next().unwrap();
+    let mut m = Message::clone(mb.message(id).unwrap());
+    (m.draft, m.local_only) = (true, true);
+    mb.messages.insert(id, Arc::new(m));
+    assert!(save(&path, &mb).unwrap().compacted);
+    assert_eq!(crate::store_before::format_on_disk(&path), Some(INDEX_VERSION));
+}
