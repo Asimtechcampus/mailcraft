@@ -605,3 +605,20 @@ fn a_contacts_list_for_another_account_is_refused() {
     assert!(apply_ews_directory(&mut s, &result).is_err());
     assert!(s.mailbox.contacts.is_empty());
 }
+
+/// An address book the merge refuses is no calendar refused: the calendars are still taken in
+/// whole, and their days aren't read again for it (#2416).
+#[test]
+fn an_address_book_refused_is_no_calendar_refused() {
+    let (mut s, account) = session();
+    let mut result = a_result(account);
+    let folder =
+        RemoteContactFolder { id: "book-1".into(), owner: mailcraft_model::contact_sync::FolderOwner::Person(String::new()), ..Default::default() };
+    result.contacts.push(ContactsDownload { account, email: ME.into(), folder: Some(folder), complete: true, ..Default::default() });
+    let said = apply_ews_directory(&mut s, &result).unwrap();
+    assert_eq!((said["refused"].as_u64(), said["calendarsRefused"].as_u64()), (Some(1), Some(0)));
+    // And a calendar refused is.
+    let mut result = a_result(account);
+    result.events.push(EventsDownload { account, email: ME.into(), calendar: "no such id".into(), from: 0, to: 10, ..Default::default() });
+    assert_eq!(apply_ews_directory(&mut s, &result).unwrap()["calendarsRefused"], 1);
+}

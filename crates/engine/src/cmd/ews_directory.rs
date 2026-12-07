@@ -237,7 +237,8 @@ pub fn apply_ews_directory(s: &mut Session, result: &EwsDirectoryResult) -> CmdR
         counts["calendars"] = applied.get("added").cloned().unwrap_or_else(|| json!(0));
     }
     let mut events = 0usize;
-    // (Folders and calendars the merge refused: what is said of them is beside what is only told.)
+    // (Folders and calendars the merge refused: what is said of them is beside what is only told.
+    // The calendars' own are counted apart too: an address book refused is no calendar not taken.)
     let mut refused = 0usize;
     for download in &result.events {
         events = events.saturating_add(download.events.len());
@@ -252,6 +253,7 @@ pub fn apply_ews_directory(s: &mut Session, result: &EwsDirectoryResult) -> CmdR
         }
     }
     counts["events"] = json!(events);
+    let calendars_refused = refused;
     // The contacts merge through the same code a Microsoft account's do, folder by folder.
     let mut contacts = 0usize;
     for download in &result.contacts {
@@ -282,6 +284,7 @@ pub fn apply_ews_directory(s: &mut Session, result: &EwsDirectoryResult) -> CmdR
         "updated": counts["updated"],
         "contactsUpdated": counts["contactsUpdated"],
         "refused": refused,
+        "calendarsRefused": calendars_refused,
         "errors": said,
         "busyFor": result.busy_for,
         "authRefused": result.auth_refused,
