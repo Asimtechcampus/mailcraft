@@ -583,7 +583,15 @@ fn saving_an_edit_the_server_cant_keep_never_takes_the_rule_off_it_unasked() {
     let id = made["id"].as_u64().unwrap();
     let rule = s.mailbox.rules.iter_mut().find(|r| r.id == id).unwrap();
     assert_eq!(rule.keep, Keep::Server);
-    rule.server = Some(mailcraft_model::ServerRule { id: "R1".into(), ..Default::default() });
+    // As the server last gave it.
+    rule.server = Some(mailcraft_model::ServerRule {
+        id: "R1".into(),
+        synced_name: rule.name.clone(),
+        synced_conditions: rule.conditions.clone(),
+        synced_actions: rule.actions.clone(),
+        synced_enabled: rule.enabled,
+        ..Default::default()
+    });
     let mut f = RulesForm::new(&s, &json!({"edit": id}));
     assert!(f.server && f.is_editing());
     f.acts.push(Act { kind: Do::Flag, ..f.fresh_action() });
@@ -599,5 +607,7 @@ fn saving_an_edit_the_server_cant_keep_never_takes_the_rule_off_it_unasked() {
     f.server = false;
     let (command, params) = f.saved(Some(&place));
     assert_eq!(params["server"], false);
-    assert_eq!(s.run(command, &params).unwrap()["keep"], "here");
+    s.run(command, &params).unwrap();
+    let rule = s.mailbox.rules.iter().find(|r| r.id == id).unwrap();
+    assert!(!rule.on_server() && rule.keep == Keep::Here);
 }
