@@ -948,12 +948,13 @@ fn corners(r: Rect) -> [egui::Pos2; 4] {
 const CORNER_NAMES: [&str; 4] = ["pictureCornerTopLeft", "pictureCornerTopRight", "pictureCornerBottomLeft", "pictureCorner"];
 
 /// The picture `r` shown `width` wide in proportion, from the corner opposite corner `i`, which
-/// stays where it is; on a centred line (`align`) about its middle across, which it keeps once
-/// the line is laid out again.
+/// stays where it is; on a centred line (`align`) about its middle across, and on a right-aligned
+/// one from its right edge, which it keeps once the line is laid out again.
 pub(super) fn sized_from(r: Rect, i: usize, width: f32, align: Align) -> Rect {
     let size = vec2(width, width * r.height() / r.width().max(1.0));
     let x = match align {
         Align::Center => r.center().x - size.x / 2.0,
+        Align::Right => r.max.x - size.x,
         _ if i % 2 == 1 => r.min.x,
         _ => r.max.x - size.x,
     };

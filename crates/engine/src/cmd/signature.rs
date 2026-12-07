@@ -82,7 +82,7 @@ fn reopen(s: &mut Session, name: &str) {
     if let Some(e) = s.signature_edit.as_mut().filter(|e| e.signature.name.eq_ignore_ascii_case(name))
         && let Some(sig) = s.mailbox.signature(name)
     {
-        *e = SignatureEdit { signature: sig.clone(), body: RichBody::new(sig.body().clone()), dirty: false };
+        *e = SignatureEdit { signature: sig.clone(), body: RichBody::new(sig.body().clone()), dirty: false, picture_seq: 0 };
     }
 }
 
@@ -136,7 +136,7 @@ fn open(s: &mut Session, v: &Value) -> CmdResult {
     if s.signature_edit.as_ref().is_some_and(|e| e.signature.name == sig.name) {
         return done();
     }
-    s.signature_edit = Some(SignatureEdit { body: RichBody::new(sig.body().clone()), signature: sig, dirty: false });
+    s.signature_edit = Some(SignatureEdit { body: RichBody::new(sig.body().clone()), signature: sig, dirty: false, picture_seq: 0 });
     done()
 }
 
@@ -318,7 +318,8 @@ fn picture_add(s: &mut Session, v: &Value) -> CmdResult {
         // ponytail: the open one's pictures are first made what its text holds now, so a picture
         // deleted and then brought back by undo is gone; add it again.
         let mut sig = edited(e)?;
-        let id = sig.add_picture(file, bytes, alt, None).map_err(|err| fail(err.to_string()))?;
+        let id = sig.add_picture_after(e.picture_seq, file, bytes, alt, None).map_err(|err| fail(err.to_string()))?;
+        e.picture_seq = id;
         if let Some(at) = at {
             e.body.select(at, at).map_err(|err| fail(err.to_string()))?;
         }

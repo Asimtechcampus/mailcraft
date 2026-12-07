@@ -1220,3 +1220,19 @@ fn a_font_read_from_a_file_that_isnt_one_costs_a_run_its_font_and_nothing_else()
     assert!(serde_json::from_str::<Style>(r#"{"font":""}"#).unwrap().clean().font.is_none());
     assert!(serde_json::from_str::<Style>(&format!(r#"{{"font":"{}"}}"#, "z".repeat(5000))).unwrap().clean().font.is_none());
 }
+
+/// A manual line break (Shift+Enter) ends a sentence's word and a typing step as Enter does (#2429).
+#[test]
+fn a_manual_line_break_capitalises_and_ends_the_typing_step_as_enter_does() {
+    for end in ["\n", &LINE_BREAK.to_string()] {
+        let mut body = RichBody::default();
+        for ch in "hello. world".chars() {
+            body.type_with_auto_capitalization(&ch.to_string(), "en").unwrap();
+        }
+        body.type_with_auto_capitalization(end, "en").unwrap();
+        assert!(body.plain().starts_with("Hello. World"), "{end:?}: {:?}", body.plain());
+        body.type_text("next").unwrap();
+        assert!(body.undo());
+        assert!(body.plain().starts_with("Hello. World") && !body.plain().contains("next"), "{end:?}: {:?}", body.plain());
+    }
+}
