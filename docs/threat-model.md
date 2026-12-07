@@ -87,7 +87,7 @@ Writes any bytes into a message: crafted MIME, HTML, headers, attachments, pictu
   message (`data:`, within the same caps; none for a box that is hidden or 2 px or less across,
   #601), and never an SVG drawing (that is the picture of an `<img>` only); an address on the web is never one: `crates/html/src/bg.rs` keeps none, so nothing asks for
   it, in Junk E-mail or out of it, whatever the owner allows.
-  Under a reply or forward, each one the reading pane would show goes as a part of its own beside
+  Under a reply or forward, each one the reading pane would show (never an SVG drawing) goes as a part of its own beside
   the HTML, which refers to it by a Content-ID naming nothing of the owner (#602,
   `mailcraft_html::quotable_with_pictures`); one refused, hidden or past the caps is left out, and
   a `data:` address is never sent on. Pictures on the web only on the owner's say-so, and only

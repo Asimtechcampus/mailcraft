@@ -185,7 +185,8 @@ fn decode_as(data: &[u8], max_side: u32, max_width: u32, kinds: &[image::ImageFo
 pub fn picture_rgba(data: &[u8]) -> Option<(usize, usize, Vec<u8>)> {
     let side = crate::MAX_PICTURE_SIDE;
     let fits = |w: u32, h: u32| w >= 1 && h >= 1 && usize::try_from(w).is_ok_and(|w| w <= side) && usize::try_from(h).is_ok_and(|h| h <= side);
-    let [w, h] = probe(data)?;
+    // (Raster only: a drawing is read apart, never here, and is not copied as pixels.)
+    let [w, h] = probe_raster(data)?;
     if !fits(w, h) {
         return None;
     }
