@@ -304,3 +304,18 @@ fn removing_the_data_calls_the_read_off() {
     a.remove_all_data().unwrap();
     assert!(cancel.load(Ordering::Relaxed) && !a.ews_calendar_reading());
 }
+
+/// A run whose calendar list or a calendar of it came in part (the server had more than is taken,
+/// the run's budget was spent, or it stopped) doesn't count its stretch as read: the days on
+/// screen are read again (#2418).
+#[test]
+fn a_stretch_that_came_in_part_is_not_read() {
+    let whole = found(&EwsDirectoryRequest { account: 7, email: ME.into(), from: 0, to: 86_400 * 30, ..Default::default() });
+    assert!(read_stretch(&whole).is_some());
+    let mut events = whole.clone();
+    events.events.iter_mut().for_each(|download| download.complete = false);
+    assert_eq!(read_stretch(&events), None);
+    let mut list = whole;
+    list.calendars.iter_mut().for_each(|calendars| calendars.complete = false);
+    assert_eq!(read_stretch(&list), None);
+}

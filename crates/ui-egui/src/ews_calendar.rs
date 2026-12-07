@@ -277,7 +277,14 @@ impl MailApp {
 /// The account and the stretch a calendar read that went well read; `None` for one that didn't. A
 /// Send/Receive's calendar part that came whole and was taken in counts as read so.
 pub(crate) fn read_stretch(result: &EwsDirectoryResult) -> Option<(Id, i64, i64)> {
-    if !result.errors.is_empty() || result.auth_refused || !result.untrusted.is_empty() || result.busy_for.is_some() {
+    // (A calendar list or a calendar that came in part leaves the days to be read again, #2416, #2418.)
+    if !result.errors.is_empty()
+        || result.auth_refused
+        || !result.untrusted.is_empty()
+        || result.busy_for.is_some()
+        || result.calendars.as_ref().is_some_and(|list| !list.complete)
+        || result.events.iter().any(|download| !download.complete)
+    {
         return None;
     }
     let from = result.events.iter().map(|download| download.from).min()?;
