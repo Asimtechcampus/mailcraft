@@ -21282,12 +21282,6 @@ msgid "This account no longer uses an app password"
 msgstr "Ce compte n'utilise plus de mot de passe d'application"
 
 #. interface
-#: crates/ui-egui/src/dav_settings.rs
-#, fuzzy
-msgid "This account signs in with a token, which never goes to these servers: they need a password of their own."
-msgstr "Ce compte se connecte avec un jeton, qui n'est jamais envoyé à ces serveurs : ils ont besoin de leur propre mot de passe."
-
-#. interface
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "This account was added by a newer version of MailCraft. This version keeps it as it is and doesn't send or receive with it: use the newer version for that, and to change its settings."
@@ -21316,6 +21310,12 @@ msgstr "Les favoris de ce compte proviennent d'Outlook et se modifient là-bas (
 #, fuzzy
 msgid "This account's calendar can't be asked yet: Send/Receive signs it in first."
 msgstr "Le calendrier de ce compte ne peut pas encore être interrogé : Envoyer/Recevoir le connecte d'abord."
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "This account's sign-in never goes to these servers: they need a password of their own."
+msgstr "L'identification de ce compte n'est jamais envoyée à ces serveurs : ils ont besoin de leur propre mot de passe."
 
 #. interface
 #: crates/ui-egui/src/attachment_preview.rs

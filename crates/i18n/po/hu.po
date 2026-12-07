@@ -21691,12 +21691,6 @@ msgid "This account no longer uses an app password"
 msgstr "Ez a fiók már nem használ alkalmazás jelszót"
 
 #. interface
-#: crates/ui-egui/src/dav_settings.rs
-#, fuzzy
-msgid "This account signs in with a token, which never goes to these servers: they need a password of their own."
-msgstr "Ez a fiók tokennel jelentkezik be, amely sosem jut el ezekhez a kiszolgálókhoz: saját jelszó kell nekik."
-
-#. interface
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "This account was added by a newer version of MailCraft. This version keeps it as it is and doesn't send or receive with it: use the newer version for that, and to change its settings."
@@ -21725,6 +21719,12 @@ msgstr "A fiók kedvencei az Outlookból származnak, és ott módosíthatók. A
 #, fuzzy
 msgid "This account's calendar can't be asked yet: Send/Receive signs it in first."
 msgstr "A fiók naptára még nem érhető el. Előbb jelentkezzen be a Küldés/fogadás paranccsal."
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "This account's sign-in never goes to these servers: they need a password of their own."
+msgstr "A fiók bejelentkezési adatai sosem jutnak el ezekhez a kiszolgálókhoz: saját jelszó kell nekik."
 
 #. interface
 #: crates/ui-egui/src/attachment_preview.rs

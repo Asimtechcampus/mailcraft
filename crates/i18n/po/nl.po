@@ -21120,12 +21120,6 @@ msgid "This account no longer uses an app password"
 msgstr "Dit account gebruikt geen app-wachtwoord meer"
 
 #. interface
-#: crates/ui-egui/src/dav_settings.rs
-#, fuzzy
-msgid "This account signs in with a token, which never goes to these servers: they need a password of their own."
-msgstr "Dit account meldt zich aan met een token, dat nooit naar deze servers gaat: ze hebben een eigen wachtwoord nodig."
-
-#. interface
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "This account was added by a newer version of MailCraft. This version keeps it as it is and doesn't send or receive with it: use the newer version for that, and to change its settings."
@@ -21154,6 +21148,12 @@ msgstr "De favorieten van dit account komen uit Outlook en worden daar gewijzigd
 #, fuzzy
 msgid "This account's calendar can't be asked yet: Send/Receive signs it in first."
 msgstr "De agenda van dit account kan nog niet worden bevraagd: Verzenden/ontvangen meldt deze eerst aan."
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "This account's sign-in never goes to these servers: they need a password of their own."
+msgstr "De aanmeldgegevens van dit account gaan nooit naar deze servers: ze hebben een eigen wachtwoord nodig."
 
 #. interface
 #: crates/ui-egui/src/attachment_preview.rs

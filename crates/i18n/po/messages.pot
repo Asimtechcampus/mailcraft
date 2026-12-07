@@ -18008,11 +18008,6 @@ msgid "This account no longer uses an app password"
 msgstr ""
 
 #. interface
-#: crates/ui-egui/src/dav_settings.rs
-msgid "This account signs in with a token, which never goes to these servers: they need a password of their own."
-msgstr ""
-
-#. interface
 #: crates/ui-egui/src/account_setup.rs
 msgid "This account was added by a newer version of MailCraft. This version keeps it as it is and doesn't send or receive with it: use the newer version for that, and to change its settings."
 msgstr ""
@@ -18035,6 +18030,11 @@ msgstr ""
 #. interface
 #: crates/ui-egui/src/calendar_sync.rs
 msgid "This account's calendar can't be asked yet: Send/Receive signs it in first."
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+msgid "This account's sign-in never goes to these servers: they need a password of their own."
 msgstr ""
 
 #. interface

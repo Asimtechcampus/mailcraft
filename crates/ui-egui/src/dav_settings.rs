@@ -452,7 +452,7 @@ pub fn show(ctx: &egui::Context, d: &mut DavSettings, app: &mut MailApp, t: &Tok
             let why = if exchange {
                 tl!("An Exchange server account's password never goes to these servers: they need their own.")
             } else {
-                tl!("This account signs in with a token, which never goes to these servers: they need a password of their own.")
+                tl!("This account's sign-in never goes to these servers: they need a password of their own.")
             };
             hint(ui, t, why);
         }
