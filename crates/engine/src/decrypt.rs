@@ -318,6 +318,25 @@ impl Session {
         self.classify(id).ok().flatten()
     }
 
+    /// Whether `m` is an Encrypted message as it is stored, without remembering anything: by the
+    /// bytes it came as, else (they can't be read, or there are none) by its parts. A draft never.
+    pub(crate) fn stored_encrypted(&self, m: &Message) -> bool {
+        if m.draft {
+            return false;
+        }
+        if !m.has_original() {
+            return looks_encrypted(m);
+        }
+        let basis = self.decryptions.basis_of(m);
+        if basis.1.is_some()
+            && let Some((kept, kind)) = self.decryptions.kinds.get(&m.id)
+            && *kept == basis
+        {
+            return kind.is_some();
+        }
+        self.content(m.id, Part::Original).map_or_else(|_| looks_encrypted(m), |bytes| kind_of(&bytes).is_some())
+    }
+
     /// [`Session::encryption_of`], and `Err` when the bytes it came as couldn't be read (asked
     /// for again, and nothing remembered: a later read may find them).
     fn classify(&mut self, id: Id) -> Result<Option<SignatureFormat>, ()> {

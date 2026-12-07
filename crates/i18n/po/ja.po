@@ -30732,6 +30732,12 @@ msgid "“{subject}” came from its server but couldn't be kept on this compute
 msgstr "「{subject}」はサーバーから届きましたが、このコンピューターに保存できなかったため、印刷できません"
 
 #. what a command says
+#: crates/engine/src/print.rs
+#, fuzzy
+msgid "“{subject}” is Encrypted: what it says is held in memory only, so it isn't printed or saved as a PDF"
+msgstr "「{subject}」は暗号化されています。内容はメモリ内にのみ保持されるため、印刷やPDFとしての保存はできません"
+
+#. what a command says
 #: crates/engine/src/cmd/compose.rs
 #, fuzzy
 msgid "“{subject}” is kept Encrypted and its Encrypted message isn't on this computer, so it can't be forwarded as an attachment"
