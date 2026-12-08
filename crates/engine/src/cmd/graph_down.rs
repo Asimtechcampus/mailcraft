@@ -159,7 +159,9 @@ pub fn take_page(mb: &mut Mailbox, index: &mut ServerIndex, account: Id, page: &
     // send (Send As denied, say) may have kept what it was given in Drafts, under an id this
     // mailbox has never seen. That copy, listed, is the same message, taken by its Message-ID: not
     // a second one beside the message held in the Outbox. (One copy for each send it refused.)
-    let in_drafts = mb.folder(folder).is_some_and(|f| f.kind == FolderKind::Drafts) && mb.keeps_drafts_on_server(account);
+    // (Of an Exchange server account alone: a Microsoft account's server keeps no such copy.)
+    let in_drafts =
+        mb.folder(folder).is_some_and(|f| f.kind == FolderKind::Drafts) && mb.account(account).is_some_and(|a| a.kind == AccountKind::Exchange);
     let refused_waiting: Vec<(String, Id)> = match mb.folder_of_kind(account, FolderKind::Outbox) {
         Some(outbox) if in_drafts => mb
             .messages_in(outbox)
@@ -189,6 +191,7 @@ pub fn take_page(mb: &mut Mailbox, index: &mut ServerIndex, account: Id, page: &
         }
     }
     for id in &page.removed {
+        mb.refused_copies.remove(&(account, id.clone()));
         let Some(m) = index.find(mb, account, id) else {
             // Being moved out of the account, and gone from where it was: a refused move has
             // nothing to go back to there, unless it turns up in another folder (#451).
@@ -234,7 +237,15 @@ pub fn take_page(mb: &mut Mailbox, index: &mut ServerIndex, account: Id, page: &
         if there.server.id.is_empty() {
             continue;
         }
-        match index.find(mb, account, &there.server.id) {
+        let mut found = index.find(mb, account, &there.server.id);
+        // The copy of a refused send that the owner changed in another program since it was taken
+        // for a held message: no longer that message's. It is let go, and comes down as the draft
+        // it is there; Send Again then names no copy and takes none away (#2231 review).
+        let released = in_drafts && found.is_some_and(|m| edited_elsewhere(mb, account, m, there));
+        if released {
+            found = None;
+        }
+        match found {
             Some(m) => {
                 if update(mb, account, m, folder, &page.folder, there, answers) {
                     down.changed += 1;
@@ -249,6 +260,9 @@ pub fn take_page(mb: &mut Mailbox, index: &mut ServerIndex, account: Id, page: &
                     (out.folder, out.left, out.listing) = (page.folder.clone(), false, false);
                 }
             }
+            // A further copy of a refused send, set aside while its message was held: not a draft of
+            // the owner's, though the message has gone since.
+            None if mb.refused_copies.contains(&(account, there.server.id.clone())) => {}
             None => {
                 let mut message = new_message(folder, &page.folder, there);
                 message.server_attachments = message.server_attachments.filter(|_| answers);
@@ -268,10 +282,13 @@ pub fn take_page(mb: &mut Mailbox, index: &mut ServerIndex, account: Id, page: &
                 // the owner sends it again and the server takes it, takes this copy away. A message
                 // that has such a copy already (a second send refused, a second copy kept) has no
                 // new message in the other: it stays the one it was, with the copy it knows.
-                if let Some((_, mine)) = refused_waiting.iter().find(|(id, _)| *id == message.message_id) {
+                if !released && let Some((_, mine)) = refused_waiting.iter().find(|(id, _)| *id == message.message_id) {
                     let mine = *mine;
                     let known = mb.message(mine).is_some_and(|m| m.server.as_ref().is_some_and(|s| !s.gone));
-                    if !known {
+                    if known {
+                        // Kept apart from the message, which may go before a listing afresh.
+                        mb.set_aside_refused_copy(account, &there.server.id);
+                    } else {
                         let tag = mb.draft_tag();
                         if let Ok(m) = mb.message_mut(mine) {
                             m.server = message.server.clone();
@@ -354,6 +371,25 @@ pub fn take_page(mb: &mut Mailbox, index: &mut ServerIndex, account: Id, page: &
     }
 }
 
+/// Whether `there` is the server's copy of a refused send that a held message of `account`'s
+/// Outbox was given, and that the server now lists with another change key: changed in another
+/// program since it was taken for the message (#2231 review). If so, the message lets go of it
+/// (its server id and its mark as a draft saved from here), and it stays what it was, held.
+fn edited_elsewhere(mb: &mut Mailbox, account: Id, id: Id, there: &GraphMessage) -> bool {
+    let outbox = mb.folder_of_kind(account, FolderKind::Outbox);
+    let Some(m) = mb.message(id) else { return false };
+    // (Not asked whether it is `gone`: a listing afresh marks what was there so before it reads.)
+    let changed =
+        m.server.as_ref().is_some_and(|s| !s.change_key.is_empty() && !there.server.change_key.is_empty() && s.change_key != there.server.change_key);
+    if !(changed && Some(m.folder) == outbox && !m.draft && !super::graph_send::from_server(m) && (!m.held.is_empty() || m.sending)) {
+        return false;
+    }
+    if let Ok(m) = mb.message_mut(id) {
+        (m.server, m.server_draft) = (None, None);
+    }
+    true
+}
+
 /// A message the server has and this mailbox hasn't: its headers and preview.
 pub(crate) fn new_message(folder: Id, server_folder: &str, there: &GraphMessage) -> Message {
     let server = ServerMessage { folder: server_folder.to_string(), gone: false, ..there.server.clone() };
@@ -424,7 +460,10 @@ fn update(mb: &mut Mailbox, account: Id, id: Id, folder: Id, server_folder: &str
     // from elsewhere, it follows the server into Sent Items. (A copy taken for a held message
     // carries its marker, so it is not the server's.)
     let outbox = mb.folder_of_kind(account, FolderKind::Outbox);
+    // (Of an Exchange server account alone: a Microsoft account's messages follow the server as
+    // they did.)
     let queued = Some(m.folder) == outbox
+        && mb.account(account).is_some_and(|a| a.kind == AccountKind::Exchange)
         && !super::graph_send::from_server(m)
         && (!m.held.is_empty() || m.sending || m.server_draft.as_ref().is_some_and(|sd| !sd.marker.is_empty()));
     let follows = !unfiled && !queued && (last.gone || was_here.is_none_or(|was| m.folder == was));

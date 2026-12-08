@@ -135,6 +135,66 @@ fn a_second_refused_send_and_its_second_copy_are_still_the_one_message() {
     assert_eq!(with_id(&s, &message_id).len(), 1);
 }
 
+/// The copy as the owner left it after changing it in another program: another change key.
+fn edited_copy(message_id: &str, server_id: &str) -> GraphMessage {
+    let mut copy = copy_in_drafts(message_id, server_id);
+    copy.server.change_key = "CK2".into();
+    copy.subject = "RE: Kickoff, with the right From".into();
+    copy
+}
+
+fn queued_deletes(s: &Session) -> Vec<String> {
+    s.mailbox
+        .queued
+        .iter()
+        .filter_map(|q| match q {
+            mailcraft_model::Queued::DeleteMessage { id, .. } => Some(id.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_copy_the_owner_changed_in_another_program_is_let_go_and_never_named_or_taken_away_by_send_again() {
+    let (mut s, account, original, _) = setup();
+    let (id, message_id) = queued(&mut s, account, original);
+    answered(&mut s, account, id, denied());
+    drafts_listing(&mut s, account, vec![copy_in_drafts(&message_id, "D1")]);
+    assert_eq!(s.mailbox.message(id).unwrap().server.as_ref().map(|server| server.id.as_str()), Some("D1"), "taken for the message");
+
+    // The owner fixes the stuck draft in Outlook: the server lists the copy with a new change key.
+    drafts_listing(&mut s, account, vec![edited_copy(&message_id, "D1")]);
+    let held = s.mailbox.message(id).unwrap();
+    assert!(held.server.is_none() && held.server_draft.is_none(), "the message lets go of the copy");
+    assert!(!held.held.is_empty(), "and stays held in the Outbox");
+    assert_eq!(in_drafts(&s, account), 1, "the copy is a draft of its own, as the owner left it");
+
+    // Send Again names no copy, and once the send goes nothing of the owner's is taken away.
+    s.run("mail.sendAgain", &json!({"id": id})).unwrap();
+    let sends = ews_mail_request(&s, account, false).unwrap().sends;
+    assert!(sends.iter().find(|send| send.message == id).is_some_and(|send| send.draft.is_none()), "no copy is named");
+    answered(&mut s, account, id, SendOutcome::Sent);
+    assert!(queued_deletes(&s).is_empty(), "no delete of the copy is queued: {:?}", queued_deletes(&s));
+    assert_eq!(in_drafts(&s, account), 1, "the draft is still there");
+}
+
+#[test]
+fn a_further_copy_stays_out_of_drafts_after_the_message_has_gone_and_drafts_is_listed_afresh() {
+    let (mut s, account, original, _) = setup();
+    let (id, message_id) = queued(&mut s, account, original);
+    answered(&mut s, account, id, denied());
+    drafts_listing(&mut s, account, vec![copy_in_drafts(&message_id, "D1")]);
+    s.run("mail.sendAgain", &json!({"id": id})).unwrap();
+    answered(&mut s, account, id, denied());
+    drafts_listing(&mut s, account, vec![copy_in_drafts(&message_id, "D1"), copy_in_drafts(&message_id, "D2")]);
+    // The send goes, and the copy the message knew is taken away; the server keeps the other.
+    answered(&mut s, account, id, SendOutcome::Sent);
+    assert!(s.mailbox.message(id).is_none());
+    drafts_listing(&mut s, account, vec![copy_in_drafts(&message_id, "D2")]);
+    assert_eq!(in_drafts(&s, account), 0, "a copy a refused send left is not a draft of the owner's");
+    assert!(with_id(&s, &message_id).is_empty());
+}
+
 #[test]
 fn a_copy_listed_while_the_message_is_being_sent_is_it_too() {
     let (mut s, account, original, _) = setup();

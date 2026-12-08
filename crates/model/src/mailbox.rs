@@ -1518,6 +1518,11 @@ pub struct Mailbox {
     /// sorts it ([`Mailbox::take_moved_across`]). Not in the file.
     #[serde(skip)]
     pub moved_across: BTreeMap<(Id, String), Id>,
+    /// The copies an Exchange server kept in Drafts of sends it refused, beyond the one a held
+    /// message knows (#2231 review), by account and server id: listed in Drafts afresh after that
+    /// message has gone, they are not drafts of the owner's. Not in the file.
+    #[serde(skip)]
+    pub refused_copies: std::collections::BTreeSet<(Id, String)>,
     /// The renames of each Microsoft account's list of categories that its server hasn't the new
     /// name of yet (#661): the old name, as the server has it, by [`category_key`] of the new one.
     /// When the server won't make the new name, its old one is kept there; any other deletion
@@ -1619,6 +1624,7 @@ impl Default for Mailbox {
             rule_work: None,
             tasks_awaiting_message: BTreeMap::new(),
             moved_across: BTreeMap::new(),
+            refused_copies: std::collections::BTreeSet::new(),
             own_lists_began: 0,
             zone: String::new(),
             redecoded: false,
@@ -1852,6 +1858,7 @@ impl Mailbox {
         // Moves into these accounts whose copies a read was still to bring: none will come now, and
         // a later message of the same Message-ID is no moved one (#1834 review).
         self.moved_across.retain(|(account, _), _| !going.contains(account));
+        self.refused_copies.retain(|(account, _)| !going.contains(account));
         // Its to-dos stay, and use the shared list from now on: what they carry comes across.
         let carried: Vec<Category> = self
             .tasks
@@ -3497,6 +3504,14 @@ impl Mailbox {
         }
         let id = self.moved_across.remove(&(account, message_id.to_owned()))?;
         (!self.messages.contains_key(&id)).then_some(id)
+    }
+
+    /// Remember that the server's copy `server_id` in `account` is one a refused send left
+    /// ([`Mailbox::refused_copies`]), though no message knows it. Bounded.
+    pub fn set_aside_refused_copy(&mut self, account: Id, server_id: &str) {
+        if !server_id.is_empty() && self.refused_copies.len() < MAX_TASKS_AWAITING {
+            self.refused_copies.insert((account, server_id.to_owned()));
+        }
     }
 
     pub fn forget_message(&mut self, id: Id) -> Result<Message, ModelError> {
