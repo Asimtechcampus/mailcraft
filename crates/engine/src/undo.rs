@@ -544,7 +544,6 @@ pub(crate) fn keep_in_step(mut out: Mailbox, touched: &Touched, now: &Mailbox, l
     // Reminders kept for a sent copy to come down are what was learnt of the server, not the owner's
     // change: an undo leaves them as they are now (#948).
     out.follow_ups_pending = now.follow_ups_pending.clone();
-    sent_copies_in_step(&mut out, now);
     returned(&mut out, now);
     events_stay(&mut out, touched, now);
     subscribed_stay(&mut out, now);
@@ -561,6 +560,7 @@ pub(crate) fn keep_in_step(mut out: Mailbox, touched: &Touched, now: &Mailbox, l
         // that came since the change, #566).
         queue(&mut out, now, &g);
         waiting_as_now(&mut out, touched, now);
+        sent_copies_in_step(&mut out, now);
         return (out, said.lines(lang));
     }
     let dropped = folders(&mut out, touched, now, &g, &mut said);
@@ -584,6 +584,8 @@ pub(crate) fn keep_in_step(mut out: Mailbox, touched: &Touched, now: &Mailbox, l
     server_lists(&mut out, touched, now, &g, &mut said);
     out.favorites_from_server = now.favorites_from_server.clone();
     waiting_as_now(&mut out, touched, now);
+    // Last, once every step above has said which messages the undo brings back (#2211 review).
+    sent_copies_in_step(&mut out, now);
     (out, said.lines(lang))
 }
 

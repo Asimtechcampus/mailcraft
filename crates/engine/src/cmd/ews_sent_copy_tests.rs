@@ -464,3 +464,28 @@ fn a_request_leaves_alone_how_a_message_in_flight_went() {
     super::super::graph_send::note_sends(&mut s, &sends);
     assert!(s.mailbox.message(id).unwrap().sent_clear, "decided by the run that carries it");
 }
+
+/// #2211 review: the wait runs from when a listing first looks for the copy, not from the message's
+/// date (when it was first offered from the Outbox, which may be weeks before it went).
+#[test]
+fn a_sent_message_long_in_the_outbox_deleted_for_good_still_has_its_copy_deleted() {
+    let (mut s, account, _, _) = setup();
+    let sent = s.mailbox.folder_of_kind(account, FolderKind::Sent).unwrap();
+    let date = s.now() - mailcraft_model::SENT_COPY_UNWANTED_KEPT - 100;
+    let m = mailcraft_model::Message { account, folder: sent, message_id: "late@example.org".into(), date, sent_clear: true, ..Default::default() };
+    let id = s.mailbox.add_message(m).unwrap();
+    s.run("mail.deletePermanently", &json!({"ids": [id]})).unwrap();
+    listed(&mut s, account, "late@example.org", "S1");
+    assert!(deletes(&s, account, "S1"), "the copy is deleted, not brought back");
+    assert!(!s.mailbox.messages.values().any(|m| m.message_id == "late@example.org"));
+}
+
+/// #2211 review: a stamp later than now (a file's) is waited for from now, not for ever.
+#[test]
+fn a_far_future_stamp_from_a_file_is_waited_for_from_now() {
+    let (mut s, account, _, _) = setup();
+    let now = s.now();
+    s.mailbox.sent_copies_unwanted = vec![(account, "future@example.org".into(), i64::MAX)];
+    listed(&mut s, account, "other@example.org", "S1");
+    assert_eq!(s.mailbox.sent_copies_unwanted.iter().map(|(_, _, since)| *since).collect::<Vec<_>>(), [now]);
+}

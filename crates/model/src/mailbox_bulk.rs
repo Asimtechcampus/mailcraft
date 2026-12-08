@@ -157,7 +157,9 @@ impl Mailbox {
             .message(id)
             .filter(|m| m.sent_clear && m.server.is_none() && !m.message_id.is_empty())
             .filter(|m| self.folder(m.folder).is_none_or(|f| f.kind != FolderKind::Outbox))
-            .map(|m| (m.account, m.message_id.clone(), m.date));
+            // (Stamped when a listing first looks for it: `take_sent_copy_unwanted`. The message's
+            // date is when it was first offered, which may be long before it went or was deleted.)
+            .map(|m| (m.account, m.message_id.clone(), 0));
         if let Some(entry) = unwanted
             && !self.sent_copies_unwanted.iter().any(|(a, id, _)| *a == entry.0 && *id == entry.1)
         {

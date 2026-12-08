@@ -1579,9 +1579,10 @@ pub struct Mailbox {
     #[serde(skip_serializing_if = "Vec::is_empty", deserialize_with = "crate::sync::lenient_list")]
     pub follow_ups_pending: Vec<PendingFollowUp>,
     /// Messages kept here as sent ([`Message::sent_clear`]) that were deleted for good before
-    /// their server's copy was listed (#2211), by account, Message-ID and the message's date, the
-    /// oldest first: that copy, when it is listed, is deleted there too rather than brought back.
-    /// At most [`MAX_SENT_COPIES_UNWANTED`], each for [`SENT_COPY_UNWANTED_KEPT`] after its date.
+    /// their server's copy was listed (#2211), by account, Message-ID and when a listing first
+    /// looked for it (0 until then), the oldest first: that copy, when it is listed, is deleted
+    /// there too rather than brought back. At most [`MAX_SENT_COPIES_UNWANTED`], each for
+    /// [`SENT_COPY_UNWANTED_KEPT`] after that.
     #[serde(skip_serializing_if = "Vec::is_empty", deserialize_with = "crate::sync::lenient_list")]
     pub sent_copies_unwanted: Vec<(Id, String, crate::time::Timestamp)>,
 }
@@ -1590,7 +1591,7 @@ pub struct Mailbox {
 /// ([`Mailbox::sent_copies_unwanted`]): past it the oldest is let go of, and its copy comes down.
 pub const MAX_SENT_COPIES_UNWANTED: usize = 200;
 
-/// How long (seconds after the message's date) the server's copy of a sent message deleted here is
+/// How long (seconds after a listing first looked for it) the server's copy of a sent message deleted here is
 /// waited for to be deleted ([`Mailbox::sent_copies_unwanted`]). A server lists it within minutes;
 /// a copy it never files (Save to Sent Items off) would otherwise leave an entry that deletes a
 /// later item of the same Message-ID filed there (a list's echo, another device's rule).
@@ -3558,10 +3559,18 @@ impl Mailbox {
 
     /// Whether the server's copy of `account`'s message `message_id`, listed in Sent Items, is of
     /// one deleted here for good before it was ([`Mailbox::sent_copies_unwanted`]): once. At `now`
-    /// (when known), those waited for long enough are let go of first: their copies come down.
+    /// (when known), those waited for long enough are let go of first: their copies come down. One
+    /// not yet looked for, or stamped later than `now` (a file's), is waited for from `now`.
+    // lean: stamped at the first listing after the delete, not at the delete (which has no clock);
+    // a listing of Sent Items follows within minutes, and until one does nothing is deleted.
     pub fn take_sent_copy_unwanted(&mut self, account: Id, message_id: &str, now: Option<crate::time::Timestamp>) -> bool {
         if let Some(now) = now {
-            self.sent_copies_unwanted.retain(|(_, _, date)| date.saturating_add(SENT_COPY_UNWANTED_KEPT) > now);
+            for (_, _, since) in &mut self.sent_copies_unwanted {
+                if *since == 0 || *since > now {
+                    *since = now;
+                }
+            }
+            self.sent_copies_unwanted.retain(|(_, _, since)| since.saturating_add(SENT_COPY_UNWANTED_KEPT) > now);
         }
         let Some(at) = self.sent_copies_unwanted.iter().position(|(a, id, _)| *a == account && id == message_id) else { return false };
         self.sent_copies_unwanted.remove(at);
