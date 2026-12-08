@@ -2866,8 +2866,8 @@ msgstr "Podstawowe (nazwa użytkownika i hasło przez bezpieczne połączenie)"
 msgid "Basic Text"
 msgstr "Tekst podstawowy"
 
-#. android, interface
-#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ComposerScreen.kt crates/ui-egui/src/compose.rs
+#. android, interface, ribbon
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ComposerScreen.kt crates/ui-egui/src/compose.rs crates/ui-egui/src/ribbon.rs
 #, fuzzy
 msgid "Bcc"
 msgstr "UDW"
@@ -3464,8 +3464,8 @@ msgstr "Zmiany kategorii dozwolone"
 msgid "Category Changes to Send"
 msgstr "Zmiany kategorii do wysłania"
 
-#. android, interface
-#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ComposerScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/MessageHeader.kt crates/ui-egui/src/advanced_search.rs crates/ui-egui/src/compose.rs
+#. android, interface, ribbon
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ComposerScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/MessageHeader.kt crates/ui-egui/src/advanced_search.rs crates/ui-egui/src/compose.rs crates/ui-egui/src/ribbon.rs
 #, fuzzy
 msgid "Cc"
 msgstr "DW"
@@ -17515,10 +17515,22 @@ msgid "Show As"
 msgstr "Pokaż jako"
 
 #. command label
+#: crates/ui-egui/src/lib.rs
+#, fuzzy
+msgid "Show Bcc"
+msgstr "Pokaż UDW"
+
+#. command label
 #: crates/engine/src/cmd/calendar.rs
 #, fuzzy
 msgid "Show Calendar"
 msgstr "Pokaż kalendarz"
+
+#. command label
+#: crates/ui-egui/src/lib.rs
+#, fuzzy
+msgid "Show Cc"
+msgstr "Pokaż DW"
 
 #. command label
 #: crates/engine/src/cmd/view.rs
@@ -17537,6 +17549,12 @@ msgstr "Pokaż kontakty konta"
 #, fuzzy
 msgid "Show Contributors"
 msgstr "Pokaż współtwórców"
+
+#. ribbon
+#: crates/ui-egui/src/ribbon.rs
+#, fuzzy
+msgid "Show Fields"
+msgstr "Pokaż pola"
 
 #. interface
 #: crates/ui-egui/src/account_setup.rs

@@ -2863,8 +2863,8 @@ msgstr "Temel (güvenli bağlantı üzerinden kullanıcı adı ve parola)"
 msgid "Basic Text"
 msgstr "Temel Metin"
 
-#. android, interface
-#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ComposerScreen.kt crates/ui-egui/src/compose.rs
+#. android, interface, ribbon
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ComposerScreen.kt crates/ui-egui/src/compose.rs crates/ui-egui/src/ribbon.rs
 #, fuzzy
 msgid "Bcc"
 msgstr "Gizli"
@@ -3461,8 +3461,8 @@ msgstr "Kategori Değişikliklerine İzin Verildi"
 msgid "Category Changes to Send"
 msgstr "Gönderilecek Kategori Değişiklikleri"
 
-#. android, interface
-#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ComposerScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/MessageHeader.kt crates/ui-egui/src/advanced_search.rs crates/ui-egui/src/compose.rs
+#. android, interface, ribbon
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ComposerScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/MessageHeader.kt crates/ui-egui/src/advanced_search.rs crates/ui-egui/src/compose.rs crates/ui-egui/src/ribbon.rs
 #, fuzzy
 msgid "Cc"
 msgstr "Bilgi"
@@ -17486,10 +17486,22 @@ msgid "Show As"
 msgstr "Şu Şekilde Göster"
 
 #. command label
+#: crates/ui-egui/src/lib.rs
+#, fuzzy
+msgid "Show Bcc"
+msgstr "Gizli'yi göster"
+
+#. command label
 #: crates/engine/src/cmd/calendar.rs
 #, fuzzy
 msgid "Show Calendar"
 msgstr "Takvimi Göster"
+
+#. command label
+#: crates/ui-egui/src/lib.rs
+#, fuzzy
+msgid "Show Cc"
+msgstr "Bilgi'yi göster"
 
 #. command label
 #: crates/engine/src/cmd/view.rs
@@ -17508,6 +17520,12 @@ msgstr "Şunun Kişilerini Göster"
 #, fuzzy
 msgid "Show Contributors"
 msgstr "Katkıda Bulunanları Göster"
+
+#. ribbon
+#: crates/ui-egui/src/ribbon.rs
+#, fuzzy
+msgid "Show Fields"
+msgstr "Alanları göster"
 
 #. interface
 #: crates/ui-egui/src/account_setup.rs

@@ -2860,8 +2860,8 @@ msgstr "בסיסי (שם משתמש וסיסמה בחיבור מאובטח)"
 msgid "Basic Text"
 msgstr "טקסט בסיסי"
 
-#. android, interface
-#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ComposerScreen.kt crates/ui-egui/src/compose.rs
+#. android, interface, ribbon
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ComposerScreen.kt crates/ui-egui/src/compose.rs crates/ui-egui/src/ribbon.rs
 #, fuzzy
 msgid "Bcc"
 msgstr "עותק מוסתר"
@@ -3458,8 +3458,8 @@ msgstr "שינויי קטגוריות מורשים"
 msgid "Category Changes to Send"
 msgstr "שינויי קטגוריות לשליחה"
 
-#. android, interface
-#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ComposerScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/MessageHeader.kt crates/ui-egui/src/advanced_search.rs crates/ui-egui/src/compose.rs
+#. android, interface, ribbon
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ComposerScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/MessageHeader.kt crates/ui-egui/src/advanced_search.rs crates/ui-egui/src/compose.rs crates/ui-egui/src/ribbon.rs
 #, fuzzy
 msgid "Cc"
 msgstr "עותק"
@@ -17483,10 +17483,22 @@ msgid "Show As"
 msgstr "הצגה כ"
 
 #. command label
+#: crates/ui-egui/src/lib.rs
+#, fuzzy
+msgid "Show Bcc"
+msgstr "הצגת עותק מוסתר"
+
+#. command label
 #: crates/engine/src/cmd/calendar.rs
 #, fuzzy
 msgid "Show Calendar"
 msgstr "הצגת לוח השנה"
+
+#. command label
+#: crates/ui-egui/src/lib.rs
+#, fuzzy
+msgid "Show Cc"
+msgstr "הצגת עותק"
 
 #. command label
 #: crates/engine/src/cmd/view.rs
@@ -17505,6 +17517,12 @@ msgstr "הצגת אנשי קשר של"
 #, fuzzy
 msgid "Show Contributors"
 msgstr "הצגת תורמים"
+
+#. ribbon
+#: crates/ui-egui/src/ribbon.rs
+#, fuzzy
+msgid "Show Fields"
+msgstr "הצגת שדות"
 
 #. interface
 #: crates/ui-egui/src/account_setup.rs
