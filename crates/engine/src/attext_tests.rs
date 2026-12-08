@@ -221,3 +221,43 @@ fn hostile_offsets_near_the_top_are_errors_not_panics() {
     assert!(!signed(&zip, usize::MAX - 1, b"PK\x03\x04"));
     assert!(signed(&zip, 0, b"PK\x03\x04"));
 }
+
+/// Word's tab and line breaks written as a pair (`<w:tab></w:tab>`) separate words as the empty
+/// form does; an inline run's end still doesn't.
+#[test]
+fn paired_tabs_and_breaks_stay_apart() {
+    let doc = br#"<w:document xmlns:w="x"><w:body><w:p><w:r><w:t>Name</w:t><w:tab></w:tab><w:t>Wert</w:t><w:br></w:br><w:t>En</w:t></w:r><w:r><w:t>de</w:t><w:cr></w:cr><w:t>Schluss</w:t></w:r></w:p></w:body></w:document>"#;
+    let zip = zip_of(&[("word/document.xml", 8, doc)]);
+    assert_eq!(text("a.docx", "", &zip).unwrap().trim(), "Name Wert Ende Schluss");
+}
+
+fn utf16(text: &str, little: bool, bom: bool) -> Vec<u8> {
+    let mut out = Vec::new();
+    if bom {
+        out.extend(if little { [0xFF, 0xFE] } else { [0xFE, 0xFF] });
+    }
+    for unit in text.encode_utf16() {
+        out.extend(if little { unit.to_le_bytes() } else { unit.to_be_bytes() });
+    }
+    out
+}
+
+/// A document part in UTF-16, with its byte order mark or known by how `<?` begins it, is read
+/// as text; it is not taken for broken UTF-8.
+#[test]
+fn a_utf16_document_part_is_read() {
+    let doc = format!(
+        r#"<?xml version="1.0" encoding="UTF-16"?><w:document xmlns:w="x"><w:body><w:p><w:r><w:t>Gr&#252;&#223;e aus Wien</w:t></w:r></w:p><w:p><w:r><w:t>{}</w:t></w:r></w:p></w:body></w:document>"#,
+        "Stra\u{df}e \u{fc}"
+    );
+    for (little, bom) in [(true, true), (false, true), (true, false), (false, false)] {
+        let part = utf16(&doc, little, bom);
+        let zip = zip_of(&[("word/document.xml", 8, &part)]);
+        assert_eq!(text("a.docx", "", &zip).unwrap().trim(), "Gr\u{fc}\u{df}e aus Wien Stra\u{df}e \u{fc}", "little {little}, bom {bom}");
+    }
+    // An unpaired surrogate and an odd last byte: no panic, the rest is read.
+    let mut part = utf16(r#"<?xml version="1.0"?><sst><si><t>vor</t></si></sst>"#, true, true);
+    part.extend([0x00, 0xD8, 0x41]);
+    let zip = zip_of(&[("xl/sharedStrings.xml", 8, &part)]);
+    assert!(text("a.xlsx", "", &zip).unwrap().contains("vor"));
+}
