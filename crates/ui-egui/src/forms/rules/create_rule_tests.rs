@@ -270,3 +270,55 @@ fn a_message_id_written_with_a_point_offers_the_message() {
     assert!(app.execute("ui.dialog", json!({"name": "rules", "message": 12.5})).is_err());
     assert!(app.execute("ui.dialog", json!({"name": "rules", "message": 0})).is_err());
 }
+
+/// CodeRabbit on #2447: a quoted address with a semicolon in it, as the sender and as the address
+/// it was sent to, is offered whole: ticked, the rule looks for it as one address.
+#[test]
+fn a_quoted_address_with_a_semicolon_is_offered_whole() {
+    let mut s = Session::empty();
+    let me = account(&mut s, "me@example.org");
+    let inbox = s.mailbox.folder_of_kind(me, FolderKind::Inbox).unwrap();
+    let (from, to) = ("\"a;b\"@example.org", "\"c;d\"@example.org");
+    let m = s
+        .mailbox
+        .add_message(Message {
+            folder: inbox,
+            account: me,
+            from: Address::new("", from),
+            to: vec![Address::new("", to)],
+            subject: "Hello".into(),
+            ..Default::default()
+        })
+        .unwrap();
+    let mut f = RulesForm::new(&s, &json!({"message": m}));
+    assert_eq!(offered(&f), [(false, When::Person, from), (false, When::Subject, "Hello"), (false, When::SentTo, to)]);
+    f.offers[0].ticked = true;
+    f.offers[2].ticked = true;
+    f.name = f.offered_name();
+    assert_eq!(f.lacks(), None);
+    assert_eq!(f.command().1["conditions"], json!([{"type": "from", "value": from}, {"type": "sentTo", "value": to}]));
+    assert!(s.run("rules.add", &f.command().1).is_ok());
+}
+
+/// CodeRabbit on #2447: Create Rule… on an online archive's message offers its owner's rule,
+/// whose the archive's are, as Always Move does (#2276).
+#[test]
+fn create_rule_on_an_archives_message_is_its_owners_rule() {
+    use mailcraft_model::{Account, AccountKind, EwsServer};
+    let mut s = Session::empty();
+    let ews = Some(EwsServer { url: "https://mail.example.org/EWS/Exchange.asmx".into(), ..Default::default() });
+    let me = s.mailbox.add_account(Account {
+        name: "Work".into(),
+        email: "me@example.org".into(),
+        kind: AccountKind::Exchange,
+        ews,
+        ..Default::default()
+    });
+    let archive = s.mailbox.add_archive(me).unwrap();
+    let year = s.mailbox.add_folder(archive, None, "2019").unwrap();
+    let from = Address::new("Alice", "alice@example.org");
+    let m = s.mailbox.add_message(Message { folder: year, account: archive, from, subject: "Old news".into(), ..Default::default() }).unwrap();
+    let f = RulesForm::new(&s, &json!({"message": m}));
+    assert_eq!(f.account, me);
+    assert_eq!(offered(&f)[0], (false, When::Person, "alice@example.org"));
+}

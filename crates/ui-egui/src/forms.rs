@@ -4770,9 +4770,9 @@ pub(crate) mod rules {
         from: String,
         to: String,
         category: String,
-        /// A sender's text Always Move filled in that isn't a whole address: looked for as one
-        /// text, a semicolon in it too, as `rules.fromMessage` looks for it, while the field still
-        /// holds it as filled in.
+        /// A sender's text Always Move filled in that isn't a whole address, or an address Create
+        /// Rule… offers: looked for as one text, a semicolon in it too, as `rules.fromMessage`
+        /// looks for it, while the field still holds it as filled in.
         whole: Option<String>,
         /// The field's text is one text, a semicolon in it too, however it is edited: the subject
         /// Create Rule… offers, in a field of its own (#2257).
@@ -5660,7 +5660,8 @@ pub(crate) mod rules {
         fn offer_from_message(&mut self, s: &Session, id: Id) {
             let mb = &s.mailbox;
             let Some(m) = mb.message(id) else { return };
-            let account = m.account;
+            // (An online archive's message: its owner's rule, #2276.)
+            let account = mb.rules_owner(m.account);
             if !rule_accounts(mb).iter().any(|(a, _)| *a == account) {
                 return;
             }
@@ -5668,13 +5669,10 @@ pub(crate) mod rules {
             let mut offers = Vec::new();
             let sender = m.from.email.trim();
             if !sender.is_empty() {
-                // By the whole address, as Always Move takes it; a sender's that isn't one is
-                // looked for as one text.
-                let cond = if by_address(sender) {
-                    Cond { kind: When::Person, text: sender.to_string(), ..Default::default() }
-                } else {
-                    Cond { kind: When::From, text: sender.to_string(), whole: Some(sender.to_string()), ..Default::default() }
-                };
+                // By the whole address, as Always Move takes it, a semicolon in a quoted one too;
+                // a sender's that isn't one is looked for as one text.
+                let kind = if by_address(sender) { When::Person } else { When::From };
+                let cond = Cond { kind, text: sender.to_string(), whole: Some(sender.to_string()), ..Default::default() };
                 let who = if m.from.name.trim().is_empty() { sender.to_string() } else { format!("{} <{sender}>", m.from.display()) };
                 let shown = crate::i18n::fmt(tl!("From {sender}"), &[("sender", &who)]);
                 offers.push(Offer { ticked: false, cond, shown, named: m.from.display().to_string() });
@@ -5692,7 +5690,8 @@ pub(crate) mod rules {
             let mine = m.to.iter().chain(&m.cc).map(|a| a.email.trim()).find(|e| !me.is_empty() && e.eq_ignore_ascii_case(&me));
             if let Some(to) = mine.or_else(|| m.to.first().map(|a| a.email.trim())).filter(|e| by_address(e)) {
                 let shown = crate::i18n::fmt(tl!("Sent to {address}"), &[("address", to)]);
-                let cond = Cond { kind: When::SentTo, text: to.to_string(), ..Default::default() };
+                // (Whole, a semicolon in a quoted one too.)
+                let cond = Cond { kind: When::SentTo, text: to.to_string(), whole: Some(to.to_string()), ..Default::default() };
                 offers.push(Offer { ticked: false, cond, shown, named: to.to_string() });
             }
             self.offers = offers;
