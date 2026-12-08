@@ -4723,8 +4723,8 @@ msgstr "Impossibile mettere «{subject}» in «{folder}» sul server"
 #. interface
 #: crates/ui-egui/src/open_shared.rs
 #, fuzzy
-msgid "Couldn't reach Microsoft to open the calendar of {address}. Try again in a moment."
-msgstr "Impossibile raggiungere Microsoft per aprire il calendario di {address}. Riprova tra un momento."
+msgid "Couldn't reach Microsoft to open the calendar of {address}. MailCraft keeps the address and tries again by itself."
+msgstr "Impossibile raggiungere Microsoft per aprire il calendario di {address}. MailCraft conserva l'indirizzo e riprova da solo."
 
 #. why a mail server couldn't be used
 #: crates/net/src/push.rs crates/net/src/sync.rs
@@ -19944,8 +19944,8 @@ msgstr "La bozza non è più aperta"
 #. interface
 #: crates/ui-egui/src/dialogs.rs
 #, fuzzy
-msgid "The e-mail address of the person whose calendar you want to open"
-msgstr "L'indirizzo e-mail della persona di cui vuoi aprire il calendario"
+msgid "The e-mail address of the person or Microsoft 365 group whose calendar you want to open"
+msgstr "L'indirizzo e-mail della persona o del gruppo Microsoft 365 di cui vuoi aprire il calendario"
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarController.kt
@@ -28951,8 +28951,14 @@ msgstr "{address} è un gruppo Microsoft 365, non una casella condivisa. MailCra
 #. interface
 #: crates/ui-egui/src/open_shared.rs
 #, fuzzy
-msgid "{address} is a Microsoft 365 group. MailCraft can't open a group's calendar yet."
-msgstr "{address} è un gruppo Microsoft 365. MailCraft non può ancora aprire il calendario di un gruppo."
+msgid "{address} is a Microsoft 365 group. Its calendar opens once your organisation's administrator allows MailCraft to read groups (Group.Read.All); MailCraft keeps the address until then."
+msgstr "{address} è un gruppo Microsoft 365. Il suo calendario si apre quando l'amministratore della tua organizzazione consente a MailCraft di leggere i gruppi (Group.Read.All); fino ad allora MailCraft conserva l'indirizzo."
+
+#. interface
+#: crates/ui-egui/src/open_shared.rs
+#, fuzzy
+msgid "{address} is a group without a calendar of its own, such as a distribution list. Only a Microsoft 365 group's calendar can be opened."
+msgstr "{address} è un gruppo senza un calendario proprio, ad esempio una lista di distribuzione. Si può aprire solo il calendario di un gruppo Microsoft 365."
 
 #. what a command says
 #: crates/engine/src/cmd/calendar_opened.rs
@@ -31087,6 +31093,18 @@ msgid "−Lines"
 msgstr "−Righe"
 
 #, fuzzy
+#~ msgid "Couldn't reach Microsoft to open the calendar of {address}. Try again in a moment."
+#~ msgstr "Impossibile raggiungere Microsoft per aprire il calendario di {address}. Riprova tra un momento."
+
+#, fuzzy
+#~ msgid "The e-mail address of the person whose calendar you want to open"
+#~ msgstr "L'indirizzo e-mail della persona di cui vuoi aprire il calendario"
+
+#, fuzzy
+#~ msgid "{address} is a Microsoft 365 group. MailCraft can't open a group's calendar yet."
+#~ msgstr "{address} è un gruppo Microsoft 365. MailCraft non può ancora aprire il calendario di un gruppo."
+
+#, fuzzy
 #~ msgid "Printing {n} page on {printer}. Only the first {n} page is printed: the rest is left out"
 #~ msgid_plural "Printing {n} pages on {printer}. Only the first {n} pages are printed: the rest is left out"
 #~ msgstr[0] "Stampa di {n} pagina su {printer}. Viene stampata solo la prima pagina: il resto è omesso"
@@ -31616,4 +31634,8 @@ msgstr "−Righe"
 #, fuzzy
 #~ msgid "Double-click to open {name}; right-click to save it"
 #~ msgstr "Doppio clic per aprire {name}; clic destro per salvarlo"
+
+#, fuzzy
+#~ msgid "{address} is a Microsoft 365 group. Its calendar opens once your organisation's administrator allows MailCraft to read groups (Group.Read.All); it waits on your list until then."
+#~ msgstr "{address} è un gruppo Microsoft 365. Il suo calendario si apre quando l'amministratore della tua organizzazione consente a MailCraft di leggere i gruppi (Group.Read.All); fino ad allora resta in attesa nel tuo elenco."
 
