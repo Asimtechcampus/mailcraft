@@ -434,6 +434,9 @@ fn write_request<S: Read + Write>(stream: &mut S, url: &Url, request: &Request<'
     Ok((started, patience))
 }
 
+/// How long a line, once its first byte is here, may take to come whole.
+const LINE_PATIENCE: Duration = Duration::from_secs(30);
+
 /// The most bytes of one chunk of a [`exchange_streaming`] answer.
 pub(crate) const MAX_STREAM_CHUNK: usize = 64 * 1024;
 
@@ -760,7 +763,12 @@ impl<R: Read> Reader<'_, R> {
 
     /// The next line without its line ending, no longer than `max`; `None` when the stream ends first.
     fn line(&mut self, max: usize) -> Result<Option<Vec<u8>>, NetError> {
+        let mut begun: Option<Instant> = None;
         loop {
+            // A line that has begun is whole in moments; one that is dripped is not waited on for ever.
+            if !self.pending().is_empty() && begun.get_or_insert_with(Instant::now).elapsed() >= LINE_PATIENCE {
+                return Err(too_slow());
+            }
             if let Some(end) = self.pending().iter().position(|b| *b == b'\n') {
                 let line = self.pending().get(..end).unwrap_or(&[]);
                 let line = line.strip_suffix(b"\r").unwrap_or(line).to_vec();

@@ -179,6 +179,26 @@ fn the_wait_ends_when_the_caller_says_stop() {
 }
 
 #[test]
+fn a_chunk_line_dripped_a_byte_at_a_time_is_cut_off_by_stop_not_waited_out() {
+    // Every read succeeds at once, so no read ever waits out its time: only a look at `tick` between
+    // reads can stop this. (The extension is allowed, and long enough to take minutes at a byte per 500 ms.)
+    let mut steps = vec![say(&format!("{HEAD_200}1;"))];
+    steps.extend(std::iter::repeat_with(|| say("x")).take(200));
+    let mut ticks = 0;
+    let (pieces, result, _) = run(
+        steps,
+        || {
+            ticks += 1;
+            ticks <= 3
+        },
+        |_| true,
+    );
+    assert!(pieces.is_empty());
+    assert!(is_too_slow(&result.unwrap_err()), "a stopped read is an error the caller knows");
+    assert!(ticks <= 5, "stopped at the first look that said stop, not 200 bytes later ({ticks})");
+}
+
+#[test]
 fn a_server_that_takes_the_request_and_says_nothing_is_given_up_on_at_the_requests_patience_not_the_streams() {
     let mut script = Script::quiet();
     let request = Request { patience: Duration::from_millis(30), ..ask() };
