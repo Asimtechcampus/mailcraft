@@ -165,3 +165,23 @@ fn only_a_microsoft_accounts_mail_is_set_aside() {
         assert!(s.mailbox.message(whole).is_none() && s.mailbox.message(headers).is_none(), "{kind:?}: gone with the folder, as before");
     }
 }
+
+/// CodeRabbit on #2401: an Undo between the listing that set mail aside and the delta that lists
+/// it elsewhere leaves it set aside, and it is the same message when it comes.
+#[test]
+fn an_undo_while_mail_is_set_aside_leaves_it_waiting() {
+    let (mut s, account, whole, _) = session();
+    let listed = s.run("category.list", &json!({"account": account})).unwrap();
+    let color = listed["colors"].get(0).and_then(Value::as_str).unwrap_or("#E74856").to_string();
+    s.run("category.set", &json!({"name": "Old", "color": color, "account": account})).unwrap();
+    take(&mut s, account, listing(vec![folder("in", "Inbox", FolderKind::Inbox), folder("ar", "Archive", FolderKind::Archive)]));
+    assert_eq!(s.mailbox.gone_with_folders.len(), 2);
+    s.run("edit.undo", &json!({})).unwrap();
+    assert_eq!(s.mailbox.gone_with_folders.len(), 2, "an undo leaves what waits");
+    s.run("edit.redo", &json!({})).unwrap();
+    assert_eq!(s.mailbox.gone_with_folders.len(), 2, "and so does a redo");
+    let page = MessagePage { folder: "ar".into(), messages: vec![there("m1", "ar", "Plans")], ..Default::default() };
+    let answer = take(&mut s, account, GraphMailResult { pages: vec![page], partial: true, ..Default::default() });
+    assert_eq!(answer["new"], 0, "{answer}");
+    assert_eq!(s.mailbox.message(whole).map(|m| m.body.text.as_str()), Some("The whole text, fetched once."));
+}

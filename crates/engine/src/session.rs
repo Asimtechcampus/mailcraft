@@ -3404,7 +3404,7 @@ impl Session {
     /// (a category renamed) is another, and what it keeps on disk (its content, its header block)
     /// is kept here: every one set aside or changed since `before` (#2400). Held weakly: once it
     /// is let go of, so is its content.
-    fn hold_set_aside(&self, before: &BTreeMap<(Id, String), Arc<Message>>) {
+    pub(crate) fn hold_set_aside(&self, before: &BTreeMap<(Id, String), Arc<Message>>) {
         let parked = &self.mailbox.gone_with_folders;
         if parked.is_empty() {
             return;

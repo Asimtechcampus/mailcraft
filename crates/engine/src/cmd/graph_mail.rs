@@ -401,8 +401,12 @@ pub(super) fn mark_own(mb: &mut Mailbox, account: Id, own: &[String]) {
 /// reached it yet. The undo history stays: undoing a change that reached the server is another
 /// change, which the next run sends (R3.5, [`crate::undo`]).
 pub fn apply_graph_mail(s: &mut Session, result: GraphMailResult) -> CmdResult {
+    // Mail a listing sets aside is in no mailbox file while it waits: its content is held here as
+    // in a command ([`Session::run`]), as this path is taken without one (#2400).
+    let before = s.mailbox.gone_with_folders.clone();
     // (The rules read bodies within a budget: `with_rule_work`.)
     let mut taken = super::with_rule_work(s, |s| apply_graph_news(s, result));
+    s.hold_set_aside(&before);
     let said = super::snooze::after(s);
     super::snooze::tell(&mut taken, said);
     taken
