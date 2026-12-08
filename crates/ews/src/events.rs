@@ -296,13 +296,13 @@ impl StreamScan {
 fn find_tag(buf: &[u8], from: usize, closing: bool) -> (Option<usize>, usize) {
     let mut at = from;
     loop {
-        let Some(found) = buf.get(at..).and_then(|rest| find(rest, OPEN)).map(|n| n + at) else {
+        let Some(found) = buf.get(at..).and_then(|rest| find(rest, OPEN)).and_then(|n| n.checked_add(at)) else {
             // (A name that has begun at the end of the buffer can still be completed.)
             return (None, buf.len().saturating_sub(OPEN.len().saturating_sub(1)).max(from));
         };
         // (An element that merely contains the name, such as `GetStreamingEventsResponse`, is
         // not it: the name must be followed by white space, `>` or `/`.)
-        let Some(after) = buf.get(found + OPEN.len()).copied() else {
+        let Some(after) = found.checked_add(OPEN.len()).and_then(|i| buf.get(i)).copied() else {
             // What follows the name has not come yet: this is looked at again when it has.
             return (None, found);
         };
@@ -313,7 +313,8 @@ fn find_tag(buf: &[u8], from: usize, closing: bool) -> (Option<usize>, usize) {
         let tag = buf
             .get(from_back..found)
             .and_then(|before| before.iter().rposition(|b| *b == b'<'))
-            .and_then(|start| Some((from_back + start, buf.get(from_back + start..found)?)));
+            .and_then(|start| from_back.checked_add(start))
+            .and_then(|start| Some((start, buf.get(start..found)?)));
         if let Some((tag_start, between)) = tag {
             let is_closing = between.get(1) == Some(&b'/');
             let ends_name = matches!(after, b' ' | b'>' | b'/' | b'\r' | b'\n' | b'\t');
@@ -321,7 +322,7 @@ fn find_tag(buf: &[u8], from: usize, closing: bool) -> (Option<usize>, usize) {
                 return (Some(tag_start), tag_start);
             }
         }
-        at = found + OPEN.len();
+        at = found.saturating_add(OPEN.len());
     }
 }
 
@@ -329,10 +330,13 @@ fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
     haystack.windows(needle.len()).position(|w| w == needle)
 }
 
-/// What one complete response message says. Its prefixes are `m` and `t`, as Exchange writes them.
+/// What one complete response message says. Its prefixes are `m` and `t`, as Exchange writes them;
+/// one written without a prefix is taken as the messages' (the envelope's default namespace).
+// lean: other prefixes are Garbled (the timer still brings the mail); copy the envelope's
+// declarations if a server is seen to use them.
 fn read_message(fragment: &[u8]) -> Result<Vec<Heard>, Error> {
-    let mut document = Vec::with_capacity(fragment.len() + 160);
-    document.extend_from_slice(format!("<x xmlns:m=\"{MESSAGES}\" xmlns:t=\"{TYPES}\">").as_bytes());
+    let mut document = Vec::with_capacity(fragment.len().saturating_add(200));
+    document.extend_from_slice(format!("<x xmlns=\"{MESSAGES}\" xmlns:m=\"{MESSAGES}\" xmlns:t=\"{TYPES}\">").as_bytes());
     document.extend_from_slice(fragment);
     document.extend_from_slice(b"</x>");
     let root = xml::parse(&document).map_err(|_| Error::Malformed)?;

@@ -172,6 +172,19 @@ fn a_sign_in_the_server_turns_down_ends_the_watch() {
 }
 
 #[test]
+fn ews_switched_off_for_the_user_is_no_notifications_not_a_wrong_password() {
+    for refusal in [Error::Forbidden, Error::Blocked(mailcraft_ews::PolicyReason::Disabled)] {
+        let mut wire = Scripted::default();
+        wire.subscribes.push_back(Err(refusal.clone()));
+        assert_eq!(run(&mut wire, quick(), 1), vec![ended(IdleEnd::NoIdle)]);
+        let mut wire = Scripted::default();
+        wire.subscribes.push_back(Ok(sub("")));
+        wire.streams.push_back(Says(vec![], Err(refusal.clone())));
+        assert_eq!(run(&mut wire, quick(), 1), vec![ended(IdleEnd::NoIdle)]);
+    }
+}
+
+#[test]
 fn a_connection_that_keeps_dropping_is_given_up_for_now() {
     let mut wire = Scripted::default();
     let timing = Timing { attempts: 3, ..quick() };

@@ -143,14 +143,25 @@ impl MailApp {
         for (id, end) in ended {
             self.idle.running.remove(&id);
             let key = self.idle.keys.remove(&id);
-            let jmap = self.session.mailbox.account(id).is_some_and(|a| a.kind == AccountKind::Jmap);
-            // A JMAP account whose server turned its secret down is treated as a run that was turned
-            // down: the secret is forgotten, the owner is told as a run tells them, and the account
-            // waits for the owner's Send/Receive, which asks for it again (the host for its own), and
-            // for nothing else: once that clears it, it is listened to again.
-            if jmap && end == Some(IdleEnd::Refused) {
+            let kind = self.session.mailbox.account(id).map(|a| a.kind);
+            let jmap = kind == Some(AccountKind::Jmap);
+            // A JMAP or Exchange server account whose server turned its secret down is treated as a
+            // run that was turned down: the secret is forgotten, the owner is told as a run tells
+            // them, and the account waits for the owner's Send/Receive, which asks for it again (the
+            // host for its own), and for nothing else: once that clears it, it is listened to again.
+            // (An Exchange password that was not forgotten would be sent again every ten minutes:
+            // failed sign-ins that lock an account out.)
+            let exchange = kind == Some(AccountKind::Exchange);
+            if (jmap || exchange) && end == Some(IdleEnd::Refused) {
                 self.idle.retry.remove(&id);
-                self.jmap_secret_refused(id);
+                if jmap {
+                    self.jmap_secret_refused(id);
+                } else if key.is_some() && key == self.idle_key(id) {
+                    // (The password the watch went with: one typed meanwhile is kept.)
+                    self.ews_password_refused(id);
+                } else {
+                    continue;
+                }
                 let name = self.session.mailbox.account(id).map(|a| a.name.clone()).unwrap_or_default();
                 let said = mailcraft_i18n::said!("The server turned down the sign-in for {name}: sign in again", name);
                 self.status(said.in_lang(crate::i18n::current()));

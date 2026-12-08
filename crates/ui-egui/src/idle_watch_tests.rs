@@ -288,6 +288,36 @@ fn news_from_an_exchange_server_queues_the_accounts_run_and_a_changed_server_or_
     assert_eq!(host.lock().unwrap().asked.len(), 4);
 }
 
+#[test]
+fn an_exchange_watch_whose_password_is_turned_down_forgets_it_tells_the_owner_and_is_not_started_again() {
+    let (mut app, _imap, ews, host) = exchange_window();
+    app.passwords.insert(ews, "hunter2".into());
+    app.idle_tick();
+    host.lock().unwrap().say[0].0.send(IdleNote::Ended(IdleEnd::Refused)).unwrap();
+    app.idle_tick();
+    // Forgotten, as after a turned-down run: Sign In Again is offered and nothing goes by itself.
+    assert!(!app.passwords.contains_key(&ews) && app.ews_turned_down(ews));
+    assert!(app.jmap_refused.contains(&ews) && !app.idle.watching(ews));
+    assert_eq!(
+        app.status_msg.as_ref().map(|(said, _)| said.as_str()),
+        Some("The server turned down the sign-in for noor@corp.example: sign in again")
+    );
+    // Not after the ten minutes either: the same password would be turned down again.
+    app.session.clock.now = Some(app.session.now() + 3600);
+    app.idle_tick();
+    assert_eq!(host.lock().unwrap().asked.len(), 1);
+
+    // A password typed while the watch was ending is the owner's new one: kept, and listened with.
+    let (mut app, _imap, ews, host) = exchange_window();
+    app.passwords.insert(ews, "hunter2".into());
+    app.idle_tick();
+    app.passwords.insert(ews, "new-one".into());
+    host.lock().unwrap().say[0].0.send(IdleNote::Ended(IdleEnd::Refused)).unwrap();
+    app.idle_tick();
+    assert_eq!(app.passwords.get(&ews).map(String::as_str), Some("new-one"));
+    assert!(!app.jmap_refused.contains(&ews));
+}
+
 // JMAP accounts, where the host listens to their event source (#1522).
 
 const SESSION: &str = "https://jmap.example.org/jmap/session";

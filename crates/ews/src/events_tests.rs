@@ -204,3 +204,41 @@ fn the_envelope_around_the_messages_is_not_one() {
     assert!(scan.push(HEAD.as_bytes()).is_empty());
     assert!(scan.push(TAIL.as_bytes()).is_empty());
 }
+
+#[test]
+fn a_message_written_without_prefixes_is_read_as_the_messages_namespace() {
+    let plain = format!(
+        "<GetStreamingEventsResponseMessage ResponseClass=\"Success\"><ResponseCode>NoError</ResponseCode><Notifications><Notification><NewMailEvent xmlns=\"{TYPES}\"><Watermark>W</Watermark></NewMailEvent></Notification></Notifications><ConnectionStatus>OK</ConnectionStatus></GetStreamingEventsResponseMessage>"
+    );
+    let mut scan = StreamScan::new();
+    assert_eq!(scan.push(plain.as_bytes()), vec![Heard::NewMail, Heard::Alive]);
+}
+
+proptest::proptest! {
+    #![proptest_config(proptest::prelude::ProptestConfig::with_cases(256))]
+
+    #[test]
+    fn arbitrary_bytes_in_any_pieces_are_never_a_panic(bytes in proptest::collection::vec(proptest::prelude::any::<u8>(), 0..4096), cuts in proptest::collection::vec(0usize..4096, 0..8)) {
+        let mut scan = StreamScan::new();
+        let mut at = 0;
+        let mut cuts = cuts;
+        cuts.sort_unstable();
+        for cut in cuts.into_iter().chain([bytes.len()]) {
+            let cut = cut.min(bytes.len()).max(at);
+            let _ = scan.push(&bytes[at..cut]);
+            at = cut;
+        }
+    }
+
+    #[test]
+    fn an_honest_stream_broken_anywhere_is_never_a_panic(at in 0usize..2048, byte in proptest::prelude::any::<u8>(), cut in 0usize..2048) {
+        let mut bytes = format!("{HEAD}{}{}{}{TAIL}", status("OK"), mail(), status("Closed")).into_bytes();
+        if let Some(b) = bytes.get_mut(at) {
+            *b = byte;
+        }
+        let cut = cut.min(bytes.len());
+        let mut scan = StreamScan::new();
+        let _ = scan.push(&bytes[..cut]);
+        let _ = scan.push(&bytes[cut..]);
+    }
+}

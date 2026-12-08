@@ -111,7 +111,7 @@ fn chunks_are_handed_over_as_they_arrive_with_waits_between() {
     );
     assert_eq!(result.unwrap().status, 200);
     assert_eq!(pieces, vec!["a".to_string(), "bc".to_string()]);
-    assert_eq!(ticks, 3, "each wait was looked at");
+    assert_eq!(ticks, 6, "each wait, and each read that brought bytes, was looked at");
 }
 
 #[test]
@@ -147,7 +147,8 @@ fn what_has_arrived_of_a_chunk_is_handed_over_before_the_chunk_is_whole() {
         },
     );
     result.unwrap();
-    assert_eq!(at_wait, vec![1], "the first bytes were already handed over when the wait came");
+    // (Asked after each read that brought bytes, and at the wait between them.)
+    assert_eq!(at_wait, vec![0, 1, 1], "the first bytes were already handed over when the wait came");
     assert_eq!(pieces, vec!["news".to_string(), "-here".to_string()]);
 }
 
@@ -221,4 +222,25 @@ fn a_connection_the_server_closes_mid_answer_is_closed() {
     let (pieces, result, _) = run(vec![say(&format!("{HEAD_200}1\r\na\r\n"))], || true, |_| true);
     assert_eq!(pieces, vec!["a".to_string()]);
     assert!(is_closed(&result.unwrap_err()));
+}
+
+#[test]
+fn a_server_that_drips_bytes_without_a_wait_is_still_stopped_at_once() {
+    // A server that never lets a read wait out its time: the caller's stop is looked at after each read.
+    let mut steps = vec![say(&format!("{HEAD_200}1\r\na\r\n1"))];
+    steps.extend((0..200).map(|_| say(";")));
+    let mut script = Script::new(steps);
+    let mut asked = 0;
+    let mut tick = || {
+        asked += 1;
+        asked == 1
+    };
+    let mut pieces = Vec::new();
+    let result = exchange_streaming(&mut script, &url(), &ask(), Duration::from_secs(60), &mut tick, &mut |bytes: &[u8]| {
+        pieces.push(bytes.to_vec());
+        true
+    });
+    assert!(result.is_err(), "a stopped wait is an error the caller knows");
+    assert_eq!(pieces, vec![b"a".to_vec()]);
+    assert!(script.steps.len() >= 198, "stopped after a read or two, not after the drip: {} left", script.steps.len());
 }

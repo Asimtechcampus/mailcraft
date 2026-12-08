@@ -187,6 +187,9 @@ enum Turn {
     Failed,
     /// The sign-in is turned down.
     Refused,
+    /// The organisation doesn't let this user have Exchange Web Services: not the password's
+    /// fault, so it is kept, and the account keeps to its timer.
+    Barred,
 }
 
 /// [`watch`] over `wire`, with `timing`.
@@ -220,7 +223,8 @@ pub(crate) fn watch_with(wire: &mut dyn Wire, stop: &AtomicBool, timing: Timing,
                     log::info!("exchange watch: listening for new mail ({})", if streaming { "streaming" } else { "asking now and then" });
                     subscription
                 }
-                Err(Error::Unauthorized | Error::Forbidden | Error::Blocked(_)) => break IdleEnd::Refused,
+                Err(Error::Unauthorized) => break IdleEnd::Refused,
+                Err(Error::Forbidden | Error::Blocked(_)) => break IdleEnd::NoIdle,
                 // A server that doesn't know streaming says so as a refusal of the request; pull is the
                 // way it has. One that knows neither has no notifications: the timer brings the mail.
                 Err(Error::Server(code)) if not_supported(&code) => {
@@ -251,6 +255,7 @@ pub(crate) fn watch_with(wire: &mut dyn Wire, stop: &AtomicBool, timing: Timing,
                 break IdleEnd::Stopped;
             }
             Turn::Refused => break IdleEnd::Refused,
+            Turn::Barred => break IdleEnd::NoIdle,
             // The server has no such subscription any more: a new one is made.
             Turn::Again => {
                 // A turn that lasted is a healthy connection: the wait starts over.
@@ -314,7 +319,8 @@ fn stream_turn(wire: &mut dyn Wire, subscription: &Subscription, stop: &AtomicBo
             return Turn::Stopped;
         }
         match result {
-            Err(Error::Unauthorized | Error::Forbidden | Error::Blocked(_)) => return Turn::Refused,
+            Err(Error::Unauthorized) => return Turn::Refused,
+            Err(Error::Forbidden | Error::Blocked(_)) => return Turn::Barred,
             // A server that says it as a fault (an HTTP error) and not in the stream: the same.
             Err(Error::Server(code)) if is_gone(&code) => return Turn::Again,
             Err(error) => {
@@ -348,7 +354,8 @@ fn pull_turn(wire: &mut dyn Wire, subscription: &mut Subscription, stop: &Atomic
                     subscription.watermark = events.watermark;
                 }
             }
-            Err(Error::Unauthorized | Error::Forbidden | Error::Blocked(_)) => return Turn::Refused,
+            Err(Error::Unauthorized) => return Turn::Refused,
+            Err(Error::Forbidden | Error::Blocked(_)) => return Turn::Barred,
             Err(Error::Server(code)) if is_gone(&code) => return Turn::Again,
             Err(error) => {
                 log::debug!("exchange watch: no answer to a look for news ({error})");
