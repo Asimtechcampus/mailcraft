@@ -24,9 +24,6 @@ struct Server {
     write_status: Option<u16>,
     /// Answer every look-up of a folder with this status.
     folder_status: Option<u16>,
-    /// A change merges an object it gives into the one there, `null` taking a part away, as a
-    /// service could (#2430); else it replaces it.
-    merge: bool,
     /// Every request, as `METHOD target` with its `Prefer` header.
     asked: Vec<String>,
     next: u32,
@@ -73,30 +70,18 @@ fn serve(state: &Arc<Mutex<Server>>) -> FakeHttp {
                         server.rules.push(rule.clone());
                         json_answer("201 Created", &rule.to_string())
                     }
-                    ("PATCH", Some(id)) => {
-                        let merge = server.merge;
-                        match server.rules.iter_mut().find(|r| r["id"] == *id) {
-                            Some(rule) => {
-                                for (k, v) in json.as_object().cloned().unwrap_or_default() {
-                                    let both = v.is_object() && rule.get(&k).is_some_and(Value::is_object);
-                                    match (rule.get_mut(&k).and_then(Value::as_object_mut), v) {
-                                        (Some(had), Value::Object(given)) if merge && both => {
-                                            for (name, value) in given {
-                                                if value.is_null() {
-                                                    had.remove(&name);
-                                                } else {
-                                                    had.insert(name, value);
-                                                }
-                                            }
-                                        }
-                                        (_, v) => rule[k] = v,
-                                    }
-                                }
-                                json_answer("200 OK", &rule.to_string())
+                    // As Graph does (checked on a real tenant, #2430): a list in a part that is
+                    // `null` or empty is refused, and a part given replaces the one there.
+                    ("PATCH", Some(_)) if refused_part(&json) => raw("400 Bad Request"),
+                    ("PATCH", Some(id)) => match server.rules.iter_mut().find(|r| r["id"] == *id) {
+                        Some(rule) => {
+                            for (k, v) in json.as_object().cloned().unwrap_or_default() {
+                                rule[k] = v;
                             }
-                            None => raw("404 Not Found"),
+                            json_answer("200 OK", &rule.to_string())
                         }
-                    }
+                        None => raw("404 Not Found"),
+                    },
                     ("DELETE", Some(id)) => {
                         let before = server.rules.len();
                         server.rules.retain(|r| r["id"] != *id);
@@ -607,32 +592,38 @@ fn a_part_not_sent_doesnt_stop_the_one_that_is() {
     assert_eq!(s.lock().unwrap().rules[0]["displayName"], "News");
 }
 
-/// #2430: a part taken away from a rule is said to be gone, so that it goes from the server's rule
-/// whether a change replaces the parts it gives or merges them into those there.
+/// Whether a change gives `null` or an empty list in a rule's conditions, exceptions or actions,
+/// which Graph refuses.
+fn refused_part(body: &Value) -> bool {
+    ["conditions", "exceptions", "actions"]
+        .iter()
+        .filter_map(|part| body.get(part).and_then(Value::as_object))
+        .any(|part| part.values().any(|v| v.is_null() || v.as_array().is_some_and(Vec::is_empty)))
+}
+
+/// #2430: a part taken away from a rule goes from the server's rule too: the part is sent whole,
+/// with only what the rule has, as Graph takes it.
 #[test]
 fn a_part_taken_away_goes_from_the_servers_rule_too() {
-    for merge in [false, true] {
-        let s = state(vec![json!({
-            "id": "A", "displayName": "News", "sequence": 3, "isEnabled": true,
-            "conditions": {"senderContains": ["news@example.org"], "hasAttachments": true},
-            "exceptions": {"bodyContains": ["unsubscribe"]},
-            "actions": {"markAsRead": true, "delete": true, "moveToFolder": "IMM-news", "stopProcessingRules": true}
-        })]);
-        s.lock().unwrap().merge = merge;
-        let server = serve(&s);
-        let mut rule = news_rule();
-        rule.conditions = vec![Condition::FromContains(vec!["news@example.org".into()])];
-        rule.actions = vec![Action::MarkRead];
-        let op: RuleOp =
-            serde_json::from_value(json!({"kind": "update", "rule": 1, "id": "A", "body": rule, "parts": ["conditions", "exceptions", "actions"]}))
-                .unwrap();
-        let done = push_rules_at(&server.url(""), TOKEN, &upload(vec![op]));
-        assert_eq!(done.outcomes[0].result, RuleResult::Done, "{:?}", done.outcomes[0]);
-        let there = rule_of(&s.lock().unwrap().rules[0]).unwrap();
-        assert_eq!(there.conditions, [Condition::FromContains(vec!["news@example.org".into()])], "merge: {merge}");
-        assert!(there.exceptions.is_empty(), "merge: {merge}: {:?}", there.exceptions);
-        assert_eq!(there.actions, [Action::MarkRead], "merge: {merge}");
-        assert_eq!(there.move_to, "IMM-news");
-        assert!(there.unknown.is_empty(), "{:?}", there.unknown);
-    }
+    let s = state(vec![json!({
+        "id": "A", "displayName": "News", "sequence": 3, "isEnabled": true,
+        "conditions": {"senderContains": ["news@example.org"], "hasAttachments": true},
+        "exceptions": {"bodyContains": ["unsubscribe"]},
+        "actions": {"markAsRead": true, "delete": true, "moveToFolder": "IMM-news", "stopProcessingRules": true}
+    })]);
+    let server = serve(&s);
+    let mut rule = news_rule();
+    rule.conditions = vec![Condition::FromContains(vec!["news@example.org".into()])];
+    rule.actions = vec![Action::MarkRead];
+    let op: RuleOp =
+        serde_json::from_value(json!({"kind": "update", "rule": 1, "id": "A", "body": rule, "parts": ["conditions", "exceptions", "actions"]}))
+            .unwrap();
+    let done = push_rules_at(&server.url(""), TOKEN, &upload(vec![op]));
+    assert_eq!(done.outcomes[0].result, RuleResult::Done, "{:?}", done.outcomes[0]);
+    let there = rule_of(&s.lock().unwrap().rules[0]).unwrap();
+    assert_eq!(there.conditions, [Condition::FromContains(vec!["news@example.org".into()])]);
+    assert!(there.exceptions.is_empty(), "{:?}", there.exceptions);
+    assert_eq!(there.actions, [Action::MarkRead]);
+    assert_eq!(there.move_to, "IMM-news");
+    assert!(there.unknown.is_empty(), "{:?}", there.unknown);
 }
