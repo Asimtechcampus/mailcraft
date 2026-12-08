@@ -15,15 +15,44 @@ use crate::mail_view::MessageDrag;
 /// The most messages one drag out writes: each is written whole before the drag starts.
 const MOST: usize = 20;
 
-/// The folder of a drag out. One name for every run, so that what a crash left in it (mail, in the
-/// system's temporary folder) is taken away by the next drag out and when the program ends.
+/// How far past the window's edge the pointer goes before the drag leaves it, in points: a drag to a
+/// folder that grazes the edge stays a drag inside the window.
+const EXIT_MARGIN: f32 = 24.0;
+
+/// The start of every drag-out folder's name, in the system's temporary folder.
+const PREFIX: &str = "mailcraft-drag-";
+
+/// A drag-out folder this old is a leftover of a run that ended without taking it away (a crash):
+/// a running copy keeps its folder only while one drag lasts.
+const STALE: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60);
+
+/// The folder of this run's drag outs: one for each running copy of the program, so that two never
+/// take away each other's files. What a crash left in one (mail) goes with a later sweep once stale.
 fn folder() -> PathBuf {
-    std::env::temp_dir().join("mailcraft-drag")
+    std::env::temp_dir().join(format!("{PREFIX}{}", std::process::id()))
 }
 
-/// Takes away what a drag out left behind.
+/// Whether `path` is one of this run's drag-out files: let go back over the window, it is gone.
+pub fn is_ours(path: &std::path::Path) -> bool {
+    path.starts_with(folder())
+}
+
+/// Takes away what this run's drag outs left behind, and the drag-out folders of other runs that
+/// are stale (never another running copy's).
 pub fn sweep() {
     let _ = std::fs::remove_dir_all(folder());
+    let Ok(entries) = std::fs::read_dir(std::env::temp_dir()) else { return };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        // `mailcraft-drag` alone is the folder of the first builds, which every copy shared.
+        if !name.to_string_lossy().starts_with(PREFIX) && name != "mailcraft-drag" {
+            continue;
+        }
+        let stale = entry.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|age| age > STALE);
+        if stale {
+            let _ = std::fs::remove_dir_all(entry.path());
+        }
+    }
 }
 
 /// The files of a drag out, in a folder that is the drag's own: [`Outgoing::remove`] takes it away
@@ -40,10 +69,12 @@ impl Outgoing {
     }
 }
 
-/// Whether the button is down with the pointer gone out of the window (or no longer known to it).
+/// Whether the button is down with the pointer clearly out of the window: [`EXIT_MARGIN`] past its
+/// edge. A pointer no longer known to the window is not taken as out (Windows goes on reporting it
+/// while the button is down), so a graze never turns a move to a folder into a drag out.
 fn pointer_left(ctx: &egui::Context) -> bool {
-    let window = ctx.content_rect();
-    ctx.input(|i| i.pointer.primary_down() && i.pointer.latest_pos().is_none_or(|p| !window.contains(p)))
+    let window = ctx.content_rect().expand(EXIT_MARGIN);
+    ctx.input(|i| i.pointer.primary_down() && i.pointer.latest_pos().is_some_and(|p| !window.contains(p)))
 }
 
 impl MailApp {

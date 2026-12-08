@@ -53,6 +53,39 @@ fn while_the_pointer_is_inside_the_window_nothing_is_written() {
 }
 
 #[test]
+fn a_pointer_that_grazes_the_edge_keeps_the_drag_inside_the_window() {
+    let (mut a, ctx) = (app(), egui::Context::default());
+    dragging(&a, &ctx, pos2(810.0, 300.0));
+    frame(&ctx, vec![], |ctx| assert!(a.take_drag_out(ctx).is_none()));
+    assert!(egui::DragAndDrop::has_payload_of_type::<MessageDrag>(&ctx), "a move to a folder goes on");
+}
+
+#[test]
+fn a_pointer_the_window_no_longer_knows_keeps_the_drag_inside_it() {
+    let (mut a, ctx) = (app(), egui::Context::default());
+    dragging(&a, &ctx, pos2(790.0, 300.0));
+    frame(&ctx, vec![Event::PointerGone], |ctx| assert!(a.take_drag_out(ctx).is_none()));
+    assert!(egui::DragAndDrop::has_payload_of_type::<MessageDrag>(&ctx), "a move to a folder goes on");
+}
+
+#[test]
+fn the_folder_is_this_runs_own_and_its_files_are_known_as_ours() {
+    let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+    let (mut a, ctx) = (app(), egui::Context::default());
+    let id = a.session.mailbox.messages.values().find(|m| !m.draft && !m.subject.trim().is_empty()).map(|m| m.id).expect("sample mail");
+    // Another running copy's folder, written a moment ago: a sweep leaves it alone.
+    let other = std::env::temp_dir().join(format!("mailcraft-drag-{}", u32::MAX));
+    std::fs::create_dir_all(&other).expect("other folder");
+    let out = dragged_out(&mut a, &ctx, vec![id]).expect("written");
+    assert!(out.folder.ends_with(format!("mailcraft-drag-{}", std::process::id())), "{}", out.folder.display());
+    assert!(super::drag_out::is_ours(&out.files[0]));
+    assert!(!super::drag_out::is_ours(&other.join("0").join("a.eml")));
+    assert!(other.exists(), "another copy's drag is not swept away");
+    let _ = std::fs::remove_dir_all(&other);
+    out.remove();
+}
+
+#[test]
 fn a_pointer_that_leaves_the_window_with_the_button_down_takes_the_message_as_an_eml() {
     let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
     let (mut a, ctx) = (app(), egui::Context::default());
