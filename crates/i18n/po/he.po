@@ -26004,8 +26004,8 @@ msgstr "יש לו שתי חריגות מסוג אחד שמחפשות דברים 
 #. interface
 #: crates/ui-egui/src/reading/images.rs
 #, fuzzy
-msgid "it is a drawing of a kind that isn't shown (SVG)"
-msgstr "מדובר באיור מסוג שאינו מוצג (SVG)"
+msgid "it is a drawing (SVG) that is damaged or can't be shown"
+msgstr "זהו איור (SVG) פגום או שלא ניתן להציג אותו"
 
 #. interface
 #: crates/ui-egui/src/reading/images.rs
@@ -31328,6 +31328,10 @@ msgstr "−שורות"
 #, fuzzy
 #~ msgid "{name} isn't a Microsoft or Exchange server account"
 #~ msgstr "{name} אינו חשבון Microsoft או שרת Exchange"
+
+#, fuzzy
+#~ msgid "it is a drawing of a kind that isn't shown (SVG)"
+#~ msgstr "מדובר באיור מסוג שאינו מוצג (SVG)"
 
 #, fuzzy
 #~ msgid "Couldn't reach Microsoft to open the calendar of {address}. Try again in a moment."

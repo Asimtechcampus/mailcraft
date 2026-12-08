@@ -26005,8 +26005,8 @@ msgstr "farklı şeyler arayan aynı türden iki istisnası var ve sunucu yalnı
 #. interface
 #: crates/ui-egui/src/reading/images.rs
 #, fuzzy
-msgid "it is a drawing of a kind that isn't shown (SVG)"
-msgstr "gösterilmeyen türde bir çizimdir (SVG)"
+msgid "it is a drawing (SVG) that is damaged or can't be shown"
+msgstr "hasarlı ya da gösterilemeyen bir çizim (SVG)"
 
 #. interface
 #: crates/ui-egui/src/reading/images.rs
@@ -31328,6 +31328,10 @@ msgstr "−Satır"
 #, fuzzy
 #~ msgid "{name} isn't a Microsoft or Exchange server account"
 #~ msgstr "{name} bir Microsoft veya Exchange sunucu hesabı değil"
+
+#, fuzzy
+#~ msgid "it is a drawing of a kind that isn't shown (SVG)"
+#~ msgstr "gösterilmeyen türde bir çizimdir (SVG)"
 
 #, fuzzy
 #~ msgid "Couldn't reach Microsoft to open the calendar of {address}. Try again in a moment."

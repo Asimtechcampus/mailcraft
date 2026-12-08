@@ -26001,8 +26001,8 @@ msgstr "tem duas exceções do mesmo tipo que procuram coisas diferentes, e o se
 #. interface
 #: crates/ui-egui/src/reading/images.rs
 #, fuzzy
-msgid "it is a drawing of a kind that isn't shown (SVG)"
-msgstr "é um desenho de um tipo que não é mostrado (SVG)"
+msgid "it is a drawing (SVG) that is damaged or can't be shown"
+msgstr "é um desenho (SVG) danificado ou que não pode ser exibido"
 
 #. interface
 #: crates/ui-egui/src/reading/images.rs
@@ -31325,6 +31325,10 @@ msgstr "−Linhas"
 #, fuzzy
 #~ msgid "{name} isn't a Microsoft or Exchange server account"
 #~ msgstr "{name} não é uma conta Microsoft ou de servidor Exchange"
+
+#, fuzzy
+#~ msgid "it is a drawing of a kind that isn't shown (SVG)"
+#~ msgstr "é um desenho de um tipo que não é mostrado (SVG)"
 
 #, fuzzy
 #~ msgid "Couldn't reach Microsoft to open the calendar of {address}. Try again in a moment."
