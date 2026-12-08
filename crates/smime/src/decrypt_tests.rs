@@ -9,8 +9,8 @@ use std::cell::Cell;
 
 use aes::cipher::block_padding::Pkcs7;
 use aes::cipher::{BlockModeEncrypt, KeyIvInit};
-use aes_gcm::aead::consts::{U12, U13, U16};
 use aes_gcm::aead::array::Array;
+use aes_gcm::aead::consts::{U12, U13, U16};
 use aes_gcm::aead::{AeadInOut, KeyInit};
 use const_oid::ObjectIdentifier;
 use der::{Decode, Encode};
