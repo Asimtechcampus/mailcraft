@@ -205,9 +205,19 @@ pub enum Heard {
 #[derive(Default)]
 pub struct StreamScan {
     buf: Vec<u8>,
+    /// How far the buffer has been searched: a push looks only at the bytes after it (the cost of
+    /// a push is that of its own bytes, not of everything held so far).
+    at: usize,
+    /// Where the opening tag of the message being read starts, once it has been seen.
+    open: Option<usize>,
+    /// Where its closing tag starts, once it has been seen.
+    close: Option<usize>,
 }
 
 const OPEN: &[u8] = b"GetStreamingEventsResponseMessage";
+
+/// The most bytes between the `<` of a tag and the name in it (`<m:` or `</m:`; a namespace prefix is short).
+const MAX_PREFIX: usize = 64;
 
 impl StreamScan {
     /// A scan with nothing read yet.
@@ -225,6 +235,7 @@ impl StreamScan {
         while let Some((from, to)) = self.next_message() {
             let fragment = self.buf.get(from..to).unwrap_or_default().to_vec();
             self.buf.drain(..to);
+            self.restart();
             match read_message(&fragment) {
                 Ok(said) => heard.extend(said),
                 Err(_) => {
@@ -238,39 +249,80 @@ impl StreamScan {
         // before the first message's opening is dropped, so that it never counts as one.
         if self.buf.len() > MAX_MESSAGE {
             self.buf.clear();
+            self.restart();
             heard.push(Heard::Garbled);
         }
         heard
     }
 
+    /// Forget how far the buffer was searched (it has been cut or emptied).
+    fn restart(&mut self) {
+        self.at = 0;
+        self.open = None;
+        self.close = None;
+    }
+
     /// The first complete message in the buffer: where its opening tag starts and where its
-    /// closing tag ends.
-    fn next_message(&self) -> Option<(usize, usize)> {
-        let open = find_tag(&self.buf, 0, false)?;
-        let close = find_tag(&self.buf, open, true)?;
-        let end = self.buf.get(close..)?.iter().position(|b| *b == b'>')?.checked_add(close)?.checked_add(1)?;
-        Some((open, end))
+    /// closing tag ends. What was searched before is not searched again.
+    fn next_message(&mut self) -> Option<(usize, usize)> {
+        if self.open.is_none() {
+            let (found, at) = find_tag(&self.buf, self.at, false);
+            self.at = at;
+            // (The closing tag is looked for from the opening one on.)
+            self.open = found;
+            self.at = found?;
+        }
+        if self.close.is_none() {
+            let (found, at) = find_tag(&self.buf, self.at, true);
+            self.at = at;
+            self.close = found;
+            self.at = found?;
+        }
+        let (open, close) = (self.open?, self.close?);
+        // The tag ends at the next `>`; until it has come, the search goes on from where it stopped.
+        let from = self.at.max(close);
+        match self.buf.get(from..)?.iter().position(|b| *b == b'>') {
+            Some(n) => Some((open, from.checked_add(n)?.checked_add(1)?)),
+            None => {
+                self.at = self.buf.len();
+                None
+            }
+        }
     }
 }
 
-/// Where the next opening (or, with `closing`, closing) tag of a response message starts at or after `from`.
-fn find_tag(buf: &[u8], from: usize, closing: bool) -> Option<usize> {
+/// Where the next opening (or, with `closing`, closing) tag of a response message starts at or
+/// after `from`, and where a later search is to start if there is none yet.
+fn find_tag(buf: &[u8], from: usize, closing: bool) -> (Option<usize>, usize) {
     let mut at = from;
-    while let Some(found) = find(buf.get(at..)?, OPEN).map(|n| n + at) {
-        // The tag starts at the `<` before the prefix (`<m:` or `</m:`).
-        let tag_start = buf.get(..found)?.iter().rposition(|b| *b == b'<')?;
-        let between = buf.get(tag_start..found)?;
-        let is_closing = between.get(1) == Some(&b'/');
+    loop {
+        let Some(found) = buf.get(at..).and_then(|rest| find(rest, OPEN)).map(|n| n + at) else {
+            // (A name that has begun at the end of the buffer can still be completed.)
+            return (None, buf.len().saturating_sub(OPEN.len().saturating_sub(1)).max(from));
+        };
         // (An element that merely contains the name, such as `GetStreamingEventsResponse`, is
         // not it: the name must be followed by white space, `>` or `/`.)
-        let after = buf.get(found + OPEN.len()).copied();
-        let ends_name = matches!(after, Some(b' ' | b'>' | b'/' | b'\r' | b'\n' | b'\t'));
-        if ends_name && is_closing == closing && !between.contains(&b' ') {
-            return Some(tag_start);
+        let Some(after) = buf.get(found + OPEN.len()).copied() else {
+            // What follows the name has not come yet: this is looked at again when it has.
+            return (None, found);
+        };
+        // The tag starts at the `<` before the prefix (`<m:` or `</m:`).
+        // (Looked for no further back than a prefix can be long: a name with no tag before it costs
+        // a few bytes, not the whole buffer.)
+        let from_back = found.saturating_sub(MAX_PREFIX);
+        let tag = buf
+            .get(from_back..found)
+            .and_then(|before| before.iter().rposition(|b| *b == b'<'))
+            .and_then(|start| Some((from_back + start, buf.get(from_back + start..found)?)));
+        if let Some((tag_start, between)) = tag {
+            let is_closing = between.get(1) == Some(&b'/');
+            let ends_name = matches!(after, b' ' | b'>' | b'/' | b'\r' | b'\n' | b'\t');
+            if ends_name && is_closing == closing && !between.contains(&b' ') {
+                return (Some(tag_start), tag_start);
+            }
         }
         at = found + OPEN.len();
     }
-    None
 }
 
 fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {

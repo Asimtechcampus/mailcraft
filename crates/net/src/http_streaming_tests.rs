@@ -115,12 +115,58 @@ fn chunks_are_handed_over_as_they_arrive_with_waits_between() {
 }
 
 #[test]
-fn a_chunk_cut_into_pieces_comes_whole() {
+fn a_chunk_cut_into_pieces_comes_in_the_same_pieces_in_order() {
     let all = format!("{HEAD_200}5\r\nhello\r\n0\r\n\r\n");
     let steps: Vec<Step> = all.as_bytes().chunks(3).map(|piece| Step::Say(piece.to_vec())).collect();
     let (pieces, result, _) = run(steps, || true, |_| true);
     result.unwrap();
-    assert_eq!(pieces, vec!["hello".to_string()]);
+    assert_eq!(pieces.concat(), "hello");
+}
+
+#[test]
+fn what_has_arrived_of_a_chunk_is_handed_over_before_the_chunk_is_whole() {
+    // A chunk of 9 bytes: 4 arrive, then the server waits (and the caller is asked), then 5.
+    let steps = vec![say(&format!("{HEAD_200}9\r\nnews")), Step::Wait, say("-here\r\n0\r\n\r\n")];
+    let mut at_wait = Vec::new();
+    let seen = std::cell::Cell::new(0usize);
+    let mut script = Script::new(steps);
+    let mut pieces: Vec<String> = Vec::new();
+    let result = exchange_streaming(
+        &mut script,
+        &url(),
+        &ask(),
+        Duration::from_secs(60),
+        &mut || {
+            at_wait.push(seen.get());
+            true
+        },
+        &mut |bytes: &[u8]| {
+            pieces.push(String::from_utf8_lossy(bytes).into_owned());
+            seen.set(pieces.len());
+            true
+        },
+    );
+    result.unwrap();
+    assert_eq!(at_wait, vec![1], "the first bytes were already handed over when the wait came");
+    assert_eq!(pieces, vec!["news".to_string(), "-here".to_string()]);
+}
+
+#[test]
+fn a_chunk_larger_than_the_piece_limit_is_handed_over_in_pieces() {
+    let size = 3 * MAX_STREAM_CHUNK + 5;
+    let body = "x".repeat(size);
+    let (pieces, result, _) = run(vec![say(&format!("{HEAD_200}{size:x}\r\n{body}\r\n0\r\n\r\n"))], || true, |_| true);
+    result.unwrap();
+    assert!(pieces.iter().all(|p| p.len() <= MAX_STREAM_CHUNK), "no piece is over the limit");
+    assert_eq!(pieces.concat(), body);
+}
+
+#[test]
+fn the_caller_can_stop_in_the_middle_of_a_chunk() {
+    let steps = vec![say(&format!("{HEAD_200}9\r\nnews")), Step::Wait, say("-here\r\n0\r\n\r\n")];
+    let (pieces, result, _) = run(steps, || true, |_| false);
+    result.unwrap();
+    assert_eq!(pieces, vec!["news".to_string()]);
 }
 
 #[test]
@@ -163,10 +209,7 @@ fn another_answer_is_read_whole_as_always() {
 }
 
 #[test]
-fn a_chunk_too_large_or_a_size_that_is_no_number_is_refused() {
-    let big = format!("{HEAD_200}{:x}\r\n", MAX_STREAM_CHUNK + 1);
-    let (_, result, _) = run(vec![Step::Say(big.into_bytes())], || true, |_| true);
-    assert!(is_too_long(&result.unwrap_err()));
+fn a_size_that_is_no_number_or_a_chunk_without_its_line_ending_is_refused() {
     let (_, result, _) = run(vec![say(&format!("{HEAD_200}zz\r\n"))], || true, |_| true);
     assert!(matches!(result, Err(NetError::Proto(_))));
     let (_, result, _) = run(vec![say(&format!("{HEAD_200}1\r\nabX"))], || true, |_| true);

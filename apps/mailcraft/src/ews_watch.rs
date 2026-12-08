@@ -48,7 +48,9 @@ pub(crate) struct Timing {
     pub backoff_most: Duration,
     /// Most connections made in an hour.
     pub attempts: usize,
-    /// A streaming connection that the server ends sooner than this is a failure.
+    /// A streaming connection that the server ends sooner than this is a failure (it goes through
+    /// the wait and the [`Timing::attempts`]); one that lasted this long is a healthy one and is asked
+    /// for again at once. It is not how long a stream is kept: that is [`STREAM_MINUTES`].
     pub shortest: Duration,
     /// A streaming connection that has heard nothing for this long is taken for dead (a server
     /// says something every minute or so, "still here"; a network that dropped the connection
@@ -64,7 +66,7 @@ impl Default for Timing {
             backoff: Duration::from_secs(5),
             backoff_most: Duration::from_secs(5 * 60),
             attempts: 12,
-            shortest: Duration::from_secs(5),
+            shortest: Duration::from_secs(60),
             silence: Duration::from_secs(4 * 60),
         }
     }

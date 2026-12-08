@@ -190,6 +190,24 @@ fn a_stream_the_server_ends_at_once_is_no_stream() {
 }
 
 #[test]
+fn a_stream_has_to_last_a_minute_to_be_a_healthy_one() {
+    assert_eq!(Timing::default().shortest, Duration::from_secs(60));
+}
+
+#[test]
+fn a_server_that_ends_each_stream_early_is_held_to_the_attempts_and_the_subscription_ended() {
+    let mut wire = Scripted::default();
+    wire.subscribes.push_back(Ok(sub("")));
+    // Each stream is ended by the server (`Over`) well before a minute: not a rotation, a failure.
+    wire.streams.extend((0..5).map(|_| Says(vec![Heard::Alive, Heard::Over], Ok(()))));
+    let timing = Timing { attempts: 3, shortest: Duration::from_secs(60), ..quick() };
+    assert_eq!(run(&mut wire, timing, 1), vec![ended(IdleEnd::TooOften)]);
+    let streams = wire.asked.iter().filter(|a| a.as_str() == "stream").count();
+    assert_eq!(streams, 3, "{:?}", wire.asked);
+    assert_eq!(wire.asked.last().map(String::as_str), Some("unsubscribe"), "{:?}", wire.asked);
+}
+
+#[test]
 fn a_refusal_in_the_stream_waits_and_begins_again() {
     let mut wire = Scripted::default();
     wire.subscribes.extend([Ok(sub("")), Ok(sub(""))]);

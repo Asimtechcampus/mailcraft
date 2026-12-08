@@ -450,7 +450,7 @@ impl<R: Read> Read for Ticking<'_, R> {
 
 /// Send `request` and read an answer that goes on for a long time, as an Exchange server's
 /// `GetStreamingEvents` does: a `200` whose body comes in chunks, each handed to `on_data` as it
-/// arrives (no more than [`MAX_STREAM_CHUNK`] each), until `on_data` says `false`, the server
+/// arrives (a chunk bigger than [`MAX_STREAM_CHUNK`], or not yet whole, in pieces as its bytes come), until `on_data` says `false`, the server
 /// ends the body, or `total` from the request has gone by. The stream is to wait only a short time
 /// for any one read (the caller sets it); each time a read waits out that time, `tick` says
 /// whether to go on (it is where the caller looks at the clock and at whether it was told to
@@ -509,11 +509,21 @@ pub(crate) fn exchange_streaming<S: Read + Write>(
         if size == 0 {
             return Ok(reply);
         }
-        if size > MAX_STREAM_CHUNK {
-            return Err(too_long(MAX_STREAM_CHUNK));
-        }
-        if !on_data(&reader.take(size)?) {
-            return Ok(reply);
+        // A chunk may be of any size (nothing in HTTP limits it): what has arrived of it goes on at
+        // once, in pieces of at most MAX_STREAM_CHUNK, so that a large chunk neither holds back the
+        // news in its first bytes nor keeps the caller from looking at the clock. The time bounds the rest.
+        let mut left = size;
+        while left > 0 {
+            if reader.pending().is_empty() && !reader.fill()? {
+                return Err(closed());
+            }
+            let n = left.min(reader.pending().len()).min(MAX_STREAM_CHUNK);
+            let more = on_data(reader.pending().get(..n).unwrap_or(&[]));
+            reader.start = reader.start.saturating_add(n);
+            left = left.saturating_sub(n);
+            if !more {
+                return Ok(reply);
+            }
         }
         match reader.line(2)? {
             Some(rest) if rest.is_empty() => {}

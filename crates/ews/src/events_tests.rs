@@ -109,6 +109,54 @@ fn a_stream_is_read_message_by_message_however_it_is_cut() {
     }
 }
 
+/// A message whose text is `padding` bytes long (a big one: it is long before it ends).
+fn padded(padding: usize) -> String {
+    format!(
+        "<m:GetStreamingEventsResponseMessage ResponseClass=\"Success\"><m:ResponseCode>NoError</m:ResponseCode><m:MessageText>{}</m:MessageText><m:ConnectionStatus>OK</m:ConnectionStatus></m:GetStreamingEventsResponseMessage>",
+        "a".repeat(padding)
+    )
+}
+
+#[test]
+fn a_push_costs_its_own_bytes_not_everything_held_so_far() {
+    // One byte at a time, a message of 200 KB that is not over until its last byte: reading all the
+    // buffer again at every byte is 4e10 steps (it took minutes); reading what is new is a few million.
+    let whole = format!("{HEAD}{}{}{TAIL}", padded(200_000), mail());
+    let started = std::time::Instant::now();
+    let mut scan = StreamScan::new();
+    let mut heard = Vec::new();
+    for byte in whole.as_bytes().chunks(1) {
+        heard.extend(scan.push(byte));
+    }
+    assert_eq!(heard, vec![Heard::Alive, Heard::NewMail]);
+    assert!(started.elapsed() < std::time::Duration::from_secs(10), "took {:?}", started.elapsed());
+}
+
+#[test]
+fn big_pushes_and_a_flood_of_names_do_not_cost_more_than_their_bytes_and_the_result_is_the_same() {
+    // The same things are heard whether the answer comes whole or in pieces of 64 KB.
+    let whole = format!("{HEAD}{}{}{TAIL}", padded(150_000), mail());
+    for size in [64 * 1024, 4096, whole.len()] {
+        let mut scan = StreamScan::new();
+        let mut heard = Vec::new();
+        for piece in whole.as_bytes().chunks(size) {
+            heard.extend(scan.push(piece));
+        }
+        assert_eq!(heard, vec![Heard::Alive, Heard::NewMail], "pieces of {size}");
+    }
+    // A `<` and then the name over and over, with no tag around any of them: each name is looked at
+    // once, a short way back, so 64 KB pieces up to the limit are quick and end as a bad answer.
+    let flood = format!("<{}", "xGetStreamingEventsResponseMessage ".repeat(2000));
+    let started = std::time::Instant::now();
+    let mut scan = StreamScan::new();
+    let mut garbled = false;
+    for _ in 0..=(MAX_MESSAGE / flood.len() + 1) {
+        garbled |= scan.push(flood.as_bytes()).contains(&Heard::Garbled);
+    }
+    assert!(garbled);
+    assert!(started.elapsed() < std::time::Duration::from_secs(10), "took {:?}", started.elapsed());
+}
+
 #[test]
 fn the_start_of_a_message_waits_for_its_end() {
     let mut scan = StreamScan::new();
