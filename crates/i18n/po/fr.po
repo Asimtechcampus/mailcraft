@@ -6960,12 +6960,6 @@ msgid "GNOME account request cancelled."
 msgstr "Demande de compte GNOME annulée."
 
 #. why a mail server couldn't be used
-#: crates/net/src/send.rs
-#, fuzzy
-msgid "GNOME requires SMTP authentication, but this server does not offer a supported sign-in."
-msgstr "GNOME nécessite une authentification SMTP, mais ce serveur n'offre pas de connexion prise en charge."
-
-#. why a mail server couldn't be used
 #: apps/mailcraft/src/gnome_accounts.rs
 #, fuzzy
 msgid "GNOME returned an invalid mail credential."
@@ -9508,6 +9502,12 @@ msgstr "Le courrier dans Courrier indésirable demande toujours d'abord. Fichier
 #, fuzzy
 msgid "Mail in an online archive is copied within the archive: move it out instead"
 msgstr "Le courrier d'une archive en ligne est copié à l'intérieur de l'archive : déplacez-le plutôt hors de l'archive"
+
+#. interface
+#: crates/ui-egui/src/lib.rs
+#, fuzzy
+msgid "Mail in the Outbox waits: the outgoing server's password is needed. Use Send/Receive."
+msgstr "Le courrier de la Boîte d'envoi est en attente : le mot de passe du serveur sortant est nécessaire. Utilisez Envoyer/Recevoir."
 
 #. interface
 #: crates/ui-egui/src/shared_mailboxes.rs
@@ -21266,6 +21266,12 @@ msgstr "Ce compte nécessite une configuration distincte dans cette version de M
 msgid "This account no longer uses an app password"
 msgstr "Ce compte n'utilise plus de mot de passe d'application"
 
+#. why a mail server couldn't be used
+#: crates/net/src/send.rs
+#, fuzzy
+msgid "This account signs in to its outgoing server, but the server offers no sign-in MailCraft supports."
+msgstr "Ce compte se connecte à son serveur sortant, mais ce serveur n'offre aucune connexion prise en charge par MailCraft."
+
 #. interface
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
@@ -22678,8 +22684,8 @@ msgstr "Tapez un nom dans la zone de recherche pour rechercher dans la liste d'a
 msgid "Type the name of the incoming mail server"
 msgstr "Saisissez le nom du serveur de courrier entrant"
 
-#. interface
-#: crates/ui-egui/src/account_setup.rs
+#. interface, why a mail server couldn't be used
+#: crates/net/src/send.rs crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "Type the outgoing server's password"
 msgstr "Saisissez le mot de passe du serveur sortant"
@@ -30554,6 +30560,10 @@ msgstr "−Bin"
 #: crates/ui-egui/src/credits.rs
 msgid "−Lines"
 msgstr "−Lignes"
+
+#, fuzzy
+#~ msgid "GNOME requires SMTP authentication, but this server does not offer a supported sign-in."
+#~ msgstr "GNOME nécessite une authentification SMTP, mais ce serveur n'offre pas de connexion prise en charge."
 
 #, fuzzy
 #~ msgid "The outgoing server's password is needed: sign in to send"

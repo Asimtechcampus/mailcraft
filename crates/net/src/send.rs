@@ -156,8 +156,15 @@ pub(crate) fn open_smtp_configured<'a>(
         smtp = Smtp::resume(transport::upgrade(plain, &host)?);
         offered = smtp.hello(&name)?;
     }
-    if require_password && (!offered.auth_plain && !offered.auth_login || secret.is_empty() || user.is_empty()) {
-        return Err(NetError::Config(said!("GNOME requires SMTP authentication, but this server does not offer a supported sign-in.")));
+    if require_password {
+        if secret.is_empty() || user.is_empty() {
+            return Err(NetError::Config(said!("Type the outgoing server's password")));
+        }
+        if !offered.auth_plain && !offered.auth_login {
+            return Err(NetError::Config(said!(
+                "This account signs in to its outgoing server, but the server offers no sign-in MailCraft supports."
+            )));
+        }
     }
     if account.oauth.is_some() {
         // A server that doesn't take tokens is an error, not a reason to go on unsigned.

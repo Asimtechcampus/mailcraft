@@ -168,6 +168,45 @@ fn a_quiet_run_with_mail_to_send_and_no_outgoing_password_still_receives() {
     assert!(asked[0].outbox.is_empty(), "nothing is sent without the outgoing server's own password");
 }
 
+/// Mail a quiet run left in the Outbox for want of the outgoing password is named among the
+/// account's problems, once however many runs leave it there (#1089).
+#[test]
+fn mail_a_quiet_run_left_waiting_for_the_outgoing_password_is_said_once() {
+    let mut app = app(true);
+    let id = account_with_outgoing(&mut app);
+    app.execute("account.edit", json!({"id": id, "outgoingOwnSignIn": true, "outgoingUsername": "relay@lumen.example"})).unwrap();
+    app.adopt_password(id, TYPED.into());
+    let outbox = app.session.mailbox.folder_of_kind(id, mailcraft_model::FolderKind::Outbox).unwrap();
+    app.session
+        .mailbox
+        .add_message(mailcraft_model::Message {
+            account: id,
+            folder: outbox,
+            to: vec![mailcraft_model::Address::new("Bob", "bob@example.org")],
+            subject: "Waiting".into(),
+            ..Default::default()
+        })
+        .unwrap();
+    app.services.sync = Some(Box::new(move |request| {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let _ = tx.send(SyncResult { account: request.account.id, partial: false, ..Default::default() });
+        rx
+    }));
+    let said = "Mail in the Outbox waits: the outgoing server's password is needed. Use Send/Receive.";
+    for _ in 0..3 {
+        assert_eq!(app.execute("ui.sync", json!({"account": id, "quiet": true})).unwrap()["started"], true);
+        app.poll_sync();
+        assert!(!app.syncing());
+        assert_eq!(app.account_problem_lines(id), vec![said.to_string()]);
+    }
+    // Once nothing waits, nothing is said.
+    let waiting: Vec<Id> = app.session.mailbox.messages_in(outbox).map(|m| m.id).collect();
+    app.session.mailbox.remove_messages(&waiting).unwrap();
+    app.execute("ui.sync", json!({"account": id, "quiet": true})).unwrap();
+    app.poll_sync();
+    assert!(app.account_problem_lines(id).is_empty());
+}
+
 /// The credential store, as the test keeps it.
 #[derive(Clone, Default)]
 struct Kept(Arc<Mutex<std::collections::HashMap<String, String>>>);

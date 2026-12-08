@@ -6128,11 +6128,6 @@ msgid "GNOME account request cancelled."
 msgstr ""
 
 #. why a mail server couldn't be used
-#: crates/net/src/send.rs
-msgid "GNOME requires SMTP authentication, but this server does not offer a supported sign-in."
-msgstr ""
-
-#. why a mail server couldn't be used
 #: apps/mailcraft/src/gnome_accounts.rs
 msgid "GNOME returned an invalid mail credential."
 msgstr ""
@@ -8270,6 +8265,11 @@ msgstr ""
 #. what a command says
 #: crates/model/src/mailbox.rs
 msgid "Mail in an online archive is copied within the archive: move it out instead"
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/lib.rs
+msgid "Mail in the Outbox waits: the outgoing server's password is needed. Use Send/Receive."
 msgstr ""
 
 #. interface
@@ -18139,6 +18139,11 @@ msgstr ""
 msgid "This account no longer uses an app password"
 msgstr ""
 
+#. why a mail server couldn't be used
+#: crates/net/src/send.rs
+msgid "This account signs in to its outgoing server, but the server offers no sign-in MailCraft supports."
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/account_setup.rs
 msgid "This account was added by a newer version of MailCraft. This version keeps it as it is and doesn't send or receive with it: use the newer version for that, and to change its settings."
@@ -19311,8 +19316,8 @@ msgstr ""
 msgid "Type the name of the incoming mail server"
 msgstr ""
 
-#. interface
-#: crates/ui-egui/src/account_setup.rs
+#. interface, why a mail server couldn't be used
+#: crates/net/src/send.rs crates/ui-egui/src/account_setup.rs
 msgid "Type the outgoing server's password"
 msgstr ""
 

@@ -7365,12 +7365,6 @@ msgid "GNOME account request cancelled."
 msgstr "GNOME 帐户请求已取消。"
 
 #. why a mail server couldn't be used
-#: crates/net/src/send.rs
-#, fuzzy
-msgid "GNOME requires SMTP authentication, but this server does not offer a supported sign-in."
-msgstr "GNOME 需要 SMTP 身份验证，但此服务器不提供受支持的登录。"
-
-#. why a mail server couldn't be used
 #: apps/mailcraft/src/gnome_accounts.rs
 #, fuzzy
 msgid "GNOME returned an invalid mail credential."
@@ -9949,6 +9943,12 @@ msgstr "垃圾邮件中的邮件仍须逐封询问。可在“文件 › 选项�
 #, fuzzy
 msgid "Mail in an online archive is copied within the archive: move it out instead"
 msgstr "在线存档中的邮件只能在存档内复制：请改为将其移出"
+
+#. interface
+#: crates/ui-egui/src/lib.rs
+#, fuzzy
+msgid "Mail in the Outbox waits: the outgoing server's password is needed. Use Send/Receive."
+msgstr "发件箱中的邮件正在等待：需要发件服务器的密码。请使用“发送/接收”。"
 
 #. interface
 #: crates/ui-egui/src/shared_mailboxes.rs
@@ -21827,6 +21827,12 @@ msgstr "此帐户需要在此版本的 MailCraft 中单独设置。"
 msgid "This account no longer uses an app password"
 msgstr "此账户不再使用应用密码"
 
+#. why a mail server couldn't be used
+#: crates/net/src/send.rs
+#, fuzzy
+msgid "This account signs in to its outgoing server, but the server offers no sign-in MailCraft supports."
+msgstr "此帐户需登录其发件服务器，但该服务器未提供 MailCraft 支持的登录方式。"
+
 #. interface
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
@@ -23237,8 +23243,8 @@ msgstr "在搜索框中输入姓名以搜索组织的地址列表"
 msgid "Type the name of the incoming mail server"
 msgstr "输入接收邮件服务器的名称"
 
-#. interface
-#: crates/ui-egui/src/account_setup.rs
+#. interface, why a mail server couldn't be used
+#: crates/net/src/send.rs crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "Type the outgoing server's password"
 msgstr "输入发件服务器的密码"
@@ -31026,6 +31032,10 @@ msgstr "−二进制"
 #, fuzzy
 msgid "−Lines"
 msgstr "−行"
+
+#, fuzzy
+#~ msgid "GNOME requires SMTP authentication, but this server does not offer a supported sign-in."
+#~ msgstr "GNOME 需要 SMTP 身份验证，但此服务器不提供受支持的登录。"
 
 #, fuzzy
 #~ msgid "The outgoing server's password is needed: sign in to send"

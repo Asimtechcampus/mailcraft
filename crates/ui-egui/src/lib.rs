@@ -2185,6 +2185,9 @@ pub struct MailApp {
     /// The outgoing server's own password that run went with, kept like [`Self::sync_password`],
     /// with the credential key it was for (#1089): its verdict is for that sign-in only.
     sync_outgoing_password: Option<(String, String)>,
+    /// Whether the run under way is a quiet one that left the Outbox's mail out for want of the
+    /// outgoing server's own password: said among the account's problems when it ends (#1089).
+    sync_outbox_left: bool,
     /// JMAP accounts whose server turned their credential down this session: no round that starts
     /// by itself goes back to one until the owner asks for its Send/Receive ([`jmap_mail`]).
     jmap_refused: std::collections::HashSet<Id>,
@@ -2528,6 +2531,7 @@ impl MailApp {
             ews_run_stopped: false,
             sync_password: None,
             sync_outgoing_password: None,
+            sync_outbox_left: false,
             jmap_refused: Default::default(),
             ews_refused: Default::default(),
             control_rx: None,
@@ -4564,6 +4568,7 @@ impl MailApp {
             return started;
         }
         let mut request = mailcraft_engine::cmd::account::sync_request(&self.session, account).map_err(|e| e.to_string())?;
+        let mut outbox_left = false;
         // A run that only tells the server what changed here, when that is all it was started for.
         request.push_only = self.session.driver.round.push_only_next.remove(&account) && quiet && request.outbox.is_empty();
         let address = request.account.email.clone();
@@ -4663,7 +4668,10 @@ impl MailApp {
                         Some(pw) => request.smtp_password = Some(pw),
                         // A run nobody asked for doesn't open a dialog: it brings the mail in, and
                         // what waits to go waits for the owner's Send/Receive.
-                        None if quiet => request.outbox.clear(),
+                        None if quiet => {
+                            request.outbox.clear();
+                            outbox_left = true;
+                        }
                         None => {
                             let dialog = dialogs::Dialog::open("password", self, &json!({"account": account, "outgoing": true}));
                             self.set_dialog(dialog);
@@ -4677,6 +4685,7 @@ impl MailApp {
             return Err(tl!("This build can't connect to mail servers").to_string());
         }
         self.sync_run = Some((account, None, false, quiet));
+        self.sync_outbox_left = outbox_left;
         // (A refusal said by a run whose thread ended before its last piece is not this run's.)
         self.sync_refused = false;
         self.sync_password = Some(request.password.clone()).filter(|password| !password.is_empty());
@@ -5917,6 +5926,14 @@ impl MailApp {
             }
             self.sync_password = None;
             self.sync_outgoing_password = None;
+            // Mail left in the Outbox for want of the outgoing password is said once, among the
+            // account's problems, however many quiet runs leave it there (#1089).
+            if std::mem::take(&mut self.sync_outbox_left) {
+                let line = tl!("Mail in the Outbox waits: the outgoing server's password is needed. Use Send/Receive.").to_string();
+                if !self.account_problem_lines(account).contains(&line) {
+                    self.keep_sync_problems(account, std::slice::from_ref(&line));
+                }
+            }
             let summary = self.sync_summary_said(account, totals.summary_in(i18n::current()));
             self.status(summary);
             self.note_pushed(account);
