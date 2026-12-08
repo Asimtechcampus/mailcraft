@@ -26030,8 +26030,9 @@ msgstr "njegov račun"
 
 #. why a mail server couldn't be used
 #: crates/net/src/transport.rs
+#, fuzzy
 msgid "its address is on this computer or a private network"
-msgstr ""
+msgstr "njegov naslov je na tem računalniku ali v zasebnem omrežju"
 
 #. why a mail server couldn't be used
 #: crates/net/src/transport.rs

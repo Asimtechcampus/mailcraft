@@ -25913,8 +25913,9 @@ msgstr "החשבון המשויך"
 
 #. why a mail server couldn't be used
 #: crates/net/src/transport.rs
+#, fuzzy
 msgid "its address is on this computer or a private network"
-msgstr ""
+msgstr "הכתובת שלו נמצאת במחשב זה או ברשת פרטית"
 
 #. why a mail server couldn't be used
 #: crates/net/src/transport.rs

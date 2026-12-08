@@ -25873,8 +25873,9 @@ msgstr "a saját fiókja"
 
 #. why a mail server couldn't be used
 #: crates/net/src/transport.rs
+#, fuzzy
 msgid "its address is on this computer or a private network"
-msgstr ""
+msgstr "a címe ezen a számítógépen vagy egy magánhálózaton van"
 
 #. why a mail server couldn't be used
 #: crates/net/src/transport.rs

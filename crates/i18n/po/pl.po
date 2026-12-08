@@ -25972,8 +25972,9 @@ msgstr "jego konto"
 
 #. why a mail server couldn't be used
 #: crates/net/src/transport.rs
+#, fuzzy
 msgid "its address is on this computer or a private network"
-msgstr ""
+msgstr "jego adres jest na tym komputerze lub w sieci prywatnej"
 
 #. why a mail server couldn't be used
 #: crates/net/src/transport.rs

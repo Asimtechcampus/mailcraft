@@ -25970,8 +25970,9 @@ msgstr "jeho účet"
 
 #. why a mail server couldn't be used
 #: crates/net/src/transport.rs
+#, fuzzy
 msgid "its address is on this computer or a private network"
-msgstr ""
+msgstr "jeho adresa je na tomto počítači nebo v soukromé síti"
 
 #. why a mail server couldn't be used
 #: crates/net/src/transport.rs

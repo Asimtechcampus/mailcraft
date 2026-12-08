@@ -25965,8 +25965,9 @@ msgstr "contul său"
 
 #. why a mail server couldn't be used
 #: crates/net/src/transport.rs
+#, fuzzy
 msgid "its address is on this computer or a private network"
-msgstr ""
+msgstr "adresa sa este pe acest computer sau într-o rețea privată"
 
 #. why a mail server couldn't be used
 #: crates/net/src/transport.rs

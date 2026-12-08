@@ -25914,8 +25914,9 @@ msgstr "kendi hesabı"
 
 #. why a mail server couldn't be used
 #: crates/net/src/transport.rs
+#, fuzzy
 msgid "its address is on this computer or a private network"
-msgstr ""
+msgstr "adresi bu bilgisayarda veya özel bir ağda"
 
 #. why a mail server couldn't be used
 #: crates/net/src/transport.rs
