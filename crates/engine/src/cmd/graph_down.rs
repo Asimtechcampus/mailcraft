@@ -191,7 +191,7 @@ pub fn take_page(mb: &mut Mailbox, index: &mut ServerIndex, account: Id, page: &
         }
     }
     for id in &page.removed {
-        mb.refused_copies.remove(&(account, id.clone()));
+        mb.release_refused_copy(account, id);
         let Some(m) = index.find(mb, account, id) else {
             // Being moved out of the account, and gone from where it was: a refused move has
             // nothing to go back to there, unless it turns up in another folder (#451).
@@ -241,9 +241,19 @@ pub fn take_page(mb: &mut Mailbox, index: &mut ServerIndex, account: Id, page: &
         // The copy of a refused send that the owner changed in another program since it was taken
         // for a held message: no longer that message's. It is let go, and comes down as the draft
         // it is there; Send Again then names no copy and takes none away (#2231 review).
-        let released = in_drafts && found.is_some_and(|m| edited_elsewhere(mb, account, m, there));
+        let mut released = in_drafts && found.is_some_and(|m| edited_elsewhere(mb, account, m, there));
         if released {
             found = None;
+        }
+        // A further copy set aside, changed in another program since: a draft of the owner's now.
+        if found.is_none()
+            && let Some(key) = mb.refused_copy(account, &there.server.id)
+            && !key.is_empty()
+            && !there.server.change_key.is_empty()
+            && key != there.server.change_key
+        {
+            mb.release_refused_copy(account, &there.server.id);
+            released = true;
         }
         match found {
             Some(m) => {
@@ -262,7 +272,7 @@ pub fn take_page(mb: &mut Mailbox, index: &mut ServerIndex, account: Id, page: &
             }
             // A further copy of a refused send, set aside while its message was held: not a draft of
             // the owner's, though the message has gone since.
-            None if mb.refused_copies.contains(&(account, there.server.id.clone())) => {}
+            None if mb.refused_copy(account, &there.server.id).is_some() => {}
             None => {
                 let mut message = new_message(folder, &page.folder, there);
                 message.server_attachments = message.server_attachments.filter(|_| answers);
@@ -284,10 +294,13 @@ pub fn take_page(mb: &mut Mailbox, index: &mut ServerIndex, account: Id, page: &
                 // new message in the other: it stays the one it was, with the copy it knows.
                 if !released && let Some((_, mine)) = refused_waiting.iter().find(|(id, _)| *id == message.message_id) {
                     let mine = *mine;
-                    let known = mb.message(mine).is_some_and(|m| m.server.as_ref().is_some_and(|s| !s.gone));
+                    // (A copy a listing afresh marked gone and has yet to read, in a page to come, is
+                    // still the one the message knows: a further copy listed first must not replace it
+                    // before its version is checked.)
+                    let known = mb.message(mine).is_some_and(|m| m.server.as_ref().is_some_and(|s| !s.gone || s.folder == page.folder));
                     if known {
                         // Kept apart from the message, which may go before a listing afresh.
-                        mb.set_aside_refused_copy(account, &there.server.id);
+                        mb.set_aside_refused_copy(account, &there.server.id, &there.server.change_key);
                     } else {
                         let tag = mb.draft_tag();
                         if let Ok(m) = mb.message_mut(mine) {

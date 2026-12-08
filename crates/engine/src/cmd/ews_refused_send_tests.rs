@@ -196,6 +196,41 @@ fn a_further_copy_stays_out_of_drafts_after_the_message_has_gone_and_drafts_is_l
 }
 
 #[test]
+fn a_further_copy_listed_before_the_edited_one_does_not_hide_the_edit() {
+    let (mut s, account, original, _) = setup();
+    let (id, message_id) = queued(&mut s, account, original);
+    answered(&mut s, account, id, denied());
+    drafts_listing(&mut s, account, vec![copy_in_drafts(&message_id, "D1")]);
+    // Listed afresh with the further copy first, then the one the message knows, as the owner left it.
+    drafts_listing(&mut s, account, vec![copy_in_drafts(&message_id, "D2"), edited_copy(&message_id, "D1")]);
+    assert!(s.mailbox.message(id).unwrap().server.is_none(), "the message let go of the copy that was changed");
+    assert_eq!(in_drafts(&s, account), 1, "the changed copy is a draft of its own; the further one stays hidden");
+    let drafts = s.mailbox.folder_of_kind(account, FolderKind::Drafts).unwrap();
+    assert!(s.mailbox.messages_in(drafts).all(|m| m.server.as_ref().is_some_and(|server| server.id == "D1")));
+}
+
+#[test]
+fn a_further_copy_the_owner_changed_is_a_draft_again_and_what_is_set_aside_is_kept_in_the_file() {
+    let (mut s, account, original, _) = setup();
+    let (id, message_id) = queued(&mut s, account, original);
+    answered(&mut s, account, id, denied());
+    drafts_listing(&mut s, account, vec![copy_in_drafts(&message_id, "D1"), copy_in_drafts(&message_id, "D2")]);
+    assert_eq!(in_drafts(&s, account), 0);
+    assert_eq!(s.mailbox.refused_copies.len(), 1, "D2 is set aside");
+    // It goes through the file and back: still set aside.
+    let file = serde_json::to_string(&s.mailbox).unwrap();
+    let back: mailcraft_model::Mailbox = serde_json::from_str(&file).unwrap();
+    assert_eq!(back.refused_copies, s.mailbox.refused_copies, "kept across a reopen");
+    // Unchanged, it stays hidden; changed in another program, it is a draft of the owner's.
+    drafts_listing(&mut s, account, vec![copy_in_drafts(&message_id, "D1"), copy_in_drafts(&message_id, "D2")]);
+    assert_eq!(in_drafts(&s, account), 0);
+    drafts_listing(&mut s, account, vec![copy_in_drafts(&message_id, "D1"), edited_copy(&message_id, "D2")]);
+    assert_eq!(in_drafts(&s, account), 1, "the changed further copy comes down as a draft");
+    assert!(s.mailbox.refused_copies.is_empty());
+    assert_eq!(s.mailbox.message(id).unwrap().server.as_ref().map(|server| server.id.as_str()), Some("D1"), "the message keeps its copy");
+}
+
+#[test]
 fn a_copy_listed_while_the_message_is_being_sent_is_it_too() {
     let (mut s, account, original, _) = setup();
     let (id, message_id) = queued(&mut s, account, original);
