@@ -1570,7 +1570,17 @@ pub struct Mailbox {
     /// Reminders of mail sent whose copy the server files in Sent Items ([`PendingFollowUp`], #948).
     #[serde(skip_serializing_if = "Vec::is_empty", deserialize_with = "crate::sync::lenient_list")]
     pub follow_ups_pending: Vec<PendingFollowUp>,
+    /// Messages kept here as sent ([`Message::sent_clear`]) that were deleted for good before
+    /// their server's copy was listed (#2211), by account and Message-ID, the oldest first: that
+    /// copy, when it is listed, is deleted there too rather than brought back. At most
+    /// [`MAX_SENT_COPIES_UNWANTED`].
+    #[serde(skip_serializing_if = "Vec::is_empty", deserialize_with = "crate::sync::lenient_list")]
+    pub sent_copies_unwanted: Vec<(Id, String)>,
 }
+
+/// Most sent messages whose server's copy is to be deleted when it is listed
+/// ([`Mailbox::sent_copies_unwanted`]): past it the oldest is let go of, and its copy comes down.
+pub const MAX_SENT_COPIES_UNWANTED: usize = 200;
 
 impl Default for Mailbox {
     fn default() -> Self {
@@ -1627,6 +1637,7 @@ impl Default for Mailbox {
             device_limits: None,
             next_id: 1,
             follow_ups_pending: Vec::new(),
+            sent_copies_unwanted: Vec::new(),
         }
     }
 }
@@ -3407,6 +3418,8 @@ impl Mailbox {
             copy.vanished = false;
             copy.left_gmail_inbox();
             crate::auth_results::forget_stamps(&mut copy);
+            // (A copy is not the message sent, whose server's copy is to come.)
+            copy.sent_clear = false;
             hold_if_put_in_outbox(&mut copy, self.is_imap_outbox(folder));
             let new = self.add_message(copy)?;
             let marker = self.place_marker(new, &source);
@@ -3446,6 +3459,8 @@ impl Mailbox {
         copy.placed.clear();
         copy.vanished = false;
         copy.left_gmail_inbox();
+        // (A copy is not the message sent, whose server's copy is to come.)
+        copy.sent_clear = false;
         hold_if_put_in_outbox(&mut copy, self.is_imap_outbox(folder));
         let new = self.add_message(copy)?;
         if let Some(server) = server {
@@ -3486,6 +3501,14 @@ impl Mailbox {
             self.moved_across.insert((into, m.message_id.clone()), m.id);
         }
         Ok(m)
+    }
+
+    /// Whether the server's copy of `account`'s message `message_id`, listed in Sent Items, is of
+    /// one deleted here for good before it was ([`Mailbox::sent_copies_unwanted`]): once.
+    pub fn take_sent_copy_unwanted(&mut self, account: Id, message_id: &str) -> bool {
+        let Some(at) = self.sent_copies_unwanted.iter().position(|(a, id)| *a == account && id == message_id) else { return false };
+        self.sent_copies_unwanted.remove(at);
+        true
     }
 
     /// Whether a message of `account` with the Internet Message-ID `message_id` that a read brings
@@ -5564,6 +5587,13 @@ impl Mailbox {
         let mut saved_searches = self.repair_search_favorites();
         if self.repair_follow_ups_pending() {
             fixed.push("reminders waiting for a sent copy cut".to_string());
+        }
+        let unwanted = self.sent_copies_unwanted.len();
+        self.sent_copies_unwanted.retain(|(_, id)| !id.is_empty() && id.len() <= 998);
+        let over = self.sent_copies_unwanted.len().saturating_sub(MAX_SENT_COPIES_UNWANTED);
+        self.sent_copies_unwanted.drain(..over);
+        if self.sent_copies_unwanted.len() != unwanted {
+            fixed.push("sent copies waiting to be deleted cut".to_string());
         }
         if self.migrate_junk_lists() {
             fixed.push("Safe and Blocked Senders moved to each account".to_string());

@@ -151,6 +151,20 @@ impl Mailbox {
             (m.folder, m.account, m.uid, m.message_id.clone(), (!m.message_id.is_empty()).then(|| MailIdentity::of(m)), awaits_its_copy(m, m.synced))
         };
         self.queue_graph_delete_in(id, true, r);
+        // A message kept here as sent whose server's copy is still to be listed (#2211): that copy
+        // is deleted when it is, not brought back. (Not one still in the Outbox: nothing says it went.)
+        let unwanted = self
+            .message(id)
+            .filter(|m| m.sent_clear && m.server.is_none() && !m.message_id.is_empty())
+            .filter(|m| self.folder(m.folder).is_none_or(|f| f.kind != FolderKind::Outbox))
+            .map(|m| (m.account, m.message_id.clone()));
+        if let Some(entry) = unwanted
+            && !self.sent_copies_unwanted.contains(&entry)
+        {
+            let over = self.sent_copies_unwanted.len().saturating_add(1).saturating_sub(super::MAX_SENT_COPIES_UNWANTED);
+            self.sent_copies_unwanted.drain(..over);
+            self.sent_copies_unwanted.push(entry);
+        }
         // (Where the removal found it; should it not be there, it is looked for.)
         let waiting = match r.moves.get(&id) {
             Some(&at) if matches!(self.pending.get(at), Some(Pending::Move { message, .. }) if *message == id) => Some(at),

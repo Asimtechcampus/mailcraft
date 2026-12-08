@@ -158,19 +158,14 @@ pub fn take_page(mb: &mut Mailbox, index: &mut ServerIndex, account: Id, page: &
     // What was sent from here as MIME and is kept in Sent Items until the server's copy comes down
     // (`graph_send::send_done_at`): that copy, listed, is the same message, taken by its Message-ID.
     // Wherever the message is now: one the owner moved out of Sent Items before the server's copy
-    // was listed is still that message (a move clears `sent_here`), so it is looked for by
-    // Message-ID among the account's messages that wait for no server, not only in this folder.
+    // was listed is still that message (a move clears `sent_here`, not `sent_clear`), so it is
+    // looked for by Message-ID among the account's messages sent so that wait for no server, not
+    // only in this folder; never one placed here from elsewhere that waits for its upload.
     let mut sent_waiting: Vec<(String, Id)> = if sent_items {
         mb.messages
             .values()
             .filter(|m| {
-                m.account == account
-                    && m.server.is_none()
-                    && !m.draft
-                    && !m.sending
-                    && m.held.is_empty()
-                    && !m.message_id.is_empty()
-                    && (m.sent_here || m.folder != folder)
+                m.account == account && m.server.is_none() && !m.draft && !m.sending && m.held.is_empty() && !m.message_id.is_empty() && m.sent_clear
             })
             .map(|m| (m.message_id.clone(), m.id))
             .collect()
@@ -275,8 +270,19 @@ pub fn take_page(mb: &mut Mailbox, index: &mut ServerIndex, account: Id, page: &
                         let (_, mine) = sent_waiting.swap_remove(at);
                         if let Ok(m) = mb.message_mut(mine) {
                             m.server = message.server.clone();
+                            m.sent_clear = false;
                         }
                         index.note(mb, account, &there.server.id, mine);
+                        down.changed += 1;
+                        continue;
+                    }
+                    // The copy of one kept here as sent that the owner deleted for good before it
+                    // was listed: deleted there too, never brought back (#2211).
+                    if !message.message_id.is_empty() && mb.take_sent_copy_unwanted(account, &message.message_id) {
+                        let queued = mailcraft_model::Queued::DeleteMessage { account, id: there.server.id.clone(), kept: None };
+                        if !mb.queued.contains(&queued) {
+                            mb.queued.push(queued);
+                        }
                         down.changed += 1;
                         continue;
                     }

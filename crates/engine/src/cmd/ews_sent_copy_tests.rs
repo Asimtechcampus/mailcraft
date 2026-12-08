@@ -15,11 +15,22 @@ use crate::Session;
 
 /// A reply to `original`, sent: its id and the run that offers it.
 fn reply(s: &mut Session, account: Id, original: Id) -> Id {
+    let id = reply_queued(s, original);
+    assert!(asked(s, account).contains(&id), "it waits in the Outbox to be sent");
+    id
+}
+
+/// A reply to `original` put in the Outbox, no run asked for yet.
+fn reply_queued(s: &mut Session, original: Id) -> Id {
     s.run("mail.reply", &json!({"id": original})).unwrap();
     s.run("compose.set", &json!({"body": "Here is the list."})).unwrap();
-    let id = s.run("compose.send", &json!({})).unwrap()["id"].as_u64().unwrap();
-    assert!(ews_mail_request(s, account, false).unwrap().sends.iter().any(|send| send.message == id), "it waits in the Outbox to be sent");
-    id
+    s.run("compose.send", &json!({})).unwrap()["id"].as_u64().unwrap()
+}
+
+/// A run asked for as the host asks for one: the messages it sends.
+fn asked(s: &mut Session, account: Id) -> Vec<Id> {
+    let request = s.run("sync.ewsRequest", &json!({"account": account})).unwrap();
+    request["sends"].as_array().map(|sends| sends.iter().filter_map(|send| send["message"].as_u64()).collect()).unwrap_or_default()
 }
 
 fn went(s: &mut Session, account: Id, message: Id) {
@@ -117,9 +128,10 @@ fn a_reply_sent_signed_is_not_kept_here_in_the_clear() {
     use mailcraft_model::digital_signature::SignatureFormat;
     use mailcraft_model::signing::SigningKey;
     let (mut s, account, original, _) = setup();
-    let id = reply(&mut s, account, original);
+    let id = reply_queued(&mut s, original);
     s.mailbox.message_mut(id).unwrap().sign_with =
         Some(SigningKey { format: SignatureFormat::Smime, fingerprint: "AB".repeat(32), label: String::new() });
+    assert!(asked(&mut s, account).contains(&id));
     went(&mut s, account, id);
 
     // Forgotten, as before: the server's copy (the protected one) comes down as the message sent.
@@ -160,8 +172,9 @@ fn queued_elsewhere(s: &mut Session, account: Id, held: bool) -> Id {
 }
 
 /// #2211 review: a meeting answer, or Send Again on a message moved into the Outbox, from an
-/// account that encrypts when it can or always signs, may have gone protected: its clear text is
-/// never kept. From an account that does neither, it is kept as any other.
+/// account that always signs went Signed: its clear text is never kept. From an account that
+/// does neither, or encrypts only when it can and has no key of the recipient's, it went clear
+/// and is kept as any other.
 #[test]
 fn a_message_queued_without_compose_that_may_have_gone_protected_is_not_kept_in_the_clear() {
     use mailcraft_model::digital_signature::SignatureFormat;
@@ -184,10 +197,107 @@ fn a_message_queued_without_compose_that_may_have_gone_protected_is_not_kept_in_
             if send_again {
                 s.run("mail.sendAgain", &json!({"id": id})).unwrap();
             }
-            assert!(ews_mail_request(&s, account, false).unwrap().sends.iter().any(|send| send.message == id), "{setting} {send_again}");
+            assert!(asked(&mut s, account).contains(&id), "{setting} {send_again}");
             went(&mut s, account, id);
             let kept = s.mailbox.message(id).is_some();
-            assert_eq!(kept, setting == "none", "{setting} {send_again}: kept {kept}");
+            // (Encrypting when possible with no key of the recipient's: it went clear, and is kept.)
+            assert_eq!(kept, setting != "sign", "{setting} {send_again}: kept {kept}");
         }
     }
+}
+
+/// An Exchange server account that always signs, or one that never does.
+fn always_signs(s: &mut Session, account: Id, signs: bool) {
+    use mailcraft_model::digital_signature::SignatureFormat;
+    use mailcraft_model::signing::SigningKey;
+    let a = s.mailbox.account_mut(account).unwrap();
+    a.signing.always = signs;
+    a.signing.key = Some(SigningKey { format: SignatureFormat::Smime, fingerprint: "AB".repeat(32), label: String::new() });
+}
+
+/// #2211 review: what is kept is decided by how the run sent it, not by the account's settings
+/// when its answer comes: a message the run signed is not kept in the clear after Always is turned
+/// off, one it sent clear is kept after it is turned on, and one no run was asked for here is
+/// never kept (not known how it went).
+#[test]
+fn what_is_kept_is_what_the_run_sent_whatever_the_settings_are_when_its_answer_comes() {
+    for signed_then in [true, false] {
+        let (mut s, account, _, _) = setup();
+        always_signs(&mut s, account, signed_then);
+        let id = queued_elsewhere(&mut s, account, false);
+        assert!(asked(&mut s, account).contains(&id));
+        always_signs(&mut s, account, !signed_then);
+        went(&mut s, account, id);
+        assert_eq!(s.mailbox.message(id).is_some(), !signed_then, "signed when sent: {signed_then}");
+    }
+    // Answered with no run asked for here (a host's answer to a request this session never made).
+    let (mut s, account, original, _) = setup();
+    let id = reply_queued(&mut s, original);
+    went(&mut s, account, id);
+    assert!(s.mailbox.message(id).is_none(), "not known how it went: not kept");
+}
+
+/// #2211 review: a message kept as sent that the owner deletes for good before the server's copy
+/// is listed doesn't come back with that copy: the copy is deleted there too.
+#[test]
+fn a_sent_message_deleted_for_good_before_its_copy_is_listed_does_not_come_back() {
+    let (mut s, account, original, _) = setup();
+    let id = reply(&mut s, account, original);
+    let message_id = s.mailbox.message(id).unwrap().message_id.clone();
+    went(&mut s, account, id);
+    let copy = s.mailbox.message(id).unwrap().clone();
+    s.mailbox.remove_message(id).unwrap();
+    assert!(s.mailbox.message(id).is_none());
+
+    // The copy, listed in Sent Items, is not brought back: it is deleted on the server.
+    let sent = s.mailbox.folder_of_kind(account, FolderKind::Sent).unwrap();
+    let page = EwsMessagePage {
+        folder: "F2".into(),
+        messages: vec![GraphMessage {
+            server: ServerMessage { id: "S1".into(), folder: "F2".into(), change_key: "CK".into(), ..Default::default() },
+            message_id: message_id.clone(),
+            subject: copy.subject.clone(),
+            from: Address::new("Ada", "ada@example.org"),
+            sent: 2_000,
+            received: 2_000,
+            ..Default::default()
+        }],
+        afresh: true,
+        last: true,
+        state: "S1".into(),
+        ..Default::default()
+    };
+    apply_ews_mail(&mut s, EwsMailResult { pages: vec![page.clone()], partial: true, ..piece(account) }).unwrap();
+    assert!(!s.mailbox.messages.values().any(|m| m.message_id == message_id), "the copy doesn't come back");
+    assert!(!s.mailbox.messages_in(sent).any(|m| m.message_id == message_id));
+    let request = ews_mail_request(&s, account, false).unwrap();
+    assert!(
+        request.messages.iter().any(|c| matches!(c, mailcraft_model::sync::MessageChange::Delete { id } if id == "S1")),
+        "the server's copy is deleted there: {:?}",
+        request.messages
+    );
+    // Once: a later listing of the same id (before the delete has gone up) is not taken again.
+    assert!(s.mailbox.sent_copies_unwanted.is_empty());
+
+    // One still in the Outbox (offered to a run, no answer yet), deleted, leaves nothing to
+    // delete on the server: nothing says it went.
+    let (mut s, account, original, _) = setup();
+    let id = reply(&mut s, account, original);
+    assert!(s.mailbox.message(id).unwrap().sent_clear);
+    s.mailbox.remove_message(id).unwrap();
+    assert!(s.mailbox.sent_copies_unwanted.is_empty(), "in the Outbox: nothing says it went");
+}
+
+/// What is kept to be deleted when listed is capped: the oldest goes first.
+#[test]
+fn sent_copies_to_delete_are_capped() {
+    let (mut s, account, _, _) = setup();
+    let sent = s.mailbox.folder_of_kind(account, FolderKind::Sent).unwrap();
+    for n in 0..(mailcraft_model::MAX_SENT_COPIES_UNWANTED + 5) {
+        let m = mailcraft_model::Message { account, folder: sent, message_id: format!("m{n}@example.org"), sent_clear: true, ..Default::default() };
+        let id = s.mailbox.add_message(m).unwrap();
+        s.mailbox.remove_message(id).unwrap();
+    }
+    assert_eq!(s.mailbox.sent_copies_unwanted.len(), mailcraft_model::MAX_SENT_COPIES_UNWANTED);
+    assert_eq!(s.mailbox.sent_copies_unwanted.first().map(|(_, id)| id.as_str()), Some("m5@example.org"));
 }

@@ -617,6 +617,8 @@ fn a_reminder_follows_a_sent_message_whose_copy_the_server_files_itself() {
         assert_eq!(m.folder, outbox, "{kind:?}: queued");
         // Sent a day later: counted from then, not from the click.
         let sent_at = NOON + DAY;
+        // (Sent clear, as the run asked for records it: `graph_send::note_sends`.)
+        w.s.mailbox.message_mut(id).unwrap().sent_clear = kind == Ews;
         let done = SendDone { message: id, outcome: SendOutcome::Sent, draft: None, draft_left: String::new(), blind_sent: Vec::new() };
         super::graph_send::send_done_at(&mut w.s.mailbox, w.account, &done, mailcraft_i18n::Lang::default(), &mut Vec::new(), Some(sent_at));
         if kind == Ews {
