@@ -500,3 +500,48 @@ fn removing_forward_headers_cannot_remove_matching_original_markup() {
     let q = compose(&s).quote.as_ref().unwrap();
     assert!(q.text.contains("Invoice") && q.html.contains("<b>Invoice</b>"));
 }
+
+/// A draft saved and opened again, as it is kept here (CRLF) and as it comes back through IMAP
+/// or an import (its HTML's line ends made LF by the MIME reader).
+fn reopen_draft(s: &mut Session, through_mime: bool) {
+    let draft = run(s, "compose.saveDraft", json!({}))["draft"].as_u64().unwrap();
+    run(s, "compose.close", json!({}));
+    let draft = if through_mime {
+        // The draft as kept, with the body the MIME reader makes of it.
+        let mut back = s.mailbox.message(draft).unwrap().clone();
+        back.body = mailcraft_mime_model::parse(&mailcraft_mime_model::write(&back, &mailcraft_mime_model::WriteOptions::default())).body;
+        assert!(!back.body.html.as_deref().unwrap().contains('\r'));
+        s.mailbox.add_message(back).unwrap()
+    } else {
+        draft
+    };
+    run(s, "mail.editDraft", json!({"id": draft}));
+}
+
+#[test]
+fn forward_headers_are_found_in_a_draft_with_crlf_or_lf_line_ends() {
+    for through_mime in [false, true] {
+        let mut s = session();
+        let id = in_inbox(&mut s, "<p>Keep me</p>".into());
+        run(&mut s, "mail.forward", json!({"id": id}));
+        reopen_draft(&mut s, through_mime);
+        assert!(s.enabled("compose.removeForwardHeaders"), "through MIME: {through_mime}");
+        run(&mut s, "compose.removeForwardHeaders", json!({}));
+        let q = compose(&s).quote.as_ref().unwrap();
+        assert!(!q.html.contains("rowan@rowan.example") && q.html.contains("Keep me"), "{}", q.html);
+        assert!(!s.enabled("compose.removeForwardHeaders"));
+    }
+}
+
+#[test]
+fn removing_forward_headers_keeps_a_deep_quote_s_innermost_formatting() {
+    let mut s = session();
+    let original = format!("{}<span style=\"font-style:italic\">Deep</span>{}", "<div>".repeat(126), "</div>".repeat(126));
+    let id = in_inbox(&mut s, original);
+    run(&mut s, "mail.forward", json!({"id": id}));
+    run(&mut s, "compose.removeForwardHeaders", json!({}));
+    reopen_draft(&mut s, false);
+    let q = compose(&s).quote.as_ref().unwrap();
+    assert!(q.html.contains("<span style=\"font-style:italic\">Deep</span>"), "{}", q.html);
+    assert!(!s.enabled("compose.removeForwardHeaders"));
+}

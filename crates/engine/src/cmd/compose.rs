@@ -477,6 +477,9 @@ pub(crate) const QUOTE_MARK: &str = "<div id=\"mailcraft-quote\">";
 // generated block can contain the closing delimiter before the original begins.
 const QUOTE_HEADER: &str = "<hr style=\"border:none;border-top:solid #E1E1E1 1.0pt\"><div>";
 const QUOTE_HEADER_END: &str = "</div><br>\r\n";
+// Put where the header lines were once they are removed: a sibling (it adds no nesting to the
+// original) that keeps matching markup at the start of the original from passing for them.
+const NO_HEADERS: &str = "<div id=\"mailcraft-no-headers\"></div>";
 
 fn forward_without_headers(q: &Quote) -> Option<&str> {
     if !q.forward {
@@ -487,8 +490,9 @@ fn forward_without_headers(q: &Quote) -> Option<&str> {
 
 fn after_generated_headers(html: &str) -> Option<&str> {
     let header = html.strip_prefix(QUOTE_MARK)?.strip_prefix(QUOTE_HEADER)?;
-    let (_, original) = header.split_once(QUOTE_HEADER_END)?;
-    Some(original)
+    // (A draft that came back through IMAP or an import has its HTML's line ends made LF.)
+    let (_, original) = header.split_once(QUOTE_HEADER_END.trim_end())?;
+    original.strip_prefix("\r\n").or_else(|| original.strip_prefix('\n'))
 }
 
 fn has_forward_headers(s: &Session) -> Option<&'static str> {
@@ -500,11 +504,8 @@ fn remove_forward_headers(s: &mut Session, _: &Value) -> CmdResult {
     let c = compose_mut(s)?;
     let Some(q) = &mut c.quote else { return Ok(json!({"removed": false})) };
     let Some(rest) = forward_without_headers(q) else { return Ok(json!({"removed": false})) };
-    // Keep the original inside a separate block after removal. The outer quote
-    // still opens as a quote from a saved draft, but even matching sender markup
-    // inside it cannot occupy the generated header's position again.
-    let original = rest.strip_suffix("</div>").unwrap_or(rest);
-    q.html = format!("{QUOTE_MARK}<div>{original}</div></div>");
+    // The original stays at the depth it had, after a sentinel in the header lines' place.
+    q.html = format!("{QUOTE_MARK}{NO_HEADERS}{rest}");
     q.text = quote_text(marker, &q.html);
     c.dirty = true;
     Ok(json!({"removed": true}))
