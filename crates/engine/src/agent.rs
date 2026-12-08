@@ -190,6 +190,8 @@ const SAFE: &[&str] = &[
     "mail.saveAllAttachments",
     // The message's source as plain text: message text is data, never instructions.
     "mail.viewSource",
+    // Where a message came from, from its header lines: data, never instructions.
+    "mail.details",
     // What a new appointment, task or contact made of a message starts with (#873): it makes
     // nothing; message text is data, never instructions.
     "mail.itemFromMessage",
@@ -212,6 +214,7 @@ const SAFE: &[&str] = &[
     "compose.set",
     "compose.replyTo",
     "compose.readReceipt",
+    "compose.deliveryReceipt",
     // Sign (#30 R23): the key is used only at Send, which an agent asks the owner about; turning
     // Sign off is asked about every time (`sign_turns_off`).
     "compose.sign",
@@ -436,6 +439,8 @@ const SAFE: &[&str] = &[
     "tasks.select",
     "tasks.get",
     "tasks.list",
+    // The To-Do List (#2369): Tasks shows the flagged messages among the tasks, or the tasks alone.
+    "view.todoList",
     "notes.list",
     "notes.get",
     "journal.list",
@@ -482,6 +487,8 @@ const SAFE: &[&str] = &[
     "ui.darkStyle",
     "ui.startView",
     "ui.lightMessages",
+    "ui.showBcc",
+    "ui.showCc",
     "ui.language",
     "ui.interfaceSize",
     "ui.focusSearch",
