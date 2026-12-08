@@ -5783,6 +5783,8 @@ impl Mailbox {
         for c in &mut self.calendars {
             c.owner = c.owner.as_ref().and_then(|owner| owner.cleaned());
         }
+        // Before an account is given a new id, which could be the one a missing default names.
+        self.repair_default_account(&mut fixed);
         for a in &mut self.accounts {
             a.clamp_opened_calendars();
             a.clamp_sender_addresses();
@@ -6094,16 +6096,21 @@ impl Mailbox {
             fixed.push(format!("{called_off} snooze(s) of mail that left the Snoozed folder dropped"));
         }
         self.next_id = self.next_id.max(1);
-        // A default account the file names that isn't one that can be (#775) is none: kept, its
-        // id would make the next account added the default.
+        // Again once the accounts' ids are put right: one of them may have been taken twice.
+        self.repair_default_account(&mut fixed);
+        // (After the ids are put right: a folder it makes takes a new one.)
+        fixed.extend(self.repair_contact_folders());
+        fixed
+    }
+
+    /// A default account the file names that isn't one that can be (#775) is none: kept, its id
+    /// would make the next account added the default.
+    fn repair_default_account(&mut self, fixed: &mut Vec<String>) {
         let default = self.default_account_id;
         if default != 0 && !self.accounts.iter().any(|a| a.id == default && !a.is_shared() && !a.is_archive()) {
             self.default_account_id = 0;
             fixed.push("the default account named, which isn't one, set back to the first".to_string());
         }
-        // (After the ids are put right: a folder it makes takes a new one.)
-        fixed.extend(self.repair_contact_folders());
-        fixed
     }
 
     /// Keep of [`Mailbox::pending`] only what could have been noted here, and no more than
