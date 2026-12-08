@@ -3070,6 +3070,81 @@ fn a_message_that_stops_after_the_bcc_copies_is_not_sent_and_remembers_them() {
     assert!(result.sent.is_empty(), "{:?}", result.sent);
     assert_eq!(result.blind_sent, [(601, vec!["erin@example.org".to_string()])], "{:?}", result.errors);
     assert_eq!(smtp.world().delivered.len(), 1, "Erin's went");
+    assert!(result.errors.iter().all(|line| !line.contains("delivery receipt")), "{:?}", result.errors);
+}
+
+#[test]
+fn a_bcc_copy_that_goes_without_a_receipt_is_said_when_the_rest_is_refused() {
+    let mut world = smtp_world();
+    world.refuse = vec!["bob@example.org".into(), "carol@example.org".into()];
+    let smtp = Fake::smtp(world);
+    let mut request = request(account(None, Some(&smtp)), local_folders());
+    let mut m = encrypted_for_bcc();
+    m.delivery_receipt = true;
+    request.outbox = vec![m];
+    let result = sync(&request);
+    assert!(result.sent.is_empty(), "the message as a whole did not go: {:?}", result.sent);
+    assert_eq!(result.blind_sent, [(601, vec!["erin@example.org".to_string()])], "{:?}", result.errors);
+    assert!(result.errors.iter().any(|line| line.contains("held in the Outbox")), "{:?}", result.errors);
+    assert!(
+        result.errors.iter().any(|line| line == "A Bcc copy of \"Rota\" went without a delivery receipt: the outgoing server doesn't offer them"),
+        "{:?}",
+        result.errors
+    );
+    assert!(result.errors.iter().all(|line| !line.starts_with("Sent ")), "{:?}", result.errors);
+}
+
+#[test]
+fn bcc_copies_that_go_without_a_receipt_are_said_when_the_rest_is_refused() {
+    use mailcraft_model::encrypting::BlindCopy;
+    let mut world = smtp_world();
+    world.refuse = vec!["bob@example.org".into(), "carol@example.org".into()];
+    let smtp = Fake::smtp(world);
+    let mut request = request(account(None, Some(&smtp)), local_folders());
+    let mut m = encrypted_for_bcc();
+    m.delivery_receipt = true;
+    m.bcc.push(Address::new("", "finn@example.org"));
+    let erin = m.blind_copies[0].original.clone();
+    m.blind_copies.push(BlindCopy { address: "finn@example.org".into(), original: erin });
+    request.outbox = vec![m];
+    let result = sync(&request);
+    assert!(result.sent.is_empty(), "{:?}", result.sent);
+    assert_eq!(result.blind_sent, [(601, vec!["erin@example.org".to_string(), "finn@example.org".to_string()])], "{:?}", result.errors);
+    assert!(
+        result.errors.iter().any(|line| line == "Bcc copies of \"Rota\" went without a delivery receipt: the outgoing server doesn't offer them"),
+        "{:?}",
+        result.errors
+    );
+}
+
+#[test]
+fn a_bcc_copy_that_asked_for_a_receipt_is_not_called_missing_when_the_rest_is_refused() {
+    let mut world = smtp_world();
+    world.offer_dsn = true;
+    world.refuse = vec!["bob@example.org".into(), "carol@example.org".into()];
+    let smtp = Fake::smtp(world);
+    let mut request = request(account(None, Some(&smtp)), local_folders());
+    let mut m = encrypted_for_bcc();
+    m.delivery_receipt = true;
+    request.outbox = vec![m];
+    let result = sync(&request);
+    assert!(result.sent.is_empty(), "{:?}", result.sent);
+    assert_eq!(result.blind_sent, [(601, vec!["erin@example.org".to_string()])]);
+    assert!(result.errors.iter().all(|line| !line.contains("delivery receipt")), "{:?}", result.errors);
+    let log = smtp.world().log.clone();
+    assert!(log.iter().any(|line| line.contains("<erin@example.org>") && line.contains("NOTIFY=SUCCESS,FAILURE")), "{log:?}");
+}
+
+#[test]
+fn an_encrypted_message_without_dsn_still_says_the_send_went_without_a_receipt() {
+    let smtp = Fake::smtp(smtp_world());
+    let mut request = request(account(None, Some(&smtp)), local_folders());
+    let mut m = encrypted_for_bcc();
+    m.delivery_receipt = true;
+    request.outbox = vec![m];
+    let result = sync(&request);
+    assert_eq!(result.sent, [601], "{:?}", result.errors);
+    assert_eq!(result.errors, ["Sent \"Rota\" without a delivery receipt: the outgoing server doesn't offer them"]);
 }
 
 #[test]
