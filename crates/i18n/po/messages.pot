@@ -2931,6 +2931,11 @@ msgstr ""
 msgid "Change Automatic Replies"
 msgstr ""
 
+#. ribbon location
+#: crates/engine/src/cmd/picture.rs
+msgid "Change Picture"
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/dialogs.rs
 msgid "Change Recurring Item"
@@ -3929,7 +3934,7 @@ msgstr ""
 
 #. interface
 #: crates/ui-egui/src/open_shared.rs
-msgid "Couldn't reach Microsoft to open the calendar of {address}. Try again in a moment."
+msgid "Couldn't reach Microsoft to open the calendar of {address}. MailCraft keeps the address and tries again by itself."
 msgstr ""
 
 #. why a mail server couldn't be used
@@ -12589,6 +12594,11 @@ msgstr ""
 msgid "Remove Everything"
 msgstr ""
 
+#. command label, interface
+#: crates/engine/src/cmd/compose.rs crates/ui-egui/src/compose.rs
+msgid "Remove Forwarded Headers"
+msgstr ""
+
 #. ribbon
 #: crates/ui-egui/src/ribbon.rs
 msgid ""
@@ -12873,6 +12883,11 @@ msgstr ""
 #. interface
 #: crates/ui-egui/src/opening.rs
 msgid "Replace It"
+msgstr ""
+
+#. command label
+#: crates/engine/src/cmd/picture.rs
+msgid "Replace Picture"
 msgstr ""
 
 #. command label
@@ -14794,7 +14809,7 @@ msgid "Sign In"
 msgstr ""
 
 #. interface
-#: crates/ui-egui/src/auto_replies.rs crates/ui-egui/src/backstage.rs
+#: crates/ui-egui/src/auto_replies.rs crates/ui-egui/src/backstage.rs crates/ui-egui/src/chrome.rs
 msgid "Sign In Again"
 msgstr ""
 
@@ -16565,7 +16580,7 @@ msgstr ""
 
 #. interface
 #: crates/ui-egui/src/dialogs.rs
-msgid "The e-mail address of the person whose calendar you want to open"
+msgid "The e-mail address of the person or Microsoft 365 group whose calendar you want to open"
 msgstr ""
 
 #. android
@@ -17441,9 +17456,19 @@ msgstr ""
 msgid "The server turned down the sign-in for this account. Use Send/Receive to sign in again."
 msgstr ""
 
+#. interface
+#: crates/ui-egui/src/chrome.rs
+msgid "The server turned down the sign-in for {account}: type its password again"
+msgstr ""
+
 #. what a command says
 #: crates/engine/src/cmd/ews_mail.rs crates/engine/src/cmd/jmap_mail.rs
 msgid "The server turned down the sign-in for {name}: sign in again"
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/dialogs.rs
+msgid "The server turned down the sign-in. Type the password again. If it was right, check the user name in the account's settings (File › Info)."
 msgstr ""
 
 #. interface
@@ -21111,11 +21136,6 @@ msgstr ""
 msgid "collected from mail"
 msgstr ""
 
-#. why a command can't run
-#: crates/engine/src/gmail.rs
-msgid "comes once Google has reviewed MailCraft"
-msgstr ""
-
 #. interface
 #: crates/ui-egui/src/forms.rs
 msgid "confidential"
@@ -21394,6 +21414,11 @@ msgstr ""
 msgid "is part of a mailbox you opened from outside MailCraft's own folder: it is yours and was not touched"
 msgstr ""
 
+#. why a command can't run
+#: crates/engine/src/gmail.rs
+msgid "is switched off in this build"
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/data_removal.rs
 msgid "isn't a folder MailCraft keeps its data in: left alone"
@@ -21547,6 +21572,11 @@ msgstr ""
 #. interface
 #: crates/ui-egui/src/dialogs.rs
 msgid "its account"
+msgstr ""
+
+#. why a mail server couldn't be used
+#: crates/net/src/transport.rs
+msgid "its address is on this computer or a private network"
 msgstr ""
 
 #. why a mail server couldn't be used
@@ -24076,7 +24106,12 @@ msgstr ""
 
 #. interface
 #: crates/ui-egui/src/open_shared.rs
-msgid "{address} is a Microsoft 365 group. MailCraft can't open a group's calendar yet."
+msgid "{address} is a Microsoft 365 group. Its calendar opens once your organisation's administrator allows MailCraft to read groups (Group.Read.All); MailCraft keeps the address until then."
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/open_shared.rs
+msgid "{address} is a group without a calendar of its own, such as a distribution list. Only a Microsoft 365 group's calendar can be opened."
 msgstr ""
 
 #. what a command says

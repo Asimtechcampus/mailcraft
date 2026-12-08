@@ -3527,6 +3527,11 @@ msgstr "Reemplazar todo"
 msgid "Change Automatic Replies"
 msgstr "Cambiar respuestas automáticas"
 
+#. ribbon location
+#: crates/engine/src/cmd/picture.rs
+msgid "Change Picture"
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/dialogs.rs
 #, fuzzy
@@ -4727,8 +4732,8 @@ msgstr "No se pudo poner «{subject}» en «{folder}» en el servidor"
 #. interface
 #: crates/ui-egui/src/open_shared.rs
 #, fuzzy
-msgid "Couldn't reach Microsoft to open the calendar of {address}. Try again in a moment."
-msgstr "No se pudo conectar con Microsoft para abrir el calendario de {address}. Vuelva a intentarlo en un momento."
+msgid "Couldn't reach Microsoft to open the calendar of {address}. MailCraft keeps the address and tries again by itself."
+msgstr "No se pudo conectar con Microsoft para abrir el calendario de {address}. MailCraft conserva la dirección y lo vuelve a intentar por sí mismo."
 
 #. why a mail server couldn't be used
 #: crates/net/src/push.rs crates/net/src/sync.rs
@@ -15169,6 +15174,12 @@ msgstr "Quitar datos adjuntos"
 msgid "Remove Everything"
 msgstr "Quitar todo"
 
+#. command label, interface
+#: crates/engine/src/cmd/compose.rs crates/ui-egui/src/compose.rs
+#, fuzzy
+msgid "Remove Forwarded Headers"
+msgstr "Quitar encabezados reenviados"
+
 #. ribbon
 #: crates/ui-egui/src/ribbon.rs
 #, fuzzy
@@ -15516,6 +15527,11 @@ msgstr "Reemplazar todo"
 #, fuzzy
 msgid "Replace It"
 msgstr "Reemplazarlo"
+
+#. command label
+#: crates/engine/src/cmd/picture.rs
+msgid "Replace Picture"
+msgstr ""
 
 #. command label
 #: crates/engine/src/cmd/compose.rs
@@ -17844,7 +17860,7 @@ msgid "Sign In"
 msgstr "Iniciar sesión"
 
 #. interface
-#: crates/ui-egui/src/auto_replies.rs crates/ui-egui/src/backstage.rs
+#: crates/ui-egui/src/auto_replies.rs crates/ui-egui/src/backstage.rs crates/ui-egui/src/chrome.rs
 #, fuzzy
 msgid "Sign In Again"
 msgstr "Iniciar sesión de nuevo"
@@ -19970,8 +19986,8 @@ msgstr "El borrador ya no está abierto"
 #. interface
 #: crates/ui-egui/src/dialogs.rs
 #, fuzzy
-msgid "The e-mail address of the person whose calendar you want to open"
-msgstr "La dirección de correo electrónico de la persona cuyo calendario desea abrir"
+msgid "The e-mail address of the person or Microsoft 365 group whose calendar you want to open"
+msgstr "La dirección de correo electrónico de la persona o del grupo de Microsoft 365 cuyo calendario quiere abrir"
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarController.kt
@@ -21018,11 +21034,23 @@ msgstr "El servidor muestra un certificado que necesita su decisión."
 msgid "The server turned down the sign-in for this account. Use Send/Receive to sign in again."
 msgstr "El servidor rechazó el inicio de sesión de esta cuenta. Use Enviar y recibir para iniciar sesión de nuevo."
 
+#. interface
+#: crates/ui-egui/src/chrome.rs
+#, fuzzy
+msgid "The server turned down the sign-in for {account}: type its password again"
+msgstr "El servidor rechazó el inicio de sesión de {account}: escriba de nuevo su contraseña"
+
 #. what a command says
 #: crates/engine/src/cmd/ews_mail.rs crates/engine/src/cmd/jmap_mail.rs
 #, fuzzy
 msgid "The server turned down the sign-in for {name}: sign in again"
 msgstr "El servidor rechazó el inicio de sesión de {name}: inicie sesión de nuevo"
+
+#. interface
+#: crates/ui-egui/src/dialogs.rs
+#, fuzzy
+msgid "The server turned down the sign-in. Type the password again. If it was right, check the user name in the account's settings (File › Info)."
+msgstr "El servidor rechazó el inicio de sesión. Escriba de nuevo la contraseña. Si era correcta, compruebe el nombre de usuario en la configuración de la cuenta (Archivo › Información)."
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
@@ -25431,12 +25459,6 @@ msgstr "cierre primero una conversación: cada una de las 1.000 abiertas tiene u
 msgid "collected from mail"
 msgstr "recopilado del correo"
 
-#. why a command can't run
-#: crates/engine/src/gmail.rs
-#, fuzzy
-msgid "comes once Google has reviewed MailCraft"
-msgstr "llega cuando Google haya revisado MailCraft"
-
 #. interface
 #: crates/ui-egui/src/forms.rs
 #, fuzzy
@@ -25768,6 +25790,12 @@ msgstr "está fuera de la carpeta que se vacía: se dejó como está"
 msgid "is part of a mailbox you opened from outside MailCraft's own folder: it is yours and was not touched"
 msgstr "forma parte de un buzón que abrió desde fuera de la carpeta propia de MailCraft: es suyo y no se tocó"
 
+#. why a command can't run
+#: crates/engine/src/gmail.rs
+#, fuzzy
+msgid "is switched off in this build"
+msgstr "está desactivado en esta versión"
+
 #. interface
 #: crates/ui-egui/src/data_removal.rs
 #, fuzzy
@@ -25953,6 +25981,12 @@ msgstr "escribe a otras personas o se conecta a la web"
 #, fuzzy
 msgid "its account"
 msgstr "su cuenta"
+
+#. why a mail server couldn't be used
+#: crates/net/src/transport.rs
+#, fuzzy
+msgid "its address is on this computer or a private network"
+msgstr "su dirección está en este equipo o en una red privada"
 
 #. why a mail server couldn't be used
 #: crates/net/src/transport.rs
@@ -28982,8 +29016,14 @@ msgstr "{address} es un grupo de Microsoft 365, no un buzón compartido. MailCra
 #. interface
 #: crates/ui-egui/src/open_shared.rs
 #, fuzzy
-msgid "{address} is a Microsoft 365 group. MailCraft can't open a group's calendar yet."
-msgstr "{address} es un grupo de Microsoft 365. MailCraft aún no puede abrir el calendario de un grupo."
+msgid "{address} is a Microsoft 365 group. Its calendar opens once your organisation's administrator allows MailCraft to read groups (Group.Read.All); MailCraft keeps the address until then."
+msgstr "{address} es un grupo de Microsoft 365. Su calendario se abrirá cuando el administrador de su organización permita a MailCraft leer grupos (Group.Read.All); hasta entonces, MailCraft conserva la dirección."
+
+#. interface
+#: crates/ui-egui/src/open_shared.rs
+#, fuzzy
+msgid "{address} is a group without a calendar of its own, such as a distribution list. Only a Microsoft 365 group's calendar can be opened."
+msgstr "{address} es un grupo sin calendario propio, como una lista de distribución. Solo se puede abrir el calendario de un grupo de Microsoft 365."
 
 #. what a command says
 #: crates/engine/src/cmd/calendar_opened.rs
@@ -31118,6 +31158,18 @@ msgid "−Lines"
 msgstr "−Líneas"
 
 #, fuzzy
+#~ msgid "Couldn't reach Microsoft to open the calendar of {address}. Try again in a moment."
+#~ msgstr "No se pudo conectar con Microsoft para abrir el calendario de {address}. Vuelva a intentarlo en un momento."
+
+#, fuzzy
+#~ msgid "The e-mail address of the person whose calendar you want to open"
+#~ msgstr "La dirección de correo electrónico de la persona cuyo calendario desea abrir"
+
+#, fuzzy
+#~ msgid "{address} is a Microsoft 365 group. MailCraft can't open a group's calendar yet."
+#~ msgstr "{address} es un grupo de Microsoft 365. MailCraft aún no puede abrir el calendario de un grupo."
+
+#, fuzzy
 #~ msgid "Printing {n} page on {printer}. Only the first {n} page is printed: the rest is left out"
 #~ msgid_plural "Printing {n} pages on {printer}. Only the first {n} pages are printed: the rest is left out"
 #~ msgstr[0] "Imprimiendo {n} página en {printer}. Solo se imprime la primera página: el resto se omite"
@@ -31637,6 +31689,10 @@ msgstr "−Líneas"
 #, fuzzy
 #~ msgid "Double-click to open {name}; right-click to save it"
 #~ msgstr "Haga doble clic para abrir {name}; clic con el botón derecho para guardarlo"
+
+#, fuzzy
+#~ msgid "{address} is a Microsoft 365 group. Its calendar opens once your organisation's administrator allows MailCraft to read groups (Group.Read.All); it waits on your list until then."
+#~ msgstr "{address} es un grupo de Microsoft 365. Su calendario se abrirá cuando el administrador de su organización permita a MailCraft leer grupos (Group.Read.All); hasta entonces espera en su lista."
 
 #, fuzzy
 #~ msgid "Some messages couldn't be dragged out: those not downloaded whole, and any beyond the first 20. Save Message As takes those."

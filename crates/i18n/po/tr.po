@@ -3531,6 +3531,11 @@ msgstr "Tümünü Değiştir"
 msgid "Change Automatic Replies"
 msgstr "Otomatik Yanıtları Değiştir"
 
+#. ribbon location
+#: crates/engine/src/cmd/picture.rs
+msgid "Change Picture"
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/dialogs.rs
 #, fuzzy
@@ -4734,8 +4739,8 @@ msgstr "\"{subject}\" sunucudaki \"{folder}\" klasörüne yerleştirilemedi"
 #. interface
 #: crates/ui-egui/src/open_shared.rs
 #, fuzzy
-msgid "Couldn't reach Microsoft to open the calendar of {address}. Try again in a moment."
-msgstr "{address} takvimini açmak için Microsoft'a ulaşılamadı. Biraz sonra yeniden deneyin."
+msgid "Couldn't reach Microsoft to open the calendar of {address}. MailCraft keeps the address and tries again by itself."
+msgstr "{address} takvimini açmak için Microsoft'a ulaşılamadı. MailCraft adresi saklar ve kendiliğinden yeniden dener."
 
 #. why a mail server couldn't be used
 #: crates/net/src/push.rs crates/net/src/sync.rs
@@ -10059,7 +10064,7 @@ msgstr "Rust ile sıfırdan yazılmış posta, takvim, kişiler ve görevler. ma
 #: crates/ui-egui/src/backstage.rs
 #, fuzzy
 msgid "Mail, or the module that was open when MailCraft was closed: Mail, Calendar, People or Tasks."
-msgstr "Posta veya MailCraft kapatıldığında açık olan modül: Posta, Takvim, Kişiler ya da Görevler."
+msgstr "Posta veya MailCraft kapatıldığında açık olan modül: Posta, Takvim, Kişiler veya Görevler."
 
 #. interface
 #: crates/ui-egui/src/graph_switch.rs
@@ -15189,6 +15194,12 @@ msgstr "Eki Kaldır"
 msgid "Remove Everything"
 msgstr "Her Şeyi Kaldır"
 
+#. command label, interface
+#: crates/engine/src/cmd/compose.rs crates/ui-egui/src/compose.rs
+#, fuzzy
+msgid "Remove Forwarded Headers"
+msgstr "İletilen üst bilgileri kaldır"
+
 #. ribbon
 #: crates/ui-egui/src/ribbon.rs
 #, fuzzy
@@ -15536,6 +15547,11 @@ msgstr "Tümünü Değiştir"
 #, fuzzy
 msgid "Replace It"
 msgstr "Değiştir"
+
+#. command label
+#: crates/engine/src/cmd/picture.rs
+msgid "Replace Picture"
+msgstr ""
 
 #. command label
 #: crates/engine/src/cmd/compose.rs
@@ -17868,7 +17884,7 @@ msgid "Sign In"
 msgstr "Oturum Aç"
 
 #. interface
-#: crates/ui-egui/src/auto_replies.rs crates/ui-egui/src/backstage.rs
+#: crates/ui-egui/src/auto_replies.rs crates/ui-egui/src/backstage.rs crates/ui-egui/src/chrome.rs
 #, fuzzy
 msgid "Sign In Again"
 msgstr "Yeniden Oturum Aç"
@@ -18435,7 +18451,7 @@ msgstr "Başlat"
 #: crates/ui-egui/src/lib.rs
 #, fuzzy
 msgid "Start In"
-msgstr "Başlangıç Görünümü"
+msgstr "Başlatıldığı yer"
 
 #. interface
 #: crates/ui-egui/src/opening.rs
@@ -19998,8 +20014,8 @@ msgstr "Taslak artık açık değil"
 #. interface
 #: crates/ui-egui/src/dialogs.rs
 #, fuzzy
-msgid "The e-mail address of the person whose calendar you want to open"
-msgstr "Takvimini açmak istediğiniz kişinin e-posta adresi"
+msgid "The e-mail address of the person or Microsoft 365 group whose calendar you want to open"
+msgstr "Takvimini açmak istediğiniz kişinin veya Microsoft 365 grubunun e-posta adresi"
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarController.kt
@@ -21047,11 +21063,23 @@ msgstr "Sunucu onayınızı gerektiren bir sertifika gösteriyor."
 msgid "The server turned down the sign-in for this account. Use Send/Receive to sign in again."
 msgstr "Sunucu bu hesap için oturum açmayı reddetti. Yeniden oturum açmak için Gönder/Al'ı kullanın."
 
+#. interface
+#: crates/ui-egui/src/chrome.rs
+#, fuzzy
+msgid "The server turned down the sign-in for {account}: type its password again"
+msgstr "Sunucu {account} için oturum açmayı reddetti: parolasını yeniden yazın"
+
 #. what a command says
 #: crates/engine/src/cmd/ews_mail.rs crates/engine/src/cmd/jmap_mail.rs
 #, fuzzy
 msgid "The server turned down the sign-in for {name}: sign in again"
 msgstr "Sunucu {name} için oturum açmayı reddetti: yeniden oturum açın"
+
+#. interface
+#: crates/ui-egui/src/dialogs.rs
+#, fuzzy
+msgid "The server turned down the sign-in. Type the password again. If it was right, check the user name in the account's settings (File › Info)."
+msgstr "Sunucu oturum açmayı reddetti. Parolayı yeniden yazın. Doğruysa, hesap ayarlarındaki kullanıcı adını denetleyin (Dosya › Bilgi)."
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
@@ -25466,12 +25494,6 @@ msgstr "önce bir görüşmeyi kapatın: açık 1.000 görüşmenin her birinde 
 msgid "collected from mail"
 msgstr "e-postadan toplandı"
 
-#. why a command can't run
-#: crates/engine/src/gmail.rs
-#, fuzzy
-msgid "comes once Google has reviewed MailCraft"
-msgstr "Google, MailCraft'ı inceledikten sonra kullanılabilir"
-
 #. interface
 #: crates/ui-egui/src/forms.rs
 #, fuzzy
@@ -25804,6 +25826,12 @@ msgstr "temizlenen klasörün dışında: dokunulmadı"
 msgid "is part of a mailbox you opened from outside MailCraft's own folder: it is yours and was not touched"
 msgstr "MailCraft'ın kendi klasörü dışından açtığınız bir posta kutusunun parçasıdır: size aittir ve dokunulmamıştır"
 
+#. why a command can't run
+#: crates/engine/src/gmail.rs
+#, fuzzy
+msgid "is switched off in this build"
+msgstr "bu sürümde kapalı"
+
 #. interface
 #: crates/ui-egui/src/data_removal.rs
 #, fuzzy
@@ -25989,6 +26017,12 @@ msgstr "başkalarına yazar veya web'e bağlanır"
 #, fuzzy
 msgid "its account"
 msgstr "kendi hesabı"
+
+#. why a mail server couldn't be used
+#: crates/net/src/transport.rs
+#, fuzzy
+msgid "its address is on this computer or a private network"
+msgstr "adresi bu bilgisayarda veya özel bir ağda"
 
 #. why a mail server couldn't be used
 #: crates/net/src/transport.rs
@@ -29019,8 +29053,14 @@ msgstr "{address} bir Microsoft 365 grubu, paylaşılan bir posta kutusu değil.
 #. interface
 #: crates/ui-egui/src/open_shared.rs
 #, fuzzy
-msgid "{address} is a Microsoft 365 group. MailCraft can't open a group's calendar yet."
-msgstr "{address} bir Microsoft 365 grubu. MailCraft henüz bir grubun takvimini açamıyor."
+msgid "{address} is a Microsoft 365 group. Its calendar opens once your organisation's administrator allows MailCraft to read groups (Group.Read.All); MailCraft keeps the address until then."
+msgstr "{address} bir Microsoft 365 grubu. Kuruluşunuzun yöneticisi MailCraft'ın grupları okumasına izin verdiğinde (Group.Read.All) takvimi açılır; o zamana kadar MailCraft adresi saklar."
+
+#. interface
+#: crates/ui-egui/src/open_shared.rs
+#, fuzzy
+msgid "{address} is a group without a calendar of its own, such as a distribution list. Only a Microsoft 365 group's calendar can be opened."
+msgstr "{address}, dağıtım listesi gibi kendi takvimi olmayan bir grup. Yalnızca bir Microsoft 365 grubunun takvimi açılabilir."
 
 #. what a command says
 #: crates/engine/src/cmd/calendar_opened.rs
@@ -31158,6 +31198,18 @@ msgid "−Lines"
 msgstr "−Satır"
 
 #, fuzzy
+#~ msgid "Couldn't reach Microsoft to open the calendar of {address}. Try again in a moment."
+#~ msgstr "{address} takvimini açmak için Microsoft'a ulaşılamadı. Biraz sonra yeniden deneyin."
+
+#, fuzzy
+#~ msgid "The e-mail address of the person whose calendar you want to open"
+#~ msgstr "Takvimini açmak istediğiniz kişinin e-posta adresi"
+
+#, fuzzy
+#~ msgid "{address} is a Microsoft 365 group. MailCraft can't open a group's calendar yet."
+#~ msgstr "{address} bir Microsoft 365 grubu. MailCraft henüz bir grubun takvimini açamıyor."
+
+#, fuzzy
 #~ msgid "Printing {n} page on {printer}. Only the first {n} page is printed: the rest is left out"
 #~ msgid_plural "Printing {n} pages on {printer}. Only the first {n} pages are printed: the rest is left out"
 #~ msgstr[0] "{printer} yazıcısında {n} sayfa yazdırılıyor. Yalnızca ilk {n} sayfa yazdırılır: geri kalanı dışarıda bırakılır"
@@ -31233,6 +31285,10 @@ msgstr "−Satır"
 #~ msgid_plural "{n} messages matched"
 #~ msgstr[0] "{n} ileti eşleşti"
 #~ msgstr[1] "{n} ileti eşleşti"
+
+#, fuzzy
+#~ msgid "{address} is a Microsoft 365 group. Its calendar opens once your organisation's administrator allows MailCraft to read groups (Group.Read.All); it waits on your list until then."
+#~ msgstr "{address} bir Microsoft 365 grubu. Kuruluşunuzun yöneticisi MailCraft'ın grupları okumasına izin verdiğinde (Group.Read.All) takvimi açılır; o zamana kadar listenizde bekler."
 
 #, fuzzy
 #~ msgid "Some messages couldn't be dragged out: those not downloaded whole, and any beyond the first 20. Save Message As takes those."

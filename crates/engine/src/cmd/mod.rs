@@ -28,6 +28,8 @@ pub mod categories_remote;
 mod categories_remote_tests;
 pub mod category;
 #[cfg(test)]
+mod category_spelling_tests;
+#[cfg(test)]
 mod category_sweep_tests;
 #[cfg(test)]
 mod category_tests;
@@ -38,6 +40,8 @@ pub mod compose;
 mod compose_send_counts_tests;
 #[cfg(test)]
 mod compose_subject_tests;
+#[cfg(test)]
+mod compose_suggest_names_tests;
 #[cfg(test)]
 mod compose_trust_tests;
 pub mod contacts_move;
