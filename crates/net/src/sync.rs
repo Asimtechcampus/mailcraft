@@ -439,9 +439,20 @@ fn send_outbox(run: &mut Run) -> Vec<Message> {
         }
         run.asked = run.asked.saturating_add(1);
         let mut went = Vec::new();
-        let outcome = deliver_all(&mut smtp, &request.account, &message, &mut went).map_err(|e| relay_hint(&request.account, e));
+        // Whether a delivery receipt went with the copies that were accepted, including when a
+        // later copy fails and the send as a whole does not.
+        let mut receipt = false;
+        let outcome = deliver_all(&mut smtp, &request.account, &message, &mut went, &mut receipt).map_err(|e| relay_hint(&request.account, e));
         match outcome {
-            Ok(()) => {
+            Ok(receipt) => {
+                // The message went. A delivery receipt that the server can't give is said, and
+                // is not a failure of the send.
+                if message.delivery_receipt && !receipt {
+                    run.out.problem(said!(
+                        "Sent \"{subject}\" without a delivery receipt: the outgoing server doesn't offer them",
+                        subject = subject_said(&message)
+                    ));
+                }
                 run.out.sent.push(message.id);
                 if filed_there {
                     run.out.filed.push(message.id);
@@ -450,7 +461,20 @@ fn send_outbox(run: &mut Run) -> Vec<Message> {
                 run.hand_over(SyncStep::new(SyncStage::Sending, "", at + 1, waiting));
             }
             Err(e) => {
-                // The Bcc recipients whose message went stay told: the next try sends only the rest.
+                // Copies that went stay told: the next try sends only the rest, and does not say
+                // again that those copies could not ask for a delivery receipt.
+                if message.delivery_receipt && !receipt && !went.is_empty() {
+                    run.out.problem(match went.len() {
+                        1 => said!(
+                            "A Bcc copy of \"{subject}\" went without a delivery receipt: the outgoing server doesn't offer them",
+                            subject = subject_said(&message)
+                        ),
+                        _ => said!(
+                            "Bcc copies of \"{subject}\" went without a delivery receipt: the outgoing server doesn't offer them",
+                            subject = subject_said(&message)
+                        ),
+                    });
+                }
                 if !went.is_empty() {
                     run.out.blind_sent.push((message.id, went));
                 }
@@ -643,7 +667,8 @@ fn open_imap_attempt<'a>(
         if expected_plain.is_some_and(|expected| expected != plain) {
             return Err(NetError::Config(said!("the server changed its password authentication methods; try again later")));
         }
-        let result = imap.authenticate_password(user, secret);
+        // Only the first attempt may fall back to LOGIN: a retry after a refusal keeps the mechanism.
+        let result = imap.authenticate_password_with(user, secret, expected_plain.is_none());
         *password_refused = imap.password_was_refused().then_some(plain);
         result?;
     }
@@ -1274,8 +1299,9 @@ fn unchanged(state: &FolderState, now: FolderStatus, limit: u32) -> bool {
 /// ([`SyncResult::gmail_refused`]): the engine asks again at the next run, and after
 /// [`mailcraft_model::gmail::MAX_GMAIL_REFUSALS`] refusals gives the move up. Moves left
 /// when the requests run out go back as unsent ([`SyncResult::gmail_unsent`]) and wait for the
-/// next run. A token or a permission Gmail doesn't take, Gmail busy or out of reach stop the
-/// moves for this run, and that is said once.
+/// next run. A lasting 403 (the API not enabled, a permission missing) goes back as refused
+/// for every move left, and is said. A token Gmail doesn't take, Gmail busy or out of reach stop
+/// the moves for this run, and that is said once.
 fn gmail_moves(run: &mut Run, host: Host) {
     /// The most requests to Gmail's API in one run, the halves of refused batches included.
     const MAX_GMAIL_REQUESTS: usize = 32;
@@ -1320,6 +1346,15 @@ fn gmail_moves(run: &mut Run, host: Host) {
                 work.extend([first.to_vec(), second.to_vec()]);
             }
             Err(NetError::Proto(ProtoError::Rejected(_))) => run.out.gmail_refused.extend(batch.iter().copied().copied()),
+            // A lasting 403 (API not enabled, permission missing) won't pass next run either: every move
+            // left counts as refused, so the engine gives them up after a few runs instead of for ever.
+            Err(NetError::Forbidden(text)) => {
+                let left: Vec<_> = batch.iter().chain(work.iter().flatten()).copied().copied().collect();
+                log::info!("gmail: {} moves between categories refused for good", left.len());
+                run.out.errors.push(format!("Couldn't move mail between Gmail's categories: {text}"));
+                run.out.gmail_refused.extend(left);
+                return;
+            }
             // Nothing was sent (it can't be, for a batch made here): it waits.
             Err(NetError::Config(_)) => run.out.gmail_unsent = run.out.gmail_unsent.saturating_add(ids.len()),
             Err(e) => {
