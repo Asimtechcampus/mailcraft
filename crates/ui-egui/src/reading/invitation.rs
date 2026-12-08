@@ -325,13 +325,11 @@ fn glance(data: &[u8]) -> Option<&'static str> {
 }
 
 /// What the message list marks a message with: the icon of the meeting mail it is (a request, a
-/// cancellation, an answer), and whether it has files besides the calendar part that makes it so.
+/// cancellation, an answer), and whether it has files besides the calendar part that makes it so
+/// (the engine's rule, which arranging by attachments goes by too).
 pub(crate) fn list_marks(m: &Message) -> (Option<&'static str>, bool) {
-    let Some((index, part)) = m.attachments.iter().enumerate().find(|(_, part)| is_calendar(part)) else { return (None, m.has_attachments()) };
-    match glance(&part.data) {
-        Some(mark) => (Some(mark), m.listed_attachments().any(|(other, _)| other != index)),
-        None => (None, m.has_attachments()),
-    }
+    let meeting = m.attachments.iter().find(|part| is_calendar(part)).and_then(|part| glance(&part.data));
+    (meeting, mailcraft_engine::columns::has_files(m))
 }
 
 /// Whether an attachment of a message is the calendar part its bar stands for: that one is not
@@ -402,7 +400,7 @@ pub(crate) fn ui_command(app: &mut MailApp, id: &str, p: &Value) -> Option<Resul
         return None;
     }
     let message = match p.get("message") {
-        None | Some(Value::Null) => app.session.sel.focus(),
+        None | Some(Value::Null) => app.session.reading(),
         Some(id) => id.as_u64(),
     };
     let Some(message) = message else { return Some(Err(tl!("Select a message first").to_string())) };
@@ -463,6 +461,10 @@ pub(crate) fn question(app: &mut MailApp, id: &str, params: &Value) -> Option<Op
         note: Some(("comment", String::new(), tl!("A note to go with it (optional)").to_string())),
         cancel: None,
         tick: None,
+        focus_action: false,
+        calendar: None,
+        cut: None,
+        listing: None,
     }))
 }
 
@@ -750,9 +752,9 @@ fn answers(app: &mut MailApp, ui: &mut Ui, t: &Tokens, message: Id, info: &Info,
                     ui.close();
                 }
             };
-            item(ui, "Write a Note with the Response…", info.can_send, json!({}));
-            item(ui, "Send the Response Now", info.can_send, json!({"send": true}));
-            item(ui, "Don't Send a Response", true, json!({"send": false}));
+            item(ui, tl_later!("Write a Note with the Response…"), info.can_send, json!({}));
+            item(ui, tl_later!("Send the Response Now"), info.can_send, json!({"send": true}));
+            item(ui, tl_later!("Don't Send a Response"), true, json!({"send": false}));
         });
         if let Some(with) = chosen {
             let mut params = json!({"message": message, "response": code});

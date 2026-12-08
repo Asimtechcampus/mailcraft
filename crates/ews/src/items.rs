@@ -35,6 +35,14 @@ const MAX_PEOPLE: usize = 200;
 const MAX_CATEGORIES: usize = 50;
 const MAX_CATEGORY: usize = 255;
 
+/// What a list shows of an item that the `Default` shape doesn't give of every kind of item,
+/// asked for by name in every shape (#1457). Of a meeting request, response or cancellation
+/// (`MeetingRequest`, `MeetingResponse`, `MeetingCancellation`: [MS-OXWSMTGS]) Exchange Server
+/// 2019 gives no time, size, sender, importance or `Message-ID` in that shape, and of a message
+/// not the time it arrived or its importance; without them a meeting request was listed as sent
+/// and received at no time, by nobody, at the bottom of the Inbox and the last to be fetched.
+const LISTED: [&str; 6] = ["item:DateTimeReceived", "item:DateTimeSent", "item:Size", "item:Importance", "message:From", "message:InternetMessageId"];
+
 /// Which properties `SyncFolderItems` asks for besides the default ones.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Shape {
@@ -97,17 +105,22 @@ impl std::fmt::Debug for ItemsPage {
 }
 
 impl SyncFolderItems {
+    /// The operation's own name: the ask carries it, and the run's too-large arms are said
+    /// against it (the page-halving exception of #1783 is exactly this request).
+    pub(crate) const NAME: &'static str = "m:SyncFolderItems";
+
     /// Reads folder `folder` (its server id) from `state` (empty: from its start), `max` changes
     /// at the most (1 to 512).
     pub fn new(folder: &str, state: &str, max: u32, shape: Shape) -> Self {
         Self { folder: folder.to_owned(), state: state.to_owned(), max: max.clamp(1, MAX_CHANGES), shape }
     }
 
-    /// The operation as the schema has it: `ItemShape`, `SyncFolderId`, `SyncState`,
-    /// `MaxChangesReturned`, `SyncScope`.
+    /// The operation as the schema has it: `ItemShape` (the `Default` shape and what a list
+    /// shows that it may lack, [`LISTED`]), `SyncFolderId`, `SyncState`, `MaxChangesReturned`,
+    /// `SyncScope`.
     pub fn element(&self) -> Element {
         let uri = |name: &str| Element::new("t:FieldURI").attr("FieldURI", name);
-        let mut extra = Element::new("t:AdditionalProperties");
+        let mut extra = LISTED.iter().fold(Element::new("t:AdditionalProperties"), |all, name| all.child(uri(name)));
         if self.shape != Shape::Bare {
             extra = extra.child(uri("message:ToRecipients")).child(uri("message:CcRecipients"));
         }
@@ -117,7 +130,7 @@ impl SyncFolderItems {
         }
         let shape = Element::new("m:ItemShape").child(Element::new("t:BaseShape").text("Default")).child(extra);
         let folder = Element::new("m:SyncFolderId").child(Element::new("t:FolderId").attr("Id", &self.folder));
-        let mut operation = Element::new("m:SyncFolderItems").child(shape).child(folder);
+        let mut operation = Element::new(Self::NAME).child(shape).child(folder);
         if !self.state.is_empty() {
             operation = operation.child(Element::new("m:SyncState").text(&self.state));
         }
@@ -245,6 +258,17 @@ fn read_item(item: &Node) -> Option<GraphMessage> {
         .map(|c| c.children.iter().take(MAX_CATEGORIES).map(|s| line(&s.text, MAX_CATEGORY)).filter(|s| !s.is_empty()).collect())
         .unwrap_or_default();
     let message_id = line(item.child_in(TYPES, "InternetMessageId").map_or("", |n| n.text.as_str()), MAX_SUBJECT);
+    // Past what is kept of a list, or a recipient left out, what it said is left out; and so is the
+    // end of a subject past what is kept of one (#566).
+    let listed = |name: &str| item.child_in(TYPES, name).map_or(0, |list| list.children.len());
+    let (to, cc) = (people(item, "ToRecipients"), people(item, "CcRecipients"));
+    // (A subject longer than the XML reader keeps of a text comes with none.)
+    let (subject, subject_cut) = item.child_in(TYPES, "Subject").map_or(("", false), |n| (n.text.as_str(), n.text_cut));
+    let cut = to.len() < listed("ToRecipients")
+        || cc.len() < listed("CcRecipients")
+        || subject_cut
+        || line(subject, MAX_SUBJECT + 1).chars().count() > MAX_SUBJECT;
+    let categories_cut = listed("Categories") > MAX_CATEGORIES;
     Some(GraphMessage {
         server: ServerMessage {
             id: id.to_owned(),
@@ -261,15 +285,18 @@ fn read_item(item: &Node) -> Option<GraphMessage> {
             ..ServerMessage::default()
         },
         message_id: message_id.trim_start_matches('<').trim_end_matches('>').to_owned(),
-        subject: line(item.child_in(TYPES, "Subject").map_or("", |n| n.text.as_str()), MAX_SUBJECT),
+        subject: line(subject, MAX_SUBJECT),
         from: people(item, "From").into_iter().next().unwrap_or_default(),
-        to: people(item, "ToRecipients"),
-        cc: people(item, "CcRecipients"),
+        to,
+        cc,
         sent: time(item, "DateTimeSent"),
         received: time(item, "DateTimeReceived"),
         preview: line(item.child_in(TYPES, "Preview").map_or("", |n| n.text.as_str()), MAX_PREVIEW),
-        has_attachments: flag(item, "HasAttachments"),
+        // Nothing said (an element left out) is no answer, as with Graph and JMAP (#575).
+        has_attachments: item.child_in(TYPES, "HasAttachments").map(|_| flag(item, "HasAttachments")),
         draft: item.child_in(TYPES, "IsDraft").map(|n| n.text.trim().eq_ignore_ascii_case("true")),
+        cut,
+        categories_cut,
     })
 }
 
@@ -285,16 +312,19 @@ pub struct Recipients {
     pub to: Vec<Address>,
     /// `CcRecipients`.
     pub cc: Vec<Address>,
+    /// Some of them were left out, past what is kept of a list or as a recipient that can't be
+    /// kept: a rule can't tell from them who it was sent to (#566).
+    pub cut: bool,
 }
 
 impl std::fmt::Debug for Recipients {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Recipients").field("to", &self.to.len()).field("cc", &self.cc.len()).finish()
+        f.debug_struct("Recipients").field("to", &self.to.len()).field("cc", &self.cc.len()).field("cut", &self.cut).finish()
     }
 }
 
 /// The request `GetItem` for the recipients of several items: for a server whose `SyncFolderItems`
-/// won't give them ([`Shape::Bare`], #1349).
+/// won't give them ([`Shape::Bare`], #1349), or leaves them out (Exchange 2013 to 2019, #1151).
 #[derive(Clone, PartialEq, Eq)]
 pub struct GetItemRecipients {
     ids: Vec<String>,
@@ -338,7 +368,10 @@ impl GetItemRecipients {
                     let Some(item) = node.child_in(MESSAGES, "Items").and_then(|items| items.children.iter().find(|c| *c.namespace == *TYPES)) else {
                         continue;
                     };
-                    out.push(Recipients { id: id.clone(), to: people(item, "ToRecipients"), cc: people(item, "CcRecipients") });
+                    let listed = |name: &str| item.child_in(TYPES, name).map_or(0, |list| list.children.len());
+                    let (to, cc) = (people(item, "ToRecipients"), people(item, "CcRecipients"));
+                    let cut = to.len() < listed("ToRecipients") || cc.len() < listed("CcRecipients");
+                    out.push(Recipients { id: id.clone(), to, cc, cut });
                 }
                 Err(busy @ Error::Busy { .. }) => return Err(busy),
                 Err(_) => {}
