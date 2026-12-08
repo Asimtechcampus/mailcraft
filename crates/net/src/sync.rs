@@ -643,7 +643,8 @@ fn open_imap_attempt<'a>(
         if expected_plain.is_some_and(|expected| expected != plain) {
             return Err(NetError::Config(said!("the server changed its password authentication methods; try again later")));
         }
-        let result = imap.authenticate_password(user, secret);
+        // Only the first attempt may fall back to LOGIN: a retry after a refusal keeps the mechanism.
+        let result = imap.authenticate_password_with(user, secret, expected_plain.is_none());
         *password_refused = imap.password_was_refused().then_some(plain);
         result?;
     }
