@@ -145,11 +145,18 @@ fn xml_text(bytes: &[u8]) -> String {
             }
             Ok(quick_xml::events::Event::End(e)) => {
                 // Block ends separate words (a paragraph, a table row or cell, a shared
-                // string, a sheet row); an inline end must not — Word splits a run in the
-                // middle of a word as it pleases ("In" + "voice" is "Invoice").
+                // string, a sheet row or cell); an inline end must not — Word splits a run in
+                // the middle of a word as it pleases ("In" + "voice" is "Invoice").
                 let name = e.name();
                 let local = name.local_name();
-                if matches!(local.as_ref(), "p" | "tr" | "tc" | "si" | "row") {
+                if matches!(local.as_ref(), "p" | "tr" | "tc" | "si" | "row" | "c") {
+                    raw.push(' ');
+                }
+            }
+            // Word's tab and line breaks stand between words too.
+            Ok(quick_xml::events::Event::Empty(e)) => {
+                let name = e.name();
+                if matches!(name.local_name().as_ref(), "tab" | "br" | "cr") {
                     raw.push(' ');
                 }
             }
@@ -189,7 +196,7 @@ impl<'a> Zip<'a> {
         // The record is 22 bytes and may be followed by a comment of up to 65535 bytes.
         let from = data.len().saturating_sub(22 + 65535);
         for at in (from..data.len().saturating_sub(3)).rev() {
-            if data.get(at..at + 4) != Some(b"PK\x05\x06") {
+            if !signed(data, at, b"PK\x05\x06") {
                 continue;
             }
             let (Some(count), Some(cd_at)) = (u16le(data, at + 10), u32le(data, at + 16)) else { continue };
@@ -198,7 +205,7 @@ impl<'a> Zip<'a> {
                 return Err("zip64 not read");
             }
             let inside = cd_at.checked_add(4).is_some_and(|end| end <= data.len());
-            let starts_right = count == 0 || data.get(cd_at..cd_at + 4) == Some(b"PK\x01\x02");
+            let starts_right = count == 0 || signed(data, cd_at, b"PK\x01\x02");
             if inside && starts_right {
                 return Ok(Zip { data, at: cd_at, left: count });
             }
@@ -213,7 +220,7 @@ impl<'a> Zip<'a> {
         }
         self.left -= 1;
         let at = self.at;
-        if self.data.get(at..at + 4) != Some(b"PK\x01\x02") {
+        if !signed(self.data, at, b"PK\x01\x02") {
             return Err("central directory entry expected");
         }
         let method = u16le(self.data, at + 10).ok_or("cut short")?;
@@ -222,7 +229,11 @@ impl<'a> Zip<'a> {
         let extra_len = u16le(self.data, at + 30).ok_or("cut short")? as usize;
         let comment_len = u16le(self.data, at + 32).ok_or("cut short")? as usize;
         let local_at = u32le(self.data, at + 42).ok_or("cut short")? as usize;
-        let name = self.data.get(at + 46..at + 46 + name_len).and_then(|n| std::str::from_utf8(n).ok()).ok_or("member name unreadable")?;
+        let name = at
+            .checked_add(46)
+            .and_then(|from| self.data.get(from..from.checked_add(name_len)?))
+            .and_then(|n| std::str::from_utf8(n).ok())
+            .ok_or("member name unreadable")?;
         self.at = at.checked_add(46 + name_len + extra_len + comment_len).ok_or("entry too long")?;
         Ok(Some(Member { data: self.data, name, method, comp, local_at }))
     }
@@ -246,7 +257,7 @@ impl<'a> Member<'a> {
     fn read_capped(&self, cap: usize) -> Result<Vec<u8>, &'static str> {
         // The local header repeats name and extra with lengths of their own (APPNOTE 4.3.6).
         let at = self.local_at;
-        if self.data.get(at..at + 4) != Some(b"PK\x03\x04") {
+        if !signed(self.data, at, b"PK\x03\x04") {
             return Err("local header expected");
         }
         let name_len = u16le(self.data, at + 26).ok_or("cut short")? as usize;
@@ -254,7 +265,7 @@ impl<'a> Member<'a> {
         let start = at.checked_add(30 + name_len + extra_len).ok_or("local header too long")?;
         let body = self.data.get(start..start.checked_add(self.comp).ok_or("member too long")?).ok_or("member past the end")?;
         match self.method {
-            0 => Ok(body[..body.len().min(cap)].to_vec()),
+            0 => Ok(body.get(..cap).unwrap_or(body).to_vec()),
             8 => {
                 let mut out = Vec::with_capacity(cap.min(1 << 20));
                 flate2::read::DeflateDecoder::new(body).take(cap as u64).read_to_end(&mut out).map_err(|_| "deflate stream broken")?;
@@ -263,6 +274,12 @@ impl<'a> Member<'a> {
             _ => Err("compression method not read"),
         }
     }
+}
+
+/// Whether `data` holds the signature `sig` at `at`. An offset a hostile container gives may be
+/// near `usize::MAX` on a 32-bit target: its end is checked before it is used, never wrapped.
+fn signed(data: &[u8], at: usize, sig: &[u8; 4]) -> bool {
+    at.checked_add(4).and_then(|end| data.get(at..end)) == Some(sig.as_slice())
 }
 
 fn u16le(data: &[u8], at: usize) -> Option<u16> {

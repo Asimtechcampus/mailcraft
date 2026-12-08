@@ -178,3 +178,33 @@ fn the_text_cap_counts_characters() {
     let t = text("l.log", "", long.as_bytes()).unwrap();
     assert_eq!(t.chars().count(), MAX_TEXT);
 }
+
+#[test]
+fn adjacent_cells_and_word_tabs_stay_apart() {
+    let sheet = br#"<worksheet><sheetData><row><c><v>100</v></c><c><v>250</v></c></row><row><c t="inlineStr"><is><t>Alpha</t></is></c><c t="inlineStr"><is><t>Beta</t></is></c></row></sheetData></worksheet>"#;
+    let zip = zip_of(&[("xl/worksheets/sheet1.xml", 8, sheet)]);
+    assert_eq!(text("a.xlsx", "", &zip).unwrap().trim(), "100 250 Alpha Beta");
+    let doc = br#"<w:document xmlns:w="x"><w:body><w:p><w:r><w:t>Name</w:t><w:tab/><w:t>Wert</w:t><w:br/><w:t>Ende</w:t></w:r></w:p></w:body></w:document>"#;
+    let zip = zip_of(&[("word/document.xml", 8, doc)]);
+    assert_eq!(text("a.docx", "", &zip).unwrap().trim(), "Name Wert Ende");
+}
+
+/// Offsets a hostile container gives are checked before they are added to: on a 32-bit target
+/// (wasm) `0xFFFF_FFFE + 4` would overflow.
+#[test]
+fn hostile_offsets_near_the_top_are_errors_not_panics() {
+    let zip = zip_of(&[("word/document.xml", 8, DOC)]);
+    let n = zip.len();
+    // The end record's directory offset.
+    let mut far_directory = zip.clone();
+    far_directory[n - 6..n - 2].copy_from_slice(&0xFFFF_FFFEu32.to_le_bytes());
+    assert!(text("a.docx", "", &far_directory).is_err());
+    // The directory entry's local header offset (46 bytes in, 4 of them, at 42).
+    let cd_at = u32le(&zip, n - 6).unwrap() as usize;
+    let mut far_local = zip.clone();
+    far_local[cd_at + 42..cd_at + 46].copy_from_slice(&0xFFFF_FFFEu32.to_le_bytes());
+    assert!(text("a.docx", "", &far_local).is_err());
+    // What a 32-bit target would add: the top of `usize` holds no signature.
+    assert!(!signed(&zip, usize::MAX - 1, b"PK\x03\x04"));
+    assert!(signed(&zip, 0, b"PK\x03\x04"));
+}
