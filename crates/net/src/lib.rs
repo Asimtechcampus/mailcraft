@@ -212,34 +212,17 @@ mod native {
             }
         }
 
-        /// The same error with every one of `secrets` blanked out at once, against the original
-        /// text, so that two that overlap leave no part of either behind (#1089).
+        /// The same error with `secret` (a password, a token) blanked out, should a server have written it back.
+        pub(crate) fn without(self, secret: &str) -> NetError {
+            self.without_all(&[secret])
+        }
+
+        /// The same error with every one of `secrets` blanked out at once ([`blank_all`]): one that
+        /// overlaps another leaves no part of either behind (#2426).
         pub(crate) fn without_all(self, secrets: &[&str]) -> NetError {
             use mailcraft_proto::ProtoError as P;
             let clean = |text: String| blank_all(&text, secrets);
             let blank = |text: Text| text.map_plain(&|said: String| blank_all(&said, secrets));
-            match self {
-                NetError::Connect { host, reason } => NetError::Connect { host, reason: blank(reason) },
-                NetError::Tls { host, reason } => NetError::Tls { host, reason: blank(reason) },
-                NetError::Config(text) => NetError::Config(blank(text)),
-                NetError::Proto(e) => NetError::Proto(match e {
-                    P::Io(text) => P::Io(blank(text)),
-                    P::Protocol(text) => P::Protocol(blank(text)),
-                    P::Rejected(text) => P::Rejected(blank(text)),
-                    P::Auth(text) => P::Auth(blank(text)),
-                }),
-                NetError::ConsentNeeded(text) => NetError::ConsentNeeded(clean(text)),
-                NetError::Forbidden(text) => NetError::Forbidden(clean(text)),
-                NetError::Busy { text, retry_after } => NetError::Busy { text: clean(text), retry_after },
-                unworded @ (NetError::SignInCancelled | NetError::SignInTimedOut | NetError::SharedRefused(_) | NetError::Certificate(_)) => unworded,
-            }
-        }
-
-        /// The same error with `secret` (a password, a token) blanked out, should a server have written it back.
-        pub(crate) fn without(self, secret: &str) -> NetError {
-            use mailcraft_proto::ProtoError as P;
-            let clean = |text: String| scrub(&text, secret);
-            let blank = |text: Text| text.map_plain(&|said: String| scrub(&said, secret));
             match self {
                 NetError::Connect { host, reason } => NetError::Connect { host, reason: blank(reason) },
                 NetError::Tls { host, reason } => NetError::Tls { host, reason: blank(reason) },
