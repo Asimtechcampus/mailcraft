@@ -528,6 +528,11 @@ msgstr "@{login}: {prs} PRs ממוזגים, {commits} קומיטים, +{added} /
 msgid "A .pst file is being imported: try again when it is done"
 msgstr "מתבצע כעת ייבוא של קובץ .pst: יש לנסות שוב בסיום הייבוא"
 
+#. why a mail server couldn't be used
+#: crates/net/src/sync.rs
+msgid "A Bcc copy of \"{subject}\" went without a delivery receipt: the outgoing server doesn't offer them"
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/digital_signatures.rs
 #, fuzzy
@@ -2871,6 +2876,11 @@ msgstr "טקסט בסיסי"
 #, fuzzy
 msgid "Bcc"
 msgstr "עותק מוסתר"
+
+#. why a mail server couldn't be used
+#: crates/net/src/sync.rs
+msgid "Bcc copies of \"{subject}\" went without a delivery receipt: the outgoing server doesn't offer them"
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/reading.rs

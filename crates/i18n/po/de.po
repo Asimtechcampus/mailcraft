@@ -494,6 +494,11 @@ msgstr "@{login}: {prs} zusammengeführte PRs, {commits} Commits, +{added} / −
 msgid "A .pst file is being imported: try again when it is done"
 msgstr "Eine .pst-Datei wird gerade importiert: Versuchen Sie es erneut, sobald der Import abgeschlossen ist"
 
+#. why a mail server couldn't be used
+#: crates/net/src/sync.rs
+msgid "A Bcc copy of \"{subject}\" went without a delivery receipt: the outgoing server doesn't offer them"
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/digital_signatures.rs
 #, fuzzy
@@ -2729,6 +2734,11 @@ msgstr "Basistext"
 #, fuzzy
 msgid "Bcc"
 msgstr "Bcc"
+
+#. why a mail server couldn't be used
+#: crates/net/src/sync.rs
+msgid "Bcc copies of \"{subject}\" went without a delivery receipt: the outgoing server doesn't offer them"
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/reading.rs

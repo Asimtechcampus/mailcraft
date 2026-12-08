@@ -529,6 +529,11 @@ msgstr "@{login}: {prs} PRs fundidos, {commits} commits, +{added} / −{deleted}
 msgid "A .pst file is being imported: try again when it is done"
 msgstr "Um ficheiro .pst está a ser importado: tente de novo quando terminar"
 
+#. why a mail server couldn't be used
+#: crates/net/src/sync.rs
+msgid "A Bcc copy of \"{subject}\" went without a delivery receipt: the outgoing server doesn't offer them"
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/digital_signatures.rs
 #, fuzzy
@@ -2872,6 +2877,11 @@ msgstr "Texto Básico"
 #, fuzzy
 msgid "Bcc"
 msgstr "Cco"
+
+#. why a mail server couldn't be used
+#: crates/net/src/sync.rs
+msgid "Bcc copies of \"{subject}\" went without a delivery receipt: the outgoing server doesn't offer them"
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/reading.rs

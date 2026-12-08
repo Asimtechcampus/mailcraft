@@ -532,6 +532,11 @@ msgstr "@{login}: {prs} beolvasztott PR, {commits} véglegesítés, +{added} / �
 msgid "A .pst file is being imported: try again when it is done"
 msgstr "A .pst fájlt importálják: próbálja újra, ha kész"
 
+#. why a mail server couldn't be used
+#: crates/net/src/sync.rs
+msgid "A Bcc copy of \"{subject}\" went without a delivery receipt: the outgoing server doesn't offer them"
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/digital_signatures.rs
 #, fuzzy
@@ -2871,6 +2876,11 @@ msgstr "Alapvető szövegformázás"
 #, fuzzy
 msgid "Bcc"
 msgstr "Titkos másolat"
+
+#. why a mail server couldn't be used
+#: crates/net/src/sync.rs
+msgid "Bcc copies of \"{subject}\" went without a delivery receipt: the outgoing server doesn't offer them"
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/reading.rs

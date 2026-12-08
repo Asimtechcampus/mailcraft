@@ -533,6 +533,11 @@ msgstr "@{login}: združeni PR: {prs}, potrditve: {commits}, +{added} / −{dele
 msgid "A .pst file is being imported: try again when it is done"
 msgstr "Datoteka .pst se uvaža: poskusite znova, ko se konča"
 
+#. why a mail server couldn't be used
+#: crates/net/src/sync.rs
+msgid "A Bcc copy of \"{subject}\" went without a delivery receipt: the outgoing server doesn't offer them"
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/digital_signatures.rs
 #, fuzzy
@@ -2882,6 +2887,11 @@ msgstr "Osnovno besedilo"
 #, fuzzy
 msgid "Bcc"
 msgstr "Skp"
+
+#. why a mail server couldn't be used
+#: crates/net/src/sync.rs
+msgid "Bcc copies of \"{subject}\" went without a delivery receipt: the outgoing server doesn't offer them"
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/reading.rs

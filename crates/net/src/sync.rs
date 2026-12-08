@@ -439,7 +439,10 @@ fn send_outbox(run: &mut Run) -> Vec<Message> {
         }
         run.asked = run.asked.saturating_add(1);
         let mut went = Vec::new();
-        let outcome = deliver_all(&mut smtp, &request.account, &message, &mut went).map_err(|e| relay_hint(&request.account, e));
+        // Whether a delivery receipt went with the copies that were accepted, including when a
+        // later copy fails and the send as a whole does not.
+        let mut receipt = false;
+        let outcome = deliver_all(&mut smtp, &request.account, &message, &mut went, &mut receipt).map_err(|e| relay_hint(&request.account, e));
         match outcome {
             Ok(receipt) => {
                 // The message went. A delivery receipt that the server can't give is said, and
@@ -458,7 +461,20 @@ fn send_outbox(run: &mut Run) -> Vec<Message> {
                 run.hand_over(SyncStep::new(SyncStage::Sending, "", at + 1, waiting));
             }
             Err(e) => {
-                // The Bcc recipients whose message went stay told: the next try sends only the rest.
+                // Copies that went stay told: the next try sends only the rest, and does not say
+                // again that those copies could not ask for a delivery receipt.
+                if message.delivery_receipt && !receipt && !went.is_empty() {
+                    run.out.problem(match went.len() {
+                        1 => said!(
+                            "A Bcc copy of \"{subject}\" went without a delivery receipt: the outgoing server doesn't offer them",
+                            subject = subject_said(&message)
+                        ),
+                        _ => said!(
+                            "Bcc copies of \"{subject}\" went without a delivery receipt: the outgoing server doesn't offer them",
+                            subject = subject_said(&message)
+                        ),
+                    });
+                }
                 if !went.is_empty() {
                     run.out.blind_sent.push((message.id, went));
                 }
