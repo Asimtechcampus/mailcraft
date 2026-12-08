@@ -106,6 +106,9 @@ fn office_text(ext: &str, data: &[u8]) -> Result<String, &'static str> {
 /// The character data of the XML document `bytes`, entities resolved and whitespace collapsed.
 /// A document that doesn't parse gives what was read before the first error.
 fn xml_text(bytes: &[u8]) -> String {
+    // A part may be UTF-16 (XML 1.0 §4.3.3, Appendix F); the reader below reads UTF-8.
+    let utf8 = utf16_to_utf8(bytes);
+    let bytes = utf8.as_deref().map_or(bytes, str::as_bytes);
     let mut raw = String::new();
     let mut reader = quick_xml::Reader::from_reader(std::io::BufReader::new(bytes));
     let mut buf = Vec::new();
@@ -157,8 +160,9 @@ fn xml_text(bytes: &[u8]) -> String {
                     raw.push(' ');
                 }
             }
-            // Word's tab and line breaks stand between words too.
-            Ok(quick_xml::events::Event::Empty(e)) => {
+            // Word's tab and line breaks stand between words too, written empty (`<w:tab/>`)
+            // or as a pair (`<w:tab></w:tab>`).
+            Ok(quick_xml::events::Event::Empty(e) | quick_xml::events::Event::Start(e)) => {
                 let name = e.name();
                 if matches!(name.local_name().as_ref(), "tab" | "br" | "cr") {
                     raw.push(' ');
@@ -178,6 +182,33 @@ fn xml_text(bytes: &[u8]) -> String {
         out.push_str(word);
     }
     out
+}
+
+/// The XML document `bytes` as UTF-8 when it is UTF-16, known by its byte order mark or, without
+/// one, by how `<?` begins it (XML 1.0 Appendix F); `None` for anything else, which is read as it
+/// is. At most [`MAX_MEMBER_OUT`] bytes of text come out; an unpaired surrogate becomes U+FFFD.
+fn utf16_to_utf8(bytes: &[u8]) -> Option<String> {
+    let (little, body) = match bytes {
+        [0xFF, 0xFE, rest @ ..] => (true, rest),
+        [0xFE, 0xFF, rest @ ..] => (false, rest),
+        [0x3C, 0x00, 0x3F, 0x00, ..] => (true, bytes),
+        [0x00, 0x3C, 0x00, 0x3F, ..] => (false, bytes),
+        _ => return None,
+    };
+    let units = body.chunks_exact(2).map(|p| match p {
+        [a, b] if little => u16::from_le_bytes([*a, *b]),
+        [a, b] => u16::from_be_bytes([*a, *b]),
+        _ => 0,
+    });
+    let mut out = String::with_capacity(body.len().min(MAX_MEMBER_OUT));
+    for c in char::decode_utf16(units) {
+        let c = c.unwrap_or(char::REPLACEMENT_CHARACTER);
+        if out.len().saturating_add(c.len_utf8()) > MAX_MEMBER_OUT {
+            break;
+        }
+        out.push(c);
+    }
+    Some(out)
 }
 
 // ---- the container, from APPNOTE.TXT ----
