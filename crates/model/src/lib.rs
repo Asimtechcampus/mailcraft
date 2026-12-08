@@ -224,7 +224,11 @@ mod calendar_rights_tests;
 #[cfg(test)]
 mod clean_name_tests;
 #[cfg(test)]
+mod clear_markers_tests;
+#[cfg(test)]
 mod contact_key_tests;
+#[cfg(test)]
+mod default_account_tests;
 #[cfg(test)]
 mod folder_order_tests;
 #[cfg(test)]

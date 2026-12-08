@@ -52,6 +52,8 @@ mod dav_account_tests;
 pub mod dav_sync;
 #[cfg(test)]
 mod dav_sync_tests;
+#[cfg(test)]
+mod default_account_tests;
 pub mod device_limits;
 #[cfg(test)]
 mod device_limits_relist_tests;
@@ -183,6 +185,8 @@ mod reply_to_first_tests;
 #[cfg(test)]
 mod resend_reply_to_tests;
 pub mod rules;
+#[cfg(test)]
+mod rules_archive_tests;
 #[cfg(test)]
 mod rules_budget_tests;
 #[cfg(test)]
