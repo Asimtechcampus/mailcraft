@@ -4859,6 +4859,12 @@ msgstr "יצירת הודעה"
 msgid "Create Rule"
 msgstr "יצירת כלל"
 
+#. interface
+#: crates/ui-egui/src/ribbon.rs
+#, fuzzy
+msgid "Create Rule…"
+msgstr "יצירת כלל…"
+
 #. command label
 #: crates/engine/src/cmd/signature.rs
 #, fuzzy
@@ -7352,6 +7358,12 @@ msgstr "מתוך רשימת הכתובות הארגונית של {account}. מו
 #, fuzzy
 msgid "From {name}"
 msgstr "מאת {name}"
+
+#. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "From {sender}"
+msgstr "מאת {sender}"
 
 #. interface, what a command says
 #: crates/engine/src/cmd/compose.rs crates/ui-egui/src/printing.rs
@@ -15919,7 +15931,7 @@ msgid "Rule Changes to Send"
 msgstr "שינויים בכללים הממתינים לשליחה"
 
 #. interface, ribbon
-#: crates/ui-egui/src/forms.rs crates/ui-egui/src/ribbon.rs
+#: crates/ui-egui/src/forms.rs crates/ui-egui/src/mail_view.rs crates/ui-egui/src/ribbon.rs
 #, fuzzy
 msgid "Rules"
 msgstr "כללים"
@@ -17237,6 +17249,12 @@ msgstr "נשלח אל"
 #, fuzzy
 msgid "Sent to the MailCraft team privately. If it's a real problem we may make it public on GitHub, with what you wrote and the diagnostics, so we can track it. Leave out anything private."
 msgstr "נשלח לצוות MailCraft באופן פרטי. אם מדובר בתקלה ממשית, ייתכן שנפרסם את הדיווח באופן ציבורי ב־GitHub יחד עם מה שכתבת ונתוני האבחון, כדי שנוכל לעקוב אחר הטיפול בה. הימנע מלכלול פרטים פרטיים."
+
+#. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "Sent to {address}"
+msgstr "נשלח אל {address}"
 
 #. what a command says
 #: crates/model/src/sync/progress.rs
@@ -18708,7 +18726,7 @@ msgstr "תיקיות משנה"
 msgid "Subject"
 msgstr "נושא"
 
-#. name
+#. interface, name
 #: crates/ui-egui/src/forms.rs
 #, fuzzy
 msgid "Subject contains"

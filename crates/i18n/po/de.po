@@ -4645,6 +4645,12 @@ msgstr "Nachricht erstellen"
 msgid "Create Rule"
 msgstr "Regel erstellen"
 
+#. interface
+#: crates/ui-egui/src/ribbon.rs
+#, fuzzy
+msgid "Create Rule…"
+msgstr "Regel erstellen…"
+
 #. command label
 #: crates/engine/src/cmd/signature.rs
 #, fuzzy
@@ -6987,6 +6993,12 @@ msgstr "Aus der Adressliste der Organisation von {account}. Wird angezeigt, sola
 #, fuzzy
 msgid "From {name}"
 msgstr "Von {name}"
+
+#. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "From {sender}"
+msgstr "Von {sender}"
 
 #. interface, what a command says
 #: crates/engine/src/cmd/compose.rs crates/ui-egui/src/printing.rs
@@ -15047,7 +15059,7 @@ msgid "Rule Changes to Send"
 msgstr "Zu sendende Regeländerungen"
 
 #. interface, ribbon
-#: crates/ui-egui/src/forms.rs crates/ui-egui/src/ribbon.rs
+#: crates/ui-egui/src/forms.rs crates/ui-egui/src/mail_view.rs crates/ui-egui/src/ribbon.rs
 #, fuzzy
 msgid "Rules"
 msgstr "Regeln"
@@ -16312,6 +16324,12 @@ msgstr "Gesendet an"
 #: crates/ui-egui/src/report_problem.rs
 msgid "Sent to the MailCraft team privately. If it's a real problem we may make it public on GitHub, with what you wrote and the diagnostics, so we can track it. Leave out anything private."
 msgstr "Der Bericht wurde vertraulich an das MailCraft-Team gesendet. Wenn es sich um ein tatsächliches Problem handelt, veröffentlichen wir ihn möglicherweise zusammen mit Ihrer Beschreibung und den Diagnosedaten auf GitHub, damit wir den Vorgang verfolgen können. Lassen Sie vertrauliche Angaben weg."
+
+#. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "Sent to {address}"
+msgstr "Gesendet an {address}"
 
 #. what a command says
 #: crates/model/src/sync/progress.rs
@@ -17723,7 +17741,7 @@ msgstr "Unterordner"
 msgid "Subject"
 msgstr "Betreff"
 
-#. name
+#. interface, name
 #: crates/ui-egui/src/forms.rs
 #, fuzzy
 msgid "Subject contains"

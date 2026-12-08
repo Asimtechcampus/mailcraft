@@ -4862,6 +4862,12 @@ msgstr "İleti Oluştur"
 msgid "Create Rule"
 msgstr "Kural Oluştur"
 
+#. interface
+#: crates/ui-egui/src/ribbon.rs
+#, fuzzy
+msgid "Create Rule…"
+msgstr "Kural Oluştur…"
+
 #. command label
 #: crates/engine/src/cmd/signature.rs
 #, fuzzy
@@ -7355,6 +7361,12 @@ msgstr "{account} hesabının kuruluş adres listesinden. Siz bakarken gösteril
 #, fuzzy
 msgid "From {name}"
 msgstr "Gönderen: {name}"
+
+#. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "From {sender}"
+msgstr "Kimden: {sender}"
 
 #. interface, what a command says
 #: crates/engine/src/cmd/compose.rs crates/ui-egui/src/printing.rs
@@ -15922,7 +15934,7 @@ msgid "Rule Changes to Send"
 msgstr "Gönderilecek Kural Değişiklikleri"
 
 #. interface, ribbon
-#: crates/ui-egui/src/forms.rs crates/ui-egui/src/ribbon.rs
+#: crates/ui-egui/src/forms.rs crates/ui-egui/src/mail_view.rs crates/ui-egui/src/ribbon.rs
 #, fuzzy
 msgid "Rules"
 msgstr "Kurallar"
@@ -17240,6 +17252,12 @@ msgstr "Şuna gönderildi"
 #, fuzzy
 msgid "Sent to the MailCraft team privately. If it's a real problem we may make it public on GitHub, with what you wrote and the diagnostics, so we can track it. Leave out anything private."
 msgstr "MailCraft ekibine gizli olarak gönderilir. Gerçek bir sorunsa, takip edebilmemiz için yazdıklarınız ve tanılama bilgileriyle birlikte GitHub'da herkese açık hâle getirebiliriz. Gizli kalmasını istediğiniz bilgileri eklemeyin."
+
+#. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "Sent to {address}"
+msgstr "Gönderildiği adres: {address}"
 
 #. what a command says
 #: crates/model/src/sync/progress.rs
@@ -18711,7 +18729,7 @@ msgstr "Alt klasörler"
 msgid "Subject"
 msgstr "Konu"
 
-#. name
+#. interface, name
 #: crates/ui-egui/src/forms.rs
 #, fuzzy
 msgid "Subject contains"

@@ -4860,6 +4860,12 @@ msgstr "წერილის შექმნა"
 msgid "Create Rule"
 msgstr "წესის შექმნა"
 
+#. interface
+#: crates/ui-egui/src/ribbon.rs
+#, fuzzy
+msgid "Create Rule…"
+msgstr "წესის შექმნა…"
+
 #. command label
 #: crates/engine/src/cmd/signature.rs
 #, fuzzy
@@ -7353,6 +7359,12 @@ msgstr "ანგარიშის {account} ორგანიზაციი�
 #, fuzzy
 msgid "From {name}"
 msgstr "გამგზავნი: {name}"
+
+#. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "From {sender}"
+msgstr "გამგზავნი: {sender}"
 
 #. interface, what a command says
 #: crates/engine/src/cmd/compose.rs crates/ui-egui/src/printing.rs
@@ -15920,7 +15932,7 @@ msgid "Rule Changes to Send"
 msgstr "გასაგზავნი წესების ცვლილებები"
 
 #. interface, ribbon
-#: crates/ui-egui/src/forms.rs crates/ui-egui/src/ribbon.rs
+#: crates/ui-egui/src/forms.rs crates/ui-egui/src/mail_view.rs crates/ui-egui/src/ribbon.rs
 #, fuzzy
 msgid "Rules"
 msgstr "წესები"
@@ -17238,6 +17250,12 @@ msgstr "ვის გაეგზავნა"
 #, fuzzy
 msgid "Sent to the MailCraft team privately. If it's a real problem we may make it public on GitHub, with what you wrote and the diagnostics, so we can track it. Leave out anything private."
 msgstr "იგზავნება MailCraft-ის გუნდთან კონფიდენციალურად. თუ ეს ნამდვილი პრობლემაა, შესაძლოა GitHub-ზე საჯარო გავხადოთ, თქვენ მიერ დაწერილთან და დიაგნოსტიკასთან ერთად, რომ თვალი ვადევნოთ. პირადი არაფერი ჩაწეროთ."
+
+#. interface
+#: crates/ui-egui/src/forms.rs
+#, fuzzy
+msgid "Sent to {address}"
+msgstr "გაგზავნილია: {address}"
 
 #. what a command says
 #: crates/model/src/sync/progress.rs
@@ -18709,7 +18727,7 @@ msgstr "ქვესაქაღალდეები"
 msgid "Subject"
 msgstr "თემა"
 
-#. name
+#. interface, name
 #: crates/ui-egui/src/forms.rs
 #, fuzzy
 msgid "Subject contains"
