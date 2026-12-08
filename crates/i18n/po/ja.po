@@ -25748,8 +25748,9 @@ msgstr "異なる内容を探す同じ種類の例外が 2 つあり、サーバ
 
 #. interface
 #: crates/ui-egui/src/reading/images.rs
+#, fuzzy
 msgid "it is a drawing (SVG) that is damaged or can't be shown"
-msgstr ""
+msgstr "破損しているか表示できない図 (SVG) です"
 
 #. interface
 #: crates/ui-egui/src/reading/images.rs

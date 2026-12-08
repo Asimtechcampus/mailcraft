@@ -25812,8 +25812,9 @@ msgstr "farklı şeyler arayan aynı türden iki istisnası var ve sunucu yalnı
 
 #. interface
 #: crates/ui-egui/src/reading/images.rs
+#, fuzzy
 msgid "it is a drawing (SVG) that is damaged or can't be shown"
-msgstr ""
+msgstr "hasarlı ya da gösterilemeyen bir çizim (SVG)"
 
 #. interface
 #: crates/ui-egui/src/reading/images.rs

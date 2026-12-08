@@ -25808,8 +25808,9 @@ msgstr "tem duas exceções do mesmo tipo que procuram coisas diferentes, e o se
 
 #. interface
 #: crates/ui-egui/src/reading/images.rs
+#, fuzzy
 msgid "it is a drawing (SVG) that is damaged or can't be shown"
-msgstr ""
+msgstr "é um desenho (SVG) danificado ou que não pode ser mostrado"
 
 #. interface
 #: crates/ui-egui/src/reading/images.rs

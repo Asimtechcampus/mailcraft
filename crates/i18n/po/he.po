@@ -25811,8 +25811,9 @@ msgstr "יש לו שתי חריגות מסוג אחד שמחפשות דברים 
 
 #. interface
 #: crates/ui-egui/src/reading/images.rs
+#, fuzzy
 msgid "it is a drawing (SVG) that is damaged or can't be shown"
-msgstr ""
+msgstr "זהו איור (SVG) פגום או שלא ניתן להציג אותו"
 
 #. interface
 #: crates/ui-egui/src/reading/images.rs
