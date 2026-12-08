@@ -143,9 +143,9 @@ fn details_are_the_header_lines_and_what_they_say_of_the_way_it_came() {
         date: 1_791_000_000,
         body: Body { text: "The plans.".into(), html: None },
         headers: vec![
-            line("Received", "from relay.example.net (203.0.113.7) by mx.example.org with SMTP; Sat, 28 Nov 2026 19:01:18 +0100"),
-            // The server's own check sits above the first line it didn't write.
+            // The server's own check sits above the line it wrote when it took the message in.
             line("Received-SPF", "Neutral (mx.example.org: 203.0.113.7 is neither permitted nor denied)"),
+            line("Received", "from relay.example.net (203.0.113.7) by mx.example.org with SMTP; Sat, 28 Nov 2026 19:01:18 +0100"),
             line("Received", "from sender.example.com (192.0.2.9) by relay.example.net"),
             line("Return-Path", "avery@example.org"),
             line("X-Originating-IP", "[192.0.2.9]"),
@@ -255,8 +255,12 @@ fn a_received_spf_line_the_sender_could_have_written_is_not_shown_as_the_servers
     // One that names another server than the one that signed the sender in: nor is it.
     let other = [line("X-MS-Exchange-Organization-AuthSource", "other.example.net"), forged.clone()];
     assert_eq!(spf(&other, None), None);
-    // One that speaks as that server is.
-    let own = [line("X-MS-Exchange-Organization-AuthSource", "mx.example.org"), forged.clone()];
+    // Nor is one that speaks as that server with no line of the server's under it.
+    let source = line("X-MS-Exchange-Organization-AuthSource", "mx.example.org");
+    assert_eq!(spf(&[source.clone(), forged.clone()], None), None);
+    // One that speaks as that server, above the line it wrote taking the message in, is.
+    let ours = line("Received", "from relay.example.net (203.0.113.7) by mx.example.org with SMTP; Sat, 28 Nov 2026 19:01:18 +0100");
+    let own = [forged.clone(), ours, source];
     assert!(spf(&own, None).is_some_and(|value| value.starts_with("Pass")));
     // The server's own verdict wins over any such line, however it reads.
     let server_says = mailcraft_model::auth_results::Summary { spf: Some("fail".into()), ..Default::default() };
@@ -278,16 +282,23 @@ fn a_received_spf_line_that_names_the_servers_host_but_sits_below_a_line_another
     // Below the line another server wrote: the sender's own, and no SPF is shown.
     assert_eq!(spf(&[ours.clone(), theirs.clone(), forged.clone(), source.clone()]), None);
     assert_eq!(spf(&[source.clone(), ours.clone(), theirs.clone(), forged.clone()]), None);
-    // Above it: the server's, as it writes it, whatever case its name is in.
-    assert!(spf(&[ours.clone(), forged.clone(), theirs.clone(), source.clone()]).is_some_and(|value| value.starts_with("Pass")));
+    // Just below the line the server wrote taking it in: the sender's too, whatever `Received`
+    // lines (its own, made up) follow it.
+    assert_eq!(spf(&[ours.clone(), forged.clone(), theirs.clone(), source.clone()]), None);
+    // Under the server's line with no other: the sender put it on top of its own header (#2097).
+    assert_eq!(spf(&[ours.clone(), forged.clone(), source.clone()]), None);
+    // And a server's name in a made-up line further down doesn't make the one above it count.
+    let fake = line("Received", "from sender.example.com by mx.example.org with SMTP; Sat, 28 Nov 2026 19:01:16 +0100");
+    assert_eq!(spf(&[ours.clone(), forged.clone(), fake, source.clone()]), None);
+    // No line of the server's at all: none.
+    assert_eq!(spf(&[forged.clone(), theirs.clone(), source.clone()]), None);
+    // Above the server's own line: the server's, as it writes it, whatever case its name is in.
+    assert!(spf(&[forged.clone(), ours.clone(), theirs.clone(), source.clone()]).is_some_and(|value| value.starts_with("Pass")));
     let shouted = line("Received", "from relay.example.net (203.0.113.7) by MX.EXAMPLE.ORG with SMTP; Sat, 28 Nov 2026 19:01:18 +0100");
-    assert!(spf(&[shouted, forged.clone(), theirs.clone(), source.clone()]).is_some());
-    // Between lines the server wrote itself (a hop inside it) is still above the first it didn't.
-    let inner = line("Received", "from mx.example.org by mx.example.org with Microsoft SMTP Server; Sat, 28 Nov 2026 19:01:19 +0100");
-    assert!(spf(&[ours.clone(), inner, forged.clone(), theirs, source]).is_some());
-    // Nothing of another server's: every line it wrote, and the line among them.
-    let only = [ours, forged, line("X-MS-Exchange-Organization-AuthSource", "mx.example.org")];
-    assert!(spf(&only).is_some());
+    assert!(spf(&[forged.clone(), shouted, theirs.clone(), source.clone()]).is_some());
+    // Above lines another server wrote inside the account's (a hop after it) too.
+    let inner = line("Received", "from mx.example.org by hub.example.org with Microsoft SMTP Server; Sat, 28 Nov 2026 19:01:19 +0100");
+    assert!(spf(&[inner, forged, ours, theirs, source]).is_some());
 }
 
 #[test]

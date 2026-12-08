@@ -104,12 +104,12 @@ pub fn trace(lines: &[(String, String)], auth: Option<Summary>, stamps: bool) ->
     // The verdict the account's own server wrote (`Authentication-Results`) is the one shown. A
     // `Received-SPF` line stands in only when it speaks as the server that signed the sender in
     // (Exchange names it in `X-MS-Exchange-Organization-AuthSource`, and in the line's parentheses),
-    // and it sits above the first `Received` line that server didn't write: what is below that is
-    // the sender's own, and a sender can write the server's name in a line of its own, so any other
-    // is shown as a check it would be a forged pass.
+    // and it sits above the topmost `Received` line that server wrote, the one it put on top of
+    // what it took in: anything below that can be the sender's own (a sender can write the server's
+    // name in a line, and `Received` lines of its own under it), so with no such line, or a
+    // `Received-SPF` only below it, none is shown, as a check it would be a forged pass.
     let spf_line = stamped("X-MS-Exchange-Organization-AuthSource").and_then(|source| {
-        let above =
-            lines.iter().position(|(have, value)| have.eq_ignore_ascii_case("Received") && !written_by(value, &source)).unwrap_or(lines.len());
+        let above = lines.iter().position(|(have, value)| have.eq_ignore_ascii_case("Received") && written_by(value, &source))?;
         let marked = format!("({}:", source.to_ascii_lowercase());
         lines[..above]
             .iter()
