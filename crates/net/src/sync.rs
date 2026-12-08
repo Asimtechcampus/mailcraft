@@ -1759,6 +1759,10 @@ impl FolderSync<'_> {
             let draft = present.get(&uid).is_some_and(|m| has(&m.flags, "\\Draft"));
             !draft && since.is_some_and(|since| arrived.get(&uid).is_some_and(|at| *at < since))
         };
+        // Where in `wanted` the messages older than the mail to keep offline are, listed once: a
+        // group of whole messages never reaches past one (#653).
+        let olds: Vec<usize> =
+            if since.is_some() { wanted.iter().enumerate().filter(|(_, uid)| is_old(**uid)).map(|(i, _)| i).collect() } else { Vec::new() };
         // Newest first, so that when a run is cut short the latest mail is what is already here.
         for (at, uid) in wanted.iter().rev().copied().enumerate() {
             if !alive || run.cancelled() {
@@ -1784,10 +1788,11 @@ impl FolderSync<'_> {
             if at != 0 && run.body_batches && buffered.is_empty() {
                 let slots = run.limits.batch_messages.saturating_sub(delta.new.len() + delivered_early).min(run.limits.messages).min(BATCH_MESSAGES);
                 let bytes = run.limits.batch_bytes.saturating_sub(waiting).min(run.limits.bytes).min(BATCH_BYTES);
-                let remainder = wanted.get(..total.saturating_sub(at)).unwrap_or_default();
+                let end = total.saturating_sub(at);
                 // Only what comes whole: the group stops above the newest message older than the
                 // mail to keep offline, whose start alone is fetched, on its own (#653).
-                let remainder = remainder.get(remainder.iter().rposition(|uid| is_old(*uid)).map_or(0, |i| i + 1)..).unwrap_or_default();
+                let start = olds.partition_point(|&i| i < end).checked_sub(1).and_then(|k| olds.get(k)).map_or(0, |i| i + 1);
+                let remainder = wanted.get(start..end).unwrap_or_default();
                 let batch = body_batch(remainder, &sizes, slots, bytes, run.limits.largest);
                 if batch.len() >= MIN_BODY_BATCH {
                     if !delta.new.is_empty() {

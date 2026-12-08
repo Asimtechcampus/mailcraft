@@ -194,3 +194,47 @@ fn the_start_of_a_protected_message_is_no_original_of_it() {
     let short = by_subject(&inbox.new, "Sealed short");
     assert!(!short.unfetched && short.original.is_some());
 }
+
+#[test]
+fn a_group_of_whole_messages_stops_at_each_old_one() {
+    // Old mail with a higher UID than new mail: 1 and 6 old, 2–5 and 7–11 new.
+    let messages = (1..=11)
+        .map(|uid| match uid {
+            1 | 6 => message(uid, "", OLD, eml(&format!("Old {uid}"), &long_text())),
+            _ => message(uid, "", NEW, eml(&format!("New {uid}"), "Short.")),
+        })
+        .collect();
+    let imap = Fake::imap(ImapWorld {
+        user: "ada".into(),
+        password: PASSWORD.into(),
+        mailboxes: vec![mailbox("INBOX", "\\HasNoChildren", messages)],
+        ..Default::default()
+    });
+    let since = internal_date(NEW).unwrap() - 365 * 86_400;
+    let result = crate::sync(&request(&imap, Some(since)));
+    assert_eq!(result.errors, Vec::<String>::new());
+    let inbox = result.folders.iter().find(|f| f.remote == "INBOX").unwrap();
+    assert_eq!(inbox.new.len(), 11);
+    for m in &inbox.new {
+        assert_eq!(m.unfetched, m.uid == 1 || m.uid == 6, "{}", m.uid);
+    }
+    let log = imap.world().log.clone();
+    for uid in [1, 6] {
+        assert!(log.iter().any(|line| line.contains(&format!("UID FETCH {uid} (UID FLAGS INTERNALDATE BODY.PEEK[]<0.16384>)"))), "{log:?}");
+    }
+    // The whole messages came in groups, and no group holds an old one.
+    let groups: Vec<&str> = log
+        .iter()
+        .filter(|line| line.contains("BODY.PEEK[])"))
+        .filter_map(|line| line.split("UID FETCH ").nth(1)?.split(' ').next())
+        .filter(|set| set.contains([':', ',']))
+        .collect();
+    assert_eq!(groups, ["7:10", "2:5"], "{log:?}");
+    let holds = |set: &str, uid: u32| {
+        set.split(',').any(|range| {
+            let (low, high) = range.split_once(':').unwrap_or((range, range));
+            (low.parse().unwrap()..=high.parse().unwrap()).contains(&uid)
+        })
+    };
+    assert!(groups.iter().all(|set| !holds(set, 1) && !holds(set, 6)));
+}
