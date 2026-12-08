@@ -11,7 +11,7 @@ use mailcraft_model::sync::{
     MessageOutcome, SendDone, SendOutcome, ServerMessage,
 };
 use mailcraft_model::{Address, FolderKind, Id, Message, Queued};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use super::{apply_ews_mail, ews_inbox_request, ews_mail_request};
 use crate::Session;
@@ -384,7 +384,7 @@ fn a_copy_goes_up_and_takes_the_new_id() {
 
 #[test]
 fn undo_of_a_copy_the_server_made_goes_to_deleted_items_and_is_no_removal() {
-    use crate::agent::{check, Verdict};
+    use crate::agent::{Verdict, check};
     let (mut s, account, a, _) = setup();
     let projects = s.mailbox.folder_by_server(account, "F5").unwrap();
     s.run("mail.copy", &json!({"ids": [a], "folder": projects})).unwrap();
@@ -403,7 +403,7 @@ fn undo_of_a_copy_the_server_made_goes_to_deleted_items_and_is_no_removal() {
 fn undo_of_a_copy_the_server_has_not_made_asks_for_delete_failing_closed() {
     // Pinned: the copy is dropped here and never made there, which counts as a removal although
     // nothing of the server's goes away.
-    use crate::agent::{check, Class, Verdict};
+    use crate::agent::{Class, Verdict, check};
     let (mut s, account, a, _) = setup();
     let projects = s.mailbox.folder_by_server(account, "F5").unwrap();
     s.run("mail.copy", &json!({"ids": [a], "folder": projects})).unwrap();
