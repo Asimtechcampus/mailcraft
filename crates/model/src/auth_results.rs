@@ -457,7 +457,10 @@ fn own_clauses(account: Option<&Account>, m: &Message) -> Option<Vec<Vec<String>
 /// block if membership of an id were enough. So the block is read only when it is whole and in
 /// the order the provider writes its checks in ([`provider::authserv_ids`]): the first header
 /// carries the first id, the second the second, and a block that stops short or leaves an id out
-/// vouches no more than the topmost header does. A sender's header is placed after the server's
+/// says nothing at all (`None`): not even its topmost header is read, as one header under one of
+/// the provider's ids at the top of mail the server stamped nothing on would otherwise vouch for
+/// the sender (fail-closed). A provider of one id writes one header, which is the block. A
+/// sender's header is placed after the server's
 /// own, so it stands where an id already given or none at all is expected, and the block ends
 /// before it: the check a sender would have added is not read, and what it would complete is not
 /// a word of the server's.
@@ -498,7 +501,16 @@ fn own_block<'a>(account: Option<&Account>, m: &'a Message, for_failure: bool) -
         last = Some(id);
         block.push(value.as_str());
     }
-    (next == ids.len()).then_some(block).or(Some(vec![top]))
+    if next == ids.len() {
+        Some(block)
+    } else if ids.len() == 1 {
+        // A provider of one id writes one header for all its checks: the topmost is its word.
+        Some(vec![top])
+    } else {
+        // A provider of several ids speaks only through its whole block: the topmost alone may be
+        // a header a sender wrote under one of its ids on mail the server stamped nothing on.
+        None
+    }
 }
 
 /// Whether every clause of the header `value` is a check the authserv-id `id` names, so that a
@@ -557,9 +569,8 @@ pub fn vouched(account: Option<&Account>, m: &Message) -> bool {
     let Some(sender_domain) = sender(&m.from.email).and_then(|address| domain(&address)) else { return false };
     // A header below with an id of the provider's may be forged, but it can only take the
     // signature away — so a DMARC verdict of the server's own id is looked for below the block
-    // too, even where the block does not reach (a block with a check left out vouches by its
-    // topmost header alone, and the DMARC failure below it must still keep a DKIM pass from
-    // counting).
+    // too, even where the block does not reach (a provider of one id has a block of one header,
+    // and a DMARC failure below it must still keep a DKIM pass from counting).
     let id = authserv_id(top);
     let verdict_given = block.iter().any(|value| dmarc_verdict(value))
         || own_results(account, m, false).is_some_and(|results| results.iter().any(|value| authserv_id(value) == id && dmarc_verdict(value)));

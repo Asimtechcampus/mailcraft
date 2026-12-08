@@ -938,7 +938,7 @@ fn a_sender_cannot_complete_or_extend_the_providers_block() {
         h("Authentication-Results", "spf.icloud.com; spf=pass smtp.mailfrom=alerts@bank.example"),
     ];
     assert!(vouched(Some(&icloud), &message("alerts@bank.example", twice.clone())));
-    // Without its last check the block is not whole, and only the topmost header counts.
+    // Without its last check the block is not whole, and says nothing.
     twice.pop();
     assert!(!vouched(Some(&icloud), &message("alerts@bank.example", twice)));
 }
@@ -965,4 +965,25 @@ fn a_dmarc_failure_below_the_topmost_header_stops_the_dkim_fallback() {
         ..Message::default()
     };
     assert!(!vouched(Some(&own), &m));
+}
+
+/// Review of #2393: on mail iCloud stamped nothing on, one header a sender wrote at the top under
+/// iCloud's `dmarc` id is not a block, and vouches for nothing; nor does it warn.
+#[test]
+fn a_lone_header_under_an_icloud_id_vouches_for_nothing() {
+    let icloud = Account {
+        kind: AccountKind::Imap,
+        email: "ada@icloud.example".into(),
+        incoming: Some(Server { host: "imap.mail.me.com".into(), port: 993, security: Security::Tls }),
+        ..Account::default()
+    };
+    let message = |value: &str| Message {
+        uid: 7,
+        from: Address { name: String::new(), email: "alerts@bank.example".into() },
+        headers: vec![h("Authentication-Results", value), h("Received", "from mail.bank.example by mx.example; Tue, 5 Dec 2026 10:00:00 +0000")],
+        ..Message::default()
+    };
+    assert!(!vouched(Some(&icloud), &message("dmarc.icloud.com; dmarc=pass header.from=bank.example")));
+    assert!(!vouched(Some(&icloud), &message("dkim-verifier.icloud.com; dkim=pass header.d=bank.example header.i=@bank.example")));
+    assert_eq!(failed_check(Some(&icloud), &message("dmarc.icloud.com; dmarc=fail header.from=bank.example")), None);
 }
