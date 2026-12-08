@@ -20,5 +20,7 @@ pub fn start(frame: &eframe::Frame, out: Outgoing) {
         Ok(Err(e)) => log::warn!("messages dragged out of the window couldn't be handed to the system: {e}"),
         Err(_) => log::warn!("messages dragged out of the window couldn't be handed to the system: the drag stopped unexpectedly"),
     }
-    out.remove();
+    if let Err(e) = out.remove() {
+        log::warn!("messages dragged out of the window couldn't be taken away from the temporary folder now: {e}; they go when the window closes");
+    }
 }

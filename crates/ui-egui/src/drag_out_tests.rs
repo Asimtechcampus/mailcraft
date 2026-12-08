@@ -82,7 +82,7 @@ fn the_folder_is_this_runs_own_and_its_files_are_known_as_ours() {
     assert!(!super::drag_out::is_ours(&other.join("0").join("a.eml")));
     assert!(other.exists(), "another copy's drag is not swept away");
     let _ = std::fs::remove_dir_all(&other);
-    out.remove();
+    out.remove().unwrap();
 }
 
 #[test]
@@ -101,7 +101,7 @@ fn a_pointer_that_leaves_the_window_with_the_button_down_takes_the_message_as_an
     assert!(text.contains("Subject:") && text.contains("From:"), "it is a message: {text:.200}");
     assert!(!egui::DragAndDrop::has_payload_of_type::<MessageDrag>(&ctx), "the drag inside the window is over");
     let folder = out.folder.clone();
-    out.remove();
+    out.remove().unwrap();
     assert!(!folder.exists(), "the folder goes with the drag");
 }
 
@@ -119,7 +119,7 @@ fn more_messages_than_the_most_are_left_out_and_the_status_bar_says_so() {
     let out = taken.expect("the first twenty are written");
     assert_eq!(out.files.len(), 20);
     assert!(a.status_msg.as_ref().is_some_and(|(said, _)| said.contains("couldn't be dragged out")), "the 21st is not dropped in silence");
-    out.remove();
+    out.remove().unwrap();
 }
 
 /// The sample message dragged out, made one of an Exchange account that keeps no bytes it came as:
@@ -156,7 +156,7 @@ fn a_message_of_an_exchange_account_is_written_rebuilt_at_once_and_nothing_is_sa
     let text = String::from_utf8_lossy(&std::fs::read(&out.files[0]).expect("the file is there")).into_owned();
     assert!(text.contains("Subject:") && text.contains("From:"), "it is a message: {text:.200}");
     assert!(a.status_msg.is_none(), "nothing was left out");
-    out.remove();
+    out.remove().unwrap();
 }
 
 #[test]
@@ -176,4 +176,22 @@ fn nothing_is_written_when_no_message_is_dragged() {
     frame(&ctx, vec![Event::PointerMoved(pos2(100.0, 100.0)), button(pos2(100.0, 100.0), true)], |_| {});
     frame(&ctx, vec![Event::PointerMoved(pos2(2000.0, 300.0))], |_| {});
     frame(&ctx, vec![], |ctx| assert!(a.take_drag_out(ctx).is_none()));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_folder_that_cannot_be_taken_away_is_a_failure_said_and_one_gone_already_is_none() {
+    use std::os::unix::fs::PermissionsExt;
+    let folder = std::env::temp_dir().join(format!("mailcraft-drag-test-held-{}", std::process::id()));
+    let file = folder.join("0").join("a.eml");
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(&file, b"Subject: a\r\n\r\n").unwrap();
+    // (Its files can't be taken out of it, as when the system still holds one.)
+    std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(0o500)).unwrap();
+    let held = super::drag_out::Outgoing { folder: folder.clone(), files: vec![file] }.remove();
+    std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(0o700)).unwrap();
+    assert!(held.is_err(), "the failure is told, not dropped");
+    super::drag_out::Outgoing { folder: folder.clone(), files: Vec::new() }.remove().unwrap();
+    assert!(!folder.exists());
+    super::drag_out::Outgoing { folder, files: Vec::new() }.remove().unwrap();
 }

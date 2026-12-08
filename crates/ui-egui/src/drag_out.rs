@@ -40,7 +40,9 @@ pub fn is_ours(path: &std::path::Path) -> bool {
 /// Takes away what this run's drag outs left behind, and the drag-out folders of other runs that
 /// are stale (never another running copy's).
 pub fn sweep() {
-    let _ = std::fs::remove_dir_all(folder());
+    if let Err(e) = remove_folder(&folder()) {
+        log::warn!("a drag out's files couldn't be taken away from the temporary folder: {e}");
+    }
     let Ok(entries) = std::fs::read_dir(std::env::temp_dir()) else { return };
     for entry in entries.flatten() {
         let name = entry.file_name();
@@ -63,9 +65,19 @@ pub struct Outgoing {
 }
 
 impl Outgoing {
-    /// The folder and what is in it, once the system is done with the files.
-    pub fn remove(self) {
-        let _ = std::fs::remove_dir_all(&self.folder);
+    /// The folder and what is in it, once the system is done with the files. What can't be taken
+    /// away now (a file the system still holds) goes with the sweep when the window closes, else
+    /// with one at the next start once stale ([`sweep`]).
+    pub fn remove(self) -> std::io::Result<()> {
+        remove_folder(&self.folder)
+    }
+}
+
+/// Takes `folder` away; one that is gone already is no failure.
+fn remove_folder(folder: &std::path::Path) -> std::io::Result<()> {
+    match std::fs::remove_dir_all(folder) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+        _ => Ok(()),
     }
 }
 
