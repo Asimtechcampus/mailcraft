@@ -82,7 +82,7 @@ fn leave_draft(server: &StandIn, subject: &str, marker: &str) {
 #[test]
 fn a_corrected_message_replaces_the_draft_an_earlier_attempt_left() {
     let server = StandIn::start().unwrap();
-    leave_draft(&server, "Earlier copy", "mailcraft-send-9");
+    leave_draft(&server, "Earlier copy", &super::send::receipt_marker("mine@example.org", 9));
     let mut message = going(true);
     message.subject = "Corrected".into();
     let all = run(&server, vec![SendUp { message: 9, draft: None, mime: Some(Box::new(message)), discard: String::new() }]);
@@ -100,9 +100,25 @@ fn a_corrected_message_replaces_the_draft_an_earlier_attempt_left() {
 }
 
 #[test]
+fn a_draft_marked_for_another_message_is_left_alone() {
+    let server = StandIn::start().unwrap();
+    // The same local id, a different message: what another mailbox file would have marked.
+    let theirs = super::send::receipt_marker("theirs@example.org", 9);
+    let mine = super::send::receipt_marker("mine@example.org", 9);
+    assert_ne!(theirs, mine);
+    assert_eq!(mine, super::send::receipt_marker("<mine@example.org>", 9));
+    assert_eq!(mine, super::send::receipt_marker("mine@example.org", 4), "a retry matches on the Message-ID");
+    assert!(mine.len() <= 100 && mine.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-'), "{mine}");
+    leave_draft(&server, "The other file", &theirs);
+    let all = run(&server, vec![SendUp { message: 9, draft: None, mime: Some(Box::new(going(true))), discard: String::new() }]);
+    assert!(matches!(all.sent.as_slice(), [done] if done.outcome == SendOutcome::Sent), "{:?}", all.sent);
+    assert!(server.state().mailbox.messages.values().any(|m| m.subject == "The other file"), "the other file's draft stays");
+}
+
+#[test]
 fn a_draft_that_cannot_be_removed_stays_to_be_sent() {
     let server = StandIn::start().unwrap();
-    leave_draft(&server, "Earlier copy", "mailcraft-send-9");
+    leave_draft(&server, "Earlier copy", &super::send::receipt_marker("mine@example.org", 9));
     server.state().lose_next.push("DELETE /v1.0/me/messages/*".into());
     let all = run(&server, vec![SendUp { message: 9, draft: None, mime: Some(Box::new(going(true))), discard: String::new() }]);
     assert!(all.sent.is_empty(), "no send was asked, so it is not held as possibly sent: {:?}", all.sent);
@@ -293,7 +309,7 @@ fn a_marker_lookup_the_server_fails_is_tried_again() {
 #[test]
 fn removing_an_earlier_draft_that_fails_is_tried_again() {
     let server = StandIn::start().unwrap();
-    leave_draft(&server, "Earlier copy", "mailcraft-send-9");
+    leave_draft(&server, "Earlier copy", &super::send::receipt_marker("mine@example.org", 9));
     server.state().fail_next.push(("DELETE".into(), 500, "InternalServerError".into()));
     let mut message = going(true);
     message.id = 9;

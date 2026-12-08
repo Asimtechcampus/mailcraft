@@ -1425,10 +1425,13 @@ pub struct Session {
     pub(crate) saved_whole: std::collections::HashSet<Id>,
     /// What the server refused in the Graph run under way, for the status at its end (S20).
     pub(crate) graph_said: Vec<String>,
-    /// How many lines of [`graph_said`] tell the owner something that is not a refusal (a JMAP
+    /// Lines a JMAP run still has to say, by account. An Exchange push that finishes during the
+    /// run drains [`graph_said`] and must not take these with it. Never saved.
+    pub(crate) jmap_said: std::collections::HashMap<Id, Vec<String>>,
+    /// How many lines of [`jmap_said`] for that account are a notice rather than a refusal (a
     /// message that went without a delivery receipt). The count a run was refused by leaves them
     /// out, so what is still queued goes at once. Never saved.
-    pub(crate) graph_noted: usize,
+    pub(crate) jmap_noted: std::collections::HashMap<Id, usize>,
     /// When each Microsoft account last had every folder read in a Graph run, none passed over
     /// for having the counts it had (#276): the next full sweep is due an hour later. Empty when
     /// a mailbox is opened, so the first run reads everything. Never saved.
@@ -1805,7 +1808,8 @@ impl Session {
             restored: 0,
             saved_whole: Default::default(),
             graph_said: Vec::new(),
-            graph_noted: 0,
+            jmap_said: std::collections::HashMap::new(),
+            jmap_noted: std::collections::HashMap::new(),
             graph_swept: Default::default(),
             graph_listed_short: Default::default(),
             jmap_read: Default::default(),

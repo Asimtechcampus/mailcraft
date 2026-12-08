@@ -210,9 +210,10 @@ fn request(s: &mut Session, v: &Value) -> CmdResult {
     let mut request = jmap_mail_request(s, account, p::bool(v, "light").unwrap_or(false))?;
     // A run begins: what one that never came to its end read is no part of it, and neither is
     // what such a run was refused (it would be said at this run's end as if it were its own).
+    // Only this account's lines: an Exchange push beside this run keeps its own.
     s.jmap_read.remove(&account);
-    s.graph_said.clear();
-    s.graph_noted = 0;
+    s.jmap_said.remove(&account);
+    s.jmap_noted.remove(&account);
     request.background = p::bool(v, "background").unwrap_or(false);
     serde_json::to_value(request).map_err(|e| fail(e.to_string()))
 }
@@ -425,9 +426,16 @@ fn apply_jmap_news(s: &mut Session, result: JmapMailResult) -> CmdResult {
     let mut errors = result.errors.clone();
     errors.extend(refused.iter().cloned());
     errors.extend(notices.iter().cloned());
-    s.graph_said.extend(refused);
-    s.graph_said.extend(notices.iter().cloned());
-    s.graph_noted = s.graph_noted.saturating_add(notices.len());
+    // With this account, not on the list an Exchange or Graph run drains when it finishes.
+    {
+        let lines = s.jmap_said.entry(account).or_default();
+        lines.extend(refused);
+        lines.extend(notices.iter().cloned());
+    }
+    {
+        let noted = s.jmap_noted.entry(account).or_default();
+        *noted = noted.saturating_add(notices.len());
+    }
     if result.auth_refused {
         errors.insert(0, mailcraft_i18n::fmt(lang.t("The server turned down the sign-in for {name}: sign in again"), &[("name", &name)]));
     }
@@ -455,9 +463,9 @@ fn apply_jmap_news(s: &mut Session, result: JmapMailResult) -> CmdResult {
     let summary = errors.first().cloned().unwrap_or_else(|| "Up to date".to_string());
     // What the server refused in the run, said in the status at its end, once and ahead of
     // anything else. (Each line was in the `errors` of the piece that brought it.)
-    let noted = if result.partial { 0 } else { std::mem::take(&mut s.graph_noted) };
-    let refused = if result.partial { Vec::new() } else { std::mem::take(&mut s.graph_said) };
-    let refusals = refused.len().saturating_sub(noted);
+    let noted = if result.partial { 0 } else { s.jmap_noted.remove(&account).unwrap_or(0) };
+    let run_lines = if result.partial { Vec::new() } else { s.jmap_said.remove(&account).unwrap_or_default() };
+    let refusals = run_lines.len().saturating_sub(noted);
     if result.partial {
         // Under way: how far it has got.
         if let Some(progress) = &result.progress {
@@ -465,7 +473,7 @@ fn apply_jmap_news(s: &mut Session, result: JmapMailResult) -> CmdResult {
         }
     } else {
         let said = match errors.first() {
-            _ if !refused.is_empty() => refused.join(" "),
+            _ if !run_lines.is_empty() => run_lines.join(" "),
             Some(first) => first.clone(),
             None if result.stopped => lang.t("Stopped; carries on from here next time").to_string(),
             None => lang.t("Up to date").to_string(),

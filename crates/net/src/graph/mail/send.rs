@@ -212,7 +212,10 @@ pub(in crate::graph) fn send_with_receipt(
     {
         log::info!("graph sending: a draft left by an earlier try couldn't be looked for ({e})");
     }
-    let marker = format!("mailcraft-send-{local:x}");
+    // The marker names this message, not the id the mailbox file gave it. Two files on this
+    // account can both have a message 9; a marker of that id alone lets one send delete the
+    // other's draft. The Message-ID stays put when the same send is tried again.
+    let marker = receipt_marker(&message.message_id, local);
     if let Some((id, _)) = super::drafts::look(graph, &marker)?
         && !forget_draft(graph, &id, done)?
     {
@@ -236,6 +239,33 @@ pub(in crate::graph) fn send_with_receipt(
     let url = graph.url(&graph.mail_path(&format!("/messages/{id}/send")));
     let asked = graph.call(Kind::Once, &url, "POST", &[("Content-Type", "application/json")], Some("{}"), SEND_TIMEOUT, MAX_PAGE);
     settle(graph, asked, done)
+}
+
+/// The marker written on the draft a delivery receipt makes, so the next try of this send finds
+/// that draft and no other. A hash of the Message-ID: the id a mailbox file assigns is its own,
+/// and two files on one account can give it to different messages. The same message, tried again,
+/// hashes the same. One with no Message-ID falls back to its id here, which is all a retry can
+/// match. The text stays inside what a marker may be (letters, digits, a hyphen), so it can go
+/// in the filter that looks for it.
+pub(super) fn receipt_marker(message_id: &str, local: Id) -> String {
+    let id = message_id.trim().trim_start_matches('<').trim_end_matches('>');
+    let fallback = format!("local:{local:x}");
+    let key = if id.is_empty() { fallback.as_str() } else { id };
+    let left = fnv1a64(1, key.as_bytes());
+    let right = fnv1a64(2, key.as_bytes());
+    format!("mailcraft-send-{left:016x}{right:016x}")
+}
+
+/// FNV-1a over `bytes`, started from `tag`, so two tags of the same bytes differ.
+fn fnv1a64(tag: u8, bytes: &[u8]) -> u64 {
+    let mut hash = 0xcbf2_9ce4_8422_2325u64;
+    hash ^= u64::from(tag);
+    hash = hash.wrapping_mul(0x0000_0100_0000_01B3);
+    for byte in bytes {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01B3);
+    }
+    hash
 }
 
 /// Remove the draft `id` left by an earlier attempt. True when it is gone (or already was) and the
