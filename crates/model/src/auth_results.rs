@@ -524,13 +524,15 @@ fn own_block<'a>(account: Option<&Account>, m: &'a Message, for_failure: bool) -
 /// `spf.icloud.com` is nobody's verdict. A value too long to read whole names nothing.
 pub(crate) fn verdicts_its_id_names(id: &str, value: &str) -> bool {
     let (parsed, whole) = clauses(value);
-    // (The first clause is the id itself: a header that is only an id gives no verdict, #2393.)
-    let verdicts = parsed.get(1..).unwrap_or_default();
+    // (The first clause is the id itself: a header that is only an id gives no verdict, #2393.
+    // An empty clause, as a trailing `;` leaves, says nothing and is passed over.)
+    let verdicts: Vec<&Vec<String>> = parsed.get(1..).unwrap_or_default().iter().filter(|words| !words.is_empty()).collect();
     whole
         && !verdicts.is_empty()
         && verdicts.iter().all(|words| {
             words.first().is_some_and(|result| {
-                let Some((method, _)) = result.split_once('=') else { return false };
+                // (A method with no result after `=` gives no verdict.)
+                let Some((method, _)) = result.split_once('=').filter(|(_, verdict)| !verdict.is_empty()) else { return false };
                 let method = method.split('/').next().unwrap_or_default();
                 id.get(..method.len()).is_some_and(|head| head.eq_ignore_ascii_case(method))
                     && id.as_bytes().get(method.len()).is_none_or(|next| matches!(next, b'-' | b'.'))

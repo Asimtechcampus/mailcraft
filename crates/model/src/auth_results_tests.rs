@@ -1072,3 +1072,75 @@ fn a_line_split_off_the_message_still_ends_the_servers_run() {
     old.results_ends_kept = false;
     assert!(!vouched(Some(&icloud), &old));
 }
+
+/// #2393 review: a method with nothing after `=` is no verdict, so a block of them is not whole;
+/// a trailing `;` (an empty clause) takes nothing from a verdict.
+#[test]
+fn an_empty_result_is_no_verdict_and_a_trailing_semicolon_is_none_either() {
+    use crate::auth_results::verdicts_its_id_names;
+    assert!(!verdicts_its_id_names("spf.icloud.com", "spf.icloud.com; spf="));
+    assert!(!verdicts_its_id_names("spf.icloud.com", "spf.icloud.com; spf= smtp.mailfrom=a@bank.example"));
+    assert!(verdicts_its_id_names("spf.icloud.com", "spf.icloud.com; spf=pass smtp.mailfrom=a@bank.example;"));
+    assert!(!verdicts_its_id_names("spf.icloud.com", "spf.icloud.com;"));
+    let emptied = vec![
+        h("Authentication-Results", "bimi.icloud.com; bimi="),
+        h("Authentication-Results", "arc.icloud.com; arc="),
+        h("Authentication-Results", "dmarc.icloud.com; dmarc=pass header.from=bank.example"),
+        h("Authentication-Results", "dkim-verifier.icloud.com; dkim="),
+        h("Authentication-Results", "spf.icloud.com; spf="),
+        h("Received", "from mail.bank.example by mx.mail.me.com; Tue, 5 Dec 2026 10:00:00 +0000"),
+    ];
+    let m = |headers| Message {
+        uid: 7,
+        results_ends_kept: true,
+        from: Address { name: String::new(), email: "alerts@bank.example".into() },
+        headers,
+        ..Message::default()
+    };
+    assert!(!vouched(Some(&icloud_account()), &m(emptied)));
+    // iCloud's whole block, each header ending in `;`: read as without.
+    let trailing: Vec<(String, String)> = [
+        "bimi.icloud.com; bimi=none;",
+        "arc.icloud.com; arc=none;",
+        "dmarc.icloud.com; dmarc=pass header.from=bank.example;",
+        "dkim-verifier.icloud.com; dkim=pass header.d=bank.example header.i=@bank.example;",
+        "spf.icloud.com; spf=pass smtp.mailfrom=alerts@bank.example;",
+    ]
+    .into_iter()
+    .map(|v| h("Authentication-Results", v))
+    .collect();
+    assert!(vouched(Some(&icloud_account()), &m(trailing)));
+}
+
+/// #2393 review: the line that ends iCloud's run may be a `Received` hop below the one the server
+/// took the mail in at; it is kept, and reads as no hop of the server's.
+#[test]
+fn a_received_line_ending_the_run_below_the_intake_hop_changes_nothing() {
+    let all = vec![
+        h("Received", "from mx.mail.me.com by p00-icloudmta-asmtp.me.com; Tue, 5 Dec 2026 10:00:01 +0000"),
+        h("Received", "from mail.bank.example by mx.mail.me.com with ESMTPS; Tue, 5 Dec 2026 10:00:00 +0000"),
+        h("Authentication-Results", "bimi.icloud.com; bimi=none"),
+        h("Authentication-Results", "arc.icloud.com; arc=none"),
+        h("Authentication-Results", "dmarc.icloud.com; dmarc=pass header.from=bank.example"),
+        h("Authentication-Results", "dkim-verifier.icloud.com; dkim=pass header.d=bank.example header.i=@bank.example"),
+        h("Authentication-Results", "spf.icloud.com; spf=pass smtp.mailfrom=alerts@bank.example"),
+        h("Received", "from relay.bank.example by mail.bank.example; Tue, 5 Dec 2026 09:59:59 +0000"),
+        h("X-Other", "baz"),
+    ];
+    let (headers, header_block) = crate::headers::split(all);
+    assert!(headers.iter().any(|(n, v)| n == "Received" && v.starts_with("from relay.bank.example")), "{headers:?}");
+    assert!(crate::headers::stay_as_split(&headers));
+    let m = Message {
+        uid: 7,
+        results_ends_kept: true,
+        hops_kept: true,
+        from: Address { name: String::new(), email: "alerts@bank.example".into() },
+        headers,
+        header_block,
+        ..Message::default()
+    };
+    assert!(vouched(Some(&icloud_account()), &m));
+    // Read in again as a mailbox file is, it is not split again (nothing changes, and no work).
+    let read = crate::Messages::read([(m.id, std::sync::Arc::new(m.clone()))].into_iter().collect());
+    assert!(read.values().all(|r| r.headers == m.headers && vouched(Some(&icloud_account()), r)));
+}

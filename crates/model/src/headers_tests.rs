@@ -8,7 +8,7 @@ use std::sync::Arc;
 use proptest::prelude::*;
 
 use crate::headers::{
-    self, HeaderBlock, HeaderLine, MAX_BLOCK_LINES, MAX_HEADER_BLOCK, WORKING, is_working, is_working_name, may_stay, merge, split,
+    self, HeaderBlock, HeaderLine, MAX_BLOCK_LINES, MAX_HEADER_BLOCK, WORKING, is_working, is_working_name, may_stay, merge, split, stay_as_split,
 };
 use crate::{Mailbox, Message};
 
@@ -283,6 +283,8 @@ proptest! {
         // What stays may stay, or ends a run of `Authentication-Results` (#2393).
         let ends = |list: &[(String, String)], at: usize| at > 0 && list.get(at - 1).is_some_and(|(n, _)| n == "Authentication-Results") && list.get(at).is_some_and(|(n, _)| n != "Authentication-Results");
         prop_assert!(working.iter().enumerate().all(|(at, (n, v))| may_stay(n, v) || ends(&working, at)));
+        // And loading it again doesn't split it again (#2393 review).
+        prop_assert!(stay_as_split(&working));
         // Every line that ends such a run stays.
         let enders = (0..all.len()).filter(|at| ends(&all, *at)).count();
         prop_assert_eq!(enders, (0..working.len()).filter(|at| ends(&working, *at)).count());
@@ -466,4 +468,15 @@ fn every_name_the_program_reads_stays_on_the_message() {
 fn the_constants_the_scan_knows_are_the_ones_in_the_code() {
     assert_eq!(constant("NOT_DOWNLOADED"), Some(crate::NOT_DOWNLOADED));
     assert_eq!(headers::OWN_PREFIX, "X-MailCraft-");
+}
+
+/// #2393 review: lines as a split leaves them are not split again as a mailbox is loaded; a line
+/// that may not stay and ends no run of `Authentication-Results` is.
+#[test]
+fn only_lines_a_split_would_not_leave_are_split_again() {
+    let l = |n: &str, v: &str| (n.to_string(), v.to_string());
+    assert!(stay_as_split(&[l("Authentication-Results", "a; spf=pass"), l("X-A", "1"), l("Received", "x")]));
+    assert!(!stay_as_split(&[l("Authentication-Results", "a; spf=pass"), l("X-A", "1"), l("X-B", "2")]));
+    assert!(!stay_as_split(&[l("X-A", "1")]));
+    assert!(stay_as_split(&[]));
 }

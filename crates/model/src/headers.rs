@@ -96,6 +96,17 @@ pub fn may_stay(name: &str, value: &str) -> bool {
     is_working(name, value) || name.eq_ignore_ascii_case("Received")
 }
 
+/// Whether `headers` stand as [`split`] leaves them: each line may stay ([`may_stay`]) or ends a
+/// run of `Authentication-Results` (#2393). A message loaded whose lines do is not split again.
+pub fn stay_as_split(headers: &[(String, String)]) -> bool {
+    let mut after_results = false;
+    headers.iter().all(|(name, value)| {
+        let results = name.eq_ignore_ascii_case("Authentication-Results");
+        let ends_results = std::mem::replace(&mut after_results, results) && !results;
+        ends_results || may_stay(name, value)
+    })
+}
+
 /// Whether every header line with this name stays on the message ([`is_working`]).
 pub fn is_working_name(name: &str) -> bool {
     WORKING.iter().any(|w| w.eq_ignore_ascii_case(name)) || name.get(..OWN_PREFIX.len()).is_some_and(|start| start.eq_ignore_ascii_case(OWN_PREFIX))
@@ -377,7 +388,7 @@ impl Message {
     /// message's block ([`split`]): for a message read before the two were kept apart, or one a
     /// line was added to. A block kept outside memory stays as it is, and so does the rest.
     pub fn split_headers(&mut self) {
-        if !self.header_block.is_loaded() || self.headers.iter().all(|(name, value)| may_stay(name, value)) {
+        if !self.header_block.is_loaded() || stay_as_split(&self.headers) {
             return;
         }
         let all = self.all_headers();

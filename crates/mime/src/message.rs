@@ -125,6 +125,10 @@ pub struct Message {
     pub headers_cut: bool,
     /// An Exchange `AuthAs` stamp ([`crate::AUTH_AS`]) was read from it.
     pub fresh_stamps: bool,
+    /// A field read into the message, not kept in `headers` (`Subject`, `From`, `Content-Type`…),
+    /// came right after an `Authentication-Results` kept there: where that run of them ended can't
+    /// be told from `headers`, and a sender's below it would seem to go on with it (#2393).
+    pub results_end_dropped: bool,
     /// The bytes a Digitally signed or Encrypted message came as, in CRLF lines
     /// ([`crate::parse_fetched`]), which [`crate::write()`] writes its body from.
     pub original: Option<Arc<Vec<u8>>>,

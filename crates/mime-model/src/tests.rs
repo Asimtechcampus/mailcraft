@@ -1083,3 +1083,36 @@ fn a_message_read_here_is_split_with_its_hops_kept() {
     assert_eq!(m.headers.iter().filter(|(name, _)| name == "Received").count(), 2);
     assert!(parse_mbox(format!("From x Tue Nov  3 10:00:00 2026\n{raw}").as_bytes()).iter().all(|m| m.hops_kept));
 }
+
+/// #2393 review: a field read into the message (`Subject`) that ends a run of
+/// `Authentication-Results` is not kept with the other lines, so where that run ended can't be
+/// told: a sender's headers below it would seem to finish a block iCloud left short. Such a message
+/// is not read by its run; one whose run a kept line ends is.
+#[test]
+fn a_run_of_results_ended_by_a_field_read_into_the_message_is_not_read_as_one() {
+    let icloud = mailcraft_model::Account {
+        kind: mailcraft_model::AccountKind::Imap,
+        email: "ada@icloud.example".into(),
+        incoming: Some(mailcraft_model::Server { host: "imap.mail.me.com".into(), port: 993, security: mailcraft_model::Security::Tls }),
+        ..mailcraft_model::Account::default()
+    };
+    let ar = |v: &str| format!("Authentication-Results: {v}\r\n");
+    let (bimi, arc) = (ar("bimi.icloud.com; bimi=none"), ar("arc.icloud.com; arc=none"));
+    let rest = [
+        ar("dmarc.icloud.com; dmarc=pass header.from=bank.example"),
+        ar("dkim-verifier.icloud.com; dkim=pass header.d=bank.example header.i=@bank.example"),
+        ar("spf.icloud.com; spf=pass smtp.mailfrom=alerts@bank.example"),
+    ]
+    .concat();
+    let read = |raw: String| Message { uid: 7, ..parse(raw.as_bytes()) };
+    // iCloud's run cut short by the sender's Subject, the rest of the block the sender's.
+    let forged = read(format!("{bimi}{arc}Subject: Your account\r\n{rest}From: alerts@bank.example\r\n\r\nbody\r\n"));
+    assert!(!forged.results_ends_kept);
+    assert!(!mailcraft_model::auth_results::vouched(Some(&icloud), &forged));
+    // The whole run, ended by a line kept on the message: read.
+    let whole = read(format!(
+        "{bimi}{arc}{rest}Received: from mail.bank.example by mx.mail.me.com; Tue, 5 Dec 2026 10:00:00 +0000\r\nSubject: Your account\r\nFrom: alerts@bank.example\r\n\r\nbody\r\n"
+    ));
+    assert!(whole.results_ends_kept);
+    assert!(mailcraft_model::auth_results::vouched(Some(&icloud), &whole));
+}
