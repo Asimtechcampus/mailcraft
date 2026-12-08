@@ -229,7 +229,7 @@ fn read_headers(headers: &Headers, m: &mut Message) {
             }
         }
         let kept = m.headers.len() > kept_before;
-        m.results_end_dropped |= after_results && !results && !kept;
+        m.results_end_dropped |= after_results && !kept;
         after_results = results && kept;
     }
     if complete {

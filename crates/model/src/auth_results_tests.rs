@@ -1144,3 +1144,15 @@ fn a_received_line_ending_the_run_below_the_intake_hop_changes_nothing() {
     let read = crate::Messages::read([(m.id, std::sync::Arc::new(m.clone()))].into_iter().collect());
     assert!(read.values().all(|r| r.headers == m.headers && vouched(Some(&icloud_account()), r)));
 }
+
+#[test]
+fn a_line_ending_a_run_of_results_stays_when_a_file_is_read() {
+    // `X-A` is no line that stays by name: it stays on the message only because it ends the run.
+    let headers = vec![h("Authentication-Results", "spf.icloud.com; spf=pass smtp.mailfrom=alerts@bank.example"), h("X-A", "b")];
+    assert!(!crate::headers::may_stay("X-A", "b"));
+    let m = std::sync::Arc::new(Message { uid: 7, results_ends_kept: true, headers: headers.clone(), ..Message::default() });
+    let read = crate::Messages::read([(m.id, m.clone())].into_iter().collect());
+    // Not split again: the message read is the very one given, untouched.
+    assert!(read.get(&m.id).is_some_and(|r| std::sync::Arc::ptr_eq(r, &m)), "split again on load");
+    assert!(read.values().all(|r| r.headers == headers));
+}
