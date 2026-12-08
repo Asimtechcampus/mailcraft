@@ -299,5 +299,168 @@ fn sent_copies_to_delete_are_capped() {
         s.mailbox.remove_message(id).unwrap();
     }
     assert_eq!(s.mailbox.sent_copies_unwanted.len(), mailcraft_model::MAX_SENT_COPIES_UNWANTED);
-    assert_eq!(s.mailbox.sent_copies_unwanted.first().map(|(_, id)| id.as_str()), Some("m5@example.org"));
+    assert_eq!(s.mailbox.sent_copies_unwanted.first().map(|(_, id, _)| id.as_str()), Some("m5@example.org"));
+}
+
+/// The page that lists, in Sent Items, an item of `account` with the Message-ID `message_id` and
+/// the server id `server`.
+fn listed(s: &mut Session, account: Id, message_id: &str, server: &str) {
+    let item = GraphMessage {
+        server: ServerMessage { id: server.into(), folder: "F2".into(), change_key: "CK".into(), ..Default::default() },
+        message_id: message_id.into(),
+        subject: "Re: Kickoff".into(),
+        from: Address::new("Ada", "ada@example.org"),
+        sent: 2_000,
+        received: 2_000,
+        ..Default::default()
+    };
+    // (Read on from where Sent Items is: a page from elsewhere is left out.)
+    let sent = s.mailbox.folder_by_server(account, "F2").unwrap();
+    let from = s.mailbox.folder(sent).and_then(|f| f.server.as_ref()).map(|x| x.sync_state.clone()).unwrap_or_default();
+    let page = EwsMessagePage { folder: "F2".into(), messages: vec![item], last: true, from, state: format!("S-{server}"), ..Default::default() };
+    apply_ews_mail(s, EwsMailResult { pages: vec![page], partial: true, ..piece(account) }).unwrap();
+}
+
+/// Whether the next run deletes the server's item `server`.
+fn deletes(s: &Session, account: Id, server: &str) -> bool {
+    let request = ews_mail_request(s, account, false).unwrap();
+    request.messages.iter().any(|c| matches!(c, mailcraft_model::sync::MessageChange::Delete { id } if id == server))
+}
+
+/// A reply kept as sent, then deleted for good before its copy is listed: its id and Message-ID.
+fn sent_then_deleted(s: &mut Session, account: Id, original: Id) -> (Id, String) {
+    let id = reply(s, account, original);
+    let message_id = s.mailbox.message(id).unwrap().message_id.clone();
+    went(s, account, id);
+    s.run("mail.deletePermanently", &json!({"ids": [id]})).unwrap();
+    assert!(s.mailbox.message(id).is_none());
+    assert_eq!(s.mailbox.sent_copies_unwanted.len(), 1);
+    (id, message_id)
+}
+
+/// #2211 review: undoing a change made between the delete and the listing that used its entry up
+/// doesn't bring the entry back: a later item of that Message-ID in Sent Items (a list's echo,
+/// another device's rule) would be deleted on the server for good.
+#[test]
+fn an_undo_never_brings_back_a_sent_copy_to_delete_that_a_listing_used_up() {
+    let (mut s, account, original, _) = setup();
+    let (_, message_id) = sent_then_deleted(&mut s, account, original);
+    s.run("mail.flag", &json!({"id": original})).unwrap();
+    listed(&mut s, account, &message_id, "S1");
+    assert!(s.mailbox.sent_copies_unwanted.is_empty() && deletes(&s, account, "S1"));
+    assert!(s.undo(), "the flag is undone");
+    assert!(s.mailbox.sent_copies_unwanted.is_empty(), "used up: {:?}", s.mailbox.sent_copies_unwanted);
+
+    // A later item of that Message-ID filed in Sent Items comes down, and is not deleted.
+    listed(&mut s, account, &message_id, "S9");
+    assert!(s.mailbox.messages.values().any(|m| m.message_id == message_id && m.server.as_ref().is_some_and(|x| x.id == "S9")));
+    assert!(!deletes(&s, account, "S9"));
+}
+
+/// #2211 review: undoing the delete after its copy was deleted on the server brings the message
+/// back as this computer's own: it takes no later item of its Message-ID for its copy.
+#[test]
+fn a_sent_message_brought_back_after_its_copy_was_deleted_waits_for_no_copy() {
+    let (mut s, account, original, _) = setup();
+    let (id, message_id) = sent_then_deleted(&mut s, account, original);
+    listed(&mut s, account, &message_id, "S1");
+    assert!(s.undo(), "the delete is undone");
+    let back = s.mailbox.message(id).expect("brought back");
+    assert!(!back.sent_clear && back.server.is_none());
+    assert!(s.mailbox.sent_copies_unwanted.is_empty());
+    listed(&mut s, account, &message_id, "S9");
+    assert!(s.mailbox.message(id).is_some_and(|m| m.server.is_none()), "not bound to the later item");
+    assert!(!deletes(&s, account, "S9"));
+}
+
+/// Undoing the delete before the copy is listed: the message is kept again and takes its copy;
+/// redoing it deletes the copy when it is listed, as the delete did.
+#[test]
+fn undo_and_redo_of_the_delete_before_the_copy_is_listed_keep_the_entry_in_step() {
+    let (mut s, account, original, _) = setup();
+    let (id, message_id) = sent_then_deleted(&mut s, account, original);
+    assert!(s.undo());
+    assert!(s.mailbox.sent_copies_unwanted.is_empty(), "its message is back to take its copy");
+    assert!(s.mailbox.message(id).is_some_and(|m| m.sent_clear));
+    assert!(s.redo());
+    assert!(s.mailbox.message(id).is_none());
+    assert_eq!(s.mailbox.sent_copies_unwanted.iter().map(|(a, m, _)| (*a, m.as_str())).collect::<Vec<_>>(), [(account, message_id.as_str())]);
+    listed(&mut s, account, &message_id, "S1");
+    assert!(deletes(&s, account, "S1"));
+
+    // Undone, then the copy listed: one message, the one kept.
+    let (mut s, account, original, _) = setup();
+    let (id, message_id) = sent_then_deleted(&mut s, account, original);
+    assert!(s.undo());
+    listed(&mut s, account, &message_id, "S1");
+    let same: Vec<_> = s.mailbox.messages.values().filter(|m| m.message_id == message_id).map(|m| m.id).collect();
+    assert_eq!(same, [id]);
+    assert!(!deletes(&s, account, "S1"));
+}
+
+/// #2211 review: a copy waited for past [`mailcraft_model::SENT_COPY_UNWANTED_KEPT`] (one the
+/// server never filed) is let go of: a later item of that Message-ID comes down, not deleted.
+#[test]
+fn a_sent_copy_to_delete_is_waited_for_only_so_long() {
+    let (mut s, account, _, _) = setup();
+    let now = s.now();
+    s.mailbox.sent_copies_unwanted =
+        vec![(account, "old@example.org".into(), now - mailcraft_model::SENT_COPY_UNWANTED_KEPT - 1), (account, "new@example.org".into(), now - 60)];
+    listed(&mut s, account, "old@example.org", "S1");
+    assert!(s.mailbox.messages.values().any(|m| m.message_id == "old@example.org"), "it comes down");
+    assert!(!deletes(&s, account, "S1"));
+    listed(&mut s, account, "new@example.org", "S2");
+    assert!(deletes(&s, account, "S2"), "one still waited for is deleted");
+    assert!(s.mailbox.sent_copies_unwanted.is_empty());
+}
+
+/// #2211 review: removing the account lets go of its sent copies to delete.
+#[test]
+fn removing_the_account_lets_go_of_its_sent_copies_to_delete() {
+    let (mut s, account, original, _) = setup();
+    sent_then_deleted(&mut s, account, original);
+    s.run("account.remove", &json!({"id": account})).unwrap();
+    assert!(s.mailbox.sent_copies_unwanted.is_empty());
+}
+
+/// #2211 review: a copy of a kept message is a message of its own (never taken for the server's
+/// copy); the kept message moved in its account stays kept; one put in another account is not.
+#[test]
+fn a_copy_or_a_move_to_another_account_is_not_kept_as_sent() {
+    let (mut s, account, original, _) = setup();
+    let id = reply(&mut s, account, original);
+    went(&mut s, account, id);
+    let projects = s.mailbox.folders.iter().find(|f| f.account == account && f.name == "Projects").map(|f| f.id).unwrap();
+    s.run("mail.copy", &json!({"id": id, "folder": projects})).unwrap();
+    let copy = s.mailbox.messages_in(projects).next().expect("copied").clone();
+    assert!(!copy.sent_clear, "the copy is not the message sent");
+    s.run("mail.move", &json!({"id": id, "folder": projects})).unwrap();
+    assert!(s.mailbox.message(id).is_some_and(|m| m.sent_clear), "moved in its account, still the one sent");
+
+    let mut m = (*s.mailbox.message(id).unwrap()).clone();
+    m.lies_in(projects, account, 0, None);
+    assert!(m.sent_clear);
+    m.lies_in(projects, account + 1000, 0, None);
+    assert!(!m.sent_clear, "another account's server files no copy of it");
+}
+
+/// #2211 review: a request never decides again for a message a run already carries.
+#[test]
+fn a_request_leaves_alone_how_a_message_in_flight_went() {
+    use mailcraft_model::digital_signature::SignatureFormat;
+    use mailcraft_model::signing::SigningKey;
+    let (mut s, account, original, _) = setup();
+    let id = reply(&mut s, account, original);
+    let mut sends = ews_mail_request(&s, account, false).unwrap().sends;
+    super::super::graph_send::note_sends(&mut s, &sends);
+    assert!(s.mailbox.message(id).unwrap().sent_clear);
+    s.mailbox.message_mut(id).unwrap().sending = true;
+    // A later request would sign it: the run carrying it sent it clear.
+    for send in &mut sends {
+        if let Some(mime) = send.mime.as_mut() {
+            mime.sign_with = Some(SigningKey { format: SignatureFormat::Smime, fingerprint: "AB".repeat(32), label: String::new() });
+        }
+    }
+    super::super::graph_send::note_sends(&mut s, &sends);
+    assert!(s.mailbox.message(id).unwrap().sent_clear, "decided by the run that carries it");
 }

@@ -157,9 +157,9 @@ impl Mailbox {
             .message(id)
             .filter(|m| m.sent_clear && m.server.is_none() && !m.message_id.is_empty())
             .filter(|m| self.folder(m.folder).is_none_or(|f| f.kind != FolderKind::Outbox))
-            .map(|m| (m.account, m.message_id.clone()));
+            .map(|m| (m.account, m.message_id.clone(), m.date));
         if let Some(entry) = unwanted
-            && !self.sent_copies_unwanted.contains(&entry)
+            && !self.sent_copies_unwanted.iter().any(|(a, id, _)| *a == entry.0 && *id == entry.1)
         {
             let over = self.sent_copies_unwanted.len().saturating_add(1).saturating_sub(super::MAX_SENT_COPIES_UNWANTED);
             self.sent_copies_unwanted.drain(..over);

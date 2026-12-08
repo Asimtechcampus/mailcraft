@@ -794,6 +794,9 @@ impl Message {
         }
         // (Moved on in its account and back while it waits, it waits as before.)
         self.vanished &= uid == 0 && account == self.account;
+        // Kept as sent by the account it was sent from, it is not another account's (#2211 review):
+        // that one's server files no copy of it to take it for, nor to delete when it goes.
+        self.sent_clear &= account == self.account;
         (self.folder, self.account, self.uid, self.synced) = (folder, account, uid, synced);
         self.placed.clear();
     }

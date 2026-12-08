@@ -176,7 +176,9 @@ pub fn hold_kept_encrypted(s: &mut Session, account: Id) -> bool {
 pub fn note_sends(s: &mut Session, sends: &[SendUp]) {
     for send in sends {
         let clear = send.mime.as_ref().is_some_and(|m| m.sign_with.is_none() && m.encrypt_with.is_none() && m.encrypt != Some(true));
-        if s.mailbox.message(send.message).is_some_and(|m| m.sent_clear != clear)
+        // (Not one a run already carries: its answer is taken in by what that run was sent with,
+        // whatever a later request, which the window may yet drop, would decide.)
+        if s.mailbox.message(send.message).is_some_and(|m| !m.sending && m.sent_clear != clear)
             && let Ok(m) = s.mailbox.message_mut(send.message)
         {
             m.sent_clear = clear;
