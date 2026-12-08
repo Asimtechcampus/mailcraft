@@ -6,7 +6,7 @@
 
 use mailcraft_engine::{Part, Session};
 use mailcraft_html::Env;
-use mailcraft_model::{Attachment, FlagStatus, Id, Message};
+use mailcraft_model::{Attachment, FlagStatus, Id, Importance, Message};
 
 use crate::blocks::{self, Pictures};
 use crate::records::{AttachmentRecord, MessageView, PictureBytes};
@@ -45,12 +45,14 @@ pub(crate) fn sniff(bytes: &[u8]) -> Option<&'static str> {
     }
 }
 
-/// The message's blocks for a pane: its HTML when it reads to something, else its text; and
-/// whether they are its text part's.
+/// The message's blocks for a pane: its HTML when the reading pane shows it, else its text, by
+/// the one rule everyone who reads the message goes by ([`mailcraft_html::shows_html`], as the
+/// desktop pane and an agent decide it); and whether they are its text part's.
 fn read(message: &Message, env: &Env) -> (Vec<mailcraft_html::Block>, bool, bool) {
     let read = message.body.html.as_deref().map(|html| mailcraft_html::parse_in(html, env));
+    let names_a_part = |src: &str| mailcraft_model::shown::part(message, src).is_some();
     match read {
-        Some(r) if mailcraft_html::has_text(&r.blocks) || !mailcraft_html::images(&r.blocks).is_empty() || message.body.text.trim().is_empty() => {
+        Some(r) if mailcraft_html::shows_html(&r.blocks, &message.body.text, mailcraft_model::shown::CAN_DOWNLOAD, names_a_part) => {
             (r.blocks, r.dark_design, false)
         }
         _ => (mailcraft_html::text_blocks(&message.body.text), false, true),
@@ -111,6 +113,8 @@ impl Core {
                 when: mailcraft_engine::list::when(&m),
                 unread: !m.read,
                 flagged: m.flag == FlagStatus::Flagged,
+                important: m.importance == Importance::High,
+                low_importance: m.importance == Importance::Low,
                 categories: text::first(&m.categories, MAX_CATEGORIES, |c| text::clip(c, MAX_NAME)),
                 attachments: text::first(m.attachments.iter().enumerate(), MAX_LISTED, |(i, a)| AttachmentRecord {
                     index: text::count_of(i),
