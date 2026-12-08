@@ -533,6 +533,12 @@ msgstr "@{login}: združeni PR: {prs}, potrditve: {commits}, +{added} / −{dele
 msgid "A .pst file is being imported: try again when it is done"
 msgstr "Datoteka .pst se uvaža: poskusite znova, ko se konča"
 
+#. why a mail server couldn't be used
+#: crates/net/src/sync.rs
+#, fuzzy
+msgid "A Bcc copy of \"{subject}\" went without a delivery receipt: the outgoing server doesn't offer them"
+msgstr "Skrita kopija »{subject}« je bila poslana brez potrdila o dostavi: odhodni strežnik jih ne ponuja"
+
 #. interface
 #: crates/ui-egui/src/digital_signatures.rs
 #, fuzzy
@@ -2431,6 +2437,12 @@ msgstr "Prosite seznam, naj vam preneha pošiljati pošto. MailCraft najprej vpr
 msgid "Ask to be told when the message is read"
 msgstr "Prosi za obvestilo, ko je sporočilo prebrano"
 
+#. ribbon
+#: crates/ui-egui/src/ribbon.rs
+#, fuzzy
+msgid "Ask to be told when the message reaches the recipient's mailbox. A JMAP account does not ask yet"
+msgstr "Prosi za obvestilo, ko sporočilo doseže nabiralnik prejemnika. Račun JMAP tega še ne zahteva"
+
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PicturesSettings.kt
 #, fuzzy
@@ -2877,11 +2889,17 @@ msgstr "Osnovno (uporabniško ime in geslo prek varne povezave)"
 msgid "Basic Text"
 msgstr "Osnovno besedilo"
 
-#. android, interface
-#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ComposerScreen.kt crates/ui-egui/src/compose.rs
+#. android, interface, ribbon
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ComposerScreen.kt crates/ui-egui/src/compose.rs crates/ui-egui/src/ribbon.rs
 #, fuzzy
 msgid "Bcc"
 msgstr "Skp"
+
+#. why a mail server couldn't be used
+#: crates/net/src/sync.rs
+#, fuzzy
+msgid "Bcc copies of \"{subject}\" went without a delivery receipt: the outgoing server doesn't offer them"
+msgstr "Skrite kopije »{subject}« so bile poslane brez potrdila o dostavi: odhodni strežnik jih ne ponuja"
 
 #. interface
 #: crates/ui-egui/src/reading.rs
@@ -3481,8 +3499,8 @@ msgstr "Spremembe kategorij dovoljene"
 msgid "Category Changes to Send"
 msgstr "Spremembe kategorij za pošiljanje"
 
-#. android, interface
-#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ComposerScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/MessageHeader.kt crates/ui-egui/src/advanced_search.rs crates/ui-egui/src/compose.rs
+#. android, interface, ribbon
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ComposerScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/MessageHeader.kt crates/ui-egui/src/advanced_search.rs crates/ui-egui/src/compose.rs crates/ui-egui/src/ribbon.rs
 #, fuzzy
 msgid "Cc"
 msgstr "Kp"
@@ -15280,6 +15298,12 @@ msgstr "Odstrani prilogo"
 msgid "Remove Everything"
 msgstr "Odstrani vse"
 
+#. command label, interface
+#: crates/engine/src/cmd/compose.rs crates/ui-egui/src/compose.rs
+#, fuzzy
+msgid "Remove Forwarded Headers"
+msgstr "Odstrani glave posredovanega sporočila"
+
 #. ribbon
 #: crates/ui-egui/src/ribbon.rs
 #, fuzzy
@@ -15749,8 +15773,8 @@ msgstr "Prijavi težavo"
 msgid "Request Responses"
 msgstr "Zahtevaj odgovore"
 
-#. ribbon
-#: crates/ui-egui/src/ribbon.rs
+#. command label, ribbon
+#: crates/engine/src/cmd/compose.rs crates/ui-egui/src/ribbon.rs
 #, fuzzy
 msgid "Request a Delivery Receipt"
 msgstr "Zahtevaj potrdilo o dostavi"
@@ -17271,6 +17295,18 @@ msgstr "Občutljivost je"
 msgid "Sent"
 msgstr "Poslano"
 
+#. why a mail server couldn't be used
+#: crates/net/src/sync.rs
+#, fuzzy
+msgid "Sent \"{subject}\" without a delivery receipt: the outgoing server doesn't offer them"
+msgstr "»{subject}« je bilo poslano brez potrdila o dostavi: odhodni strežnik jih ne ponuja"
+
+#. what a command says
+#: crates/engine/src/cmd/graph_send.rs
+#, fuzzy
+msgid "Sent '{subject}' without a delivery receipt: a JMAP account does not ask yet"
+msgstr "'{subject}' je bilo poslano brez potrdila o dostavi: račun JMAP tega še ne zahteva"
+
 #. name
 #: crates/model/src/mailbox.rs
 #, fuzzy
@@ -17576,10 +17612,22 @@ msgid "Show As"
 msgstr "Pokaži kot"
 
 #. command label
+#: crates/ui-egui/src/lib.rs
+#, fuzzy
+msgid "Show Bcc"
+msgstr "Pokaži Skp"
+
+#. command label
 #: crates/engine/src/cmd/calendar.rs
 #, fuzzy
 msgid "Show Calendar"
 msgstr "Pokaži koledar"
+
+#. command label
+#: crates/ui-egui/src/lib.rs
+#, fuzzy
+msgid "Show Cc"
+msgstr "Pokaži Kp"
 
 #. command label
 #: crates/engine/src/cmd/view.rs
@@ -17598,6 +17646,12 @@ msgstr "Pokaži stike od"
 #, fuzzy
 msgid "Show Contributors"
 msgstr "Pokaži sodelavce"
+
+#. ribbon
+#: crates/ui-egui/src/ribbon.rs
+#, fuzzy
+msgid "Show Fields"
+msgstr "Pokaži polja"
 
 #. interface
 #: crates/ui-egui/src/account_setup.rs
@@ -25644,12 +25698,6 @@ msgstr "najprej zaprite pogovor: v vsakem od 1000 odprtih je izbrano sporočilo"
 msgid "collected from mail"
 msgstr "zbrano iz pošte"
 
-#. why a command can't run
-#: crates/engine/src/gmail.rs
-#, fuzzy
-msgid "comes once Google has reviewed MailCraft"
-msgstr "pride, ko Google pregleda MailCraft"
-
 #. interface
 #: crates/ui-egui/src/forms.rs
 #, fuzzy
@@ -25982,6 +26030,12 @@ msgstr "je zunaj mape, ki se prazni: puščeno pri miru"
 msgid "is part of a mailbox you opened from outside MailCraft's own folder: it is yours and was not touched"
 msgstr "je del poštnega predala, ki je bil odprt zunaj lastne mape MailCraft: je vaš in ni bil spremenjen"
 
+#. why a command can't run
+#: crates/engine/src/gmail.rs
+#, fuzzy
+msgid "is switched off in this build"
+msgstr "je v tej različici izklopljeno"
+
 #. interface
 #: crates/ui-egui/src/data_removal.rs
 #, fuzzy
@@ -26167,6 +26221,12 @@ msgstr "piše drugim osebam ali seže v splet"
 #, fuzzy
 msgid "its account"
 msgstr "njegov račun"
+
+#. why a mail server couldn't be used
+#: crates/net/src/transport.rs
+#, fuzzy
+msgid "its address is on this computer or a private network"
+msgstr "njegov naslov je na tem računalniku ali v zasebnem omrežju"
 
 #. why a mail server couldn't be used
 #: crates/net/src/transport.rs
@@ -30707,6 +30767,16 @@ msgstr[0] "{n} sporočilo, ki se je po zavrnjenem brisanju vrnilo prazno, se zno
 msgstr[1] "{n} sporočili, ki sta se po zavrnjenem brisanju vrnili prazni, se znova prenašata."
 msgstr[2] "{n} sporočila, ki so se po zavrnjenem brisanju vrnila prazna, se znova prenašajo."
 msgstr[3] "{n} sporočil, ki so se po zavrnjenem brisanju vrnila prazna, se znova prenaša."
+
+#. what a command says
+#: crates/engine/src/cmd/ews_mail.rs
+#, fuzzy
+msgid "{n} message that was only on this computer was in a folder the server no longer lists. It is now in the folder \"{name}\"."
+msgid_plural "{n} messages that were only on this computer were in a folder the server no longer lists. They are now in the folder \"{name}\"."
+msgstr[0] "{n} sporočilo, ki je bilo samo v tem računalniku, je bilo v mapi, ki je strežnik ne navaja več. Zdaj je v mapi „{name}“."
+msgstr[1] "{n} sporočili, ki sta bili samo v tem računalniku, sta bili v mapi, ki je strežnik ne navaja več. Zdaj sta v mapi „{name}“."
+msgstr[2] "{n} sporočila, ki so bila samo v tem računalniku, so bila v mapi, ki je strežnik ne navaja več. Zdaj so v mapi „{name}“."
+msgstr[3] "{n} sporočil, ki so bila samo v tem računalniku, je bilo v mapi, ki je strežnik ne navaja več. Zdaj so v mapi „{name}“."
 
 #. interface
 #: crates/ui-egui/src/lib.rs
