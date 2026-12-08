@@ -18,11 +18,18 @@ impl<S: Read + Write> Imap<S> {
     /// Prefer the server's advertised PLAIN mechanism; otherwise use LOGIN. The host must
     /// secure the stream first. Unknown capabilities are queried here; known ones are reused.
     /// A `NO` refusal never triggers a second attempt with another mechanism (the password was
-    /// judged). A `BAD` answer to `AUTHENTICATE PLAIN` that came without a continuation means
-    /// the server listed the capability but has no such command, which some servers do; LOGIN is
-    /// tried then. A `BAD` after a `+` continuation is about the response, so LOGIN is not tried
-    /// and the password is not sent a second time.
+    /// judged). A `BAD` answer to `AUTHENTICATE PLAIN` before the password went out (no SASL-IR,
+    /// no `+` continuation) means the server listed the capability but has no such command, which
+    /// some servers do; LOGIN is tried then. A `BAD` once the password was sent, inline or after a
+    /// `+`, is about the response, so LOGIN is not tried and the password is not sent again.
     pub fn authenticate_password(&mut self, user: &str, password: &str) -> Result<(), ProtoError> {
+        self.authenticate_password_with(user, password, true)
+    }
+
+    /// As [`Self::authenticate_password`], with the LOGIN fallback after a `BAD` allowed only when
+    /// `login_fallback` is set: a host retrying after a refusal turns it off so the mechanism
+    /// never changes on the retry.
+    pub fn authenticate_password_with(&mut self, user: &str, password: &str, login_fallback: bool) -> Result<(), ProtoError> {
         self.password_refused = false;
         if password.is_empty() {
             return Err(ProtoError::Auth(said!("enter a password to sign in")));
@@ -50,7 +57,6 @@ impl<S: Read + Write> Imap<S> {
         self.wire.write(command.as_bytes())?;
         self.wire.flush()?;
         let mut sent = inline;
-        let mut continued = false;
         let mut cancelled = false;
         let verdict = loop {
             if let Some(verdict) = self.read_until(&tag, true, &mut ignore)? {
@@ -64,7 +70,6 @@ impl<S: Read + Write> Imap<S> {
                 "*"
             } else {
                 sent = true;
-                continued = true;
                 response.as_str()
             };
             log::trace!("C: ***");
@@ -76,11 +81,11 @@ impl<S: Read + Write> Imap<S> {
             Status::Ok if !sent => Err(ProtoError::Protocol(said!("the server accepted a password that was not sent"))),
             Status::Ok => self.signed_in(&verdict),
             Status::No => Err(self.password_refusal(&verdict)),
-            // A BAD without a continuation says the server has no such command, not that the
+            // A BAD before the password went out says the server has no such command, not that the
             // password is wrong: some servers list AUTH=PLAIN without implementing AUTHENTICATE.
-            // LOGIN is tried then. After a `+` the command exists and BAD is about the response,
-            // so LOGIN would only send the password again.
-            Status::Bad if !continued => self.login(user, password),
+            // LOGIN is tried then. Once the password was sent (inline with SASL-IR or after a `+`)
+            // BAD is about the response, so LOGIN would only send the password again.
+            Status::Bad if !sent && login_fallback => self.login(user, password),
             _ => Err(ProtoError::Rejected(self.refusal(&verdict))),
         }
     }
