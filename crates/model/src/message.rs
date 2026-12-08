@@ -409,6 +409,13 @@ pub struct Message {
     /// without its verdicts (`Session::loaded_to_write` in the engine).
     #[serde(skip_serializing_if = "is_false")]
     pub hops_kept: bool,
+    /// Whether [`Message::headers`] were split by a MailCraft that keeps on the message the line
+    /// that ends each run of `Authentication-Results` ([`crate::headers::split`], #2393). Only then
+    /// is a provider that writes one header per check (iCloud) read by its run of them: in mail
+    /// split before, the line that ended the server's run may be in the block, and a sender's
+    /// header below it would seem to carry on the run. Set and carried as [`Message::hops_kept`].
+    #[serde(skip_serializing_if = "is_false")]
+    pub results_ends_kept: bool,
     /// The message's UID in the server mailbox of the folder it is in (IMAP); 0 for a message
     /// that isn't on the server there (yet).
     #[serde(skip_serializing_if = "is_zero")]
