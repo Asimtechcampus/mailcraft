@@ -532,6 +532,12 @@ msgstr "@{login}: {prs} beolvasztott PR, {commits} véglegesítés, +{added} / �
 msgid "A .pst file is being imported: try again when it is done"
 msgstr "A .pst fájlt importálják: próbálja újra, ha kész"
 
+#. why a mail server couldn't be used
+#: crates/net/src/sync.rs
+#, fuzzy
+msgid "A Bcc copy of \"{subject}\" went without a delivery receipt: the outgoing server doesn't offer them"
+msgstr "A(z) „{subject}” titkos másolata kézbesítési visszaigazolás nélkül ment el: a kimenő kiszolgáló nem kínálja"
+
 #. interface
 #: crates/ui-egui/src/digital_signatures.rs
 #, fuzzy
@@ -2416,6 +2422,12 @@ msgstr "Kérje meg a listát, hogy ne küldjön több levelet. A MailCraft előb
 msgid "Ask to be told when the message is read"
 msgstr "Olvasási visszaigazolás kérése"
 
+#. ribbon
+#: crates/ui-egui/src/ribbon.rs
+#, fuzzy
+msgid "Ask to be told when the message reaches the recipient's mailbox. A JMAP account does not ask yet"
+msgstr "Értesítés kérése, amikor az üzenet megérkezik a címzett postaládájába. A JMAP-fiók ezt még nem kéri"
+
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PicturesSettings.kt
 #, fuzzy
@@ -2860,11 +2872,17 @@ msgstr "Alap (felhasználó neve és jelszó egy biztonságos kapcsolaton keresz
 msgid "Basic Text"
 msgstr "Alapvető szövegformázás"
 
-#. android, interface
-#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ComposerScreen.kt crates/ui-egui/src/compose.rs
+#. android, interface, ribbon
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ComposerScreen.kt crates/ui-egui/src/compose.rs crates/ui-egui/src/ribbon.rs
 #, fuzzy
 msgid "Bcc"
 msgstr "Titkos másolat"
+
+#. why a mail server couldn't be used
+#: crates/net/src/sync.rs
+#, fuzzy
+msgid "Bcc copies of \"{subject}\" went without a delivery receipt: the outgoing server doesn't offer them"
+msgstr "A(z) „{subject}” titkos másolatai kézbesítési visszaigazolás nélkül mentek el: a kimenő kiszolgáló nem kínálja"
 
 #. interface
 #: crates/ui-egui/src/reading.rs
@@ -3458,8 +3476,8 @@ msgstr "Kategóriamódosítás engedélyezve"
 msgid "Category Changes to Send"
 msgstr "Elküldendő kategóriamódosítások"
 
-#. android, interface
-#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ComposerScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/MessageHeader.kt crates/ui-egui/src/advanced_search.rs crates/ui-egui/src/compose.rs
+#. android, interface, ribbon
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ComposerScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/MessageHeader.kt crates/ui-egui/src/advanced_search.rs crates/ui-egui/src/compose.rs crates/ui-egui/src/ribbon.rs
 #, fuzzy
 msgid "Cc"
 msgstr "Másolat"
@@ -15668,8 +15686,8 @@ msgstr "Hiba bejelentése"
 msgid "Request Responses"
 msgstr "Válaszok kérése"
 
-#. ribbon
-#: crates/ui-egui/src/ribbon.rs
+#. command label, ribbon
+#: crates/engine/src/cmd/compose.rs crates/ui-egui/src/ribbon.rs
 #, fuzzy
 msgid "Request a Delivery Receipt"
 msgstr "Kézbesítési visszaigazolás kérése"
@@ -17178,6 +17196,18 @@ msgstr "A bizalmasság értéke"
 msgid "Sent"
 msgstr "Elküldve"
 
+#. why a mail server couldn't be used
+#: crates/net/src/sync.rs
+#, fuzzy
+msgid "Sent \"{subject}\" without a delivery receipt: the outgoing server doesn't offer them"
+msgstr "„{subject}” elküldve kézbesítési visszaigazolás nélkül: a kimenő kiszolgáló nem kínálja"
+
+#. what a command says
+#: crates/engine/src/cmd/graph_send.rs
+#, fuzzy
+msgid "Sent '{subject}' without a delivery receipt: a JMAP account does not ask yet"
+msgstr "'{subject}' elküldve kézbesítési visszaigazolás nélkül: a JMAP-fiók ezt még nem kéri"
+
 #. name
 #: crates/model/src/mailbox.rs
 #, fuzzy
@@ -17481,10 +17511,22 @@ msgid "Show As"
 msgstr "Megjelenítés állapota"
 
 #. command label
+#: crates/ui-egui/src/lib.rs
+#, fuzzy
+msgid "Show Bcc"
+msgstr "Titkos másolat megjelenítése"
+
+#. command label
 #: crates/engine/src/cmd/calendar.rs
 #, fuzzy
 msgid "Show Calendar"
 msgstr "Naptár megjelenítése"
+
+#. command label
+#: crates/ui-egui/src/lib.rs
+#, fuzzy
+msgid "Show Cc"
+msgstr "Másolat megjelenítése"
 
 #. command label
 #: crates/engine/src/cmd/view.rs
@@ -17503,6 +17545,12 @@ msgstr "Kapcsolatok megjelenítése"
 #, fuzzy
 msgid "Show Contributors"
 msgstr "Közreműködők megjelenítése"
+
+#. ribbon
+#: crates/ui-egui/src/ribbon.rs
+#, fuzzy
+msgid "Show Fields"
+msgstr "Mezők megjelenítése"
 
 #. interface
 #: crates/ui-egui/src/account_setup.rs
@@ -25926,8 +25974,8 @@ msgstr "két azonos fajtájú, de mást kereső kivétele van, a kiszolgáló pe
 #. interface
 #: crates/ui-egui/src/reading/images.rs
 #, fuzzy
-msgid "it is a drawing of a kind that isn't shown (SVG)"
-msgstr "Ez egy olyan rajz, amely nem jelenik meg (SVG)"
+msgid "it is a drawing (SVG) that is damaged or can't be shown"
+msgstr "ez egy sérült vagy nem megjeleníthető rajz (SVG)"
 
 #. interface
 #: crates/ui-egui/src/reading/images.rs
@@ -30381,6 +30429,14 @@ msgid_plural "{n} messages that came back empty after a refused delete are being
 msgstr[0] "A MailCraft újra letölt {n} üzenetet, amely egy elutasított törlés után üresen került vissza."
 msgstr[1] "A MailCraft újra letölt {n} üzenetet, amely egy elutasított törlés után üresen került vissza."
 
+#. what a command says
+#: crates/engine/src/cmd/ews_mail.rs
+#, fuzzy
+msgid "{n} message that was only on this computer was in a folder the server no longer lists. It is now in the folder \"{name}\"."
+msgid_plural "{n} messages that were only on this computer were in a folder the server no longer lists. They are now in the folder \"{name}\"."
+msgstr[0] "{n} üzenet, amely csak ezen a számítógépen volt, egy olyan mappában volt, amelyet a kiszolgáló már nem listáz. Most a(z) \"{name}\" mappában van."
+msgstr[1] "{n} üzenet, amely csak ezen a számítógépen volt, egy olyan mappában volt, amelyet a kiszolgáló már nem listáz. Ezek most a(z) \"{name}\" mappában vannak."
+
 #. interface
 #: crates/ui-egui/src/lib.rs
 #, fuzzy
@@ -31210,8 +31266,8 @@ msgstr "−Sorok"
 #~ msgstr "A GNOME SMTP-hitelesítést igényel, de ez a kiszolgáló nem kínál támogatott bejelentkezést."
 
 #, fuzzy
-#~ msgid "The outgoing server's password is needed: sign in to send"
-#~ msgstr "The outgoing server's password is needed: sign in to send"
+#~ msgid "it is a drawing of a kind that isn't shown (SVG)"
+#~ msgstr "Ez egy olyan rajz, amely nem jelenik meg (SVG)"
 
 #, fuzzy
 #~ msgid "Couldn't reach Microsoft to open the calendar of {address}. Try again in a moment."
