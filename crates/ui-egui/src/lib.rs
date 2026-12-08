@@ -3418,13 +3418,25 @@ impl MailApp {
                     return Some(Ok(json!({"panel": "syncProgress"})));
                 }
                 // The New rule filled in from a message: an id that is none is refused, never
-                // taken to mean the selection (#566).
-                if name == "rules"
-                    && let Some(e) = ["folder", "id", "message"].into_iter().find_map(|k| mailcraft_engine::p::id_strict(p, k).err())
-                {
-                    return Some(Err(e.to_string()));
+                // taken to mean the selection (#566); one written otherwise (`12.0`) is the form's
+                // as the id it is.
+                let mut ids = None;
+                if name == "rules" {
+                    let mut normal = p.clone();
+                    for k in ["folder", "id", "message"] {
+                        match mailcraft_engine::p::id_strict(p, k) {
+                            Err(e) => return Some(Err(e.to_string())),
+                            Ok(Some(id)) => {
+                                if let Some(o) = normal.as_object_mut() {
+                                    o.insert(k.to_string(), json!(id));
+                                }
+                            }
+                            Ok(None) => {}
+                        }
+                    }
+                    ids = Some(normal);
                 }
-                match dialogs::open_dialog(self, name, p) {
+                match dialogs::open_dialog(self, name, ids.as_ref().unwrap_or(p)) {
                     Some(d) => {
                         self.set_dialog(Some(d));
                         self.sync_panel = None;

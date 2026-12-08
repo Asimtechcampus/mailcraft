@@ -235,3 +235,38 @@ fn the_right_click_menu_creates_a_rule_from_the_message() {
     assert_eq!(made.name, name);
     assert_eq!(made.conditions, vec![mailcraft_model::Condition::From(vec![sender])]);
 }
+
+/// A ticked subject with a semicolon stays one text when the owner edits it: never split into words
+/// each looked for alone (#2447 review).
+#[test]
+fn an_edited_subject_stays_one_text() {
+    let mut s = Session::empty();
+    let me = account(&mut s, "me@example.org");
+    let inbox = s.mailbox.folder_of_kind(me, FolderKind::Inbox).unwrap();
+    let from = Address::new("Alice", "alice@example.org");
+    let m = s.mailbox.add_message(Message { folder: inbox, account: me, from, subject: "Budget; Q1".into(), ..Default::default() }).unwrap();
+    let mut f = RulesForm::new(&s, &json!({"message": m}));
+    f.offers[1].ticked = true;
+    assert_eq!(f.command().1["conditions"], json!([{"type": "subjectContains", "value": "Budget; Q1"}]));
+    for edited in ["Budget; Q1 ", "Budget; Q1 report"] {
+        f.offers[1].cond.text = edited.into();
+        assert_eq!(f.command().1["conditions"], json!([{"type": "subjectContains", "value": edited.trim()}]), "{edited:?}");
+    }
+    // Emptied, it looks for nothing, and the rule says it needs something to look for.
+    f.offers[1].cond.text = "  ".into();
+    assert!(f.lacks().is_some());
+}
+
+/// An id written as a whole number with a point (`12.0`) opens the dialog with the message's
+/// offers, as `12` does; one that is none is still refused (#2447 review).
+#[test]
+fn a_message_id_written_with_a_point_offers_the_message() {
+    let mut app = crate::MailApp::new(Session::at(mailcraft_engine::sample::mailbox(1_791_000_000, 0), 1_791_000_000, 0), crate::Services::default());
+    app.autosave = false;
+    let m = app.session.mailbox.messages.values().find(|m| !m.draft && by_address(m.from.email.trim())).map(|m| m.id).unwrap();
+    app.execute("ui.dialog", json!({"name": "rules", "message": m as f64})).unwrap();
+    let Some(Dialog::Form(Form::Rules(f))) = &app.dialog else { panic!("the Rules dialog is open") };
+    assert!(!f.offers.is_empty(), "the message's values are offered");
+    assert!(app.execute("ui.dialog", json!({"name": "rules", "message": 12.5})).is_err());
+    assert!(app.execute("ui.dialog", json!({"name": "rules", "message": 0})).is_err());
+}

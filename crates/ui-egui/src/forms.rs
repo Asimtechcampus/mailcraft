@@ -4774,6 +4774,9 @@ pub(crate) mod rules {
         /// text, a semicolon in it too, as `rules.fromMessage` looks for it, while the field still
         /// holds it as filled in.
         whole: Option<String>,
+        /// The field's text is one text, a semicolon in it too, however it is edited: the subject
+        /// Create Rule… offers, in a field of its own (#2257).
+        phrase: bool,
     }
 
     impl Default for Cond {
@@ -4789,14 +4792,19 @@ pub(crate) mod rules {
                 to: String::new(),
                 category: String::new(),
                 whole: None,
+                phrase: false,
             }
         }
     }
 
     impl Cond {
         /// The words it looks for: the field's, set apart by its semicolons, or the sender's text
-        /// as Always Move filled it in, whole.
+        /// as Always Move filled it in, whole, or the field's text whole when it is a phrase.
         fn words(&self) -> Vec<String> {
+            if self.phrase {
+                let text = self.text.trim();
+                return if text.is_empty() { Vec::new() } else { vec![text.to_string()] };
+            }
             match &self.whole {
                 Some(whole) if *whole == self.text => vec![whole.trim().to_string()],
                 _ => split_words(&self.text),
@@ -5664,8 +5672,8 @@ pub(crate) mod rules {
             let topic: String = m.topic().trim().chars().take(MAX_WORD).collect();
             let topic = topic.trim().to_string();
             if !topic.is_empty() {
-                // Looked for whole, a semicolon in it too, while the field holds it as offered.
-                let cond = Cond { kind: When::Subject, text: topic.clone(), whole: Some(topic.clone()), ..Default::default() };
+                // Looked for whole, a semicolon in it too, as offered or as edited.
+                let cond = Cond { kind: When::Subject, text: topic.clone(), phrase: true, ..Default::default() };
                 offers.push(Offer { ticked: false, cond, shown: String::new(), named: topic });
             }
             let me = mb.account(account).map(|a| a.email.trim().to_string()).unwrap_or_default();
