@@ -7095,7 +7095,7 @@ msgstr "Dla serwera przekazującego, który przyjmuje pocztę bez hasła: Twoje 
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "For a server that wants a user name and password of its own, such as another provider's relay."
-msgstr "For a server that wants a user name and password of its own, such as another provider's relay."
+msgstr "Dla serwera, który wymaga własnej nazwy użytkownika i hasła, na przykład przekaźnika innego dostawcy."
 
 #. interface
 #: crates/ui-egui/src/favorites_sync.rs
@@ -11492,7 +11492,7 @@ msgstr "Mój serwer wychodzący nie wymaga logowania"
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "My outgoing server uses different sign-in details"
-msgstr "My outgoing server uses different sign-in details"
+msgstr "Mój serwer poczty wychodzącej używa innych danych logowania"
 
 #. interface
 #: crates/ui-egui/src/symbol.rs
@@ -13983,13 +13983,13 @@ msgstr "Poczta wychodząca (SMTP)"
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "Outgoing password"
-msgstr "Outgoing password"
+msgstr "Hasło poczty wychodzącej"
 
 #. interface
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "Outgoing user name"
-msgstr "Outgoing user name"
+msgstr "Nazwa użytkownika poczty wychodzącej"
 
 #. command label
 #: crates/ui-egui/src/lib.rs
@@ -14175,7 +14175,7 @@ msgstr "Hasło"
 #: crates/ui-egui/src/dialogs.rs
 #, fuzzy
 msgid "Password for the outgoing server of {account}"
-msgstr "Password for the outgoing server of {account}"
+msgstr "Hasło do serwera poczty wychodzącej konta {account}"
 
 #. interface
 #: crates/ui-egui/src/dialogs.rs
@@ -20571,7 +20571,7 @@ msgstr "Nazwa, jaką kalendarz nadaje samemu sobie"
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "The name the outgoing server knows you by"
-msgstr "The name the outgoing server knows you by"
+msgstr "Nazwa, pod którą zna Cię serwer poczty wychodzącej"
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/TaskEditorScreen.kt
@@ -20632,12 +20632,6 @@ msgstr "Organizator tego spotkania nie przyjmuje propozycji innego terminu."
 #, fuzzy
 msgid "The outgoing mail server isn't a host name (letters, digits, dots and dashes)"
 msgstr "Serwer poczty wychodzącej nie jest nazwą hosta (litery, cyfry, kropki i myślniki)"
-
-#. interface
-#: crates/ui-egui/src/lib.rs
-#, fuzzy
-msgid "The outgoing server's password is needed: sign in to send"
-msgstr "The outgoing server's password is needed: sign in to send"
 
 #. interface
 #: crates/ui-egui/src/updates.rs
@@ -21531,7 +21525,7 @@ msgstr "Magazyn poświadczeń systemu jest zablokowany lub odmówiono jego odblo
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "The system's credential store keeps it for next time when you let MailCraft remember sign-ins. It is never written to the mailbox."
-msgstr "The system's credential store keeps it for next time when you let MailCraft remember sign-ins. It is never written to the mailbox."
+msgstr "Magazyn poświadczeń systemu zachowa je na następny raz, jeśli pozwolisz MailCraft zapamiętywać logowania. Nigdy nie jest zapisywane w skrzynce pocztowej."
 
 #. interface
 #: crates/ui-egui/src/data_removal.rs
@@ -23360,7 +23354,7 @@ msgstr "Wpisz nazwę serwera poczty przychodzącej"
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "Type the outgoing server's password"
-msgstr "Type the outgoing server's password"
+msgstr "Wpisz hasło serwera poczty wychodzącej"
 
 #. interface
 #: crates/ui-egui/src/dialogs.rs
@@ -31447,6 +31441,10 @@ msgstr "−Bin"
 #, fuzzy
 msgid "−Lines"
 msgstr "−Wiersze"
+
+#, fuzzy
+#~ msgid "The outgoing server's password is needed: sign in to send"
+#~ msgstr "The outgoing server's password is needed: sign in to send"
 
 #, fuzzy
 #~ msgid "Couldn't reach Microsoft to open the calendar of {address}. Try again in a moment."

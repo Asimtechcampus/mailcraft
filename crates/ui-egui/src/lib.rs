@@ -1496,7 +1496,7 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "ui.sync",
         "Send/Receive All Folders",
         "Send / Receive",
-        r#"{"account"?: number, "password"?: string, "quiet"?: bool (nobody asked: no page of a provider's is put in front of the owner, and no dialog)} — an account without a password asks for it (the "password" dialog); one that signs in with Microsoft and is told there that an administrator of its organisation has to approve MailCraft first gets the page that says what to do next (the account dialog's "approval" page, as `ui.approvalHelp` opens it), unless "quiet""#,
+        r#"{"account"?: number, "password"?: string, "smtpPassword"?: string (the outgoing server's own, when it signs in with details of its own), "quiet"?: bool (nobody asked: no page of a provider's is put in front of the owner, and no dialog)} — an account without a password asks for it (the "password" dialog); one that signs in with Microsoft and is told there that an administrator of its organisation has to approve MailCraft first gets the page that says what to do next (the account dialog's "approval" page, as `ui.approvalHelp` opens it), unless "quiet""#,
     ),
     (
         "ui.cancelSignIn",
@@ -3300,7 +3300,9 @@ impl MailApp {
         }
         // Servers changed: what was kept for the old ones is not given to the new, and the owner
         // is asked again. An outgoing server that names a sign-in of its own is its own identity
-        // (#1089): moving it forgets that password only, never the account's.
+        // (#1089): a new name for it forgets that password only, never the account's. Moving it
+        // to another server forgets both: the account's password is kept for its two servers
+        // together (the outgoing one would be sent it again the moment its own sign-in is off).
         if let (Ok(_), Some(before)) = (&r, edited)
             && let Some(after) = self.session.mailbox.account(before.id).cloned()
         {
@@ -4657,16 +4659,17 @@ impl MailApp {
                     {
                         self.outgoing_passwords.insert(account, pw);
                     }
-                    let Some(pw) = self.outgoing_passwords.get(&account).cloned() else {
-                        // A run nobody asked for waits for the owner rather than opening a dialog.
-                        if quiet {
-                            return Err(tl!("The outgoing server's password is needed: sign in to send").to_string());
+                    match self.outgoing_passwords.get(&account).cloned() {
+                        Some(pw) => request.smtp_password = Some(pw),
+                        // A run nobody asked for doesn't open a dialog: it brings the mail in, and
+                        // what waits to go waits for the owner's Send/Receive.
+                        None if quiet => request.outbox.clear(),
+                        None => {
+                            let dialog = dialogs::Dialog::open("password", self, &json!({"account": account, "outgoing": true}));
+                            self.set_dialog(dialog);
+                            return Ok(json!({"pending": "outgoingPassword"}));
                         }
-                        let dialog = dialogs::Dialog::open("password", self, &json!({"account": account, "outgoing": true}));
-                        self.set_dialog(dialog);
-                        return Ok(json!({"pending": "outgoingPassword"}));
-                    };
-                    request.smtp_password = Some(pw);
+                    }
                 }
             }
         }
@@ -4921,14 +4924,9 @@ impl MailApp {
             let kept = self.tokens.get(&account).is_some_and(|t| t.fresh(mailcraft_time::now()) || !t.refresh.is_empty());
             self.services.sign_in.is_some() && (kept || self.remembered("refresh", account).is_some())
         } else {
-            // The outgoing server's own sign-in is only needed when there is mail to send: an
-            // empty Outbox must not stop a run that only reads mail or pushes changes.
-            let waiting = mailcraft_engine::sync_driver::outbox_waiting(&self.session, account) > 0;
-            (self.passwords.contains_key(&account) || self.remembered("password", account).is_some())
-                && (!waiting
-                    || !a.outgoing_own_sign_in
-                    || self.outgoing_passwords.contains_key(&account)
-                    || self.remembered("smtp", account).is_some())
+            // (The outgoing server's own sign-in, #1089, is never needed: a quiet run without its
+            // password brings the mail in and leaves the Outbox for the owner's Send/Receive.)
+            self.passwords.contains_key(&account) || self.remembered("password", account).is_some()
         }
     }
 

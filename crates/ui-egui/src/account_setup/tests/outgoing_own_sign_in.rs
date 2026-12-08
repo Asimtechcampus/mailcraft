@@ -3,6 +3,7 @@
 //! #1089: the outgoing server may sign in with a user name and password of its own.
 
 use super::*;
+use crate::SecretStore as _;
 
 fn account_with_outgoing(app: &mut MailApp) -> Id {
     app.execute(
@@ -130,8 +131,10 @@ fn a_run_with_nothing_to_send_does_not_need_the_outgoing_password() {
     assert_eq!(asked[0].smtp_username.as_deref(), Some("relay@lumen.example"));
 }
 
+/// A run nobody asked for, with mail to send and no outgoing password at hand, still brings the
+/// mail in: only the sending waits for the owner (#1089).
 #[test]
-fn a_quiet_run_with_mail_to_send_waits_rather_than_asking_for_the_outgoing_password() {
+fn a_quiet_run_with_mail_to_send_and_no_outgoing_password_still_receives() {
     let mut app = app(true);
     let id = account_with_outgoing(&mut app);
     app.execute("account.edit", json!({"id": id, "outgoingOwnSignIn": true, "outgoingUsername": "relay@lumen.example"})).unwrap();
@@ -147,10 +150,82 @@ fn a_quiet_run_with_mail_to_send_waits_rather_than_asking_for_the_outgoing_passw
             ..Default::default()
         })
         .unwrap();
-    app.services.sync = Some(Box::new(|_| {
+    let seen: Log<SyncRequest> = Default::default();
+    let log = seen.clone();
+    app.services.sync = Some(Box::new(move |request| {
+        log.lock().unwrap().push(request);
         let (_tx, rx) = std::sync::mpsc::channel();
         rx
     }));
-    let error = app.execute("ui.sync", json!({"account": id, "quiet": true})).unwrap_err();
-    assert!(error.contains("outgoing server's password"), "{error}");
+    assert!(app.can_sync_quietly(id), "an automatic round doesn't leave the account out");
+    let started = app.execute("ui.sync", json!({"account": id, "quiet": true})).unwrap();
+    assert_eq!(started["started"], true);
+    assert!(app.dialog.is_none(), "nobody is asked");
+    let asked = seen.lock().unwrap();
+    assert_eq!(asked.len(), 1);
+    assert_eq!(asked[0].password, TYPED);
+    assert_eq!(asked[0].smtp_password, None);
+    assert!(asked[0].outbox.is_empty(), "nothing is sent without the outgoing server's own password");
+}
+
+/// The credential store, as the test keeps it.
+#[derive(Clone, Default)]
+struct Kept(Arc<Mutex<std::collections::HashMap<String, String>>>);
+
+impl crate::SecretStore for Kept {
+    fn get(&self, key: &str) -> Option<String> {
+        self.0.lock().unwrap().get(key).cloned()
+    }
+    fn set(&self, key: &str, secret: &str) -> Result<(), mailcraft_host::SecretError> {
+        self.0.lock().unwrap().insert(key.to_string(), secret.to_string());
+        Ok(())
+    }
+    fn delete(&self, key: &str) {
+        self.0.lock().unwrap().remove(key);
+    }
+}
+
+/// An outgoing password the Add-account check signed in with is remembered then, not only after
+/// the first message goes: a restart before that never asks for it again (#1089).
+#[test]
+fn an_outgoing_password_the_check_accepted_is_remembered() {
+    let mut app = app(false);
+    let kept = Kept::default();
+    app.services.secrets = Some(Arc::new(kept.clone()));
+    let _checked = checks(&mut app, Some(Ok(())));
+    let _runs = syncs(&mut app);
+    let mut h = open(app, json!({}));
+    connect(&mut h, "noor@lumen.example");
+    type_password(&mut h);
+    wizard_mut(&mut h).outgoing_own_sign_in = true;
+    wizard_mut(&mut h).outgoing_username = "relay@lumen.example".into();
+    wizard_mut(&mut h).outgoing_password.0 = "relay-secret".into();
+    click(&mut h, "Connect");
+    h.run();
+    let app = h.state();
+    let account = app.session.mailbox.accounts.iter().find(|a| a.email == "noor@lumen.example").unwrap();
+    assert!(account.outgoing_own_sign_in);
+    assert_eq!(kept.get(&MailApp::secret_key("smtp", account)).as_deref(), Some("relay-secret"));
+}
+
+/// A password that was never checked (no host to check it, or working offline) waits for the
+/// server to take it before it is remembered.
+#[test]
+fn an_outgoing_password_nobody_checked_is_not_remembered_yet() {
+    let mut app = app(false);
+    let kept = Kept::default();
+    app.services.secrets = Some(Arc::new(kept.clone()));
+    let _runs = syncs(&mut app);
+    let mut h = open(app, json!({}));
+    connect(&mut h, "noor@lumen.example");
+    type_password(&mut h);
+    wizard_mut(&mut h).outgoing_own_sign_in = true;
+    wizard_mut(&mut h).outgoing_username = "relay@lumen.example".into();
+    wizard_mut(&mut h).outgoing_password.0 = "relay-secret".into();
+    click(&mut h, "Connect");
+    h.run();
+    let app = h.state();
+    let account = app.session.mailbox.accounts.iter().find(|a| a.email == "noor@lumen.example").unwrap();
+    assert_eq!(kept.get(&MailApp::secret_key("smtp", account)), None);
+    assert_eq!(app.outgoing_passwords.get(&account.id).map(String::as_str), Some("relay-secret"));
 }

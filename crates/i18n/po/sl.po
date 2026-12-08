@@ -7110,7 +7110,7 @@ msgstr "Za posredniški strežnik, ki sprejme pošto brez gesla: vaše se nikoli
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "For a server that wants a user name and password of its own, such as another provider's relay."
-msgstr "For a server that wants a user name and password of its own, such as another provider's relay."
+msgstr "Za strežnik, ki zahteva svoje uporabniško ime in geslo, na primer posredovalnik drugega ponudnika."
 
 #. interface
 #: crates/ui-egui/src/favorites_sync.rs
@@ -11516,7 +11516,7 @@ msgstr "Moj odhodni strežnik ne potrebuje prijave"
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "My outgoing server uses different sign-in details"
-msgstr "My outgoing server uses different sign-in details"
+msgstr "Moj strežnik za odhodno pošto uporablja druge podatke za prijavo"
 
 #. interface
 #: crates/ui-egui/src/symbol.rs
@@ -14008,13 +14008,13 @@ msgstr "Odhodna pošta (SMTP)"
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "Outgoing password"
-msgstr "Outgoing password"
+msgstr "Geslo za odhodno pošto"
 
 #. interface
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "Outgoing user name"
-msgstr "Outgoing user name"
+msgstr "Uporabniško ime za odhodno pošto"
 
 #. command label
 #: crates/ui-egui/src/lib.rs
@@ -14200,7 +14200,7 @@ msgstr "Geslo"
 #: crates/ui-egui/src/dialogs.rs
 #, fuzzy
 msgid "Password for the outgoing server of {account}"
-msgstr "Password for the outgoing server of {account}"
+msgstr "Geslo za strežnik za odhodno pošto računa {account}"
 
 #. interface
 #: crates/ui-egui/src/dialogs.rs
@@ -20605,7 +20605,7 @@ msgstr "Ime, ki si ga koledar nade"
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "The name the outgoing server knows you by"
-msgstr "The name the outgoing server knows you by"
+msgstr "Ime, pod katerim vas pozna strežnik za odhodno pošto"
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/TaskEditorScreen.kt
@@ -20666,12 +20666,6 @@ msgstr "Organizator tega srečanja ne sprejema predlogov drugega termina."
 #, fuzzy
 msgid "The outgoing mail server isn't a host name (letters, digits, dots and dashes)"
 msgstr "Strežnik za odhodno pošto ni ime gostitelja (črke, števke, pike in vezaji)"
-
-#. interface
-#: crates/ui-egui/src/lib.rs
-#, fuzzy
-msgid "The outgoing server's password is needed: sign in to send"
-msgstr "The outgoing server's password is needed: sign in to send"
 
 #. interface
 #: crates/ui-egui/src/updates.rs
@@ -21571,7 +21565,7 @@ msgstr "Sistemska shramba poverilnic je zaklenjena ali pa je bilo odklepanje zav
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "The system's credential store keeps it for next time when you let MailCraft remember sign-ins. It is never written to the mailbox."
-msgstr "The system's credential store keeps it for next time when you let MailCraft remember sign-ins. It is never written to the mailbox."
+msgstr "Shramba poverilnic sistema ga shrani za naslednjič, če MailCraftu dovolite, da si zapomni prijave. Nikoli se ne zapiše v poštni predal."
 
 #. interface
 #: crates/ui-egui/src/data_removal.rs
@@ -23411,7 +23405,7 @@ msgstr "Vpišite ime strežnika za dohodno pošto"
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "Type the outgoing server's password"
-msgstr "Type the outgoing server's password"
+msgstr "Vnesite geslo strežnika za odhodno pošto"
 
 #. interface
 #: crates/ui-egui/src/dialogs.rs
@@ -31649,6 +31643,10 @@ msgstr "−Bin"
 #, fuzzy
 msgid "−Lines"
 msgstr "−Vrstice"
+
+#, fuzzy
+#~ msgid "The outgoing server's password is needed: sign in to send"
+#~ msgstr "The outgoing server's password is needed: sign in to send"
 
 #, fuzzy
 #~ msgid "Couldn't reach Microsoft to open the calendar of {address}. Try again in a moment."

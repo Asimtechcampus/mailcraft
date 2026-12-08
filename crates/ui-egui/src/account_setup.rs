@@ -1538,12 +1538,14 @@ impl AccountSetup {
                 self.check = Some(test(account, self.password.0.clone(), outgoing));
                 self.go(Page::Checking);
             }
-            None => self.add_with_password(app),
+            None => self.add_with_password(app, false),
         }
     }
 
     /// Add the account the password page describes, and keep its password for this session.
-    fn add_with_password(&mut self, app: &mut MailApp) {
+    /// `checked`: the servers took the passwords just now, so the outgoing server's own is
+    /// remembered at once (#1089): it may be a long while before a run has mail to send.
+    fn add_with_password(&mut self, app: &mut MailApp, checked: bool) {
         let added = match self.add_command("") {
             Some((command, params)) => app.execute(command, params),
             None => Err(tl!("Check the account's settings").to_string()),
@@ -1556,7 +1558,10 @@ impl AccountSetup {
                 }
                 let outgoing = self.outgoing_password.take();
                 if !outgoing.is_empty() {
-                    app.adopt_outgoing_password(id, outgoing);
+                    app.adopt_outgoing_password(id, outgoing.clone());
+                    if checked {
+                        app.keep_outgoing_password_sent(id, &outgoing);
+                    }
                 }
                 self.finish(app, id);
             }
@@ -2004,7 +2009,7 @@ impl AccountSetup {
         };
         self.check = None;
         match answer {
-            Ok(()) => self.add_with_password(app),
+            Ok(()) => self.add_with_password(app, true),
             Err(said) => {
                 // The dialog says it once, in the interface's language; the log keeps the English
                 // for a problem report, and the English is what the kind of refusal is known by.

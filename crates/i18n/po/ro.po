@@ -7091,7 +7091,7 @@ msgstr "Pentru un server releu care primește e-mail fără parolă: parola dvs.
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "For a server that wants a user name and password of its own, such as another provider's relay."
-msgstr "For a server that wants a user name and password of its own, such as another provider's relay."
+msgstr "Pentru un server care cere propriul nume de utilizator și propria parolă, cum ar fi releul altui furnizor."
 
 #. interface
 #: crates/ui-egui/src/favorites_sync.rs
@@ -11488,7 +11488,7 @@ msgstr "Serverul meu de ieșire nu necesită autentificare"
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "My outgoing server uses different sign-in details"
-msgstr "My outgoing server uses different sign-in details"
+msgstr "Serverul meu de ieșire folosește alte date de autentificare"
 
 #. interface
 #: crates/ui-egui/src/symbol.rs
@@ -13979,13 +13979,13 @@ msgstr "E-mail de ieșire (SMTP)"
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "Outgoing password"
-msgstr "Outgoing password"
+msgstr "Parola de ieșire"
 
 #. interface
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "Outgoing user name"
-msgstr "Outgoing user name"
+msgstr "Numele de utilizator de ieșire"
 
 #. command label
 #: crates/ui-egui/src/lib.rs
@@ -14171,7 +14171,7 @@ msgstr "Parolă"
 #: crates/ui-egui/src/dialogs.rs
 #, fuzzy
 msgid "Password for the outgoing server of {account}"
-msgstr "Password for the outgoing server of {account}"
+msgstr "Parola serverului de ieșire al contului {account}"
 
 #. interface
 #: crates/ui-egui/src/dialogs.rs
@@ -20567,7 +20567,7 @@ msgstr "Numele pe care și-l dă calendarul"
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "The name the outgoing server knows you by"
-msgstr "The name the outgoing server knows you by"
+msgstr "Numele sub care vă cunoaște serverul de ieșire"
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/TaskEditorScreen.kt
@@ -20628,12 +20628,6 @@ msgstr "Organizatorul acestei întâlniri nu acceptă propuneri de altă oră."
 #, fuzzy
 msgid "The outgoing mail server isn't a host name (letters, digits, dots and dashes)"
 msgstr "Serverul de e-mail de ieșire nu este un nume de gazdă (litere, cifre, puncte și cratime)"
-
-#. interface
-#: crates/ui-egui/src/lib.rs
-#, fuzzy
-msgid "The outgoing server's password is needed: sign in to send"
-msgstr "The outgoing server's password is needed: sign in to send"
 
 #. interface
 #: crates/ui-egui/src/updates.rs
@@ -21527,7 +21521,7 @@ msgstr "Depozitul de acreditări al sistemului este blocat sau deblocarea a fost
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "The system's credential store keeps it for next time when you let MailCraft remember sign-ins. It is never written to the mailbox."
-msgstr "The system's credential store keeps it for next time when you let MailCraft remember sign-ins. It is never written to the mailbox."
+msgstr "Depozitul de date de autentificare al sistemului o păstrează pentru data viitoare dacă lăsați MailCraft să rețină autentificările. Nu este scrisă niciodată în cutia poștală."
 
 #. interface
 #: crates/ui-egui/src/data_removal.rs
@@ -23356,7 +23350,7 @@ msgstr "Scrieți numele serverului de e-mail de intrare"
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "Type the outgoing server's password"
-msgstr "Type the outgoing server's password"
+msgstr "Introduceți parola serverului de ieșire"
 
 #. interface
 #: crates/ui-egui/src/dialogs.rs
@@ -31439,6 +31433,10 @@ msgstr "−Bin"
 #, fuzzy
 msgid "−Lines"
 msgstr "−Linii"
+
+#, fuzzy
+#~ msgid "The outgoing server's password is needed: sign in to send"
+#~ msgstr "The outgoing server's password is needed: sign in to send"
 
 #, fuzzy
 #~ msgid "Couldn't reach Microsoft to open the calendar of {address}. Try again in a moment."

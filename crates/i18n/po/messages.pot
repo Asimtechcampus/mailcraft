@@ -17071,11 +17071,6 @@ msgid "The outgoing mail server isn't a host name (letters, digits, dots and das
 msgstr ""
 
 #. interface
-#: crates/ui-egui/src/lib.rs
-msgid "The outgoing server's password is needed: sign in to send"
-msgstr ""
-
-#. interface
 #: crates/ui-egui/src/updates.rs
 msgid "The owner hasn't allowed update checks."
 msgstr ""

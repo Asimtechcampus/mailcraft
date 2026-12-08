@@ -7082,7 +7082,7 @@ msgstr "Parola olmadan posta kabul eden bir aktarım sunucusu içindir: parolan�
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "For a server that wants a user name and password of its own, such as another provider's relay."
-msgstr "For a server that wants a user name and password of its own, such as another provider's relay."
+msgstr "Başka bir sağlayıcının aktarıcısı gibi kendi kullanıcı adını ve parolasını isteyen bir sunucu için."
 
 #. interface
 #: crates/ui-egui/src/favorites_sync.rs
@@ -11470,7 +11470,7 @@ msgstr "Giden sunucum oturum açma gerektirmiyor"
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "My outgoing server uses different sign-in details"
-msgstr "My outgoing server uses different sign-in details"
+msgstr "Giden sunucum farklı oturum açma bilgileri kullanıyor"
 
 #. interface
 #: crates/ui-egui/src/symbol.rs
@@ -13960,13 +13960,13 @@ msgstr "Giden posta (SMTP)"
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "Outgoing password"
-msgstr "Outgoing password"
+msgstr "Giden parola"
 
 #. interface
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "Outgoing user name"
-msgstr "Outgoing user name"
+msgstr "Giden kullanıcı adı"
 
 #. command label
 #: crates/ui-egui/src/lib.rs
@@ -14152,7 +14152,7 @@ msgstr "Parola"
 #: crates/ui-egui/src/dialogs.rs
 #, fuzzy
 msgid "Password for the outgoing server of {account}"
-msgstr "Password for the outgoing server of {account}"
+msgstr "{account} hesabının giden sunucusunun parolası"
 
 #. interface
 #: crates/ui-egui/src/dialogs.rs
@@ -20539,7 +20539,7 @@ msgstr "Takvimin kendi verdiği ad"
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "The name the outgoing server knows you by"
-msgstr "The name the outgoing server knows you by"
+msgstr "Giden sunucunun sizi tanıdığı ad"
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/TaskEditorScreen.kt
@@ -20600,12 +20600,6 @@ msgstr "Bu toplantının düzenleyicisi başka bir saat önerisi kabul etmiyor."
 #, fuzzy
 msgid "The outgoing mail server isn't a host name (letters, digits, dots and dashes)"
 msgstr "Giden posta sunucusu bir ana bilgisayar adı değil (harfler, rakamlar, noktalar ve tireler)"
-
-#. interface
-#: crates/ui-egui/src/lib.rs
-#, fuzzy
-msgid "The outgoing server's password is needed: sign in to send"
-msgstr "The outgoing server's password is needed: sign in to send"
 
 #. interface
 #: crates/ui-egui/src/updates.rs
@@ -21493,7 +21487,7 @@ msgstr "Sistemin kimlik bilgisi deposu kilitli veya kilidini açma reddedildi"
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "The system's credential store keeps it for next time when you let MailCraft remember sign-ins. It is never written to the mailbox."
-msgstr "The system's credential store keeps it for next time when you let MailCraft remember sign-ins. It is never written to the mailbox."
+msgstr "MailCraft'ın oturum açma bilgilerini hatırlamasına izin verdiğinizde sistemin kimlik bilgisi deposu bunu bir sonraki sefer için saklar. Posta kutusuna asla yazılmaz."
 
 #. interface
 #: crates/ui-egui/src/data_removal.rs
@@ -23311,7 +23305,7 @@ msgstr "Gelen posta sunucusunun adını yazın"
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "Type the outgoing server's password"
-msgstr "Type the outgoing server's password"
+msgstr "Giden sunucunun parolasını yazın"
 
 #. interface
 #: crates/ui-egui/src/dialogs.rs
@@ -31244,6 +31238,10 @@ msgstr "−İkili"
 #, fuzzy
 msgid "−Lines"
 msgstr "−Satır"
+
+#, fuzzy
+#~ msgid "The outgoing server's password is needed: sign in to send"
+#~ msgstr "The outgoing server's password is needed: sign in to send"
 
 #, fuzzy
 #~ msgid "Couldn't reach Microsoft to open the calendar of {address}. Try again in a moment."

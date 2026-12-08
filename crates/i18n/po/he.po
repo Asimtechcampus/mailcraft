@@ -7079,7 +7079,7 @@ msgstr "עבור שרת ממסר (relay) שמקבל דואר ללא סיסמה: 
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "For a server that wants a user name and password of its own, such as another provider's relay."
-msgstr "For a server that wants a user name and password of its own, such as another provider's relay."
+msgstr "לשרת שדורש שם משתמש וסיסמה משלו, כמו ממסר של ספק אחר."
 
 #. interface
 #: crates/ui-egui/src/favorites_sync.rs
@@ -11467,7 +11467,7 @@ msgstr "שרת הדואר היוצא שלי אינו דורש התחברות"
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "My outgoing server uses different sign-in details"
-msgstr "My outgoing server uses different sign-in details"
+msgstr "שרת הדואר היוצא שלי משתמש בפרטי כניסה אחרים"
 
 #. interface
 #: crates/ui-egui/src/symbol.rs
@@ -13957,13 +13957,13 @@ msgstr "דואר יוצא (SMTP)"
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "Outgoing password"
-msgstr "Outgoing password"
+msgstr "סיסמה לדואר יוצא"
 
 #. interface
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "Outgoing user name"
-msgstr "Outgoing user name"
+msgstr "שם משתמש לדואר יוצא"
 
 #. command label
 #: crates/ui-egui/src/lib.rs
@@ -14149,7 +14149,7 @@ msgstr "סיסמה"
 #: crates/ui-egui/src/dialogs.rs
 #, fuzzy
 msgid "Password for the outgoing server of {account}"
-msgstr "Password for the outgoing server of {account}"
+msgstr "סיסמה לשרת הדואר היוצא של {account}"
 
 #. interface
 #: crates/ui-egui/src/dialogs.rs
@@ -20536,7 +20536,7 @@ msgstr "השם שלוח השנה נותן לעצמו"
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "The name the outgoing server knows you by"
-msgstr "The name the outgoing server knows you by"
+msgstr "השם שבו שרת הדואר היוצא מכיר אותך"
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/TaskEditorScreen.kt
@@ -20597,12 +20597,6 @@ msgstr "המארגן של פגישה זו אינו מקבל הצעות למוע�
 #, fuzzy
 msgid "The outgoing mail server isn't a host name (letters, digits, dots and dashes)"
 msgstr "שרת הדואר היוצא אינו שם מארח תקין (אותיות, ספרות, נקודות ומקפים)"
-
-#. interface
-#: crates/ui-egui/src/lib.rs
-#, fuzzy
-msgid "The outgoing server's password is needed: sign in to send"
-msgstr "The outgoing server's password is needed: sign in to send"
 
 #. interface
 #: crates/ui-egui/src/updates.rs
@@ -21490,7 +21484,7 @@ msgstr "מאגר פרטי ההתחברות של המערכת נעול, או שב
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "The system's credential store keeps it for next time when you let MailCraft remember sign-ins. It is never written to the mailbox."
-msgstr "The system's credential store keeps it for next time when you let MailCraft remember sign-ins. It is never written to the mailbox."
+msgstr "מאגר האישורים של המערכת שומר אותה לפעם הבאה כשמאפשרים ל-MailCraft לזכור כניסות. היא אף פעם לא נכתבת לתיבת הדואר."
 
 #. interface
 #: crates/ui-egui/src/data_removal.rs
@@ -23308,7 +23302,7 @@ msgstr "יש להקליד את שם שרת הדואר הנכנס"
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "Type the outgoing server's password"
-msgstr "Type the outgoing server's password"
+msgstr "הקלידו את הסיסמה של שרת הדואר היוצא"
 
 #. interface
 #: crates/ui-egui/src/dialogs.rs
@@ -31244,6 +31238,10 @@ msgstr "−בינארי"
 #, fuzzy
 msgid "−Lines"
 msgstr "−שורות"
+
+#, fuzzy
+#~ msgid "The outgoing server's password is needed: sign in to send"
+#~ msgstr "The outgoing server's password is needed: sign in to send"
 
 #, fuzzy
 #~ msgid "Couldn't reach Microsoft to open the calendar of {address}. Try again in a moment."

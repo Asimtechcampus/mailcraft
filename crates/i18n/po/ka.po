@@ -7080,7 +7080,7 @@ msgstr "გადამგზავნი სერვერისთვის, 
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "For a server that wants a user name and password of its own, such as another provider's relay."
-msgstr "For a server that wants a user name and password of its own, such as another provider's relay."
+msgstr "სერვერისთვის, რომელიც საკუთარ მომხმარებლის სახელსა და პაროლს ითხოვს, მაგალითად სხვა პროვაიდერის რელესთვის."
 
 #. interface
 #: crates/ui-egui/src/favorites_sync.rs
@@ -11468,7 +11468,7 @@ msgstr "ჩემს გამავალ სერვერს შესვლ
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "My outgoing server uses different sign-in details"
-msgstr "My outgoing server uses different sign-in details"
+msgstr "ჩემი გამავალი სერვერი შესვლის სხვა მონაცემებს იყენებს"
 
 #. interface
 #: crates/ui-egui/src/symbol.rs
@@ -13958,13 +13958,13 @@ msgstr "გამავალი ფოსტა (SMTP)"
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "Outgoing password"
-msgstr "Outgoing password"
+msgstr "გამავალი პაროლი"
 
 #. interface
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "Outgoing user name"
-msgstr "Outgoing user name"
+msgstr "გამავალი მომხმარებლის სახელი"
 
 #. command label
 #: crates/ui-egui/src/lib.rs
@@ -14150,7 +14150,7 @@ msgstr "პაროლი"
 #: crates/ui-egui/src/dialogs.rs
 #, fuzzy
 msgid "Password for the outgoing server of {account}"
-msgstr "Password for the outgoing server of {account}"
+msgstr "{account}-ის გამავალი სერვერის პაროლი"
 
 #. interface
 #: crates/ui-egui/src/dialogs.rs
@@ -20537,7 +20537,7 @@ msgstr "სახელი, რომელსაც კალენდარი
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "The name the outgoing server knows you by"
-msgstr "The name the outgoing server knows you by"
+msgstr "სახელი, რომლითაც გამავალი სერვერი გიცნობთ"
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/TaskEditorScreen.kt
@@ -20598,12 +20598,6 @@ msgstr "ამ შეხვედრის ორგანიზატორი 
 #, fuzzy
 msgid "The outgoing mail server isn't a host name (letters, digits, dots and dashes)"
 msgstr "გამავალი ფოსტის სერვერი ჰოსტის სახელი არ არის (ასოები, ციფრები, წერტილები და ტირეები)"
-
-#. interface
-#: crates/ui-egui/src/lib.rs
-#, fuzzy
-msgid "The outgoing server's password is needed: sign in to send"
-msgstr "The outgoing server's password is needed: sign in to send"
 
 #. interface
 #: crates/ui-egui/src/updates.rs
@@ -21490,7 +21484,7 @@ msgstr "სისტემის ავტორიზაციის მონ�
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "The system's credential store keeps it for next time when you let MailCraft remember sign-ins. It is never written to the mailbox."
-msgstr "The system's credential store keeps it for next time when you let MailCraft remember sign-ins. It is never written to the mailbox."
+msgstr "სისტემის ავტორიზაციის მონაცემთა საცავი მას შემდეგი ჯერისთვის ინახავს, თუ MailCraft-ს შესვლების დამახსოვრების უფლებას მისცემთ. საფოსტო ყუთში ის არასდროს იწერება."
 
 #. interface
 #: crates/ui-egui/src/data_removal.rs
@@ -23308,7 +23302,7 @@ msgstr "აკრიფეთ შემომავალი ფოსტის 
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "Type the outgoing server's password"
-msgstr "Type the outgoing server's password"
+msgstr "აკრიფეთ გამავალი სერვერის პაროლი"
 
 #. interface
 #: crates/ui-egui/src/dialogs.rs
@@ -31244,6 +31238,10 @@ msgstr "−Bin"
 #, fuzzy
 msgid "−Lines"
 msgstr "−სტრ."
+
+#, fuzzy
+#~ msgid "The outgoing server's password is needed: sign in to send"
+#~ msgstr "The outgoing server's password is needed: sign in to send"
 
 #, fuzzy
 #~ msgid "Couldn't reach Microsoft to open the calendar of {address}. Try again in a moment."

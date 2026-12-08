@@ -7063,7 +7063,7 @@ msgstr "Olyan továbbítószerverhez, amely jelszó nélkül fogadja a leveleket
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "For a server that wants a user name and password of its own, such as another provider's relay."
-msgstr "For a server that wants a user name and password of its own, such as another provider's relay."
+msgstr "Olyan kiszolgálóhoz, amely saját felhasználónevet és jelszót kér, például egy másik szolgáltató továbbítójához."
 
 #. interface
 #: crates/ui-egui/src/favorites_sync.rs
@@ -11447,7 +11447,7 @@ msgstr "A kimenő szerverem nem kér bejelentkezést"
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "My outgoing server uses different sign-in details"
-msgstr "My outgoing server uses different sign-in details"
+msgstr "A kimenő kiszolgálóm más bejelentkezési adatokat használ"
 
 #. interface
 #: crates/ui-egui/src/symbol.rs
@@ -13935,13 +13935,13 @@ msgstr "Kimenő posta (SMTP)"
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "Outgoing password"
-msgstr "Outgoing password"
+msgstr "Kimenő jelszó"
 
 #. interface
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "Outgoing user name"
-msgstr "Outgoing user name"
+msgstr "Kimenő felhasználónév"
 
 #. command label
 #: crates/ui-egui/src/lib.rs
@@ -14127,7 +14127,7 @@ msgstr "Jelszó"
 #: crates/ui-egui/src/dialogs.rs
 #, fuzzy
 msgid "Password for the outgoing server of {account}"
-msgstr "Password for the outgoing server of {account}"
+msgstr "{account} kimenő kiszolgálójának jelszava"
 
 #. interface
 #: crates/ui-egui/src/dialogs.rs
@@ -20504,7 +20504,7 @@ msgstr "A név, amelyet a naptár magának ad"
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "The name the outgoing server knows you by"
-msgstr "The name the outgoing server knows you by"
+msgstr "A név, amelyen a kimenő kiszolgáló ismer"
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/TaskEditorScreen.kt
@@ -20565,12 +20565,6 @@ msgstr "A találkozó szervezője nem fogad el más időpontot."
 #, fuzzy
 msgid "The outgoing mail server isn't a host name (letters, digits, dots and dashes)"
 msgstr "A kimenő levelező szerver nem egy fogadónév (betűk, számjegyek, pontok és műszerfalak)"
-
-#. interface
-#: crates/ui-egui/src/lib.rs
-#, fuzzy
-msgid "The outgoing server's password is needed: sign in to send"
-msgstr "The outgoing server's password is needed: sign in to send"
 
 #. interface
 #: crates/ui-egui/src/updates.rs
@@ -21458,7 +21452,7 @@ msgstr "A rendszer hiteles boltja zárva van, vagy nem volt hajlandó kinyitni."
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "The system's credential store keeps it for next time when you let MailCraft remember sign-ins. It is never written to the mailbox."
-msgstr "The system's credential store keeps it for next time when you let MailCraft remember sign-ins. It is never written to the mailbox."
+msgstr "A rendszer hitelesítőadat-tárolója megőrzi a következő alkalomra, ha engedi, hogy a MailCraft megjegyezze a bejelentkezéseket. Soha nem kerül a postafiókba."
 
 #. interface
 #: crates/ui-egui/src/data_removal.rs
@@ -23274,7 +23268,7 @@ msgstr "Írja be a bejövő levelező kiszolgáló nevét"
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "Type the outgoing server's password"
-msgstr "Type the outgoing server's password"
+msgstr "Írja be a kimenő kiszolgáló jelszavát"
 
 #. interface
 #: crates/ui-egui/src/dialogs.rs
@@ -31204,6 +31198,10 @@ msgstr "−Bin"
 #, fuzzy
 msgid "−Lines"
 msgstr "−Sorok"
+
+#, fuzzy
+#~ msgid "The outgoing server's password is needed: sign in to send"
+#~ msgstr "The outgoing server's password is needed: sign in to send"
 
 #, fuzzy
 #~ msgid "Couldn't reach Microsoft to open the calendar of {address}. Try again in a moment."

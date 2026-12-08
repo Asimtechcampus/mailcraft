@@ -7062,7 +7062,7 @@ msgstr "适用于无需密码即可接收邮件的中继服务器：绝不会向
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "For a server that wants a user name and password of its own, such as another provider's relay."
-msgstr "For a server that wants a user name and password of its own, such as another provider's relay."
+msgstr "适用于需要单独用户名和密码的服务器，例如其他提供商的中继。"
 
 #. interface
 #: crates/ui-egui/src/favorites_sync.rs
@@ -11441,7 +11441,7 @@ msgstr "我的发送服务器无需登录"
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "My outgoing server uses different sign-in details"
-msgstr "My outgoing server uses different sign-in details"
+msgstr "我的发件服务器使用不同的登录信息"
 
 #. interface
 #: crates/ui-egui/src/symbol.rs
@@ -13928,13 +13928,13 @@ msgstr "外发邮件（SMTP）"
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "Outgoing password"
-msgstr "Outgoing password"
+msgstr "发件密码"
 
 #. interface
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "Outgoing user name"
-msgstr "Outgoing user name"
+msgstr "发件用户名"
 
 #. command label
 #: crates/ui-egui/src/lib.rs
@@ -14120,7 +14120,7 @@ msgstr "密码"
 #: crates/ui-egui/src/dialogs.rs
 #, fuzzy
 msgid "Password for the outgoing server of {account}"
-msgstr "Password for the outgoing server of {account}"
+msgstr "{account} 的发件服务器密码"
 
 #. interface
 #: crates/ui-egui/src/dialogs.rs
@@ -20492,7 +20492,7 @@ msgstr "日历给自己起的名称"
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "The name the outgoing server knows you by"
-msgstr "The name the outgoing server knows you by"
+msgstr "发件服务器识别您所用的名称"
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/TaskEditorScreen.kt
@@ -20553,12 +20553,6 @@ msgstr "此会议的组织者不接受更改时间的提议。"
 #, fuzzy
 msgid "The outgoing mail server isn't a host name (letters, digits, dots and dashes)"
 msgstr "发件服务器不是有效的主机名（应使用字母、数字、点和连字符）"
-
-#. interface
-#: crates/ui-egui/src/lib.rs
-#, fuzzy
-msgid "The outgoing server's password is needed: sign in to send"
-msgstr "The outgoing server's password is needed: sign in to send"
 
 #. interface
 #: crates/ui-egui/src/updates.rs
@@ -21440,7 +21434,7 @@ msgstr "系统的凭证存储已锁定，或解锁被拒绝"
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "The system's credential store keeps it for next time when you let MailCraft remember sign-ins. It is never written to the mailbox."
-msgstr "The system's credential store keeps it for next time when you let MailCraft remember sign-ins. It is never written to the mailbox."
+msgstr "当您允许 MailCraft 记住登录信息时，系统的凭据存储会保存它以供下次使用。它从不写入邮箱。"
 
 #. interface
 #: crates/ui-egui/src/data_removal.rs
@@ -23247,7 +23241,7 @@ msgstr "输入接收邮件服务器的名称"
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "Type the outgoing server's password"
-msgstr "Type the outgoing server's password"
+msgstr "输入发件服务器的密码"
 
 #. interface
 #: crates/ui-egui/src/dialogs.rs
@@ -31032,6 +31026,10 @@ msgstr "−二进制"
 #, fuzzy
 msgid "−Lines"
 msgstr "−行"
+
+#, fuzzy
+#~ msgid "The outgoing server's password is needed: sign in to send"
+#~ msgstr "The outgoing server's password is needed: sign in to send"
 
 #, fuzzy
 #~ msgid "Couldn't reach Microsoft to open the calendar of {address}. Try again in a moment."

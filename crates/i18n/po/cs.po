@@ -7093,7 +7093,7 @@ msgstr "Pro relay, který přijímá poštu bez hesla: vaše heslo se mu nikdy n
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "For a server that wants a user name and password of its own, such as another provider's relay."
-msgstr "For a server that wants a user name and password of its own, such as another provider's relay."
+msgstr "Pro server, který vyžaduje vlastní uživatelské jméno a heslo, například relay jiného poskytovatele."
 
 #. interface
 #: crates/ui-egui/src/favorites_sync.rs
@@ -11490,7 +11490,7 @@ msgstr "Můj odchozí server nevyžaduje přihlášení"
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "My outgoing server uses different sign-in details"
-msgstr "My outgoing server uses different sign-in details"
+msgstr "Můj server odchozí pošty používá jiné přihlašovací údaje"
 
 #. interface
 #: crates/ui-egui/src/symbol.rs
@@ -13981,13 +13981,13 @@ msgstr "Odchozí pošta (SMTP)"
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "Outgoing password"
-msgstr "Outgoing password"
+msgstr "Heslo pro odchozí poštu"
 
 #. interface
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "Outgoing user name"
-msgstr "Outgoing user name"
+msgstr "Uživatelské jméno pro odchozí poštu"
 
 #. command label
 #: crates/ui-egui/src/lib.rs
@@ -14173,7 +14173,7 @@ msgstr "Heslo"
 #: crates/ui-egui/src/dialogs.rs
 #, fuzzy
 msgid "Password for the outgoing server of {account}"
-msgstr "Password for the outgoing server of {account}"
+msgstr "Heslo pro server odchozí pošty účtu {account}"
 
 #. interface
 #: crates/ui-egui/src/dialogs.rs
@@ -20569,7 +20569,7 @@ msgstr "Název, který si kalendář dává sám"
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "The name the outgoing server knows you by"
-msgstr "The name the outgoing server knows you by"
+msgstr "Jméno, pod kterým vás zná server odchozí pošty"
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/TaskEditorScreen.kt
@@ -20630,12 +20630,6 @@ msgstr "Organizátor této schůzky nepřijímá návrhy jiného času."
 #, fuzzy
 msgid "The outgoing mail server isn't a host name (letters, digits, dots and dashes)"
 msgstr "Server odchozí pošty není název hostitele (písmena, číslice, tečky a pomlčky)"
-
-#. interface
-#: crates/ui-egui/src/lib.rs
-#, fuzzy
-msgid "The outgoing server's password is needed: sign in to send"
-msgstr "The outgoing server's password is needed: sign in to send"
 
 #. interface
 #: crates/ui-egui/src/updates.rs
@@ -21529,7 +21523,7 @@ msgstr "Úložiště přihlašovacích údajů systému je zamčené, nebo bylo 
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "The system's credential store keeps it for next time when you let MailCraft remember sign-ins. It is never written to the mailbox."
-msgstr "The system's credential store keeps it for next time when you let MailCraft remember sign-ins. It is never written to the mailbox."
+msgstr "Úložiště přihlašovacích údajů systému si ho uchová na příště, pokud MailCraftu dovolíte pamatovat si přihlášení. Nikdy se nezapisuje do poštovní schránky."
 
 #. interface
 #: crates/ui-egui/src/data_removal.rs
@@ -23358,7 +23352,7 @@ msgstr "Zadejte název serveru příchozí pošty"
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "Type the outgoing server's password"
-msgstr "Type the outgoing server's password"
+msgstr "Zadejte heslo serveru odchozí pošty"
 
 #. interface
 #: crates/ui-egui/src/dialogs.rs
@@ -31445,6 +31439,10 @@ msgstr "−Binární"
 #, fuzzy
 msgid "−Lines"
 msgstr "−Řádky"
+
+#, fuzzy
+#~ msgid "The outgoing server's password is needed: sign in to send"
+#~ msgstr "The outgoing server's password is needed: sign in to send"
 
 #, fuzzy
 #~ msgid "Couldn't reach Microsoft to open the calendar of {address}. Try again in a moment."
