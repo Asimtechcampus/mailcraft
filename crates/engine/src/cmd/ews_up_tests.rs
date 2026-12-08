@@ -11,7 +11,7 @@ use mailcraft_model::sync::{
     MessageOutcome, SendDone, SendOutcome, ServerMessage,
 };
 use mailcraft_model::{Address, FolderKind, Id, Message, Queued};
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 
 use super::{apply_ews_mail, ews_inbox_request, ews_mail_request};
 use crate::Session;
@@ -384,7 +384,7 @@ fn a_copy_goes_up_and_takes_the_new_id() {
 
 #[test]
 fn undo_of_a_copy_the_server_made_goes_to_deleted_items_and_is_no_removal() {
-    use crate::agent::{Verdict, check};
+    use crate::agent::{check, Verdict};
     let (mut s, account, a, _) = setup();
     let projects = s.mailbox.folder_by_server(account, "F5").unwrap();
     s.run("mail.copy", &json!({"ids": [a], "folder": projects})).unwrap();
@@ -403,7 +403,7 @@ fn undo_of_a_copy_the_server_made_goes_to_deleted_items_and_is_no_removal() {
 fn undo_of_a_copy_the_server_has_not_made_asks_for_delete_failing_closed() {
     // Pinned: the copy is dropped here and never made there, which counts as a removal although
     // nothing of the server's goes away.
-    use crate::agent::{Class, Verdict, check};
+    use crate::agent::{check, Class, Verdict};
     let (mut s, account, a, _) = setup();
     let projects = s.mailbox.folder_by_server(account, "F5").unwrap();
     s.run("mail.copy", &json!({"ids": [a], "folder": projects})).unwrap();
@@ -583,7 +583,8 @@ fn a_second_rescue_uses_the_same_kept_folder() {
 fn mail_moved_in_from_a_microsoft_account_keeps_its_move_out() {
     let (mut s, account, ..) = setup();
     let copy = with_listed_outbox(&mut s, account);
-    let moving = mailcraft_model::sync::MovingOut { account: account + 100, id: "G1".into(), folder: "GF".into(), read: None, left: false, listing: false };
+    let moving =
+        mailcraft_model::sync::MovingOut { account: account + 100, id: "G1".into(), folder: "GF".into(), read: None, left: false, listing: false };
     let id = s
         .mailbox
         .add_message(Message { account, folder: copy, subject: "From Microsoft".into(), moving_out: Some(moving.clone()), ..Default::default() })
