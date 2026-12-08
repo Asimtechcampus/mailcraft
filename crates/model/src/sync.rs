@@ -1767,6 +1767,19 @@ pub const LATE_SAVE: i64 = 24 * 3_600;
 /// Most markers the mailbox keeps looking for ([`ClearMarker`]); the oldest go first.
 pub const MAX_CLEAR_MARKERS: usize = 64;
 
+/// The longest marker ([`ClearMarker::marker`]): the longest the look for its clear copies takes
+/// (`MAX_MARKER` in the network crate's Graph drafts).
+pub const MAX_MARKER_LEN: usize = 100;
+
+impl ClearMarker {
+    /// Shaped as a marker MailCraft makes: letters, digits and dashes, at most
+    /// [`MAX_MARKER_LEN`]. One of any other shape (a file edited by hand) is never looked for:
+    /// the look refuses it before asking the server.
+    pub fn well_shaped(&self) -> bool {
+        !self.marker.is_empty() && self.marker.len() <= MAX_MARKER_LEN && self.marker.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+    }
+}
+
 /// How far a run's rename of a category has got ([`GraphMailResult::renaming`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
