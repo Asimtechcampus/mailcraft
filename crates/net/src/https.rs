@@ -225,7 +225,8 @@ impl Connection {
     /// `GetStreamingEvents`, which says what happens as it happens): when it is a `200` in
     /// chunks, each chunk goes to `on_data` as it arrives (at most 64 KB each) until `on_data` says
     /// `false`, the server ends the answer, or `total` has gone by since the request. The wait for
-    /// the server to speak is `poll` at a time; after each, `stop` is looked at (`true` ends the
+    /// the server to speak is `poll` at a time; after each, and after each read that brings bytes,
+    /// `stop` is looked at (`true` ends the
     /// wait: the call ends with an error that the caller, who set the flag, knows). Any other
     /// answer is whole, as `send` gives it. The connection can't be used again.
     pub fn send_streaming(

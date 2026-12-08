@@ -244,3 +244,26 @@ fn a_server_that_drips_bytes_without_a_wait_is_still_stopped_at_once() {
     assert_eq!(pieces, vec![b"a".to_vec()]);
     assert!(script.steps.len() >= 198, "stopped after a read or two, not after the drip: {} left", script.steps.len());
 }
+
+#[test]
+fn a_head_that_finishes_as_its_patience_ends_does_not_end_the_stream() {
+    let steps = vec![say(HEAD_200), say("1\r\na\r\n0\r\n\r\n")];
+    let mut script = Script::new(steps);
+    let request = Request { patience: Duration::from_millis(20), ..ask() };
+    let mut asked = 0;
+    let mut tick = || {
+        asked += 1;
+        if asked == 1 {
+            // The head's patience runs out while its last bytes are being taken in.
+            std::thread::sleep(Duration::from_millis(60));
+        }
+        true
+    };
+    let mut pieces = Vec::new();
+    let result = exchange_streaming(&mut script, &url(), &request, Duration::from_secs(60), &mut tick, &mut |bytes: &[u8]| {
+        pieces.push(bytes.to_vec());
+        true
+    });
+    assert!(result.is_ok(), "{result:?}");
+    assert_eq!(pieces, vec![b"a".to_vec()]);
+}

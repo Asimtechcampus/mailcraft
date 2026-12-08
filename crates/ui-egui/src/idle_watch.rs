@@ -160,6 +160,7 @@ impl MailApp {
                     // (The password the watch went with: one typed meanwhile is kept.)
                     self.ews_password_refused(id);
                 } else {
+                    // (A guard only: the `gone` filter above has already stopped a watch whose key changed.)
                     continue;
                 }
                 let name = self.session.mailbox.account(id).map(|a| a.name.clone()).unwrap_or_default();

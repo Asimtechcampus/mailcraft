@@ -316,6 +316,9 @@ fn an_exchange_watch_whose_password_is_turned_down_forgets_it_tells_the_owner_an
     app.idle_tick();
     assert_eq!(app.passwords.get(&ews).map(String::as_str), Some("new-one"));
     assert!(!app.jmap_refused.contains(&ews));
+    // ...and a new watch went out with it, the old one being gone.
+    assert!(app.idle.watching(ews));
+    assert_eq!(host.lock().unwrap().asked.len(), 2);
 }
 
 // JMAP accounts, where the host listens to their event source (#1522).
