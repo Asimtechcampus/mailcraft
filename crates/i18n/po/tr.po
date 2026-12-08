@@ -2421,8 +2421,9 @@ msgstr "İleti okunduğunda bildirilmesini iste"
 
 #. ribbon
 #: crates/ui-egui/src/ribbon.rs
+#, fuzzy
 msgid "Ask to be told when the message reaches the recipient's mailbox. A JMAP account does not ask yet"
-msgstr ""
+msgstr "İleti alıcının posta kutusuna ulaştığında bildirilmesini iste. JMAP hesabı henüz bunu istemiyor"
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PicturesSettings.kt
@@ -17124,13 +17125,15 @@ msgstr "Gönderildi"
 
 #. why a mail server couldn't be used
 #: crates/net/src/sync.rs
+#, fuzzy
 msgid "Sent \"{subject}\" without a delivery receipt: the outgoing server doesn't offer them"
-msgstr ""
+msgstr "\"{subject}\" teslim bilgisi olmadan gönderildi: giden posta sunucusu bunu sunmuyor"
 
 #. what a command says
 #: crates/engine/src/cmd/graph_send.rs
+#, fuzzy
 msgid "Sent '{subject}' without a delivery receipt: a JMAP account does not ask yet"
-msgstr ""
+msgstr "'{subject}' teslim bilgisi olmadan gönderildi: JMAP hesabı henüz bunu istemiyor"
 
 #. name
 #: crates/model/src/mailbox.rs
