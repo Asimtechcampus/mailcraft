@@ -522,6 +522,25 @@ fn a_draft_here_whole_whose_server_copy_is_in_another_folder_goes_back_there() {
     assert!(kept.account == local && kept.server.is_none(), "{kept:?}");
 }
 
+/// A whole draft whose server copy is in a folder deleted by the same list has no folder there to
+/// go back to: it is this computer's, and kept in `Kept from`, not in a folder kept for it.
+#[test]
+fn a_draft_whose_server_folder_is_deleted_by_the_same_list_is_kept_here() {
+    let (mut s, account, ..) = setup();
+    let copy = with_listed_outbox(&mut s, account);
+    let server = ServerMessage { id: "D3".into(), folder: "F5".into(), change_key: "CK".into(), ..Default::default() };
+    let draft = s
+        .mailbox
+        .add_message(Message { account, folder: copy, subject: "Draft".into(), draft: true, server: Some(server), ..Default::default() })
+        .unwrap();
+    let deltas = EwsFolderDeltas { deleted: vec!["FO".into(), "F5".into()], left_out: vec!["FO".into()], ..Default::default() };
+    took(&mut s, account, mailcraft_model::sync::EwsMailResult { folders: Some(deltas), partial: true, ..piece(account) });
+    let local = s.mailbox.local_account();
+    let kept = s.mailbox.message(draft).unwrap();
+    assert!(kept.account == local && kept.server.is_none(), "{kept:?}");
+    assert_eq!(s.mailbox.folder(kept.folder).map(|f| f.name.as_str()), Some("Kept from ada@example.org"));
+}
+
 /// A copy made here into the left-out folder that hasn't gone up is kept on this computer, and
 /// nothing is left queued to make it on the server.
 #[test]

@@ -30242,10 +30242,11 @@ msgstr[1] "{n} mensagens que voltaram vazias após eliminação recusada estão 
 
 #. what a command says
 #: crates/engine/src/cmd/ews_mail.rs
+#, fuzzy
 msgid "{n} message that was only on this computer was in a folder the server no longer lists. It is now in the folder \"{name}\"."
 msgid_plural "{n} messages that were only on this computer were in a folder the server no longer lists. They are now in the folder \"{name}\"."
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} mensagem que estava apenas neste computador estava numa pasta que o servidor já não lista. Está agora na pasta \"{name}\"."
+msgstr[1] "{n} mensagens que estavam apenas neste computador estavam numa pasta que o servidor já não lista. Estão agora na pasta \"{name}\"."
 
 #. interface
 #: crates/ui-egui/src/lib.rs

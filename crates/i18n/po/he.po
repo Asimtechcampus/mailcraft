@@ -30245,10 +30245,11 @@ msgstr[1] "{n} הודעות שחזרו ריקות לאחר דחיית מחיקה
 
 #. what a command says
 #: crates/engine/src/cmd/ews_mail.rs
+#, fuzzy
 msgid "{n} message that was only on this computer was in a folder the server no longer lists. It is now in the folder \"{name}\"."
 msgid_plural "{n} messages that were only on this computer were in a folder the server no longer lists. They are now in the folder \"{name}\"."
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "{n} הודעה שהייתה רק במחשב הזה הייתה בתיקייה שהשרת כבר לא מציג. היא נמצאת עכשיו בתיקייה \"{name}\"."
+msgstr[1] "{n} הודעות שהיו רק במחשב הזה היו בתיקייה שהשרת כבר לא מציג. הן נמצאות עכשיו בתיקייה \"{name}\"."
 
 #. interface
 #: crates/ui-egui/src/lib.rs

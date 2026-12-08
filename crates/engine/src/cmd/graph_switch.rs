@@ -330,7 +330,7 @@ pub(super) struct Kept {
 pub(super) fn kept_folder(mb: &mut Mailbox, of: &Account) -> Result<Kept, CmdError> {
     let local = mb.local_account();
     let base = kept_name(of);
-    let taken = |mb: &Mailbox, name: &str| mb.folders.iter().any(|f| f.account == local && f.parent.is_none() && f.name.eq_ignore_ascii_case(name));
+    let taken = |mb: &Mailbox, name: &str| mb.folders.iter().any(|f| f.account == local && f.parent.is_none() && same_name(&f.name, name));
     let name = (1..=100)
         .map(|n| if n == 1 { base.clone() } else { format!("{base} ({n})") })
         .find(|name| !taken(mb, name))
@@ -344,10 +344,15 @@ pub(super) fn kept_folder(mb: &mut Mailbox, of: &Account) -> Result<Kept, CmdErr
 pub(super) fn kept_folder_again(mb: &mut Mailbox, of: &Account) -> Result<Kept, CmdError> {
     let local = mb.local_account();
     let base = kept_name(of);
-    match mb.folders.iter().find(|f| f.account == local && f.parent.is_none() && f.name.eq_ignore_ascii_case(&base)) {
+    match mb.folders.iter().find(|f| f.account == local && f.parent.is_none() && same_name(&f.name, &base)) {
         Some(f) => Ok(Kept { account: local, folder: f.id }),
         None => kept_folder(mb, of),
     }
+}
+
+/// Two folder names that are one to the mailbox: Unicode case aside, as `Mailbox::name_taken` has it.
+fn same_name(a: &str, b: &str) -> bool {
+    a.eq_ignore_ascii_case(b) || a.to_lowercase() == b.to_lowercase()
 }
 
 /// `Kept from <address>` (or the account's name), as a folder on this computer may be called.

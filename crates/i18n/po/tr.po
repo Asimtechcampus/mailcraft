@@ -30243,6 +30243,14 @@ msgid_plural "{n} messages that came back empty after a refused delete are being
 msgstr[0] "Reddedilen bir silme işleminden sonra boş dönen {n} ileti yeniden indiriliyor."
 msgstr[1] "Reddedilen bir silme işleminden sonra boş dönen {n} ileti yeniden indiriliyor."
 
+#. what a command says
+#: crates/engine/src/cmd/ews_mail.rs
+#, fuzzy
+msgid "{n} message that was only on this computer was in a folder the server no longer lists. It is now in the folder \"{name}\"."
+msgid_plural "{n} messages that were only on this computer were in a folder the server no longer lists. They are now in the folder \"{name}\"."
+msgstr[0] "Yalnızca bu bilgisayarda olan {n} ileti, sunucunun artık listelemediği bir klasördeydi. Şimdi \"{name}\" klasöründe."
+msgstr[1] "Yalnızca bu bilgisayarda olan {n} ileti, sunucunun artık listelemediği bir klasördeydi. Şimdi \"{name}\" klasöründeler."
+
 #. interface
 #: crates/ui-egui/src/lib.rs
 #, fuzzy

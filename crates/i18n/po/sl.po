@@ -30528,12 +30528,13 @@ msgstr[3] "{n} sporočil, ki so se po zavrnjenem brisanju vrnila prazna, se znov
 
 #. what a command says
 #: crates/engine/src/cmd/ews_mail.rs
+#, fuzzy
 msgid "{n} message that was only on this computer was in a folder the server no longer lists. It is now in the folder \"{name}\"."
 msgid_plural "{n} messages that were only on this computer were in a folder the server no longer lists. They are now in the folder \"{name}\"."
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
-msgstr[3] ""
+msgstr[0] "{n} sporočilo, ki je bilo samo v tem računalniku, je bilo v mapi, ki je strežnik ne navaja več. Zdaj je v mapi „{name}“."
+msgstr[1] "{n} sporočili, ki sta bili samo v tem računalniku, sta bili v mapi, ki je strežnik ne navaja več. Zdaj sta v mapi „{name}“."
+msgstr[2] "{n} sporočila, ki so bila samo v tem računalniku, so bila v mapi, ki je strežnik ne navaja več. Zdaj so v mapi „{name}“."
+msgstr[3] "{n} sporočil, ki so bila samo v tem računalniku, je bilo v mapi, ki je strežnik ne navaja več. Zdaj so v mapi „{name}“."
 
 #. interface
 #: crates/ui-egui/src/lib.rs

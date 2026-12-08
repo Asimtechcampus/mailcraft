@@ -30099,9 +30099,10 @@ msgstr[0] "削除が拒否された後に空の状態で戻ってきたメッセ
 
 #. what a command says
 #: crates/engine/src/cmd/ews_mail.rs
+#, fuzzy
 msgid "{n} message that was only on this computer was in a folder the server no longer lists. It is now in the folder \"{name}\"."
 msgid_plural "{n} messages that were only on this computer were in a folder the server no longer lists. They are now in the folder \"{name}\"."
-msgstr[0] ""
+msgstr[0] "このコンピューターにのみあった {n} 件のメッセージは、サーバーが一覧に表示しなくなったフォルダーにありました。現在はフォルダー「{name}」にあります。"
 
 #. interface
 #: crates/ui-egui/src/lib.rs

@@ -330,7 +330,7 @@ fn keep_left_out(mb: &mut Mailbox, account: Id, deltas: &EwsFolderDeltas) -> Opt
         match &m.server {
             None => only_here.push(m.id),
             Some(server) if super::jmap_down::draft_here(m) => {
-                match mb.folder_by_server(account, &server.folder).filter(|_| !left.contains(server.folder.as_str())) {
+                match mb.folder_by_server(account, &server.folder).filter(|_| !deleted.contains(server.folder.as_str())) {
                     Some(there) => back.push((m.id, there)),
                     // (Its server copy was in the folder left out, or in one gone here too: this
                     // computer's alone, as a draft in a folder gone is in `keep_what_is_only_here`.)
