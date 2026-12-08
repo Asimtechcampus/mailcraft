@@ -1444,3 +1444,17 @@ fn a_message_said_again_without_a_read_state_keeps_the_read_state_it_had() {
     assert!(kickoff.read, "nothing said unsaid nothing");
     assert_eq!(kickoff.server.as_ref().unwrap().read, Some(true), "the server's last saying stays on the record");
 }
+
+/// The run that only goes up never asks for the archive's place, even when it is due (#2417).
+#[test]
+fn a_push_only_request_never_probes_the_archive() {
+    let (mut s, account) = session();
+    list(&mut s, account);
+    read(&mut s, account, page("F1", vec![mail("M1", "Hello", 1_700_000_000)], true, true), "S1");
+    end(&mut s, account, true);
+    if let Some(ews) = s.mailbox.account_mut(account).ok().and_then(|a| a.ews.as_mut()) {
+        ews.archive_recheck = true;
+    }
+    assert!(ews_mail_request(&s, account, true).unwrap().probe_archive, "a run that reads asks");
+    assert!(!ews_push_request(&s, account).unwrap().probe_archive);
+}
