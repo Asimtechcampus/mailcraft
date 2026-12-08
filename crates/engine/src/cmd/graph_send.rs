@@ -181,6 +181,18 @@ pub fn waiting_at(mb: &Mailbox, now: i64, account: Id) -> usize {
         .map_or(0, |outbox| mb.messages_in(outbox).filter(|m| m.held.is_empty() && !m.waits_until(now) && !from_server(m)).count())
 }
 
+/// Whether `m` may have gone Encrypted or Signed. Only Compose stores what a message goes with;
+/// one queued otherwise (a meeting answer, Send Again on one moved into the Outbox) has it decided
+/// on the copy sent, under its account's settings. Fail-closed: whatever its account would protect.
+fn may_have_gone_protected(mb: &Mailbox, m: &mailcraft_model::Message) -> bool {
+    let account = mb.account(m.account);
+    m.encrypt_with.is_some()
+        || m.sign_with.is_some()
+        || m.encrypt == Some(true)
+        || (m.encrypt.is_none() && account.is_some_and(|a| a.encryption.when_possible))
+        || account.is_some_and(|a| a.signing.signs(m.sign))
+}
+
 /// Take in what became of one message sent. Whether anything changed; a line for the owner when
 /// it is held.
 pub fn send_done(mb: &mut Mailbox, account: Id, done: &SendDone, lang: mailcraft_i18n::Lang, said: &mut Vec<String>) -> bool {
@@ -279,11 +291,11 @@ pub fn send_done_at(mb: &mut Mailbox, account: Id, done: &SendDone, lang: mailcr
             // the server's copy, when it is listed, is taken for it by its Message-ID instead of
             // being a second one (`graph_down::take_page`). Should the server file no copy at all,
             // the owner still has what was sent.
-            // (Never one that went Encrypted or Signed: what is kept here is its clear text, and the
-            // server's copy that is matched to it is the protected one. It is forgotten, as it was
-            // before, and the server's copy comes down as the message sent.)
+            // (Never one that went, or may have gone, Encrypted or Signed: what is kept here is its
+            // clear text, and the server's copy that is matched to it is the protected one. It is
+            // forgotten, as it was before, and the server's copy comes down as the message sent.)
             if kind == Some(mailcraft_model::AccountKind::Exchange)
-                && mb.message(done.message).is_some_and(|m| m.encrypt_with.is_none() && m.sign_with.is_none())
+                && mb.message(done.message).is_some_and(|m| !may_have_gone_protected(mb, m))
                 && let Some(sent_items) = mb.folder_of_kind(account, FolderKind::Sent)
                 && let Ok(m) = mb.message_mut(done.message)
             {

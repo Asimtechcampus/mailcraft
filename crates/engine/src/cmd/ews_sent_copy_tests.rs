@@ -137,3 +137,57 @@ fn a_reply_the_server_has_not_taken_waits_in_the_outbox_and_is_offered_again() {
     assert_eq!(s.mailbox.message(id).unwrap().folder, outbox);
     assert!(ews_mail_request(&s, account, false).unwrap().sends.iter().any(|send| send.message == id));
 }
+
+/// A message queued without Compose: what goes with it is decided on the copy sent, under its
+/// account's settings, never stored on it.
+fn queued_elsewhere(s: &mut Session, account: Id, held: bool) -> Id {
+    let outbox = s.mailbox.folder_of_kind(account, FolderKind::Outbox).unwrap();
+    let m = mailcraft_model::Message {
+        account,
+        folder: outbox,
+        message_id: "answer@example.org".into(),
+        from: Address::new("Ada", "ada@example.org"),
+        to: vec![Address::new("Zoe", "zoe@example.org")],
+        subject: "Accepted: Kickoff".into(),
+        read: true,
+        held: if held { "held".into() } else { String::new() },
+        ..Default::default()
+    };
+    let id = s.mailbox.add_message(m).unwrap();
+    let m = s.mailbox.message(id).unwrap();
+    assert!(m.encrypt_with.is_none() && m.sign_with.is_none() && m.encrypt.is_none());
+    id
+}
+
+/// #2211 review: a meeting answer, or Send Again on a message moved into the Outbox, from an
+/// account that encrypts when it can or always signs, may have gone protected: its clear text is
+/// never kept. From an account that does neither, it is kept as any other.
+#[test]
+fn a_message_queued_without_compose_that_may_have_gone_protected_is_not_kept_in_the_clear() {
+    use mailcraft_model::digital_signature::SignatureFormat;
+    use mailcraft_model::signing::SigningKey;
+    for setting in ["none", "encrypt", "sign"] {
+        for send_again in [false, true] {
+            let (mut s, account, _, _) = setup();
+            {
+                let a = s.mailbox.account_mut(account).unwrap();
+                match setting {
+                    "encrypt" => a.encryption.when_possible = true,
+                    "sign" => {
+                        a.signing.always = true;
+                        a.signing.key = Some(SigningKey { format: SignatureFormat::Smime, fingerprint: "AB".repeat(32), label: String::new() });
+                    }
+                    _ => {}
+                }
+            }
+            let id = queued_elsewhere(&mut s, account, send_again);
+            if send_again {
+                s.run("mail.sendAgain", &json!({"id": id})).unwrap();
+            }
+            assert!(ews_mail_request(&s, account, false).unwrap().sends.iter().any(|send| send.message == id), "{setting} {send_again}");
+            went(&mut s, account, id);
+            let kept = s.mailbox.message(id).is_some();
+            assert_eq!(kept, setting == "none", "{setting} {send_again}: kept {kept}");
+        }
+    }
+}
