@@ -3535,6 +3535,11 @@ msgstr "ყველას ჩანაცვლება"
 msgid "Change Automatic Replies"
 msgstr "ავტომატური პასუხების შეცვლა"
 
+#. ribbon location
+#: crates/engine/src/cmd/picture.rs
+msgid "Change Picture"
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/dialogs.rs
 #, fuzzy
@@ -4738,8 +4743,8 @@ msgstr "წერილი „{subject}“ სერვერზე, საქ�
 #. interface
 #: crates/ui-egui/src/open_shared.rs
 #, fuzzy
-msgid "Couldn't reach Microsoft to open the calendar of {address}. Try again in a moment."
-msgstr "კალენდრის ({address}) გასახსნელად Microsoft-თან დაკავშირება ვერ მოხერხდა. სცადეთ ცოტა ხანში."
+msgid "Couldn't reach Microsoft to open the calendar of {address}. MailCraft keeps the address and tries again by itself."
+msgstr "კალენდრის ({address}) გასახსნელად Microsoft-თან დაკავშირება ვერ მოხერხდა. MailCraft ინახავს მისამართს და თავად სცდის ხელახლა."
 
 #. why a mail server couldn't be used
 #: crates/net/src/push.rs crates/net/src/sync.rs
@@ -15193,6 +15198,12 @@ msgstr "დანართის წაშლა"
 msgid "Remove Everything"
 msgstr "ყველაფრის წაშლა"
 
+#. command label, interface
+#: crates/engine/src/cmd/compose.rs crates/ui-egui/src/compose.rs
+#, fuzzy
+msgid "Remove Forwarded Headers"
+msgstr "გადაგზავნილი სათაურების წაშლა"
+
 #. ribbon
 #: crates/ui-egui/src/ribbon.rs
 #, fuzzy
@@ -15540,6 +15551,11 @@ msgstr "ყველას ჩანაცვლება"
 #, fuzzy
 msgid "Replace It"
 msgstr "ჩანაცვლება"
+
+#. command label
+#: crates/engine/src/cmd/picture.rs
+msgid "Replace Picture"
+msgstr ""
 
 #. command label
 #: crates/engine/src/cmd/compose.rs
@@ -17872,7 +17888,7 @@ msgid "Sign In"
 msgstr "შესვლა"
 
 #. interface
-#: crates/ui-egui/src/auto_replies.rs crates/ui-egui/src/backstage.rs
+#: crates/ui-egui/src/auto_replies.rs crates/ui-egui/src/backstage.rs crates/ui-egui/src/chrome.rs
 #, fuzzy
 msgid "Sign In Again"
 msgstr "ხელახლა შესვლა"
@@ -19996,8 +20012,8 @@ msgstr "მონახაზი აღარ არის გახსნილ
 #. interface
 #: crates/ui-egui/src/dialogs.rs
 #, fuzzy
-msgid "The e-mail address of the person whose calendar you want to open"
-msgstr "იმ ადამიანის ელფოსტის მისამართი, რომლის კალენდრის გახსნაც გსურთ"
+msgid "The e-mail address of the person or Microsoft 365 group whose calendar you want to open"
+msgstr "იმ პირის ან Microsoft 365 ჯგუფის ელფოსტის მისამართი, რომლის კალენდრის გახსნაც გსურთ"
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarController.kt
@@ -21044,11 +21060,23 @@ msgstr "სერვერი აჩვენებს სერტიფიკ�
 msgid "The server turned down the sign-in for this account. Use Send/Receive to sign in again."
 msgstr "სერვერმა ამ ანგარიშით შესვლა უარყო. ხელახლა შესასვლელად გამოიყენეთ „გაგზავნა/მიღება“."
 
+#. interface
+#: crates/ui-egui/src/chrome.rs
+#, fuzzy
+msgid "The server turned down the sign-in for {account}: type its password again"
+msgstr "სერვერმა ანგარიშით {account} შესვლა უარყო: ხელახლა შეიყვანეთ პაროლი"
+
 #. what a command says
 #: crates/engine/src/cmd/ews_mail.rs crates/engine/src/cmd/jmap_mail.rs
 #, fuzzy
 msgid "The server turned down the sign-in for {name}: sign in again"
 msgstr "სერვერმა ანგარიშით {name} შესვლა უარყო: ხელახლა შედით"
+
+#. interface
+#: crates/ui-egui/src/dialogs.rs
+#, fuzzy
+msgid "The server turned down the sign-in. Type the password again. If it was right, check the user name in the account's settings (File › Info)."
+msgstr "სერვერმა შესვლა უარყო. ხელახლა შეიყვანეთ პაროლი. თუ ის სწორი იყო, შეამოწმეთ მომხმარებლის სახელი ანგარიშის პარამეტრებში (ფაილი › ინფორმაცია)."
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
@@ -25477,12 +25505,6 @@ msgstr "ჯერ დახურეთ მიმოწერა: 1000 გახ
 msgid "collected from mail"
 msgstr "შეგროვებულია ფოსტიდან"
 
-#. why a command can't run
-#: crates/engine/src/gmail.rs
-#, fuzzy
-msgid "comes once Google has reviewed MailCraft"
-msgstr "ხელმისაწვდომი იქნება, როცა Google MailCraft-ს განიხილავს"
-
 #. interface
 #: crates/ui-egui/src/forms.rs
 #, fuzzy
@@ -25815,6 +25837,12 @@ msgstr "გასასუფთავებელი საქაღალდ�
 msgid "is part of a mailbox you opened from outside MailCraft's own folder: it is yours and was not touched"
 msgstr "იმ საფოსტო ყუთის ნაწილია, რომელიც MailCraft-ის საკუთარი საქაღალდის გარედან გახსენით: ის თქვენია და ხელი არ ხლებია"
 
+#. why a command can't run
+#: crates/engine/src/gmail.rs
+#, fuzzy
+msgid "is switched off in this build"
+msgstr "გამორთულია ამ ვერსიაში"
+
 #. interface
 #: crates/ui-egui/src/data_removal.rs
 #, fuzzy
@@ -26000,6 +26028,12 @@ msgstr "სხვა ადამიანებს წერს ან ინ�
 #, fuzzy
 msgid "its account"
 msgstr "მისი ანგარიში"
+
+#. why a mail server couldn't be used
+#: crates/net/src/transport.rs
+#, fuzzy
+msgid "its address is on this computer or a private network"
+msgstr "მისი მისამართი ამ კომპიუტერზე ან კერძო ქსელშია"
 
 #. why a mail server couldn't be used
 #: crates/net/src/transport.rs
@@ -29030,8 +29064,14 @@ msgstr "{address} არის Microsoft 365 ჯგუფი და არა �
 #. interface
 #: crates/ui-egui/src/open_shared.rs
 #, fuzzy
-msgid "{address} is a Microsoft 365 group. MailCraft can't open a group's calendar yet."
-msgstr "{address} არის Microsoft 365 ჯგუფი. MailCraft-ს ჯერ არ შეუძლია ჯგუფის კალენდრის გახსნა."
+msgid "{address} is a Microsoft 365 group. Its calendar opens once your organisation's administrator allows MailCraft to read groups (Group.Read.All); MailCraft keeps the address until then."
+msgstr "{address} არის Microsoft 365 ჯგუფი. მისი კალენდარი გაიხსნება, როგორც კი თქვენი ორგანიზაციის ადმინისტრატორი MailCraft-ს ჯგუფების წაკითხვის ნებას მისცემს (Group.Read.All); მანამდე MailCraft მისამართს ინახავს."
+
+#. interface
+#: crates/ui-egui/src/open_shared.rs
+#, fuzzy
+msgid "{address} is a group without a calendar of its own, such as a distribution list. Only a Microsoft 365 group's calendar can be opened."
+msgstr "{address} არის ჯგუფი საკუთარი კალენდრის გარეშე, მაგალითად, დაგზავნის სია. მხოლოდ Microsoft 365 ჯგუფის კალენდრის გახსნაა შესაძლებელი."
 
 #. what a command says
 #: crates/engine/src/cmd/calendar_opened.rs
@@ -31174,6 +31214,18 @@ msgstr "−სტრ."
 #~ msgstr "ავტომატური პასუხები საფოსტო სერვერზე ინახება და MailCraft-ს ჯერჯერობით მათი დაყენება მხოლოდ იმ ანგარიშებისთვის შეუძლია, რომლებიც Microsoft-ით შედიან: IMAP-ს მათი დაყენების სტანდარტული გზა არ აქვს (Sieve-ის შვებულების პასუხები შეიძლება მოგვიანებით დაემატოს)"
 
 #, fuzzy
+#~ msgid "Couldn't reach Microsoft to open the calendar of {address}. Try again in a moment."
+#~ msgstr "კალენდრის ({address}) გასახსნელად Microsoft-თან დაკავშირება ვერ მოხერხდა. სცადეთ ცოტა ხანში."
+
+#, fuzzy
+#~ msgid "The e-mail address of the person whose calendar you want to open"
+#~ msgstr "იმ ადამიანის ელფოსტის მისამართი, რომლის კალენდრის გახსნაც გსურთ"
+
+#, fuzzy
+#~ msgid "{address} is a Microsoft 365 group. MailCraft can't open a group's calendar yet."
+#~ msgstr "{address} არის Microsoft 365 ჯგუფი. MailCraft-ს ჯერ არ შეუძლია ჯგუფის კალენდრის გახსნა."
+
+#, fuzzy
 #~ msgid "Printing {n} page on {printer}. Only the first {n} page is printed: the rest is left out"
 #~ msgid_plural "Printing {n} pages on {printer}. Only the first {n} pages are printed: the rest is left out"
 #~ msgstr[0] "{printer}-ზე იბეჭდება {n} გვერდი. იბეჭდება მხოლოდ პირველი გვერდი: დანარჩენი გამოტოვებულია"
@@ -31536,4 +31588,8 @@ msgstr "−სტრ."
 #, fuzzy
 #~ msgid "{not_sending_yet}: send this message from another account, or save it as a draft"
 #~ msgstr "{not_sending_yet}: ეს წერილი სხვა ანგარიშიდან გაგზავნეთ ან მონახაზად შეინახეთ"
+
+#, fuzzy
+#~ msgid "{address} is a Microsoft 365 group. Its calendar opens once your organisation's administrator allows MailCraft to read groups (Group.Read.All); it waits on your list until then."
+#~ msgstr "{address} არის Microsoft 365 ჯგუფი. მისი კალენდარი გაიხსნება, როგორც კი თქვენი ორგანიზაციის ადმინისტრატორი MailCraft-ს ჯგუფების წაკითხვის ნებას მისცემს (Group.Read.All); მანამდე ის თქვენს სიაში ელოდება."
 
