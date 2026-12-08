@@ -116,13 +116,15 @@ pub const FULL_SWEEP_EVERY: i64 = 60 * 60;
 
 /// Whether the next Graph run of `account` reads every folder, passing none over for having the
 /// counts it had (#276): the first run after the mailbox is opened, one an hour after the last
-/// whole one, and one while a message the server said left its folder waits for a whole run (a
-/// folder passed over might be where it went). Counts that match can hide a change (one message
+/// whole one, and one while a message the server said left its folder, or mail set aside with a
+/// folder it deleted, waits for a whole run (a folder passed over might be where it went). Counts that match can hide a change (one message
 /// in and one out, one read and another unread, a flag or a category): the sweep is what brings
 /// those, late but never lost.
 fn full_sweep_due(s: &Session, account: Id) -> bool {
     let due = s.graph_swept.get(&account).is_none_or(|at| s.now().saturating_sub(*at) >= FULL_SWEEP_EVERY);
     due || s.mailbox.messages.values().any(|m| m.account == account && m.server.as_ref().is_some_and(|server| server.gone))
+        // Mail set aside with a folder the server deleted may be in a folder passed over (#2401).
+        || s.mailbox.gone_with_folders.keys().any(|(a, _)| *a == account)
 }
 
 /// The Inbox pass of `account` (#276): only its Inbox's delta, from the link kept for it, to be
@@ -542,6 +544,9 @@ fn apply_graph_news(s: &mut Session, result: GraphMailResult) -> CmdResult {
         if !result.partial && result.timings.skipped == 0 {
             let now = s.now();
             s.graph_swept.insert(account, now);
+            // What was set aside with a folder the server no longer lists and wasn't seen in
+            // another; not after a run that passed a folder over, which may be where it went.
+            down.removed += s.mailbox.forget_gone_with_folders(account);
         }
     }
     // A shared mailbox is named as its server names it, once its Sent Items say so (#70).

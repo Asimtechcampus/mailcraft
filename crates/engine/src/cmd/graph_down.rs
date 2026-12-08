@@ -666,8 +666,6 @@ pub fn sweep(mb: &mut Mailbox, account: Id, since: Option<Timestamp>, down: &mut
     let before = mb.messages.len();
     mb.messages.retain(|_, m| !(m.account == account && m.server.as_ref().is_some_and(|s| s.gone)));
     down.removed += before - mb.messages.len();
-    // What was set aside with a folder the server no longer lists and wasn't seen in another.
-    down.removed += mb.forget_gone_with_folders(account);
     // What was put back after a refused copy and is still there once every folder was read (or
     // passed over, its counts the same): one run nearer to being the server's message as any other.
     for m in mb.messages.values_mut() {

@@ -220,3 +220,24 @@ fn undoing_the_addition_of_an_account_takes_its_mail_set_aside_with_it() {
     assert!(s.mailbox.account(account).is_none(), "the addition undone");
     assert!(s.mailbox.gone_with_folders.is_empty(), "nothing of the account's waits");
 }
+
+/// CodeRabbit on #2401: a run that passed a folder over for its counts (one message in, one out)
+/// hasn't read every folder: mail set aside may lie in that folder. It waits, the next run reads
+/// every folder, and there it is the same message; only a run that passed nothing over lets go.
+#[test]
+fn mail_set_aside_waits_through_a_run_that_passed_a_folder_over() {
+    let (mut s, account, whole, _) = session();
+    take(&mut s, account, listing(vec![folder("in", "Inbox", FolderKind::Inbox), folder("ar", "Archive", FolderKind::Archive)]));
+    s.graph_swept.insert(account, s.now());
+    let mut skipped = GraphMailResult { whole: true, ..Default::default() };
+    skipped.timings.skipped = 1;
+    take(&mut s, account, skipped);
+    assert_eq!(s.mailbox.gone_with_folders.len(), 2, "a folder passed over may have it");
+    assert!(graph_mail_request(&s, account).unwrap().full, "the next run reads every folder");
+    let page = MessagePage { folder: "ar".into(), messages: vec![there("m1", "ar", "Plans")], ..Default::default() };
+    let answer = take(&mut s, account, GraphMailResult { pages: vec![page], partial: true, ..Default::default() });
+    assert_eq!(answer["new"], 0, "{answer}");
+    assert_eq!(s.mailbox.message(whole).map(|m| m.body.text.as_str()), Some("The whole text, fetched once."));
+    take(&mut s, account, GraphMailResult { whole: true, ..Default::default() });
+    assert!(s.mailbox.gone_with_folders.is_empty(), "every folder read: what wasn't seen is gone");
+}
