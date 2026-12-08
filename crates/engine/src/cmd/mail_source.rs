@@ -202,35 +202,45 @@ fn after_word<'a>(text: &'a str, word: &str) -> Option<&'a str> {
 /// (Exim's `helo=x\)`), read again with `\` as any other character, so the server's own hop
 /// isn't lost from the route.
 fn split_at_word<'a>(text: &'a str, word: &str) -> Option<(&'a str, &'a str)> {
-    split_at_word_as(text, word, true).or_else(|| split_at_word_as(text, word, false))
+    match split_at_word_as(text, word, true) {
+        (None, true) => split_at_word_as(text, word, false).0,
+        (found, _) => found,
+    }
 }
 
-/// [`split_at_word`], a backslash in a comment quoting the character after it or not (`quotes`).
-fn split_at_word_as<'a>(text: &'a str, word: &str, quotes: bool) -> Option<(&'a str, &'a str)> {
+/// [`split_at_word`], a backslash in a comment quoting the character after it or not (`quotes`),
+/// and, when the word wasn't found, whether the text ends inside a comment never closed.
+fn split_at_word_as<'a>(text: &'a str, word: &str, quotes: bool) -> (Option<(&'a str, &'a str)>, bool) {
     // (ASCII lower case keeps every byte where it was, so a place in one is a place in the other.)
     let lower = text.to_ascii_lowercase();
     // How deep in comments the text is where the word was found: counted once along the text, the
     // places in order.
     // A backslash in a comment quotes the character after it (RFC 5322 §3.2.1): `\)` doesn't end it.
     let (mut depth, mut counted, mut quoted) = (0u32, 0, false);
-    for (at, _) in lower.match_indices(&word.to_ascii_lowercase()) {
-        for c in text.get(counted..at)?.chars() {
+    let mut count = |chars: &str, depth: &mut u32| {
+        for c in chars.chars() {
             match c {
                 _ if quoted => quoted = false,
-                '\\' if quotes && depth > 0 => quoted = true,
-                '(' => depth = depth.saturating_add(1),
-                ')' => depth = depth.saturating_sub(1),
+                '\\' if quotes && *depth > 0 => quoted = true,
+                '(' => *depth = depth.saturating_add(1),
+                ')' => *depth = depth.saturating_sub(1),
                 _ => {}
             }
         }
+    };
+    for (at, _) in lower.match_indices(&word.to_ascii_lowercase()) {
+        let (Some(between), Some(before), Some(after)) = (text.get(counted..at), text.get(..at), text.get(at.saturating_add(word.len())..)) else {
+            return (None, false);
+        };
+        count(between, &mut depth);
         counted = at;
-        let (before, after) = (text.get(..at)?, text.get(at + word.len()..)?);
         let spaced = before.chars().next_back().is_some_and(char::is_whitespace) && after.starts_with(char::is_whitespace);
         if depth == 0 && spaced {
-            return Some((before.trim_end(), after.trim_start()));
+            return (Some((before.trim_end(), after.trim_start())), false);
         }
     }
-    None
+    count(text.get(counted..).unwrap_or_default(), &mut depth);
+    (None, depth > 0)
 }
 
 /// The message's header lines, as it was read: those MailCraft models, then the rest it kept.

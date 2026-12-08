@@ -310,6 +310,10 @@ fn a_word_in_a_comment_of_a_received_line_is_not_part_of_the_route() {
         mail_source::route(&exim),
         vec![json!({"name": "h.example", "ip": "192.0.2.1"}), json!({"name": "mx.example", "ip": null, "date": "Sat, 28 Nov 2026 19:01:18 +0100"})]
     );
+    // But a comment that closed is not read again: a `by` only inside it names no server (#2097).
+    let closed = mail_source::route(&[line("from a.example (x\\) by b.example)")]);
+    assert_eq!(closed.len(), 1, "{closed:?}");
+    assert!(closed.iter().all(|node| node["name"] != "b.example)"), "{closed:?}");
 }
 
 /// A message whose headers carry Exchange's stamps, of an account of this kind, as it was kept: the
