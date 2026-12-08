@@ -420,6 +420,12 @@ fn send_outbox(run: &mut Run) -> Vec<Message> {
             // refusal: the window forgets the right one (#1089).
             if e.is_refused_sign_in() && (request.smtp_password.is_some() || smtp_account.outgoing_own_sign_in) {
                 run.out.smtp_auth_refused = Some(true);
+                // A sign-in of the outgoing server's own is not the incoming server's: its refusal
+                // is said, never counted as the account's (`auth_refused` stays the incoming one's).
+                if smtp_account.outgoing_own_sign_in {
+                    run.out.problem(because(said!("Couldn't send mail"), &e));
+                    return sent;
+                }
             }
             run.failed(said!("Couldn't send mail"), &e);
             return sent;

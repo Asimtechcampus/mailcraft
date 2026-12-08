@@ -2992,6 +2992,13 @@ fn an_outgoing_server_signs_in_with_its_own_name_and_password() {
     let req = SyncRequest { outbox: vec![hello()], smtp_password: Some("relay-pass".into()), ..request(a.clone(), folders.clone()) };
     assert_eq!(sync(&req).sent, [9]);
 
+    // A refusal of the outgoing server's own password is that sign-in's alone: the incoming
+    // server took the account's, and the run says so (#1089).
+    let req = SyncRequest { outbox: vec![hello()], smtp_password: Some("not-it".into()), ..request(a.clone(), folders.clone()) };
+    let result = sync(&req);
+    assert_eq!((result.smtp_auth_refused, result.auth_refused), (Some(true), Some(false)), "{:?}", result.errors);
+    assert!(result.sent.is_empty() && !result.errors.is_empty());
+
     // The account's own password is never lent to the outgoing server: with none of its own to
     // send, the run stops before any connection, so neither password is refused (#1089).
     let req = SyncRequest { outbox: vec![hello()], ..request(a, folders) };

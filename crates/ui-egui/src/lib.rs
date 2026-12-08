@@ -2160,9 +2160,9 @@ pub struct MailApp {
     /// The password the run in flight went with, until the system is asked to remember it: once
     /// a run (#802).
     sync_password: Option<String>,
-    /// The outgoing server's own password that run went with, kept like [`Self::sync_password`]
-    /// (#1089).
-    sync_outgoing_password: Option<String>,
+    /// The outgoing server's own password that run went with, kept like [`Self::sync_password`],
+    /// with the credential key it was for (#1089): its verdict is for that sign-in only.
+    sync_outgoing_password: Option<(String, String)>,
     /// JMAP accounts whose server turned their credential down this session: no round that starts
     /// by itself goes back to one until the owner asks for its Send/Receive ([`jmap_mail`]).
     jmap_refused: std::collections::HashSet<Id>,
@@ -3288,12 +3288,18 @@ impl MailApp {
                 // What it had for a calendar and contacts server that it doesn't now (or not for
                 // long): the same clean-up as the change that made it.
                 self.drop_changed_dav_secrets(&was_account);
-                if self.session.mailbox.account(account).map(keys) != Some(was) {
+                // (The outgoing server's own sign-in is compared apart, as on an edit: undoing a
+                // change of it alone forgets that password only, never the account's.)
+                let [was_password, was_refresh, was_smtp] = was;
+                let now = self.session.mailbox.account(account).map(keys);
+                if now.as_ref().is_none_or(|[password, refresh, _]| *password != was_password || *refresh != was_refresh) {
                     self.passwords.remove(&account);
                     self.outgoing_passwords.remove(&account);
                     self.tokens.remove(&account);
                     self.graph_tokens.remove(&account);
                     self.jmap_refused.remove(&account);
+                } else if now.as_ref().is_none_or(|[_, _, smtp]| *smtp != was_smtp) {
+                    self.outgoing_passwords.remove(&account);
                 }
             }
         }
@@ -4623,7 +4629,11 @@ impl MailApp {
         // (A refusal said by a run whose thread ended before its last piece is not this run's.)
         self.sync_refused = false;
         self.sync_password = Some(request.password.clone()).filter(|password| !password.is_empty());
-        self.sync_outgoing_password = request.smtp_password.clone().filter(|password| !password.is_empty());
+        self.sync_outgoing_password = request
+            .smtp_password
+            .clone()
+            .filter(|password| !password.is_empty())
+            .and_then(|password| self.session.mailbox.account(account).map(|a| (Self::secret_key("smtp", a), password)));
         let opening = self.session.openings();
         // What it sends is marked so, on disk, before it leaves (AU3-26).
         let rx = match self.hand_imap(account, request) {
@@ -5788,34 +5798,44 @@ impl MailApp {
                 self.session.driver.round.queue.push_front((whose, quiet));
             }
             let totals = std::mem::take(&mut self.sync_totals);
-            // The outgoing password is kept only once that server took it (#1089): a run whose
-            // SMTP sign-in never happened proves nothing, whatever the incoming server did.
+            // The outgoing password is kept once that server took it (#1089), even when the run
+            // was called off later: a run whose SMTP sign-in never happened proves nothing,
+            // whatever the incoming server did. Only for the sign-in the run used: one whose name
+            // changed while it was under way is another's (`smtp_key`).
+            let smtp_key = self.session.mailbox.account(account).map(|a| Self::secret_key("smtp", a));
             if totals.smtp_signed_in == Some(true)
                 && totals.smtp_auth_refused != Some(true)
-                && !totals.stopped
                 && self.ui.remember_sign_in
-                && let Some(sent) = self.sync_outgoing_password.take()
+                && let Some((key, sent)) = self.sync_outgoing_password.take()
+                && smtp_key.as_ref() == Some(&key)
             {
                 self.keep_outgoing_password_sent(account, &sent);
             }
+            // A refusal of the outgoing server's own password forgets that one (#1089): only the
+            // password that run used, for the sign-in it used; one saved in Account Settings while
+            // it was under way is newer and is kept.
+            let outgoing = totals.smtp_auth_refused == Some(true);
+            if outgoing {
+                let same = self
+                    .sync_outgoing_password
+                    .as_ref()
+                    .is_some_and(|(key, used)| smtp_key.as_ref() == Some(key) && self.outgoing_passwords.get(&account) == Some(used));
+                if same {
+                    self.outgoing_passwords.remove(&account);
+                    if let (Some(store), Some(key)) = (&self.services.secrets, &smtp_key) {
+                        store.delete(key);
+                        self.secret_cache.remove(key);
+                    }
+                }
+            }
+            // With an outgoing sign-in of its own the run's refusal is the incoming server's
+            // alone (the outgoing one's is `smtp_auth_refused`), so both are forgotten when both
+            // refused; otherwise an outgoing refusal never forgets the account's password.
+            let own_outgoing = self.session.mailbox.account(account).is_some_and(|a| a.outgoing_own_sign_in);
             if std::mem::take(&mut self.sync_refused) {
                 // Forget the password so the next try asks again, and the access token so the
-                // next try renews it (the refresh token stays for that). A refusal of the
-                // outgoing server's own password forgets that one, never the account's (#1089).
-                let outgoing = totals.smtp_auth_refused == Some(true);
-                if outgoing {
-                    // Only the password that run used: one saved in Account Settings while it
-                    // was under way is newer and is kept (#1089).
-                    let same = self.sync_outgoing_password.as_ref().is_some_and(|used| self.outgoing_passwords.get(&account) == Some(used));
-                    if same {
-                        self.outgoing_passwords.remove(&account);
-                        if let (Some(store), Some(a)) = (&self.services.secrets, self.session.mailbox.account(account)) {
-                            let key = Self::secret_key("smtp", a);
-                            store.delete(&key);
-                            self.secret_cache.remove(&key);
-                        }
-                    }
-                } else {
+                // next try renews it (the refresh token stays for that).
+                if !outgoing || own_outgoing {
                     self.passwords.remove(&account);
                     if let (Some(store), Some(a)) = (&self.services.secrets, self.session.mailbox.account(account)) {
                         let key = Self::secret_key("password", a);
