@@ -212,6 +212,7 @@ fn request(s: &mut Session, v: &Value) -> CmdResult {
     // what such a run was refused (it would be said at this run's end as if it were its own).
     s.jmap_read.remove(&account);
     s.graph_said.clear();
+    s.graph_noted = 0;
     request.background = p::bool(v, "background").unwrap_or(false);
     serde_json::to_value(request).map_err(|e| fail(e.to_string()))
 }
@@ -339,10 +340,12 @@ fn apply_jmap_news(s: &mut Session, result: JmapMailResult) -> CmdResult {
     }
     let mut refused = told.lines();
     // What was sent: gone from the Outbox, or held there with what happened.
+    // A delivery-receipt notice is said with the refusals and is not one of them: the send went.
+    let mut notices = Vec::new();
     let mut sent = 0;
     for done in &result.sent {
         let sent_at = s.now();
-        if super::graph_send::send_done_at(&mut s.mailbox, account, done, s.interface_language, &mut refused, Some(sent_at)) {
+        if super::graph_send::send_done_at(&mut s.mailbox, account, done, s.interface_language, &mut refused, &mut notices, Some(sent_at)) {
             sent += usize::from(matches!(done.outcome, SendOutcome::Sent));
             taken.updated += 1;
             s.graph_index = Default::default();
@@ -421,7 +424,10 @@ fn apply_jmap_news(s: &mut Session, result: JmapMailResult) -> CmdResult {
     let lang = s.interface_language;
     let mut errors = result.errors.clone();
     errors.extend(refused.iter().cloned());
+    errors.extend(notices.iter().cloned());
     s.graph_said.extend(refused);
+    s.graph_said.extend(notices.iter().cloned());
+    s.graph_noted = s.graph_noted.saturating_add(notices.len());
     if result.auth_refused {
         errors.insert(0, mailcraft_i18n::fmt(lang.t("The server turned down the sign-in for {name}: sign in again"), &[("name", &name)]));
     }
@@ -449,7 +455,9 @@ fn apply_jmap_news(s: &mut Session, result: JmapMailResult) -> CmdResult {
     let summary = errors.first().cloned().unwrap_or_else(|| "Up to date".to_string());
     // What the server refused in the run, said in the status at its end, once and ahead of
     // anything else. (Each line was in the `errors` of the piece that brought it.)
+    let noted = if result.partial { 0 } else { std::mem::take(&mut s.graph_noted) };
     let refused = if result.partial { Vec::new() } else { std::mem::take(&mut s.graph_said) };
+    let refusals = refused.len().saturating_sub(noted);
     if result.partial {
         // Under way: how far it has got.
         if let Some(progress) = &result.progress {
@@ -472,7 +480,7 @@ fn apply_jmap_news(s: &mut Session, result: JmapMailResult) -> CmdResult {
         "updated": taken.updated,
         "removed": taken.removed,
         "errors": errors,
-        "refused": refused.len(),
+        "refused": refusals,
         "busyFor": result.busy_for,
         "authRefused": result.auth_refused,
         "stopped": result.stopped,

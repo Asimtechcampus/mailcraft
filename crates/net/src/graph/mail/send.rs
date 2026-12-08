@@ -145,7 +145,7 @@ fn one(graph: &Graph<'_>, send: &SendUp, done: &mut SendDone) -> Result<(), NetE
                 let filed = at == last;
                 done.outcome = SendOutcome::Waits;
                 if filed && message.delivery_receipt {
-                    send_with_receipt(graph, send.message, part, &send.discard, done)?;
+                    send_with_receipt(graph, send.message, part, body, &send.discard, done)?;
                 } else if filed {
                     let asked = graph.call(
                         Kind::Once,
@@ -194,14 +194,15 @@ fn one(graph: &Graph<'_>, send: &SendUp, done: &mut SendDone) -> Result<(), NetE
     settle(graph, asked, done)
 }
 
-pub(in crate::graph) fn send_with_receipt(graph: &Graph<'_>, local: Id, message: &Message, keep: &str, done: &mut SendDone) -> Result<(), NetError> {
-    let body = match mime_body(message) {
-        Ok(body) => body,
-        Err(e) => {
-            done.outcome = SendOutcome::Held { lost: false, why: e.to_string() };
-            return Ok(());
-        }
-    };
+pub(in crate::graph) fn send_with_receipt(
+    graph: &Graph<'_>,
+    local: Id,
+    message: &Message,
+    body: &str,
+    keep: &str,
+    done: &mut SendDone,
+) -> Result<(), NetError> {
+    // `body` is the MIME already written for this send, in the zone the caller asked for.
     // A draft an earlier try made and never marked (the answer to making it was lost, or the flag
     // was refused and the draft could not be removed) carries this Message-ID and no marker. Taken
     // away before another is made. `keep` is a draft the owner saved, which goes only once the
@@ -217,7 +218,7 @@ pub(in crate::graph) fn send_with_receipt(graph: &Graph<'_>, local: Id, message:
     {
         return Ok(());
     }
-    let id = match make_mime_draft(graph, &body, done)? {
+    let id = match make_mime_draft(graph, body, done)? {
         Some(id) => id,
         None => return Ok(()),
     };
@@ -255,8 +256,14 @@ fn forget_draft(graph: &Graph<'_>, id: &str, done: &mut SendDone) -> Result<bool
             hold_refused_reply(graph, &reply, done, "an earlier draft could not be removed");
             Ok(false)
         }
-        // The delete's answer doesn't say, and no send was asked. Tried again, not reported as sent.
-        _ => Err(graph.refusal(Doing::Sending, &reply, "")),
+        // Nothing has been sent. A timeout or a 5xx is not a send: `refusal` of one while
+        // sending is `Rejected`, which the Outbox reads as "it may have gone". Tried again.
+        408 | 500..=599 => Err(flag_not_set_yet()),
+        // Another answer is a refusal. The old copy is not sent, and this one was not either.
+        _ => {
+            hold_refused_reply(graph, &reply, done, "an earlier draft could not be removed");
+            Ok(false)
+        }
     }
 }
 

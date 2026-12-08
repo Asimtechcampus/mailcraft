@@ -475,7 +475,12 @@ pub(super) fn look(graph: &Graph<'_>, marker: &str) -> Result<Option<(String, St
         MAX_PAGE,
     )?;
     if reply.status != 200 {
-        return Err(graph.refusal(Doing::Mail, &reply, ""));
+        // Nothing has been sent. A timeout or a server error on the lookup is tried again.
+        // `refusal` of a 500 is `Rejected`, which the Outbox reads as "it may have gone".
+        return Err(match reply.status {
+            408 | 500 | 502 => NetError::Busy { text: "Microsoft Graph is busy; try again later".into(), retry_after: None },
+            _ => graph.refusal(Doing::Mail, &reply, ""),
+        });
     }
     let json = serde_json::from_slice::<Value>(&reply.body).unwrap_or(Value::Null);
     let first = json.get("value").and_then(Value::as_array).and_then(|all| all.first());

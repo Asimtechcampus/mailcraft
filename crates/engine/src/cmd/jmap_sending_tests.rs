@@ -123,6 +123,11 @@ fn a_delivery_receipt_is_not_asked_and_the_owner_is_told() {
         (Some(1), Some("Sent 'Arrive' without a delivery receipt: a JMAP account does not ask yet"))
     );
     assert!(s.mailbox.message(id).is_none());
+    // The notice is not a refusal. The piece that ends the run still says the send went,
+    // so what is still queued is not held back.
+    let end = apply_jmap_mail(&mut s, JmapMailResult { account: jmap, email: JMAP.into(), whole: true, ..Default::default() }).unwrap();
+    assert_eq!(end["refused"].as_u64(), Some(0));
+    assert!(s.sync_status.contains("without a delivery receipt"), "{}", s.sync_status);
 }
 
 #[test]

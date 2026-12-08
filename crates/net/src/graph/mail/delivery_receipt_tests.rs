@@ -276,6 +276,56 @@ fn the_outbox_send_asks_for_a_delivery_receipt_on_the_copy_it_files() {
 }
 
 #[test]
+fn a_marker_lookup_the_server_fails_is_tried_again() {
+    let server = StandIn::start().unwrap();
+    // The first GET is the look for an unmarked leftover, which is logged and passed. The
+    // second is the marker lookup, before any send.
+    server.state().fail_next.push(("GET".into(), 500, "InternalServerError".into()));
+    server.state().fail_next.push(("GET".into(), 500, "InternalServerError".into()));
+    let mut message = going(true);
+    message.id = 9;
+    let err = crate::graph::send_recording_at(&server.url(), TOKEN, &message, &Default::default(), &mut Vec::new()).unwrap_err();
+    assert!(matches!(err, crate::NetError::Busy { .. }), "a lookup that fails waits for the next run: {err:?}");
+    assert!(!crate::graph::send_unsure(&err), "{err:?}");
+    assert!(server.state().sent.is_empty());
+}
+
+#[test]
+fn removing_an_earlier_draft_that_fails_is_tried_again() {
+    let server = StandIn::start().unwrap();
+    leave_draft(&server, "Earlier copy", "mailcraft-send-9");
+    server.state().fail_next.push(("DELETE".into(), 500, "InternalServerError".into()));
+    let mut message = going(true);
+    message.id = 9;
+    let err = crate::graph::send_recording_at(&server.url(), TOKEN, &message, &Default::default(), &mut Vec::new()).unwrap_err();
+    assert!(matches!(err, crate::NetError::Busy { .. }), "a delete that fails waits for the next run: {err:?}");
+    assert!(!crate::graph::send_unsure(&err), "{err:?}");
+    assert!(server.state().sent.is_empty());
+    assert!(server.state().mailbox.messages.values().any(|m| m.subject == "Earlier copy"));
+}
+
+#[test]
+fn the_outbox_send_keeps_the_zone_it_was_asked_for() {
+    let server = StandIn::start().unwrap();
+    let mut message = going(true);
+    message.id = 9;
+    let local = mailcraft_time::local_offset_minutes(message.date);
+    let offset = if local == 330 { -330 } else { 330 };
+    let options = crate::graph::SendOptions { offset_minutes: Some(offset) };
+    crate::graph::send_recording_at(&server.url(), TOKEN, &message, &options, &mut Vec::new()).unwrap();
+    let state = server.state();
+    let post = state
+        .requests
+        .iter()
+        .find(|asked| asked.method == "POST" && asked.header("content-type").starts_with("text/plain"))
+        .expect("the draft was made from the MIME");
+    let sent = mailcraft_charset::base64::STANDARD.decode(post.body.trim()).unwrap();
+    let want = mailcraft_mime_model::write_to_send(&message, &mailcraft_mime_model::WriteOptions { include_bcc: true, offset_minutes: offset });
+    assert_eq!(sent, want);
+    assert_eq!(state.sent.iter().map(|s| s.how.as_str()).collect::<Vec<_>>(), ["send"]);
+}
+
+#[test]
 fn a_message_that_asks_for_none_still_goes_with_send_mail() {
     let server = StandIn::start().unwrap();
     let all = run(&server, vec![SendUp { message: 4, draft: None, mime: Some(Box::new(going(false))), discard: String::new() }]);

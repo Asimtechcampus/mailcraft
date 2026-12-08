@@ -107,9 +107,12 @@ pub fn draft_up(m: &Message) -> Option<DraftUp> {
         // (Nor of a read receipt, for a draft the server never had that asks for none.)
         read_receipt: differs(&|was| was.read_receipt == now.read_receipt).then_some(m.read_receipt).filter(|on| synced.is_some() || *on),
         // (Nor of a delivery receipt, for a draft the server never had that asks for none.)
+        // A draft saved again, still with no id and no baseline, may already exist: the create
+        // that asked can have landed and the answer and the lookup both been lost. Turning the
+        // flag off still has to say false, or that copy keeps the request.
         delivery_receipt: differs(&|was| was.delivery_receipt == now.delivery_receipt)
             .then_some(m.delivery_receipt)
-            .filter(|on| synced.is_some() || *on || on_server),
+            .filter(|on| synced.is_some() || *on || on_server || sd.saves > 1),
         attachments,
     })
 }

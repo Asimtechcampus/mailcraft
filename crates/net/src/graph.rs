@@ -907,7 +907,7 @@ fn send_recording_at(base: &str, token: &str, message: &Message, options: &SendO
             // filed is made a draft, the flag set, and that draft sent. It stays in Sent Items.
             let mut done =
                 mailcraft_model::sync::SendDone { message: message.id, outcome: mailcraft_model::sync::SendOutcome::Waits, ..Default::default() };
-            mail::send_with_receipt(&graph, message.id, part, "", &mut done)?;
+            mail::send_with_receipt(&graph, message.id, part, body, "", &mut done)?;
             match done.outcome {
                 mailcraft_model::sync::SendOutcome::Sent => {}
                 mailcraft_model::sync::SendOutcome::Held { lost: true, .. } => {
