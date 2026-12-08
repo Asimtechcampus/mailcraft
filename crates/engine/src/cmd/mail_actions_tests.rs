@@ -290,8 +290,26 @@ fn a_word_in_a_comment_of_a_received_line_is_not_part_of_the_route() {
         vec![json!({"name": "sender.example", "ip": null}), json!({"name": "mx.example", "ip": null, "date": "Sat, 28 Nov 2026 19:01:18 +0100"})]
     );
     // An unbalanced parenthesis never panics or hides the rest of the route for another line.
-    let odd = [line("from a.example ) by b.example; x"), line("from c.example (( by d.example")];
+    let odd = [
+        line("from a.example ) by b.example; x"),
+        line("from c.example (( by d.example"),
+        line("from e.example (x \\"),
+        line("from f.example \\ by g.example; x"),
+        line("\\"),
+    ];
     let _ = mail_source::route(&odd);
+    // A `\` outside a comment is a character as any other.
+    assert_eq!(
+        mail_source::route(&[line("from f.example\\ by g.example; Sat, 28 Nov 2026 19:01:18 +0100")]),
+        vec![json!({"name": "f.example\\", "ip": null}), json!({"name": "g.example", "ip": null, "date": "Sat, 28 Nov 2026 19:01:18 +0100"})]
+    );
+    // #2097 review: Exim writes a sender's HELO in its own comment; one ending in `\` would quote
+    // the server's `)`, and the comment would never close: the server's hop is still read.
+    let exim = [line("from h.example ([192.0.2.1] helo=x\\) by mx.example with esmtps; Sat, 28 Nov 2026 19:01:18 +0100")];
+    assert_eq!(
+        mail_source::route(&exim),
+        vec![json!({"name": "h.example", "ip": "192.0.2.1"}), json!({"name": "mx.example", "ip": null, "date": "Sat, 28 Nov 2026 19:01:18 +0100"})]
+    );
 }
 
 /// A message whose headers carry Exchange's stamps, of an account of this kind, as it was kept: the

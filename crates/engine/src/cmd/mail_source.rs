@@ -197,8 +197,16 @@ fn after_word<'a>(text: &'a str, word: &str) -> Option<&'a str> {
 /// `text` cut at the first `word` in it that has white space on both sides (a space or a tab: both
 /// fold a header line, RFC 5322 §2.2.3), in any case: what is before it and what is after. A word
 /// inside a comment, in parentheses (`from a (by b) by c`), is not one: a comment is not a part of
-/// the line. A quoted parenthesis in one (`\)`) neither opens nor closes it.
+/// the line. A quoted parenthesis in one (`\)`) neither opens nor closes it, but for a comment
+/// that is then never closed: one the server closed after a sender's text that ended in `\`
+/// (Exim's `helo=x\)`), read again with `\` as any other character, so the server's own hop
+/// isn't lost from the route.
 fn split_at_word<'a>(text: &'a str, word: &str) -> Option<(&'a str, &'a str)> {
+    split_at_word_as(text, word, true).or_else(|| split_at_word_as(text, word, false))
+}
+
+/// [`split_at_word`], a backslash in a comment quoting the character after it or not (`quotes`).
+fn split_at_word_as<'a>(text: &'a str, word: &str, quotes: bool) -> Option<(&'a str, &'a str)> {
     // (ASCII lower case keeps every byte where it was, so a place in one is a place in the other.)
     let lower = text.to_ascii_lowercase();
     // How deep in comments the text is where the word was found: counted once along the text, the
@@ -209,7 +217,7 @@ fn split_at_word<'a>(text: &'a str, word: &str) -> Option<(&'a str, &'a str)> {
         for c in text.get(counted..at)?.chars() {
             match c {
                 _ if quoted => quoted = false,
-                '\\' if depth > 0 => quoted = true,
+                '\\' if quotes && depth > 0 => quoted = true,
                 '(' => depth = depth.saturating_add(1),
                 ')' => depth = depth.saturating_sub(1),
                 _ => {}
