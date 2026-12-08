@@ -15216,6 +15216,12 @@ msgstr "Odebrat přílohu"
 msgid "Remove Everything"
 msgstr "Odstranit vše"
 
+#. command label, interface
+#: crates/engine/src/cmd/compose.rs crates/ui-egui/src/compose.rs
+#, fuzzy
+msgid "Remove Forwarded Headers"
+msgstr "Odebrat záhlaví přeposlané zprávy"
+
 #. ribbon
 #: crates/ui-egui/src/ribbon.rs
 #, fuzzy

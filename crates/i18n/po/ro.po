@@ -15214,6 +15214,12 @@ msgstr "Eliminare atașament"
 msgid "Remove Everything"
 msgstr "Eliminare totală"
 
+#. command label, interface
+#: crates/engine/src/cmd/compose.rs crates/ui-egui/src/compose.rs
+#, fuzzy
+msgid "Remove Forwarded Headers"
+msgstr "Elimină antetele redirecționate"
+
 #. ribbon
 #: crates/ui-egui/src/ribbon.rs
 #, fuzzy

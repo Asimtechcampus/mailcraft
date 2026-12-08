@@ -15159,6 +15159,12 @@ msgstr "Rimuovi allegato"
 msgid "Remove Everything"
 msgstr "Rimuovi tutto"
 
+#. command label, interface
+#: crates/engine/src/cmd/compose.rs crates/ui-egui/src/compose.rs
+#, fuzzy
+msgid "Remove Forwarded Headers"
+msgstr "Rimuovi intestazioni inoltrate"
+
 #. ribbon
 #: crates/ui-egui/src/ribbon.rs
 #, fuzzy

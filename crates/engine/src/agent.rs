@@ -233,6 +233,7 @@ const SAFE: &[&str] = &[
     "compose.picture.set",
     "compose.picture.replace",
     "compose.removeAttachment",
+    "compose.removeForwardHeaders",
     "compose.signature",
     "compose.signatureAsText",
     // The original under a reply or forward made text of the message, or left out (#1006):

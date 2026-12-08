@@ -14650,6 +14650,12 @@ msgstr "Supprimer la pièce jointe"
 msgid "Remove Everything"
 msgstr "Tout supprimer"
 
+#. command label, interface
+#: crates/engine/src/cmd/compose.rs crates/ui-egui/src/compose.rs
+#, fuzzy
+msgid "Remove Forwarded Headers"
+msgstr "Supprimer les en-têtes transférés"
+
 #. ribbon
 #: crates/ui-egui/src/ribbon.rs
 #, fuzzy
