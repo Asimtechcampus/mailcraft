@@ -15,6 +15,7 @@ use mailcraft_model::{
 };
 use serde_json::{Value, json};
 
+use super::encrypting::SEALED_DRAFT;
 use super::followup::FollowUpPlan;
 use super::zimbra_mail::SENDING_NOT_BUILT;
 use super::{bad, base64_decode, done, fail, needs_compose, needs_message, source};
@@ -752,7 +753,7 @@ fn respond(s: &mut Session, v: &Value, mode: ComposeMode) -> CmdResult {
                 shown_pictures(&m, &html)
             };
             pictures.extend(written);
-            Some(Quote { text, html, pictures })
+            Some(Quote { text, html, pictures, forward: mode == ComposeMode::Forward })
         }
         _ => None,
     };
@@ -1147,7 +1148,7 @@ fn edit_draft(s: &mut Session, v: &Value) -> CmdResult {
     }
     // Kept Encrypted: what the owner wrote can't be read here until decrypting is built (part 6).
     if m.sealed_draft {
-        return Err(fail(super::encrypting::SEALED_DRAFT));
+        return Err(fail(SEALED_DRAFT));
     }
     // Only its headers are here: written over, the server's whole draft would be lost.
     if m.unfetched {
@@ -1258,7 +1259,12 @@ fn reopened(s: &Session, m: &Message) -> Compose {
             let text = quote_text(marker, &quoted);
             let (pictures, files) = quoted_parts(m, &quoted);
             quoted_files = Some(files);
-            (Some(html.get(..at).unwrap_or("").to_string()), Some(Quote { text, html: quoted, pictures }))
+            (
+                Some(html.get(..at).unwrap_or("").to_string()),
+                // (A draft of a forward says so, `answers_of`; one that says nothing, its original
+                // gone before it was saved, is taken for one: its pictures go rather than are lost.)
+                Some(Quote { text, html: quoted, pictures, forward: m.answers.as_ref().is_none_or(|a| a.forward) }),
+            )
         }
         None => (m.body.html.clone(), None),
     };
@@ -2056,7 +2062,7 @@ fn picture_cid(p: &Picture, message_id: &str) -> String {
 const PICTURE_CID: &str = "pic-";
 
 /// What goes with the message: the attachments, and in HTML the pictures of the text, of the
-/// signature and of the quoted original.
+/// signature and of the quoted original (a forward's, in Plain Text, as ordinary files).
 fn attachments_of(c: &Compose, message_id: &str) -> Vec<Attachment> {
     let mut all = Vec::new();
     if c.format == BodyFormat::Html {
@@ -2083,10 +2089,16 @@ fn attachments_of(c: &Compose, message_id: &str) -> Vec<Attachment> {
             kept: None,
         }));
     }
-    if c.format == BodyFormat::Html
-        && let Some(q) = &c.quote
-    {
-        all.extend(q.pictures.iter().map(|p| Attachment { inline: true, ..p.clone() }));
+    // A forward carries the whole original: in Plain Text, where nothing shows them in place, the
+    // pictures its quote drew go as ordinary files (#2424). A reply sends them only to show them.
+    if let Some(q) = &c.quote {
+        let inline = match c.format {
+            BodyFormat::Html => Some(true),
+            BodyFormat::Plain => q.forward.then_some(false),
+        };
+        if let Some(inline) = inline {
+            all.extend(q.pictures.iter().map(|p| Attachment { inline, ..p.clone() }));
+        }
     }
     // Own pictures, then the quoted original, then ordinary files: a file that repeats a
     // picture's Content-ID must not become the first matching part after saving a draft.
@@ -2160,6 +2172,11 @@ pub(super) fn send_now(s: &mut Session) -> CmdResult {
             let listed = s.mailbox.clear_markers.iter().any(|c| c.account == d.account && c.marker == sd.marker);
             if !sd.marker.is_empty() && (listed || d.local_only) {
                 retired = Some(std::mem::take(&mut sd.marker));
+                // (Nor is the server's copy, which still carries that marker until this goes: a
+                // look during the wait would take the draft waiting to be sent. It goes as a new
+                // draft, the old copy taken away by the look, #2424.)
+                m.server = None;
+                sd.synced = None;
             }
         }
     }

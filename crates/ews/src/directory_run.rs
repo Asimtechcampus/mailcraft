@@ -19,6 +19,7 @@
 //! putting its address in every folder request (`t:Mailbox`, [MS-OXWSFOLD]), never by an
 //! administrator's right: the server answers only what the owner was given access to.
 
+use std::collections::HashSet;
 use std::sync::atomic::AtomicBool;
 
 use mailcraft_model::contact_sync::{
@@ -32,7 +33,7 @@ use mailcraft_model::remote::{
 use crate::client::Client;
 use crate::directory::{self, Answer};
 use crate::error::ResponseCode;
-use crate::folder::{DistinguishedFolder, FindFolder, FolderInfo, GetFolder};
+use crate::folder::{DistinguishedFolder, FindFolder, FolderId, FolderInfo, GetFolder};
 use crate::http::HttpExchange;
 use crate::run::{Asked, Run, Stop};
 use crate::soap::Element;
@@ -68,10 +69,12 @@ impl ContactsRoom {
         ContactsRoom { contacts: MAX_CONTACTS_RUN, bytes: MAX_CONTACT_BYTES_RUN }
     }
 
-    /// Take one contact's room: false when the run has read enough.
+    /// Take one contact's room: false when the run has read enough, and then the room is spent
+    /// whole, so that nothing more is read in this run.
     fn spend(&mut self, contact: &RemoteContact) -> bool {
         let bytes = kept_bytes(contact);
         if self.contacts == 0 || bytes > self.bytes {
+            self.contacts = 0;
             return false;
         }
         self.contacts = self.contacts.saturating_sub(1);
@@ -79,9 +82,10 @@ impl ContactsRoom {
         true
     }
 
-    /// Whether no contact at all fits any more.
+    /// Whether no contact at all fits any more: none may be taken, or no room is left for the
+    /// smallest one.
     fn spent(&self) -> bool {
-        self.contacts == 0
+        self.contacts == 0 || self.bytes < kept_bytes(&RemoteContact::default())
     }
 }
 /// The bytes a contact holds: every string kept of it, each with what a string itself takes.
@@ -301,7 +305,10 @@ impl<E: HttpExchange> Run<'_, E> {
     }
 
     /// The folders of one class: the default one (`well_known`) first, then every other folder of
-    /// `class` below the top of the mailbox, and whether that list is whole.
+    /// `class` below the top of the mailbox, and whether that list is whole. One in Deleted Items
+    /// (a calendar the owner deleted elsewhere goes there, and stays until it is emptied) is not
+    /// live, and is left out; when which those are can't be told, the list isn't whole, so nothing
+    /// here goes for not being in it.
     async fn folders_of(
         &mut self,
         well_known: DistinguishedFolder,
@@ -326,9 +333,10 @@ impl<E: HttpExchange> Run<'_, E> {
             Err(Asked::Code(ResponseCode::FolderNotFound | ResponseCode::NonExistentMailbox)) => None,
             Err(other) => return Err(other),
         };
+        let (deleted, deleted_told) = self.deleted_of(class, mailbox).await?;
         let mut all: Vec<FolderInfo> = Vec::new();
         let mut complete = false;
-        let mut whole_so_far = true;
+        let mut whole_so_far = deleted_told;
         let mut offset = 0u32;
         for _ in 0..MAX_PAGES {
             let mut find = FindFolder::new(DistinguishedFolder::MessageRoot, true, offset, 512);
@@ -350,7 +358,7 @@ impl<E: HttpExchange> Run<'_, E> {
             let before = page.listed;
             // (One the server listed that couldn't be read: the list isn't whole.)
             let unread = page.folders.len() < page.listed;
-            all.extend(page.folders.into_iter().filter(|folder| folder.class.eq_ignore_ascii_case(class)));
+            all.extend(page.folders.into_iter().filter(|folder| folder.class.eq_ignore_ascii_case(class) && !deleted.contains(&folder.id)));
             if all.len() > MAX_FOLDERS_LISTED {
                 // (A mailbox with more calendars than are kept: what was listed is not the whole.)
                 all.truncate(MAX_FOLDERS_LISTED);
@@ -370,6 +378,42 @@ impl<E: HttpExchange> Run<'_, E> {
             all.insert(0, default.clone());
         }
         Ok((default, all, complete))
+    }
+
+    /// The folders of `class` anywhere in Deleted Items, and whether that is all of them.
+    async fn deleted_of(&mut self, class: &str, mailbox: Option<&str>) -> Result<(HashSet<FolderId>, bool), Asked> {
+        let mut deleted = HashSet::new();
+        let mut offset = 0u32;
+        for _ in 0..MAX_PAGES {
+            let mut find = FindFolder::new(DistinguishedFolder::DeletedItems, true, offset, 512);
+            if let Some(address) = mailbox {
+                find = find.in_mailbox(address);
+            }
+            let page = match self.ask(&find.element(), &|reply| find.answer(reply)).await {
+                Ok(page) => page,
+                Err(Asked::Stop(stop)) => return Err(Asked::Stop(stop)),
+                Err(_) => {
+                    log::info!("ews: the folders in Deleted Items couldn't be listed; the folder list is not taken as whole");
+                    return Ok((deleted, false));
+                }
+            };
+            // (One listed that couldn't be read may be one of them.)
+            let whole = page.folders.len() >= page.listed;
+            for folder in page.folders.into_iter().filter(|folder| folder.class.eq_ignore_ascii_case(class)) {
+                if deleted.len() >= MAX_FOLDERS_LISTED {
+                    return Ok((deleted, false));
+                }
+                deleted.insert(folder.id);
+            }
+            if !whole {
+                return Ok((deleted, false));
+            }
+            if page.last || page.listed == 0 {
+                return Ok((deleted, page.last));
+            }
+            offset = offset.saturating_add(u32::try_from(page.listed).unwrap_or(u32::MAX));
+        }
+        Ok((deleted, false))
     }
 
     /// The account's calendars and their events in `request.from..request.to`, into `out`. A
@@ -713,7 +757,10 @@ impl<E: HttpExchange> Run<'_, E> {
         // left for the next read.)
         let by_name = series_ids.get(series_ids.len().saturating_sub(asked_by_name)..).unwrap_or_default();
         download.gone = gone.into_iter().filter(|id| by_name.contains(id)).collect();
-        download.events.extend(masters.into_iter().filter(|event| event.recurrence.is_some()));
+        // (Every series, one whose rule can't be kept here too: the merge drops the rule it had
+        // here, and its occurrences are events of their own. Left out, a series known here would
+        // keep its old rule, and its old days, CodeRabbit on #2471.)
+        download.events.extend(masters);
         if room.spent() {
             // (The run holds as many events as one run may: the stretch is not listed, and what
             // is here is not whole.)
@@ -885,6 +932,15 @@ impl<E: HttpExchange> Run<'_, E> {
     /// the version of the series it changed, when it changed one.
     async fn push_one(&mut self, op: &EventOp, pushing: &mut Pushing<'_>) -> Result<(String, String, String), Asked> {
         let zone = op.fields.zones.as_ref().map(|zones| zones.start.as_str()).filter(|zone| !zone.trim().is_empty()).unwrap_or(pushing.zone);
+        // A rule the server can't keep as it is is refused before anything is asked: sent, it
+        // would become another series there, with the people invited told of its other days.
+        if matches!(op.kind, EventChangeKind::Create | EventChangeKind::Update)
+            && let Some(repeat) = &op.fields.repeat
+            && let Some(rule) = &repeat.rule
+            && !directory::repeat_kept(rule, Some(repeat.first))
+        {
+            return Err(Asked::Code(ResponseCode::Other(directory::UNKEPT_REPEAT.to_owned())));
+        }
         // Which item it is about, and the version of it the change was made to: one occurrence
         // of a series is found by its time first, once the series is the version it was made to.
         let (target, key) = if op.kind == EventChangeKind::Create {
@@ -970,6 +1026,9 @@ impl<E: HttpExchange> Run<'_, E> {
     async fn create(&mut self, op: &EventOp, zone: &str, pushing: &Pushing<'_>) -> Result<(String, String), Asked> {
         if !op.token.is_empty() {
             let find = directory::FindItems::new(&op.calendar, 0, 2).in_mailbox(pushing.mailbox).marked(&op.token);
+            // (Plain in another mailbox's calendar, for the same reason as `find_occurrence`: an
+            // empty page there would have the event made twice. The id is all that is needed.)
+            let find = if pushing.mailbox.is_empty() { find } else { find.plain() };
             match self.ask(&find.element(), &|reply| find.answer(reply)).await {
                 Ok(page) => {
                     if let Some(made) = page.items.into_iter().next() {
@@ -987,12 +1046,15 @@ impl<E: HttpExchange> Run<'_, E> {
         }
         let event = event_from_fields(op);
         let sender = pushing.owner;
-        let element = directory::create_item(&op.calendar, pushing.mailbox, directory::calendar_item(&event, zone, Some(sender)), op.send);
+        let unkept = || Asked::Code(ResponseCode::Other(directory::UNKEPT_REPEAT.to_owned()));
+        let element =
+            directory::create_item(&op.calendar, pushing.mailbox, directory::calendar_item(&event, zone, Some(sender)).ok_or_else(unkept)?, op.send);
         let made = match self.ask_once(&element, &|reply| directory::saved(reply, "CreateItem")).await {
             // A server that doesn't take those properties still takes the appointment.
             Err(Asked::Code(ResponseCode::InvalidPropertyRequest | ResponseCode::InvalidPropertyForOperation | ResponseCode::SchemaValidation)) => {
                 log::info!("ews calendar: the server refused an appointment's sender properties; it is made without them");
-                let element = directory::create_item(&op.calendar, pushing.mailbox, directory::calendar_item(&event, zone, None), op.send);
+                let element =
+                    directory::create_item(&op.calendar, pushing.mailbox, directory::calendar_item(&event, zone, None).ok_or_else(unkept)?, op.send);
                 self.ask_once(&element, &|reply| directory::saved(reply, "CreateItem")).await
             }
             other => other,
@@ -1068,6 +1130,10 @@ impl<E: HttpExchange> Run<'_, E> {
         }
         let (from, to) = (op.occurrence.saturating_sub(mailcraft_time::DAY), op.occurrence.saturating_add(mailcraft_time::DAY));
         let find = directory::FindItems::new(&op.calendar, 0, directory::MAX_PAGE).in_mailbox(pushing.mailbox).view(from, to);
+        // (In another mailbox's calendar, plain, as its read is: a server may answer a view
+        // there that asks for more with an empty page, which would be taken for "no such day".
+        // The items are read whole below either way.)
+        let find = if pushing.mailbox.is_empty() { find } else { find.plain() };
         let page = self.ask(&find.element(), &|reply| find.answer(reply)).await?;
         let listed_whole = page.last && page.items.len() >= page.listed;
         // The occurrences of the series there, read whole: one that was moved is known by its
@@ -1212,8 +1278,9 @@ const NEAR: i64 = 90;
 const NEAR_DAY: i64 = 12 * 3_600 - 1;
 
 /// The reasons this program gives itself for not making a change ([`refusal`], [`refusal_contact`]).
-const OWN_REASONS: [&str; 6] = [
+const OWN_REASONS: [&str; 7] = [
     NOT_KNOWN,
+    directory::UNKEPT_REPEAT,
     NOT_KNOWN_CONTACT,
     CANT_LOOK,
     "its notes on the server are longer than are kept here",
