@@ -143,7 +143,7 @@ fn details_are_the_header_lines_and_what_they_say_of_the_way_it_came() {
         date: 1_791_000_000,
         body: Body { text: "The plans.".into(), html: None },
         headers: vec![
-            // The server's own check sits above the line it wrote when it took the message in.
+            // A Received-SPF line, even where the server's own would sit, is not the server's verdict.
             line("Received-SPF", "Neutral (mx.example.org: 203.0.113.7 is neither permitted nor denied)"),
             line("Received", "from relay.example.net (203.0.113.7) by mx.example.org with SMTP; Sat, 28 Nov 2026 19:01:18 +0100"),
             line("Received", "from sender.example.com (192.0.2.9) by relay.example.net"),
@@ -180,10 +180,9 @@ fn details_are_the_header_lines_and_what_they_say_of_the_way_it_came() {
             {"name": "mx.example.org", "ip": null, "date": "Sat, 28 Nov 2026 19:01:18 +0100"},
         ])
     );
-    want("spf", "Neutral (mx.example.org: 203.0.113.7 is neither permitted nor denied)");
     want("scl", "0");
-    // What the message doesn't say is not there.
-    assert!(!summary.iter().any(|(key, _)| ["authAs", "dkim", "dmarc"].contains(&key.as_str())), "{summary:?}");
+    // What the message doesn't say is not there: with no Authentication-Results of the server's, no SPF.
+    assert!(!summary.iter().any(|(key, _)| ["authAs", "spf", "dkim", "dmarc"].contains(&key.as_str())), "{summary:?}");
     // A message with no such lines has an empty summary, not a guess.
     let plain = message(&mut s, Vec::new(), None);
     let r = s.run("mail.details", &json!({"id": plain})).unwrap();
@@ -243,62 +242,36 @@ fn details_keep_the_server_a_line_came_from_when_the_line_before_names_another()
 }
 
 #[test]
-fn a_received_spf_line_the_sender_could_have_written_is_not_shown_as_the_servers_check() {
+fn a_received_spf_line_is_never_shown_as_the_servers_check() {
     let line = |name: &str, value: &str| (name.to_string(), value.to_string());
     // (With the stamps taken to be Exchange's: what is asked here is which line stands for the server's.)
     let spf = |lines: &[(String, String)], auth: Option<mailcraft_model::auth_results::Summary>| {
         mail_source::trace(lines, auth, true).into_iter().find(|(key, _)| *key == "spf").map(|(_, value)| value)
     };
-    let forged = line("Received-SPF", "Pass (mx.example.org: domain of a@example.com designates 203.0.113.7 as permitted sender)");
-    // A line with no mark of the server that checked it: not a check of the server's.
-    assert_eq!(spf(std::slice::from_ref(&forged), None), None);
-    // One that names another server than the one that signed the sender in: nor is it.
-    let other = [line("X-MS-Exchange-Organization-AuthSource", "other.example.net"), forged.clone()];
-    assert_eq!(spf(&other, None), None);
-    // Nor is one that speaks as that server with no line of the server's under it.
-    let source = line("X-MS-Exchange-Organization-AuthSource", "mx.example.org");
-    assert_eq!(spf(&[source.clone(), forged.clone()], None), None);
-    // One that speaks as that server, above the line it wrote taking the message in, is.
-    let ours = line("Received", "from relay.example.net (203.0.113.7) by mx.example.org with SMTP; Sat, 28 Nov 2026 19:01:18 +0100");
-    let own = [forged.clone(), ours, source];
-    assert!(spf(&own, None).is_some_and(|value| value.starts_with("Pass")));
-    // The server's own verdict wins over any such line, however it reads.
-    let server_says = mailcraft_model::auth_results::Summary { spf: Some("fail".into()), ..Default::default() };
-    assert_eq!(spf(&own, Some(server_says.clone())).as_deref(), Some("fail"));
-    assert_eq!(spf(std::slice::from_ref(&forged), Some(server_says)).as_deref(), Some("fail"));
-    // And the marks themselves are the server's only when the stamps are Exchange's.
-    assert_eq!(mail_source::trace(&own, None, false).into_iter().find(|(key, _)| *key == "spf"), None);
-}
-
-#[test]
-fn a_received_spf_line_that_names_the_servers_host_but_sits_below_a_line_another_server_wrote_is_the_senders() {
-    let line = |name: &str, value: &str| (name.to_string(), value.to_string());
-    let spf = |lines: &[(String, String)]| mail_source::trace(lines, None, true).into_iter().find(|(key, _)| *key == "spf").map(|(_, value)| value);
     let ours = line("Received", "from relay.example.net (203.0.113.7) by mx.example.org with SMTP; Sat, 28 Nov 2026 19:01:18 +0100");
     let theirs = line("Received", "from sender.example.com (192.0.2.9) by relay.example.net; Sat, 28 Nov 2026 19:01:17 +0100");
     let source = line("X-MS-Exchange-Organization-AuthSource", "mx.example.org");
-    // What the sender wrote in its own header, naming the server's host the way the server would.
+    // What a sender can write in its own header, naming the server's host the way the server would.
     let forged = line("Received-SPF", "Pass (mx.example.org: domain of a@example.com designates 203.0.113.7 as permitted sender)");
-    // Below the line another server wrote: the sender's own, and no SPF is shown.
-    assert_eq!(spf(&[ours.clone(), theirs.clone(), forged.clone(), source.clone()]), None);
-    assert_eq!(spf(&[source.clone(), ours.clone(), theirs.clone(), forged.clone()]), None);
-    // Just below the line the server wrote taking it in: the sender's too, whatever `Received`
-    // lines (its own, made up) follow it.
-    assert_eq!(spf(&[ours.clone(), forged.clone(), theirs.clone(), source.clone()]), None);
-    // Under the server's line with no other: the sender put it on top of its own header (#2097).
-    assert_eq!(spf(&[ours.clone(), forged.clone(), source.clone()]), None);
-    // And a server's name in a made-up line further down doesn't make the one above it count.
+    // A made-up line saying the server took it in, which the sender can put above its forged check.
     let fake = line("Received", "from sender.example.com by mx.example.org with SMTP; Sat, 28 Nov 2026 19:01:16 +0100");
-    assert_eq!(spf(&[ours.clone(), forged.clone(), fake, source.clone()]), None);
-    // No line of the server's at all: none.
-    assert_eq!(spf(&[forged.clone(), theirs.clone(), source.clone()]), None);
-    // Above the server's own line: the server's, as it writes it, whatever case its name is in.
-    assert!(spf(&[forged.clone(), ours.clone(), theirs.clone(), source.clone()]).is_some_and(|value| value.starts_with("Pass")));
-    let shouted = line("Received", "from relay.example.net (203.0.113.7) by MX.EXAMPLE.ORG with SMTP; Sat, 28 Nov 2026 19:01:18 +0100");
-    assert!(spf(&[forged.clone(), shouted, theirs.clone(), source.clone()]).is_some());
-    // Above lines another server wrote inside the account's (a hop after it) too.
-    let inner = line("Received", "from mx.example.org by hub.example.org with Microsoft SMTP Server; Sat, 28 Nov 2026 19:01:19 +0100");
-    assert!(spf(&[inner, forged, ours, theirs, source]).is_some());
+    // Wherever it sits, whatever names the server, with no verdict of the server's: no SPF is shown.
+    for lines in [
+        vec![forged.clone()],
+        vec![source.clone(), forged.clone()],
+        vec![forged.clone(), ours.clone(), theirs.clone(), source.clone()],
+        vec![ours.clone(), forged.clone(), source.clone()],
+        vec![ours.clone(), theirs.clone(), forged.clone(), source.clone()],
+        vec![ours.clone(), fake.clone(), forged.clone(), source.clone()],
+        vec![fake.clone(), forged.clone(), source.clone()],
+        vec![forged.clone(), fake.clone(), source.clone()],
+    ] {
+        assert_eq!(spf(&lines, None), None, "{lines:?}");
+    }
+    // The verdict the account's own server wrote is the one shown, however the lines read.
+    let server_says = mailcraft_model::auth_results::Summary { spf: Some("fail".into()), ..Default::default() };
+    assert_eq!(spf(&[forged.clone(), ours, source], Some(server_says.clone())).as_deref(), Some("fail"));
+    assert_eq!(spf(std::slice::from_ref(&forged), Some(server_says)).as_deref(), Some("fail"));
 }
 
 #[test]
@@ -309,6 +282,12 @@ fn a_word_in_a_comment_of_a_received_line_is_not_part_of_the_route() {
     assert_eq!(
         mail_source::route(&lines),
         vec![json!({"name": "a.example", "ip": "192.0.2.1"}), json!({"name": "real.example", "ip": null, "date": "Sat, 28 Nov 2026 19:01:18 +0100"})]
+    );
+    // A quoted parenthesis doesn't end the comment: the `by` after it is still the sender's words.
+    let quoted = [line("from sender.example (note \\) by fake.example) by mx.example with SMTP; Sat, 28 Nov 2026 19:01:18 +0100")];
+    assert_eq!(
+        mail_source::route(&quoted),
+        vec![json!({"name": "sender.example", "ip": null}), json!({"name": "mx.example", "ip": null, "date": "Sat, 28 Nov 2026 19:01:18 +0100"})]
     );
     // An unbalanced parenthesis never panics or hides the rest of the route for another line.
     let odd = [line("from a.example ) by b.example; x"), line("from c.example (( by d.example")];

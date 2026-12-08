@@ -80,8 +80,7 @@ fn exchange_stamped(account: Option<&Account>, m: &Message) -> bool {
 /// servers it passed (the `Received` lines) are the [`route`], not a line of this. Nothing is
 /// worked out that the lines don't say, and anything below the server's own `Received` can be
 /// written by the sender: the window says so. `stamps` says whether the lines Exchange stamps are Exchange's
-/// ([`exchange_stamped`]): the signed-in kind, the spam level and the `Received-SPF` line that
-/// speaks for the server are shown only then.
+/// ([`exchange_stamped`]): the signed-in kind and the spam level are shown only then.
 pub fn trace(lines: &[(String, String)], auth: Option<Summary>, stamps: bool) -> Vec<(&'static str, String)> {
     let named =
         |name: &str| lines.iter().find(|(have, _)| have.eq_ignore_ascii_case(name)).map(|(_, v)| v.trim().to_string()).filter(|v| !v.is_empty());
@@ -101,23 +100,10 @@ pub fn trace(lines: &[(String, String)], auth: Option<Summary>, stamps: bool) ->
         None => put("originClaimed", named("X-Originating-IP").map(|v| v.trim_matches(['[', ']']).to_string())),
     }
     put("authAs", stamped("X-MS-Exchange-Organization-AuthAs"));
-    // The verdict the account's own server wrote (`Authentication-Results`) is the one shown. A
-    // `Received-SPF` line stands in only when it speaks as the server that signed the sender in
-    // (Exchange names it in `X-MS-Exchange-Organization-AuthSource`, and in the line's parentheses),
-    // and it sits above the topmost `Received` line that server wrote, the one it put on top of
-    // what it took in: anything below that can be the sender's own (a sender can write the server's
-    // name in a line, and `Received` lines of its own under it), so with no such line, or a
-    // `Received-SPF` only below it, none is shown, as a check it would be a forged pass.
-    let spf_line = stamped("X-MS-Exchange-Organization-AuthSource").and_then(|source| {
-        let above = lines.iter().position(|(have, value)| have.eq_ignore_ascii_case("Received") && written_by(value, &source))?;
-        let marked = format!("({}:", source.to_ascii_lowercase());
-        lines[..above]
-            .iter()
-            .find(|(have, _)| have.eq_ignore_ascii_case("Received-SPF"))
-            .map(|(_, line)| line.trim().to_string())
-            .filter(|line| line.to_ascii_lowercase().contains(&marked))
-    });
-    put("spf", auth.spf.or(spf_line));
+    // SPF is shown only as the account's own server wrote it, in its `Authentication-Results`. A
+    // `Received-SPF` line is never taken for it: a sender can write one naming the server's host,
+    // with made-up `Received` lines around it, and no place in the header tells the server's apart.
+    put("spf", auth.spf);
     put("dkim", auth.dkim.map(|d| auth.dkim_domain.map_or_else(|| d.clone(), |domain| format!("{d} ({domain})"))));
     put("dmarc", auth.dmarc);
     put("scl", stamped("X-MS-Exchange-Organization-SCL"));
@@ -139,17 +125,6 @@ fn host_and_ip(part: &str) -> (String, Option<String>) {
         .find(|word| word.parse::<std::net::IpAddr>().is_ok())
         .map(str::to_string);
     (host, ip)
-}
-
-/// Whether the `Received` line `value` says it was received by `host` (its `by` part, the first
-/// word of it, in any case): a line the server of that name wrote, as far as the line says.
-fn written_by(value: &str, host: &str) -> bool {
-    let main = value.rsplit_once(';').map_or(value, |(main, _)| main).trim();
-    let by = match after_word(main, "from") {
-        Some(rest) => split_at_word(rest, "by").map(|(_, by)| by),
-        None => after_word(main, "by"),
-    };
-    by.is_some_and(|by| host_and_ip(split_at_word(by, "with").map_or(by, |(head, _)| head)).0.eq_ignore_ascii_case(host))
 }
 
 /// The servers the message passed, the sender's first and the account's own last, as the
@@ -222,16 +197,19 @@ fn after_word<'a>(text: &'a str, word: &str) -> Option<&'a str> {
 /// `text` cut at the first `word` in it that has white space on both sides (a space or a tab: both
 /// fold a header line, RFC 5322 §2.2.3), in any case: what is before it and what is after. A word
 /// inside a comment, in parentheses (`from a (by b) by c`), is not one: a comment is not a part of
-/// the line.
+/// the line. A quoted parenthesis in one (`\)`) neither opens nor closes it.
 fn split_at_word<'a>(text: &'a str, word: &str) -> Option<(&'a str, &'a str)> {
     // (ASCII lower case keeps every byte where it was, so a place in one is a place in the other.)
     let lower = text.to_ascii_lowercase();
     // How deep in comments the text is where the word was found: counted once along the text, the
     // places in order.
-    let (mut depth, mut counted) = (0u32, 0);
+    // A backslash in a comment quotes the character after it (RFC 5322 §3.2.1): `\)` doesn't end it.
+    let (mut depth, mut counted, mut quoted) = (0u32, 0, false);
     for (at, _) in lower.match_indices(&word.to_ascii_lowercase()) {
         for c in text.get(counted..at)?.chars() {
             match c {
+                _ if quoted => quoted = false,
+                '\\' if depth > 0 => quoted = true,
                 '(' => depth = depth.saturating_add(1),
                 ')' => depth = depth.saturating_sub(1),
                 _ => {}
