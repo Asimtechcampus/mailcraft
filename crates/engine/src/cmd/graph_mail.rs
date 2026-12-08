@@ -407,6 +407,7 @@ pub fn apply_graph_mail(s: &mut Session, result: GraphMailResult) -> CmdResult {
     // (The rules read bodies within a budget: `with_rule_work`.)
     let mut taken = super::with_rule_work(s, |s| apply_graph_news(s, result));
     s.hold_set_aside(&before);
+    s.protect_restored(&before);
     let said = super::snooze::after(s);
     super::snooze::tell(&mut taken, said);
     taken

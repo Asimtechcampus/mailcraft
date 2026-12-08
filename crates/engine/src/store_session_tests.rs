@@ -1051,6 +1051,13 @@ fn mail_set_aside_by_a_listing_taken_without_a_command_keeps_its_content_through
         },
     );
     assert!(!s.mailbox.message(id).unwrap().unfetched);
+    // Seen again, it is a new copy no file names yet (CodeRabbit on #2401): a sweep before the
+    // next save, after another change to it from the server, leaves its content alone.
+    if let Some(m) = s.mailbox.messages.get_mut(&id) {
+        std::sync::Arc::make_mut(m).pinned ^= true;
+    }
+    sweep(&path, Duration::ZERO).unwrap();
+    assert!(blob_file(&path, &file).exists(), "the content of mail seen again is kept until a save names it");
     clear_cache();
     assert_eq!(s.content(id, crate::Part::Attachment(0)).unwrap().as_slice(), file.as_slice());
 }

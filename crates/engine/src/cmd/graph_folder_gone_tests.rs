@@ -185,3 +185,38 @@ fn an_undo_while_mail_is_set_aside_leaves_it_waiting() {
     assert_eq!(answer["new"], 0, "{answer}");
     assert_eq!(s.mailbox.message(whole).map(|m| m.body.text.as_str()), Some("The whole text, fetched once."));
 }
+
+/// CodeRabbit on #2401: a category renamed while mail waits set aside, then the rename undone:
+/// the mail waits with the category as it was, and redone, as it was renamed.
+#[test]
+fn undoing_a_category_rename_while_mail_is_set_aside_undoes_it_on_that_mail() {
+    let (mut s, account, whole, _) = session();
+    let listed = s.run("category.list", &json!({"account": account})).unwrap();
+    let color = listed["colors"].get(0).and_then(Value::as_str).unwrap_or("#E74856").to_string();
+    s.run("category.set", &json!({"name": "Old", "color": color, "account": account})).unwrap();
+    s.mailbox.message_mut(whole).unwrap().categories = vec!["Old".into()];
+    take(&mut s, account, listing(vec![folder("in", "Inbox", FolderKind::Inbox), folder("ar", "Archive", FolderKind::Archive)]));
+    s.run("category.rename", &json!({"from": "Old", "to": "New", "account": account})).unwrap();
+    let parked = |s: &Session| s.mailbox.gone_with_folders.get(&(account, "m1".to_string())).map(|m| m.categories.clone());
+    assert_eq!(parked(&s), Some(vec!["New".to_string()]));
+    s.run("edit.undo", &json!({})).unwrap();
+    assert_eq!(parked(&s), Some(vec!["Old".to_string()]), "the rename undone on mail set aside");
+    s.run("edit.redo", &json!({})).unwrap();
+    assert_eq!(parked(&s), Some(vec!["New".to_string()]), "and redone");
+    s.run("edit.undo", &json!({})).unwrap();
+    let page = MessagePage { folder: "ar".into(), messages: vec![there("m1", "ar", "Plans")], ..Default::default() };
+    take(&mut s, account, GraphMailResult { pages: vec![page], partial: true, ..Default::default() });
+    assert_eq!(s.mailbox.message(whole).map(|m| m.categories.clone()), Some(vec!["Old".to_string()]));
+}
+
+/// CodeRabbit on #2401: undoing the addition of an account whose mail waits set aside takes that
+/// mail away with it, as it does the rest of the account's mail.
+#[test]
+fn undoing_the_addition_of_an_account_takes_its_mail_set_aside_with_it() {
+    let (mut s, account, ..) = session();
+    take(&mut s, account, listing(vec![folder("in", "Inbox", FolderKind::Inbox)]));
+    assert_eq!(s.mailbox.gone_with_folders.len(), 2);
+    s.run("edit.undo", &json!({})).unwrap();
+    assert!(s.mailbox.account(account).is_none(), "the addition undone");
+    assert!(s.mailbox.gone_with_folders.is_empty(), "nothing of the account's waits");
+}

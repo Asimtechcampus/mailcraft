@@ -3412,6 +3412,24 @@ impl Session {
         self.hold(parked.iter().filter(|(key, m)| before.get(*key).is_none_or(|was| !Arc::ptr_eq(was, m))).map(|(_, m)| m));
     }
 
+    /// Mail set aside with a folder (`before`, as [`Session::hold_set_aside`] takes it) that a
+    /// listing has since seen in another folder is back in the mailbox as a new copy, which no
+    /// saved file names yet and which a hold on the copy set aside no longer covers: what it keeps
+    /// on disk is kept from every sweep until a save names it (#2400).
+    pub(crate) fn protect_restored(&self, before: &BTreeMap<(Id, String), Arc<Message>>) {
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(path) = &self.path {
+            let parked = &self.mailbox.gone_with_folders;
+            for (_, was) in before.iter().filter(|(key, _)| !parked.contains_key(*key)) {
+                if let Some(m) = self.mailbox.messages.get(&was.id) {
+                    crate::store::protect_kept(path, m);
+                }
+            }
+        }
+        #[cfg(target_arch = "wasm32")]
+        let _ = before;
+    }
+
     /// Keep what `messages` keep on disk from the sweep while something holds them.
     fn hold<'a>(&self, messages: impl IntoIterator<Item = &'a Arc<Message>>) {
         #[cfg(not(target_arch = "wasm32"))]
