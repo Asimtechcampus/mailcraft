@@ -210,14 +210,28 @@ fn a_message_only_waiting_to_go_is_not_taken_for_a_copy_the_server_lists() {
     assert_eq!(in_drafts(&s, account), 1);
 }
 
+/// Held too (#2231 review): `sync.holdSends` holds a shared mailbox's own Outbox mail, and when it
+/// is sent from elsewhere it still follows the server, never left behind in the Outbox.
 #[test]
 fn mail_the_server_put_in_its_own_outbox_still_follows_the_server_to_another_folder() {
+    for held in [false, true] {
+        follows_the_server(held);
+    }
+}
+
+fn follows_the_server(held: bool) {
     let (mut s, account, a, _) = setup();
     let outbox = s.mailbox.folder_of_kind(account, FolderKind::Outbox).unwrap();
     let inbox = s.mailbox.folder_of_kind(account, FolderKind::Inbox).unwrap();
     // A message of the server's, filed here in the Outbox though the server has it in the Inbox:
-    // not queued here (held, being sent, or a draft saved from here), so it goes where the server says.
-    s.mailbox.message_mut(a).unwrap().folder = outbox;
+    // not queued here (being sent, or a draft saved from here), so it goes where the server says.
+    {
+        let m = s.mailbox.message_mut(a).unwrap();
+        m.folder = outbox;
+        if held {
+            m.held = "held".into();
+        }
+    }
     let there = GraphMessage {
         server: ServerMessage { id: "A1".into(), folder: "F1".into(), change_key: "CK".into(), ..Default::default() },
         message_id: "A1@example.org".into(),
@@ -230,5 +244,5 @@ fn mail_the_server_put_in_its_own_outbox_still_follows_the_server_to_another_fol
     };
     let page = EwsMessagePage { folder: "F1".into(), messages: vec![there], afresh: true, last: true, state: "S2".into(), ..Default::default() };
     apply_ews_mail(&mut s, EwsMailResult { pages: vec![page], partial: true, ..piece(account) }).unwrap();
-    assert_eq!(s.mailbox.message(a).unwrap().folder, inbox);
+    assert_eq!(s.mailbox.message(a).unwrap().folder, inbox, "held: {held}");
 }

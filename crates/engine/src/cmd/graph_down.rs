@@ -419,9 +419,14 @@ fn update(mb: &mut Mailbox, account: Id, id: Id, folder: Id, server_folder: &str
     }
     // A message queued here (held, being sent, or a draft saved from here that was sent) stays in
     // the Outbox, where the owner can send it again: the server may list its copy in Drafts (a send
-    // it refused leaves one), and following it there would take it out of the send's reach.
+    // it refused leaves one), and following it there would take it out of the send's reach. Never
+    // the server's own mail (`sync.holdSends` holds that too, in a shared mailbox's Outbox): sent
+    // from elsewhere, it follows the server into Sent Items. (A copy taken for a held message
+    // carries its marker, so it is not the server's.)
     let outbox = mb.folder_of_kind(account, FolderKind::Outbox);
-    let queued = Some(m.folder) == outbox && (!m.held.is_empty() || m.sending || m.server_draft.as_ref().is_some_and(|sd| !sd.marker.is_empty()));
+    let queued = Some(m.folder) == outbox
+        && !super::graph_send::from_server(m)
+        && (!m.held.is_empty() || m.sending || m.server_draft.as_ref().is_some_and(|sd| !sd.marker.is_empty()));
     let follows = !unfiled && !queued && (last.gone || was_here.is_none_or(|was| m.folder == was));
     let in_drafts = mb.folder(folder).is_some_and(|f| f.kind == FolderKind::Drafts);
     // Only of a JMAP account: a Microsoft server keeps a follow-up's dates and "complete" itself.
