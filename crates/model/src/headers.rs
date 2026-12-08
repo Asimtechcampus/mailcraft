@@ -276,13 +276,19 @@ pub fn split(all: Vec<(String, String)>) -> (Vec<(String, String)>, HeaderBlock)
     // only one at a server of its own reads them; keep them only for such an account's mail if a
     // large mailbox's memory (mailbox_bench) says it matters.
     let mut intake = false;
+    // The line that ends a run of `Authentication-Results` stays too, whatever it is: a provider
+    // that writes one per check is read by its run of them (`auth_results`), and with the line
+    // gone a sender's header below it would join the run (#2393).
+    let mut after_results = false;
     for (at, (name, value)) in all.into_iter().enumerate() {
         let one = serde_json::to_vec(&(at, &name, &value)).map_or(usize::MAX, |b| b.len()).saturating_add(1);
         let hop = !intake && name.eq_ignore_ascii_case("Received");
         if hop {
             intake = !crate::auth_results::is_delivery_hop(&value);
         }
-        if hop || is_working(&name, &value) || block.len() >= MAX_BLOCK_LINES || size.saturating_add(one) > MAX_HEADER_BLOCK {
+        let results = name.eq_ignore_ascii_case("Authentication-Results");
+        let ends_results = std::mem::replace(&mut after_results, results) && !results;
+        if hop || ends_results || is_working(&name, &value) || block.len() >= MAX_BLOCK_LINES || size.saturating_add(one) > MAX_HEADER_BLOCK {
             working.push((name, value));
         } else {
             size = size.saturating_add(one);

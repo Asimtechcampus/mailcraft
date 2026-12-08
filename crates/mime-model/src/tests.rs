@@ -65,6 +65,7 @@ fn expected(m: &Message, opts: &WriteOptions) -> Message {
         headers: mailcraft_model::headers::split(m.all_headers()).0,
         header_block: mailcraft_model::headers::split(m.all_headers()).1,
         hops_kept: true,
+        results_ends_kept: true,
         ..Message::default()
     }
 }
@@ -539,6 +540,7 @@ fn message() -> impl Strategy<Value = Message> {
             read_header_cut: false,
             fresh_stamps: false,
             hops_kept: false,
+            results_ends_kept: false,
             id: 7,
             account: 3,
             folder: 5,
@@ -1077,7 +1079,7 @@ fn a_message_read_here_is_split_with_its_hops_kept() {
                Received: from mail.bank.example by mx.example.org with ESMTP id 2; Tue, 3 Nov 2026 10:00:01 +0000\r\n\
                From: alerts@bank.example\r\nSubject: Hi\r\n\r\nBody\r\n";
     let m = parse(raw.as_bytes());
-    assert!(m.hops_kept);
+    assert!(m.hops_kept && m.results_ends_kept);
     assert_eq!(m.headers.iter().filter(|(name, _)| name == "Received").count(), 2);
     assert!(parse_mbox(format!("From x Tue Nov  3 10:00:00 2026\n{raw}").as_bytes()).iter().all(|m| m.hops_kept));
 }

@@ -471,6 +471,11 @@ fn own_block<'a>(account: Option<&Account>, m: &'a Message, for_failure: bool) -
     if ids.is_empty() {
         return Some(vec![top]);
     }
+    // (Mail split by a version that may have put the line ending the server's run in the block:
+    // the run can't be told from one a sender carried on, #2393.)
+    if ids.len() > 1 && !m.results_ends_kept {
+        return None;
+    }
     let mut block: Vec<&str> = Vec::new();
     let mut next = 0usize;
     let mut last: Option<String> = None;
@@ -517,13 +522,16 @@ fn own_block<'a>(account: Option<&Account>, m: &'a Message, for_failure: bool) -
 /// header a sender wrote under a provider's id cannot pass for it: `dmarc.icloud.com` carries
 /// `dmarc=…` and `dkim-verifier.icloud.com` carries `dkim=…`, and `comp-auth=pass` under
 /// `spf.icloud.com` is nobody's verdict. A value too long to read whole names nothing.
-fn verdicts_its_id_names(id: &str, value: &str) -> bool {
+pub(crate) fn verdicts_its_id_names(id: &str, value: &str) -> bool {
     let (parsed, whole) = clauses(value);
+    // (The first clause is the id itself: a header that is only an id gives no verdict, #2393.)
+    let verdicts = parsed.get(1..).unwrap_or_default();
     whole
-        && !parsed.is_empty()
-        && parsed.iter().all(|words| {
+        && !verdicts.is_empty()
+        && verdicts.iter().all(|words| {
             words.first().is_some_and(|result| {
-                let method = result.split(['/', '=']).next().unwrap_or_default();
+                let Some((method, _)) = result.split_once('=') else { return false };
+                let method = method.split('/').next().unwrap_or_default();
                 id.get(..method.len()).is_some_and(|head| head.eq_ignore_ascii_case(method))
                     && id.as_bytes().get(method.len()).is_none_or(|next| matches!(next, b'-' | b'.'))
             })

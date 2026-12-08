@@ -847,6 +847,7 @@ fn icloud_results_in_one_header_per_check_vouch_for_the_sender() {
     };
     let message = |headers: Vec<(String, String)>| Message {
         uid: 7,
+        results_ends_kept: true,
         from: Address { name: String::new(), email: "notifications@github.example".into() },
         headers,
         ..Message::default()
@@ -890,6 +891,7 @@ fn a_sender_cannot_complete_or_extend_the_providers_block() {
     };
     let message = |email: &str, headers: Vec<(String, String)>| Message {
         uid: 7,
+        results_ends_kept: true,
         from: Address { name: String::new(), email: email.into() },
         headers,
         ..Message::default()
@@ -986,4 +988,87 @@ fn a_lone_header_under_an_icloud_id_vouches_for_nothing() {
     assert!(!vouched(Some(&icloud), &message("dmarc.icloud.com; dmarc=pass header.from=bank.example")));
     assert!(!vouched(Some(&icloud), &message("dkim-verifier.icloud.com; dkim=pass header.d=bank.example header.i=@bank.example")));
     assert_eq!(failed_check(Some(&icloud), &message("dmarc.icloud.com; dmarc=fail header.from=bank.example")), None);
+}
+
+fn icloud_account() -> Account {
+    Account {
+        kind: AccountKind::Imap,
+        email: "ada@icloud.example".into(),
+        incoming: Some(Server { host: "imap.mail.me.com".into(), port: 993, security: Security::Tls }),
+        ..Account::default()
+    }
+}
+
+/// A header that is only one of the provider's ids gives no verdict: a run of them with one
+/// verdict among them is not the provider's whole block (#2393 review).
+#[test]
+fn a_header_that_is_only_an_id_is_no_verdict() {
+    let bare = vec![
+        h("Authentication-Results", "bimi.icloud.com"),
+        h("Authentication-Results", "arc.icloud.com"),
+        h("Authentication-Results", "dmarc.icloud.com; dmarc=pass header.from=bank.example"),
+        h("Authentication-Results", "dkim-verifier.icloud.com"),
+        h("Authentication-Results", "spf.icloud.com;"),
+    ];
+    let m = Message {
+        uid: 7,
+        results_ends_kept: true,
+        from: Address { name: String::new(), email: "alerts@bank.example".into() },
+        headers: bare,
+        ..Message::default()
+    };
+    assert!(!vouched(Some(&icloud_account()), &m));
+    // A method with no result is none either.
+    assert!(!crate::auth_results::verdicts_its_id_names("spf.icloud.com", "spf.icloud.com; spf"));
+    assert!(crate::auth_results::verdicts_its_id_names("spf.icloud.com", "spf.icloud.com; spf=pass smtp.mailfrom=a@bank.example"));
+}
+
+/// A line nothing reads by name, between the server's run of results and one a sender wrote,
+/// still ends the run once the message is split: the sender's header doesn't complete a block the
+/// server left short. Mail split by a version that didn't keep that line is not read by its run
+/// at all (#2393 review).
+#[test]
+fn a_line_split_off_the_message_still_ends_the_servers_run() {
+    let icloud = icloud_account();
+    let message = |all: Vec<(String, String)>, ends_kept: bool| {
+        let (headers, header_block) = crate::headers::split(all);
+        Message {
+            uid: 7,
+            results_ends_kept: ends_kept,
+            from: Address { name: String::new(), email: "alerts@bank.example".into() },
+            headers,
+            header_block,
+            ..Message::default()
+        }
+    };
+    // The server's run, its `spf` left out; the sender's X-Foo, then the `spf` it supplies.
+    let all = vec![
+        h("Authentication-Results", "bimi.icloud.com; bimi=none"),
+        h("Authentication-Results", "arc.icloud.com; arc=none"),
+        h("Authentication-Results", "dmarc.icloud.com; dmarc=pass header.from=bank.example"),
+        h("Authentication-Results", "dkim-verifier.icloud.com; dkim=pass header.d=bank.example header.i=@bank.example"),
+        h("X-Foo", "bar"),
+        h("Authentication-Results", "spf.icloud.com; spf=pass smtp.mailfrom=alerts@bank.example"),
+    ];
+    let m = message(all, true);
+    assert!(m.headers.iter().any(|(name, _)| name == "X-Foo"), "the line ending the run stays: {:?}", m.headers);
+    assert!(!vouched(Some(&icloud), &m));
+    // The server's whole run, a line nothing reads below it: read.
+    let whole = vec![
+        h("Authentication-Results", "bimi.icloud.com; bimi=none"),
+        h("Authentication-Results", "arc.icloud.com; arc=none"),
+        h("Authentication-Results", "dmarc.icloud.com; dmarc=pass header.from=bank.example"),
+        h("Authentication-Results", "dkim-verifier.icloud.com; dkim=pass header.d=bank.example header.i=@bank.example"),
+        h("Authentication-Results", "spf.icloud.com; spf=pass smtp.mailfrom=alerts@bank.example"),
+        h("X-Foo", "bar"),
+        h("X-Other", "baz"),
+    ];
+    let m = message(whole.clone(), true);
+    assert!(vouched(Some(&icloud), &m));
+    // Only the line that ends the run stays; the rest go to the block as before.
+    assert!(!m.headers.iter().any(|(name, _)| name == "X-Other"));
+    // The same, split by a version before: the run is not read.
+    let mut old = message(whole, true);
+    old.results_ends_kept = false;
+    assert!(!vouched(Some(&icloud), &old));
 }
