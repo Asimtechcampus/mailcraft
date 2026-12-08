@@ -261,3 +261,42 @@ fn a_utf16_document_part_is_read() {
     let zip = zip_of(&[("xl/sharedStrings.xml", 8, &part)]);
     assert!(text("a.xlsx", "", &zip).unwrap().contains("vor"));
 }
+
+/// #2394 review: directory entries that all point at one member are not each read in full: no more
+/// compressed bytes are taken, all members together, than the container holds.
+#[test]
+fn entries_sharing_one_member_read_no_more_than_the_container_holds() {
+    let doc = format!(r#"<w:document xmlns:w="x"><w:body><w:p><w:r><w:t>Rechnung</w:t></w:r></w:p>{}</w:body></w:document>"#, " ".repeat(2_000));
+    let one = zip_of(&[("word/document.xml", 0, doc.as_bytes())]);
+    let n = one.len();
+    let cd_at = u32le(&one, n - 6).unwrap() as usize;
+    let entry = &one[cd_at..n - 22];
+    let mut zip = one[..cd_at].to_vec();
+    let times = 200u16;
+    for _ in 0..times {
+        zip.extend(entry);
+    }
+    zip.extend(b"PK\x05\x06");
+    zip.extend([0u8; 4]);
+    zip.extend(times.to_le_bytes());
+    zip.extend(times.to_le_bytes());
+    zip.extend(((entry.len() * usize::from(times)) as u32).to_le_bytes());
+    zip.extend((cd_at as u32).to_le_bytes());
+    zip.extend(0u16.to_le_bytes());
+    let read = text("a.docx", "", &zip).unwrap().matches("Rechnung").count();
+    assert!(read >= 1, "the member is read");
+    assert!(read <= zip.len() / doc.len(), "{read} times, of {} bytes, each {} bytes", zip.len(), doc.len());
+    assert!(read < usize::from(times));
+}
+
+/// #2394 review: a UTF-16 part whose text is longer than [`MAX_MEMBER_OUT`] in UTF-8 is cut there,
+/// on a character's end.
+#[test]
+fn a_utf16_part_gives_at_most_the_member_cap() {
+    // U+3042 is two bytes in UTF-16 and three in UTF-8: 3 Mi of them are 6 MiB in, 9 MiB out.
+    let mut part = vec![0xFF, 0xFE];
+    part.extend(std::iter::repeat_n(0x3042u16.to_le_bytes(), 3 << 20).flatten());
+    let out = utf16_to_utf8(&part).unwrap();
+    assert!(out.len() <= MAX_MEMBER_OUT && out.len() > MAX_MEMBER_OUT - 3, "{}", out.len());
+    assert!(out.chars().all(|c| c == '\u{3042}'));
+}

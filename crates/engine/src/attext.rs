@@ -13,7 +13,9 @@
 //! - **Bounded.** At most [`MAX_INPUT`] bytes are looked at, at most [`MAX_MEMBERS`] members of
 //!   a container are opened, a member yields at most [`MAX_MEMBER_OUT`] bytes of text and a
 //!   whole file at most [`MAX_TOTAL_OUT`], of which at most [`MAX_TEXT`] characters are kept.
-//!   A zip bomb ends at a cap, not in memory.
+//!   No more compressed bytes are inflated, all members together, than the container holds
+//!   (members that share one stream are not each inflated in full). A zip bomb ends at a cap,
+//!   not in memory.
 //! - **Fresh from the specs.** The container is read as ECMA-376 / APPNOTE.TXT describe it
 //!   (End of Central Directory, central directory, local headers; methods *stored* and
 //!   *deflate* only), the documents as OOXML's main parts say (`word/document.xml`,
@@ -77,12 +79,20 @@ fn office_text(ext: &str, data: &[u8]) -> Result<String, &'static str> {
     let mut total_out = 0usize;
     let mut opened = 0usize;
     let mut chars = 0usize;
+    // Compressed bytes inflated, all members together: entries of the directory may all point at
+    // one stream (that gives nothing, so `total_out` never grows), and each would be inflated in
+    // full. No more than the container itself holds is read.
+    let mut comp_read = 0usize;
     while let Some(member) = zip.next()? {
         if !wanted(member.name()) {
             continue;
         }
         opened += 1;
         if opened > MAX_MEMBERS {
+            break;
+        }
+        comp_read = comp_read.saturating_add(member.comp);
+        if comp_read > data.len() {
             break;
         }
         let bytes = member.read_capped(MAX_MEMBER_OUT.min(MAX_TOTAL_OUT.saturating_sub(total_out)))?;
@@ -195,11 +205,8 @@ fn utf16_to_utf8(bytes: &[u8]) -> Option<String> {
         [0x00, 0x3C, 0x00, 0x3F, ..] => (false, bytes),
         _ => return None,
     };
-    let units = body.chunks_exact(2).map(|p| match p {
-        [a, b] if little => u16::from_le_bytes([*a, *b]),
-        [a, b] => u16::from_be_bytes([*a, *b]),
-        _ => 0,
-    });
+    // (An odd last byte is no unit, and is dropped.)
+    let units = body.as_chunks::<2>().0.iter().map(|&pair| if little { u16::from_le_bytes(pair) } else { u16::from_be_bytes(pair) });
     let mut out = String::with_capacity(body.len().min(MAX_MEMBER_OUT));
     for c in char::decode_utf16(units) {
         let c = c.unwrap_or(char::REPLACEMENT_CHARACTER);
