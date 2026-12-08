@@ -533,8 +533,9 @@ msgstr "Trwa import pliku .pst: spróbuj ponownie po jego zakończeniu"
 
 #. why a mail server couldn't be used
 #: crates/net/src/sync.rs
+#, fuzzy
 msgid "A Bcc copy of \"{subject}\" went without a delivery receipt: the outgoing server doesn't offer them"
-msgstr ""
+msgstr "Kopia UDW „{subject}” została wysłana bez potwierdzenia dostarczenia: serwer wychodzący ich nie oferuje"
 
 #. interface
 #: crates/ui-egui/src/digital_signatures.rs
@@ -2885,8 +2886,9 @@ msgstr "UDW"
 
 #. why a mail server couldn't be used
 #: crates/net/src/sync.rs
+#, fuzzy
 msgid "Bcc copies of \"{subject}\" went without a delivery receipt: the outgoing server doesn't offer them"
-msgstr ""
+msgstr "Kopie UDW „{subject}” zostały wysłane bez potwierdzenia dostarczenia: serwer wychodzący ich nie oferuje"
 
 #. interface
 #: crates/ui-egui/src/reading.rs

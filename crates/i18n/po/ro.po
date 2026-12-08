@@ -533,8 +533,9 @@ msgstr "Se importă un fișier .pst: încercați din nou după ce se termină"
 
 #. why a mail server couldn't be used
 #: crates/net/src/sync.rs
+#, fuzzy
 msgid "A Bcc copy of \"{subject}\" went without a delivery receipt: the outgoing server doesn't offer them"
-msgstr ""
+msgstr "O copie Cci a „{subject}” a fost trimisă fără confirmare de livrare: serverul de ieșire nu le oferă"
 
 #. interface
 #: crates/ui-egui/src/digital_signatures.rs
@@ -2883,8 +2884,9 @@ msgstr "Cci"
 
 #. why a mail server couldn't be used
 #: crates/net/src/sync.rs
+#, fuzzy
 msgid "Bcc copies of \"{subject}\" went without a delivery receipt: the outgoing server doesn't offer them"
-msgstr ""
+msgstr "Copiile Cci ale „{subject}” au fost trimise fără confirmare de livrare: serverul de ieșire nu le oferă"
 
 #. interface
 #: crates/ui-egui/src/reading.rs

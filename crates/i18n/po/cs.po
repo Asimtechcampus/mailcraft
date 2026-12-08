@@ -533,8 +533,9 @@ msgstr "Probíhá import souboru .pst: zkuste to znovu, až skončí"
 
 #. why a mail server couldn't be used
 #: crates/net/src/sync.rs
+#, fuzzy
 msgid "A Bcc copy of \"{subject}\" went without a delivery receipt: the outgoing server doesn't offer them"
-msgstr ""
+msgstr "Skrytá kopie „{subject}“ odešla bez potvrzení o doručení: odchozí server je nenabízí"
 
 #. interface
 #: crates/ui-egui/src/digital_signatures.rs
@@ -2883,8 +2884,9 @@ msgstr "Skrytá kopie"
 
 #. why a mail server couldn't be used
 #: crates/net/src/sync.rs
+#, fuzzy
 msgid "Bcc copies of \"{subject}\" went without a delivery receipt: the outgoing server doesn't offer them"
-msgstr ""
+msgstr "Skryté kopie „{subject}“ odešly bez potvrzení o doručení: odchozí server je nenabízí"
 
 #. interface
 #: crates/ui-egui/src/reading.rs

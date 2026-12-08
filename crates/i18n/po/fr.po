@@ -455,8 +455,9 @@ msgstr "Un fichier .pst est en cours d'importation : réessayez une fois l'opér
 
 #. why a mail server couldn't be used
 #: crates/net/src/sync.rs
+#, fuzzy
 msgid "A Bcc copy of \"{subject}\" went without a delivery receipt: the outgoing server doesn't offer them"
-msgstr ""
+msgstr "Une copie Cci de « {subject} » a été envoyée sans accusé de réception : le serveur sortant ne les propose pas"
 
 #. interface
 #: crates/ui-egui/src/digital_signatures.rs
@@ -2587,8 +2588,9 @@ msgstr "Cci"
 
 #. why a mail server couldn't be used
 #: crates/net/src/sync.rs
+#, fuzzy
 msgid "Bcc copies of \"{subject}\" went without a delivery receipt: the outgoing server doesn't offer them"
-msgstr ""
+msgstr "Des copies Cci de « {subject} » ont été envoyées sans accusé de réception : le serveur sortant ne les propose pas"
 
 #. interface
 #: crates/ui-egui/src/reading.rs

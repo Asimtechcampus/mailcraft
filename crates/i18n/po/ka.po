@@ -531,8 +531,9 @@ msgstr ".pst ფაილის იმპორტი მიმდინარ�
 
 #. why a mail server couldn't be used
 #: crates/net/src/sync.rs
+#, fuzzy
 msgid "A Bcc copy of \"{subject}\" went without a delivery receipt: the outgoing server doesn't offer them"
-msgstr ""
+msgstr "„{subject}“-ის ფარული ასლი გაიგზავნა მიწოდების დადასტურების გარეშე: გამავალი სერვერი ამას არ გთავაზობთ"
 
 #. interface
 #: crates/ui-egui/src/digital_signatures.rs
@@ -2880,8 +2881,9 @@ msgstr "ფარული ასლი"
 
 #. why a mail server couldn't be used
 #: crates/net/src/sync.rs
+#, fuzzy
 msgid "Bcc copies of \"{subject}\" went without a delivery receipt: the outgoing server doesn't offer them"
-msgstr ""
+msgstr "„{subject}“-ის ფარული ასლები გაიგზავნა მიწოდების დადასტურების გარეშე: გამავალი სერვერი ამას არ გთავაზობთ"
 
 #. interface
 #: crates/ui-egui/src/reading.rs

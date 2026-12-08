@@ -530,8 +530,9 @@ msgstr "מתבצע כעת ייבוא של קובץ .pst: יש לנסות שוב 
 
 #. why a mail server couldn't be used
 #: crates/net/src/sync.rs
+#, fuzzy
 msgid "A Bcc copy of \"{subject}\" went without a delivery receipt: the outgoing server doesn't offer them"
-msgstr ""
+msgstr "עותק מוסתר של \"{subject}\" נשלח בלי אישור מסירה: שרת הדואר היוצא אינו מציע זאת"
 
 #. interface
 #: crates/ui-egui/src/digital_signatures.rs
@@ -2879,8 +2880,9 @@ msgstr "עותק מוסתר"
 
 #. why a mail server couldn't be used
 #: crates/net/src/sync.rs
+#, fuzzy
 msgid "Bcc copies of \"{subject}\" went without a delivery receipt: the outgoing server doesn't offer them"
-msgstr ""
+msgstr "עותקים מוסתרים של \"{subject}\" נשלחו בלי אישור מסירה: שרת הדואר היוצא אינו מציע זאת"
 
 #. interface
 #: crates/ui-egui/src/reading.rs

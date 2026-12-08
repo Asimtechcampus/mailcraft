@@ -534,8 +534,9 @@ msgstr "A .pst fájlt importálják: próbálja újra, ha kész"
 
 #. why a mail server couldn't be used
 #: crates/net/src/sync.rs
+#, fuzzy
 msgid "A Bcc copy of \"{subject}\" went without a delivery receipt: the outgoing server doesn't offer them"
-msgstr ""
+msgstr "A(z) „{subject}” titkos másolata kézbesítési visszaigazolás nélkül ment el: a kimenő kiszolgáló nem kínálja"
 
 #. interface
 #: crates/ui-egui/src/digital_signatures.rs
@@ -2879,8 +2880,9 @@ msgstr "Titkos másolat"
 
 #. why a mail server couldn't be used
 #: crates/net/src/sync.rs
+#, fuzzy
 msgid "Bcc copies of \"{subject}\" went without a delivery receipt: the outgoing server doesn't offer them"
-msgstr ""
+msgstr "A(z) „{subject}” titkos másolatai kézbesítési visszaigazolás nélkül mentek el: a kimenő kiszolgáló nem kínálja"
 
 #. interface
 #: crates/ui-egui/src/reading.rs

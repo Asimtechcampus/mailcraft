@@ -535,8 +535,9 @@ msgstr "Datoteka .pst se uvaža: poskusite znova, ko se konča"
 
 #. why a mail server couldn't be used
 #: crates/net/src/sync.rs
+#, fuzzy
 msgid "A Bcc copy of \"{subject}\" went without a delivery receipt: the outgoing server doesn't offer them"
-msgstr ""
+msgstr "Skrita kopija »{subject}« je bila poslana brez potrdila o dostavi: odhodni strežnik jih ne ponuja"
 
 #. interface
 #: crates/ui-egui/src/digital_signatures.rs
@@ -2890,8 +2891,9 @@ msgstr "Skp"
 
 #. why a mail server couldn't be used
 #: crates/net/src/sync.rs
+#, fuzzy
 msgid "Bcc copies of \"{subject}\" went without a delivery receipt: the outgoing server doesn't offer them"
-msgstr ""
+msgstr "Skrite kopije »{subject}« so bile poslane brez potrdila o dostavi: odhodni strežnik jih ne ponuja"
 
 #. interface
 #: crates/ui-egui/src/reading.rs

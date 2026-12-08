@@ -531,8 +531,9 @@ msgstr ".pst ファイルをインポート中です。完了してからもう�
 
 #. why a mail server couldn't be used
 #: crates/net/src/sync.rs
+#, fuzzy
 msgid "A Bcc copy of \"{subject}\" went without a delivery receipt: the outgoing server doesn't offer them"
-msgstr ""
+msgstr "「{subject}」のBCCコピーを配信確認なしで送信しました: 送信サーバーは対応していません"
 
 #. interface
 #: crates/ui-egui/src/digital_signatures.rs
@@ -2875,8 +2876,9 @@ msgstr "BCC"
 
 #. why a mail server couldn't be used
 #: crates/net/src/sync.rs
+#, fuzzy
 msgid "Bcc copies of \"{subject}\" went without a delivery receipt: the outgoing server doesn't offer them"
-msgstr ""
+msgstr "「{subject}」のBCCコピーを配信確認なしで送信しました: 送信サーバーは対応していません"
 
 #. interface
 #: crates/ui-egui/src/reading.rs

@@ -531,8 +531,9 @@ msgstr "Um arquivo .pst está sendo importado: tente de novo quando terminar"
 
 #. why a mail server couldn't be used
 #: crates/net/src/sync.rs
+#, fuzzy
 msgid "A Bcc copy of \"{subject}\" went without a delivery receipt: the outgoing server doesn't offer them"
-msgstr ""
+msgstr "Uma cópia Cco de \"{subject}\" foi enviada sem confirmação de entrega: o servidor de saída não as oferece"
 
 #. interface
 #: crates/ui-egui/src/digital_signatures.rs
@@ -2880,8 +2881,9 @@ msgstr "Cco"
 
 #. why a mail server couldn't be used
 #: crates/net/src/sync.rs
+#, fuzzy
 msgid "Bcc copies of \"{subject}\" went without a delivery receipt: the outgoing server doesn't offer them"
-msgstr ""
+msgstr "Cópias Cco de \"{subject}\" foram enviadas sem confirmação de entrega: o servidor de saída não as oferece"
 
 #. interface
 #: crates/ui-egui/src/reading.rs
