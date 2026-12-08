@@ -300,3 +300,15 @@ fn a_utf16_part_gives_at_most_the_member_cap() {
     assert!(out.len() <= MAX_MEMBER_OUT && out.len() > MAX_MEMBER_OUT - 3, "{}", out.len());
     assert!(out.chars().all(|c| c == '\u{3042}'));
 }
+
+/// #2394 review: a first document part whose compressed size alone is more than the whole file
+/// is a corrupt container: an error, not a document with no text.
+#[test]
+fn a_first_part_larger_than_the_file_is_an_error() {
+    let mut zip = zip_of(&[("word/document.xml", 0, DOC)]);
+    let n = zip.len();
+    let cd_at = u32le(&zip, n - 6).unwrap() as usize;
+    let too_big = (n as u32 + 1).to_le_bytes();
+    zip[cd_at + 20..cd_at + 24].copy_from_slice(&too_big);
+    assert!(text("a.docx", "", &zip).is_err(), "{:?}", text("a.docx", "", &zip));
+}

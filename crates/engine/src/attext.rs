@@ -93,6 +93,10 @@ fn office_text(ext: &str, data: &[u8]) -> Result<String, &'static str> {
         }
         comp_read = comp_read.saturating_add(member.comp);
         if comp_read > data.len() {
+            // The first part alone is more than the file holds: the container is corrupt.
+            if out.is_empty() {
+                return Err("member past the end");
+            }
             break;
         }
         let bytes = member.read_capped(MAX_MEMBER_OUT.min(MAX_TOTAL_OUT.saturating_sub(total_out)))?;
