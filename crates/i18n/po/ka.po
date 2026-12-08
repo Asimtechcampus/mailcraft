@@ -17866,7 +17866,7 @@ msgid "Sign In"
 msgstr "შესვლა"
 
 #. interface
-#: crates/ui-egui/src/auto_replies.rs crates/ui-egui/src/backstage.rs
+#: crates/ui-egui/src/auto_replies.rs crates/ui-egui/src/backstage.rs crates/ui-egui/src/chrome.rs
 #, fuzzy
 msgid "Sign In Again"
 msgstr "ხელახლა შესვლა"
@@ -21038,11 +21038,23 @@ msgstr "სერვერი აჩვენებს სერტიფიკ�
 msgid "The server turned down the sign-in for this account. Use Send/Receive to sign in again."
 msgstr "სერვერმა ამ ანგარიშით შესვლა უარყო. ხელახლა შესასვლელად გამოიყენეთ „გაგზავნა/მიღება“."
 
+#. interface
+#: crates/ui-egui/src/chrome.rs
+#, fuzzy
+msgid "The server turned down the sign-in for {account}: type its password again"
+msgstr "სერვერმა ანგარიშით {account} შესვლა უარყო: ხელახლა შეიყვანეთ პაროლი"
+
 #. what a command says
 #: crates/engine/src/cmd/ews_mail.rs crates/engine/src/cmd/jmap_mail.rs
 #, fuzzy
 msgid "The server turned down the sign-in for {name}: sign in again"
 msgstr "სერვერმა ანგარიშით {name} შესვლა უარყო: ხელახლა შედით"
+
+#. interface
+#: crates/ui-egui/src/dialogs.rs
+#, fuzzy
+msgid "The server turned down the sign-in. Type the password again. If it was right, check the user name in the account's settings (File › Info)."
+msgstr "სერვერმა შესვლა უარყო. ხელახლა შეიყვანეთ პაროლი. თუ ის სწორი იყო, შეამოწმეთ მომხმარებლის სახელი ანგარიშის პარამეტრებში (ფაილი › ინფორმაცია)."
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs

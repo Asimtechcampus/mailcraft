@@ -17844,7 +17844,7 @@ msgid "Sign In"
 msgstr "Iniciar sesión"
 
 #. interface
-#: crates/ui-egui/src/auto_replies.rs crates/ui-egui/src/backstage.rs
+#: crates/ui-egui/src/auto_replies.rs crates/ui-egui/src/backstage.rs crates/ui-egui/src/chrome.rs
 #, fuzzy
 msgid "Sign In Again"
 msgstr "Iniciar sesión de nuevo"
@@ -21012,11 +21012,23 @@ msgstr "El servidor muestra un certificado que necesita su decisión."
 msgid "The server turned down the sign-in for this account. Use Send/Receive to sign in again."
 msgstr "El servidor rechazó el inicio de sesión de esta cuenta. Use Enviar y recibir para iniciar sesión de nuevo."
 
+#. interface
+#: crates/ui-egui/src/chrome.rs
+#, fuzzy
+msgid "The server turned down the sign-in for {account}: type its password again"
+msgstr "El servidor rechazó el inicio de sesión de {account}: escriba de nuevo su contraseña"
+
 #. what a command says
 #: crates/engine/src/cmd/ews_mail.rs crates/engine/src/cmd/jmap_mail.rs
 #, fuzzy
 msgid "The server turned down the sign-in for {name}: sign in again"
 msgstr "El servidor rechazó el inicio de sesión de {name}: inicie sesión de nuevo"
+
+#. interface
+#: crates/ui-egui/src/dialogs.rs
+#, fuzzy
+msgid "The server turned down the sign-in. Type the password again. If it was right, check the user name in the account's settings (File › Info)."
+msgstr "El servidor rechazó el inicio de sesión. Escriba de nuevo la contraseña. Si era correcta, compruebe el nombre de usuario en la configuración de la cuenta (Archivo › Información)."
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs

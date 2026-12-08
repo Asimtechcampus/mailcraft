@@ -16914,7 +16914,7 @@ msgid "Sign In"
 msgstr "Anmelden"
 
 #. interface
-#: crates/ui-egui/src/auto_replies.rs crates/ui-egui/src/backstage.rs
+#: crates/ui-egui/src/auto_replies.rs crates/ui-egui/src/backstage.rs crates/ui-egui/src/chrome.rs
 msgid "Sign In Again"
 msgstr "Erneut anmelden"
 
@@ -19919,10 +19919,22 @@ msgstr "Der Server legt ein Zertifikat vor, dem Sie zustimmen müssen."
 msgid "The server turned down the sign-in for this account. Use Send/Receive to sign in again."
 msgstr "Der Server hat die Anmeldung für dieses Konto abgelehnt. Melden Sie sich über „Senden/Empfangen“ erneut an."
 
+#. interface
+#: crates/ui-egui/src/chrome.rs
+#, fuzzy
+msgid "The server turned down the sign-in for {account}: type its password again"
+msgstr "Der Server hat die Anmeldung für {account} abgelehnt: Geben Sie das Kennwort erneut ein"
+
 #. what a command says
 #: crates/engine/src/cmd/ews_mail.rs crates/engine/src/cmd/jmap_mail.rs
 msgid "The server turned down the sign-in for {name}: sign in again"
 msgstr "Der Server hat die Anmeldung für {name} abgelehnt: Melden Sie sich erneut an"
+
+#. interface
+#: crates/ui-egui/src/dialogs.rs
+#, fuzzy
+msgid "The server turned down the sign-in. Type the password again. If it was right, check the user name in the account's settings (File › Info)."
+msgstr "Der Server hat die Anmeldung abgelehnt. Geben Sie das Kennwort erneut ein. Wenn es richtig war, prüfen Sie den Benutzernamen in den Kontoeinstellungen (Datei › Informationen)."
 
 #. interface
 #: crates/ui-egui/src/dav_find.rs
