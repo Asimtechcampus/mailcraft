@@ -295,6 +295,23 @@ pub fn send_done_at(
                 }
                 changed = true;
             }
+            // An Exchange server account's copy of a refused send that a listing of Drafts took for
+            // this message, possibly while the send was under way (then the send did not name it,
+            // it was not known when the send was made up): taken away here as well, or it would
+            // stay in Drafts and come down as a draft of its own once the message is gone. (An
+            // Exchange run says nothing of the draft it named, `done.draft` is empty, so one it
+            // did take away is asked for again: the server answers "not found", which is as good.)
+            if kind == Some(mailcraft_model::AccountKind::Exchange)
+                && let Some(copy) =
+                    mb.message(done.message).and_then(|m| m.server.as_ref()).filter(|s| !s.gone && !s.id.is_empty()).map(|s| s.id.clone())
+                && done.draft_left != copy
+            {
+                let queued = Queued::DeleteMessage { account, id: copy, kept: None };
+                if !mb.queued.contains(&queued) {
+                    mb.queued.push(queued);
+                }
+                changed = true;
+            }
             mb.mark_answered(done.message);
             if let Some(now) = now {
                 mb.follow_up_sent(done.message, now);
