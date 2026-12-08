@@ -856,7 +856,11 @@ pub(super) fn take_listing(mb: &mut Mailbox, account: Id, listing: &FolderListin
         // Its mail the server knows is set aside, not dropped: moved into another folder before
         // this one was deleted (a mailbox sorted anew), it is seen there later in the run and
         // is the same message, not a new one to download again; the rest goes at the end of it.
-        mb.set_aside_gone_with_folders(account, &gone);
+        // Only a Microsoft account's: JMAP accounts and Exchange archives take their listings
+        // here too, but their runs end in sweeps of their own, which would never let go of it.
+        if mb.account(account).is_some_and(|a| a.kind == AccountKind::Microsoft) {
+            mb.set_aside_gone_with_folders(account, &gone);
+        }
         mb.remove_folders(&gone);
         taken.removed += super::graph_switch::sweep_unlisted(mb, account);
     }

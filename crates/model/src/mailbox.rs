@@ -4834,6 +4834,10 @@ impl Mailbox {
         for m in self.messages.values_mut().filter(|m| !m.categories.is_empty() && uses(m.account)) {
             f(&mut Arc::make_mut(m).categories);
         }
+        // Mail set aside with a folder its server no longer lists comes back as it is now (#2400).
+        for m in self.gone_with_folders.values_mut().filter(|m| !m.categories.is_empty() && uses(m.account)) {
+            f(&mut Arc::make_mut(m).categories);
+        }
         for c in self.contacts.values_mut().filter(|c| !c.categories.is_empty() && uses(c.origin.account)) {
             f(&mut Arc::make_mut(c).categories);
         }

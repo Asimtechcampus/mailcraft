@@ -3397,6 +3397,21 @@ impl Session {
         self.hold(made.iter().skip(1).filter(|(was, lean)| !Arc::ptr_eq(was, lean)).map(|(_, lean)| lean));
     }
 
+    /// Mail set aside with a folder its server no longer lists
+    /// ([`Mailbox::gone_with_folders`](mailcraft_model::Mailbox::gone_with_folders)) is in no
+    /// mailbox file while it waits to be seen in another folder. Set aside, it is the message the
+    /// save that dropped its record keeps from the sweep; one a command changed while it waits
+    /// (a category renamed) is another, and what it keeps on disk (its content, its header block)
+    /// is kept here: every one set aside or changed since `before` (#2400). Held weakly: once it
+    /// is let go of, so is its content.
+    fn hold_set_aside(&self, before: &BTreeMap<(Id, String), Arc<Message>>) {
+        let parked = &self.mailbox.gone_with_folders;
+        if parked.is_empty() {
+            return;
+        }
+        self.hold(parked.iter().filter(|(key, m)| before.get(*key).is_none_or(|was| !Arc::ptr_eq(was, m))).map(|(_, m)| m));
+    }
+
     /// Keep what `messages` keep on disk from the sweep while something holds them.
     fn hold<'a>(&self, messages: impl IntoIterator<Item = &'a Arc<Message>>) {
         #[cfg(not(target_arch = "wasm32"))]
@@ -5306,6 +5321,7 @@ impl Session {
                     let changes: Vec<(Id, Option<Arc<Message>>, Option<Arc<Message>>)> =
                         self.mailbox.messages.changes(&before.mailbox.messages).into_iter().map(|(id, a, b)| (id, a.cloned(), b.cloned())).collect();
                     self.hold_replaced(&changes);
+                    self.hold_set_aside(&before.mailbox.gone_with_folders);
                     // One an older build read whose bytes it came as just arrived (Check Again,
                     // a move's source copy) is read again at the next command.
                     self.note_to_read_again(changes.iter().map(|(id, _, _)| *id));
