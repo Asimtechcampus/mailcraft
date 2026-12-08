@@ -192,6 +192,7 @@ pub(crate) fn sync_as(request: &SyncRequest, limits: Limits, host: Host, cancel:
         asked: 0,
         counted: 0,
         reconnects: 0,
+        body_batches: true,
     };
     let sent = send_outbox(&mut run);
     let imap = exchange(&mut run, &sent, host);
@@ -236,6 +237,8 @@ pub(crate) struct Run<'a> {
     counted: u32,
     /// How many times the run replaced a broken connection (#1581).
     reconnects: usize,
+    /// Whether this server has accepted batched message fetches so far this run.
+    body_batches: bool,
 }
 
 impl Run<'_> {
@@ -1163,32 +1166,10 @@ fn folder_statuses<'r>(run: &mut Run<'r>, imap: &mut Imap<Stream<'r>>, plan: &[(
         Err(e) if !alone && raws.len() > 1 && !run.cancelled() && run.reconnects < MAX_RECONNECTS => {
             log::info!("STATUS of {} folders at once failed ({e}); asked again one at a time on a fresh connection", raws.len());
             run.reconnects += 1;
-            run.note(imap);
-            // Closed first, so a server that allows one session at a time takes the new one; a
-            // server slow to let the old one go is tried again, a few times (and not once stopped).
-            // Only a refusal of the session (BYE, UNAVAILABLE) or a dropped connection is tried
-            // again: a refused sign-in, STARTTLS or handshake (a bad certificate) is not, so a
-            // changed password is never sent over and over, nor a refused server asked (#2426).
-            imap.get_mut().close();
-            let mut fresh = open_imap_with(&run.request.account, run.request.secret(), &run.limits.patience, Some(run.cancel));
-            for _ in 0..SESSION_RETRIES {
-                let passing = |e: &NetError| matches!(e, NetError::Connect { .. } | NetError::Proto(ProtoError::Io(_) | ProtoError::Rejected(_)));
-                // Asked first, so a stop is noted whatever the error.
-                if run.cancelled() || !fresh.as_ref().err().is_some_and(passing) {
-                    break;
-                }
-                std::thread::sleep(Duration::from_millis(250));
-                fresh = open_imap_with(&run.request.account, run.request.secret(), &run.limits.patience, Some(run.cancel));
+            if let Err(why) = replace_session(run, imap) {
+                run.failed(said!("Couldn't read the list of folders"), &why);
+                return Err(());
             }
-            match fresh {
-                // The broken one is dropped, not said goodbye to: answers may still be on their way.
-                Ok(fresh) => drop(std::mem::replace(imap, fresh)),
-                Err(why) => {
-                    run.failed(said!("Couldn't read the list of folders"), &why);
-                    return Err(());
-                }
-            }
-            run.counted = 0;
             match imap.status_in_batches(&raws, 1) {
                 Ok(answers) => {
                     one_at_a_time(&server, Some(false));
@@ -1207,6 +1188,34 @@ fn folder_statuses<'r>(run: &mut Run<'r>, imap: &mut Imap<Stream<'r>>, plan: &[(
     };
     run.note(imap);
     Ok(asked.into_iter().zip(answers).filter_map(|((remote, _), status)| Some((remote, status?))).collect())
+}
+
+/// A fresh connection in place of `imap`, which no longer serves. It is closed first, so a server
+/// that allows one session at a time takes the new one. Retry transient connection and
+/// session failures while the server may still be releasing the old session (#2426).
+fn replace_session<'r>(run: &mut Run<'r>, imap: &mut Imap<Stream<'r>>) -> Result<(), NetError> {
+    run.note(imap);
+    imap.get_mut().close();
+    let mut fresh = open_imap_with(&run.request.account, run.request.secret(), &run.limits.patience, Some(run.cancel));
+    let passing = |e: &NetError| matches!(e, NetError::Connect { .. } | NetError::Proto(ProtoError::Io(_) | ProtoError::Rejected(_)));
+    for _ in 0..SESSION_RETRIES {
+        if run.cancelled() || !fresh.as_ref().is_err_and(passing) {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(250));
+        if run.cancelled() {
+            break;
+        }
+        fresh = open_imap_with(&run.request.account, run.request.secret(), &run.limits.patience, Some(run.cancel));
+    }
+    // Keep an explicit refusal even when stopping and record cancellation after the last attempt.
+    if run.cancelled() && !fresh.as_ref().is_err_and(NetError::is_refused_sign_in) {
+        return Err(NetError::Proto(ProtoError::Io(transport::STOPPED.into())));
+    }
+    // The old one is dropped, not said goodbye to: nothing there is worth waiting for.
+    drop(std::mem::replace(imap, fresh?));
+    run.counted = 0;
+    Ok(())
 }
 
 /// Whether the IMAP server at `server` (`host:port:user`) is asked STATUS one folder at a time
@@ -1633,6 +1642,9 @@ impl FolderSync<'_> {
         let total = wanted.len();
         // The bytes of the messages waiting to be handed over.
         let mut waiting = 0usize;
+        let mut buffered = BTreeMap::new();
+        // Keep the regular piece boundary when ready messages are sent ahead of a group.
+        let mut delivered_early = 0;
         // Newest first, so that when a run is cut short the latest mail is what is already here.
         for (at, uid) in wanted.iter().rev().copied().enumerate() {
             if !alive || run.cancelled() {
@@ -1649,11 +1661,49 @@ impl FolderSync<'_> {
                 missed = Some(uid);
                 continue;
             }
-            let fetched = if large { imap.uid_fetch_header(uid) } else { imap.uid_fetch_message(uid) };
-            if fetched.is_ok() {
-                // The fresh connection works: the messages before it were the trouble.
-                blamed.append(&mut suspects);
+            // Give the newest body a chance to reach the window on its own first.
+            if at != 0 && run.body_batches && buffered.is_empty() {
+                let slots = run.limits.batch_messages.saturating_sub(delta.new.len() + delivered_early).min(run.limits.messages).min(BATCH_MESSAGES);
+                let bytes = run.limits.batch_bytes.saturating_sub(waiting).min(run.limits.bytes).min(BATCH_BYTES);
+                let remainder = wanted.get(..total.saturating_sub(at)).unwrap_or_default();
+                let batch = body_batch(remainder, &sizes, slots, bytes, run.limits.largest);
+                if batch.len() >= MIN_BODY_BATCH {
+                    if !delta.new.is_empty() {
+                        delivered_early += delta.new.len();
+                        give_mail_piece(run, imap, &mut delta, SyncStep::new(SyncStage::Reading, &label, at, total));
+                        waiting = 0;
+                        if run.cancelled() {
+                            missed = wanted.first().copied();
+                            break;
+                        }
+                    }
+                    match self.fetch_batch(imap, run, selected.uid_validity, &batch, bytes) {
+                        Ok(fetched) => {
+                            if !fetched.is_empty() {
+                                blamed.append(&mut suspects);
+                            }
+                            buffered = fetched;
+                        }
+                        Err(error) => {
+                            run.failed(said!("Couldn't download a message from \"{name}\"", name), &error);
+                            missed = wanted.first().copied();
+                            alive = false;
+                            break;
+                        }
+                    }
+                }
             }
+            let fetched = match buffered.remove(&uid) {
+                Some(fetched) => Ok(Some(fetched)),
+                None => {
+                    let fetched = if large { imap.uid_fetch_header(uid) } else { imap.uid_fetch_message(uid) };
+                    if fetched.is_ok() {
+                        // Only a new server response shows that the replacement connection works.
+                        blamed.append(&mut suspects);
+                    }
+                    fetched
+                }
+            };
             match fetched {
                 Ok(Some(fetched)) => {
                     handed = true;
@@ -1703,22 +1753,16 @@ impl FolderSync<'_> {
                     continue;
                 }
             }
-            let full = delta.new.len() >= run.limits.batch_messages || waiting >= run.limits.batch_bytes;
-            let due = !delta.new.is_empty() && run.handed_over.elapsed() >= run.limits.batch_wait;
+            let full = delta.new.len() + delivered_early >= run.limits.batch_messages || waiting >= run.limits.batch_bytes;
+            // Messages already downloaded in a group are handed over with the group; one that still
+            // needs a request of its own (a group the server answered in part) may be slow, so
+            // what is here goes first when it is due.
+            let next_waits = total.checked_sub(at + 2).and_then(|i| wanted.get(i)).is_some_and(|next| !buffered.contains_key(next));
+            let due = (buffered.is_empty() || next_waits) && !delta.new.is_empty() && run.handed_over.elapsed() >= run.limits.batch_wait;
             // The last of them go with what ends the mailbox, below.
             if at + 1 < total && (full || due) {
-                let rest = FolderDelta {
-                    id: delta.id,
-                    remote: delta.remote.clone(),
-                    kind: delta.kind,
-                    uid_validity: delta.uid_validity,
-                    uid_seen: below,
-                    ..Default::default()
-                };
-                let mut batch = std::mem::replace(&mut delta, rest);
-                batch.new.sort_by_key(|m| m.uid);
-                run.out.folders.push(batch);
-                run.hand_over_in(imap, SyncStep::new(SyncStage::Reading, &label, at + 1, total));
+                give_mail_piece(run, imap, &mut delta, SyncStep::new(SyncStage::Reading, &label, at + 1, total));
+                delivered_early = 0;
                 waiting = 0;
             }
         }
@@ -1844,13 +1888,45 @@ impl FolderSync<'_> {
         }
     }
 
+    /// If a group fetch fails, fall back to individual commands. Only an individual failure
+    /// identifies a message to hold back. On a broken connection the next command needs a fresh
+    /// selection with the same UIDVALIDITY first.
+    fn fetch_batch<'r>(
+        &self,
+        imap: &mut Imap<Stream<'r>>,
+        run: &mut Run<'r>,
+        validity: u32,
+        uids: &[u32],
+        bytes: usize,
+    ) -> Result<BTreeMap<u32, Fetched>, NetError> {
+        match imap.uid_fetch_messages(uids, bytes) {
+            Ok(fetched) => {
+                if fetched.len() != uids.len() {
+                    run.body_batches = false;
+                }
+                Ok(fetched)
+            }
+            Err(error) => {
+                run.body_batches = false;
+                let error = NetError::from(error);
+                if error.is_fatal() {
+                    if run.cancelled() {
+                        return Err(error);
+                    }
+                    // This is the one downgrade to singles. It doesn't consume a retry used to
+                    // isolate a broken individual message.
+                    self.reconnect(imap, run, validity)?;
+                }
+                Ok(BTreeMap::new())
+            }
+        }
+    }
+
     /// A fresh connection in place of one that broke, the mailbox opened again as it was (#1581).
     fn reconnect<'r>(&self, imap: &mut Imap<Stream<'r>>, run: &mut Run<'r>, validity: u32) -> Result<(), NetError> {
-        run.note(imap);
-        let fresh = open_imap_with(&run.request.account, run.request.secret(), &run.limits.patience, Some(run.cancel))?;
-        // The broken one is dropped, not said goodbye to: nothing there is worth waiting for.
-        drop(std::mem::replace(imap, fresh));
-        run.counted = 0;
+        // The broken one is closed first: on a server that allows one session at a time, the
+        // fresh one would be refused while it still counts (#2438).
+        replace_session(run, imap)?;
         let selected = imap.select(&self.mailbox.raw, true)?;
         if selected.uid_validity != validity {
             return Err(NetError::Config(said!("the folder was numbered anew while it was being read")));
@@ -2004,6 +2080,44 @@ impl FolderSync<'_> {
             }
         }
     }
+}
+
+fn give_mail_piece(run: &mut Run<'_>, imap: &Imap<Stream<'_>>, delta: &mut FolderDelta, step: SyncStep) {
+    let rest = FolderDelta {
+        id: delta.id,
+        remote: delta.remote.clone(),
+        kind: delta.kind,
+        uid_validity: delta.uid_validity,
+        uid_seen: delta.uid_seen,
+        ..Default::default()
+    };
+    let mut batch = std::mem::replace(delta, rest);
+    batch.new.sort_by_key(|m| m.uid);
+    run.out.folders.push(batch);
+    run.hand_over_in(imap, step);
+}
+
+/// A single request for such a small group saves little, and retrying an unsupported group would
+/// tie up the mail that follows it. Keep those downloads on the normal single-message path.
+const MIN_BODY_BATCH: usize = 4;
+
+/// Take a prefix of the next bodies in download order. Stop at an unknown or large message, so
+/// the regular path can handle it in order and the request fits one delivery piece.
+fn body_batch(wanted: &[u32], sizes: &BTreeMap<u32, u64>, slots: usize, mut bytes: usize, largest: u64) -> Vec<u32> {
+    wanted
+        .iter()
+        .rev()
+        .copied()
+        .take(slots)
+        .take_while(|uid| {
+            let Some(size) = sizes.get(uid).copied().filter(|size| *size > 0 && *size <= largest).and_then(|size| usize::try_from(size).ok()) else {
+                return false;
+            };
+            let Some(left) = bytes.checked_sub(size) else { return false };
+            bytes = left;
+            true
+        })
+        .collect()
 }
 
 /// `ts` as an IMAP `date-time` in UTC (`01-Jul-2003 09:52:37 +0000`), for the time a message put
