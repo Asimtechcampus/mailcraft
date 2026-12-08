@@ -76,6 +76,7 @@ fn office_text(ext: &str, data: &[u8]) -> Result<String, &'static str> {
     let mut out = String::new();
     let mut total_out = 0usize;
     let mut opened = 0usize;
+    let mut chars = 0usize;
     while let Some(member) = zip.next()? {
         if !wanted(member.name()) {
             continue;
@@ -86,9 +87,12 @@ fn office_text(ext: &str, data: &[u8]) -> Result<String, &'static str> {
         }
         let bytes = member.read_capped(MAX_MEMBER_OUT.min(MAX_TOTAL_OUT.saturating_sub(total_out)))?;
         total_out = total_out.saturating_add(bytes.len());
-        out.push_str(&xml_text(&bytes));
+        let piece = xml_text(&bytes);
+        // Counted in characters, as `cap` counts: bytes would stop a non-ASCII document early.
+        chars = chars.saturating_add(piece.chars().count()).saturating_add(1);
+        out.push_str(&piece);
         out.push('\n');
-        if out.len() >= MAX_TEXT || total_out >= MAX_TOTAL_OUT {
+        if chars >= MAX_TEXT || total_out >= MAX_TOTAL_OUT {
             break;
         }
     }

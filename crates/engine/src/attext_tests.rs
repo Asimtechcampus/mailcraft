@@ -179,6 +179,19 @@ fn the_text_cap_counts_characters() {
     assert_eq!(t.chars().count(), MAX_TEXT);
 }
 
+/// An Office document stops taking parts at the cap in characters too, not in bytes: three
+/// slides of 70,000 `é` (140,000 bytes each) all count towards the 200,000 kept.
+#[test]
+fn an_office_documents_parts_count_characters() {
+    let slide = format!("<p:sld><a:t>{}</a:t></p:sld>", "\u{e9}".repeat(70_000));
+    let zip = zip_of(&[
+        ("ppt/slides/slide1.xml", 8, slide.as_bytes()),
+        ("ppt/slides/slide2.xml", 8, slide.as_bytes()),
+        ("ppt/slides/slide3.xml", 8, slide.as_bytes()),
+    ]);
+    assert_eq!(text("a.pptx", "", &zip).unwrap().chars().count(), MAX_TEXT);
+}
+
 #[test]
 fn adjacent_cells_and_word_tabs_stay_apart() {
     let sheet = br#"<worksheet><sheetData><row><c><v>100</v></c><c><v>250</v></c></row><row><c t="inlineStr"><is><t>Alpha</t></is></c><c t="inlineStr"><is><t>Beta</t></is></c></row></sheetData></worksheet>"#;
