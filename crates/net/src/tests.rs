@@ -13,7 +13,7 @@ use mailcraft_model::{Account, AccountKind, Address, FlagStatus, FolderKind, Id,
 use mailcraft_proto::ProtoError;
 
 use crate::fake::{Fake, FakeImap, FakeMailbox, FakeMessage, FakeSmtp, ImapWorld, SmtpWorld};
-use crate::sync::{Host, Limits, came_down, still_left_out, sync_as, sync_within};
+use crate::sync::{Host, Limits, MAX_GAPS, came_down, in_gaps, merged_gaps, still_left_out, sync_as, sync_within};
 use crate::transport::Patience;
 use crate::{NetError, send, sync, sync_with, test_account};
 
@@ -1043,6 +1043,28 @@ fn a_gap_keeps_only_the_stretches_still_left_out() {
     assert_eq!(still_left_out(&[(12, 20), (5, 10)], &present, here), Some(vec![(5, 5), (7, 8), (10, 10), (20, 20)]));
     // Overlapping, backwards or past every message: nothing twice, nothing from nowhere.
     assert_eq!(still_left_out(&[(5, 8), (7, 10), (11, 4), (30, 40)], &present, |_| false), Some(vec![(5, 8), (9, 10)]));
+}
+
+/// A server that withholds every other message of a gap (#2384): the stretches kept stay at
+/// [`MAX_GAPS`], the newest of them, and looking a message up in them is right.
+#[test]
+fn many_stretches_stay_bounded_and_are_looked_up_right() {
+    let listed = mailcraft_proto::imap::Fetched::default();
+    let present: BTreeMap<u32, &mailcraft_proto::imap::Fetched> = (1..=20_000).map(|uid| (uid, &listed)).collect();
+    let left = still_left_out(&[(1, 20_000)], &present, |uid| uid % 2 == 0).unwrap_or_default();
+    assert_eq!(left.len(), MAX_GAPS);
+    assert_eq!(left.first(), Some(&(18_001, 18_001)), "the oldest dropped");
+    assert_eq!(left.last(), Some(&(19_999, 19_999)));
+    let mut more = Some(left.clone());
+    came_down(&mut more, &present, 19_999);
+    came_down(&mut more, &present, 30_000);
+    assert!(more.as_ref().is_some_and(|m| m.len() <= MAX_GAPS));
+
+    let gaps = merged_gaps(left.iter().copied().chain([(18_500, 18_600), (5, 9), (7, 12), (40, 30), (41, 20)]).collect());
+    for uid in 0..=20_100 {
+        let linear = left.iter().chain(&[(18_500, 18_600), (5, 9), (7, 12)]).any(|&(first, last)| (first..=last).contains(&uid));
+        assert_eq!(in_gaps(&gaps, uid), linear, "uid {uid}");
+    }
 }
 
 /// A message that comes ends the stretch it was in (#2384): what is left of it goes on from the

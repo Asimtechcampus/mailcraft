@@ -1280,7 +1280,41 @@ pub(crate) fn still_left_out(gaps: &[(u32, u32)], present: &BTreeMap<u32, &Fetch
         }
         left.extend(stretch);
     }
+    cap_gaps(&mut left);
     Some(left)
+}
+
+/// How many stretches a folder keeps of what the limit left out (#2384): a server that withholds
+/// every other message of a gap would otherwise leave one stretch for each, kept for good and gone
+/// through on every reading.
+// lean: past the cap the oldest stretches are dropped (that mail doesn't come down when the limit
+// grows, as before #2384); merging across mail here instead would bring back what left it here.
+pub(crate) const MAX_GAPS: usize = 1000;
+
+/// Drop the oldest (lowest) stretches of sorted `left` past [`MAX_GAPS`].
+fn cap_gaps(left: &mut Vec<(u32, u32)>) {
+    left.drain(..left.len().saturating_sub(MAX_GAPS));
+}
+
+/// `gaps` sorted, with overlapping ones joined and backwards ones (from a hostile file) left out,
+/// for [`in_gaps`].
+pub(crate) fn merged_gaps(mut gaps: Vec<(u32, u32)>) -> Vec<(u32, u32)> {
+    gaps.retain(|&(first, last)| first <= last);
+    gaps.sort_unstable();
+    let mut merged: Vec<(u32, u32)> = Vec::with_capacity(gaps.len());
+    for (first, last) in gaps {
+        match merged.last_mut() {
+            Some(prev) if first <= prev.1 => prev.1 = prev.1.max(last),
+            _ => merged.push((first, last)),
+        }
+    }
+    merged
+}
+
+/// Whether `uid` lies in one of `gaps`, as [`merged_gaps`] gives them: one binary search.
+pub(crate) fn in_gaps(gaps: &[(u32, u32)], uid: u32) -> bool {
+    let at = gaps.partition_point(|&(_, last)| last < uid);
+    gaps.get(at).is_some_and(|&(first, _)| first <= uid)
 }
 
 /// What a message that came this run leaves of the stretches [`still_left_out`] gives (#2384):
@@ -1297,6 +1331,7 @@ pub(crate) fn came_down(left: &mut Option<Vec<(u32, u32)>>, present: &BTreeMap<u
     let below = present.range(first..uid).next_back().map(|(&below, _)| (first, below));
     let above = if uid < last { present.range(uid + 1..=last).next().map(|(&above, _)| (above, last)) } else { None };
     left.splice(at..=at, below.into_iter().chain(above));
+    cap_gaps(left);
 }
 
 /// Tell Gmail's API of the moves between Gmail's categories made here ([`SyncRequest::gmail_moves`],
@@ -1620,8 +1655,8 @@ impl FolderSync<'_> {
             Some(oldest) if older > 0 && uid_from != 0 && oldest > uid_seen.saturating_add(1) => Some((uid_seen + 1, oldest - 1)),
             _ => None,
         };
-        let gaps: Vec<(u32, u32)> = uid_gaps.iter().copied().chain(opened).collect();
-        let in_gap = |uid: u32| gaps.iter().any(|&(first, last)| (first..=last).contains(&uid));
+        let gaps = merged_gaps(uid_gaps.iter().copied().chain(opened).collect());
+        let in_gap = |uid: u32| in_gaps(&gaps, uid);
         let wanted: Vec<u32> = present
             .keys()
             .skip(older)
