@@ -2114,8 +2114,9 @@ msgstr "החלת משימות שהורדו"
 
 #. command label
 #: crates/engine/src/cmd/imap_fetch.rs
+#, fuzzy
 msgid "Apply IMAP Fetch"
-msgstr ""
+msgstr "החלת הורדת IMAP"
 
 #. command label
 #: crates/engine/src/cmd/ews_directory.rs
@@ -3257,8 +3258,9 @@ msgstr "לא ניתן להצפין עבור כולם"
 
 #. what a command says
 #: crates/engine/src/cmd/file.rs
+#, fuzzy
 msgid "Can't export “{folder}” whole. Messages not in full on this computer: {n}. Open those messages once you're online (or keep all mail offline in the account's settings), then export again. A message too large to download can't be exported."
-msgstr ""
+msgstr "לא ניתן לייצא את \"{folder}\" במלואה. הודעות שאינן במלואן במחשב זה: {n}. יש לפתוח הודעות אלה בעת חיבור לרשת (או לשמור את כל הדואר במצב לא מקוון בהגדרות החשבון), ולאחר מכן לייצא שוב. לא ניתן לייצא הודעה גדולה מכדי להוריד אותה."
 
 #. interface
 #: crates/ui-egui/src/security.rs
@@ -4656,8 +4658,9 @@ msgstr "לא ניתן היה להוריד שוב הודעה מ-\"{name}\""
 
 #. why a mail server couldn't be used
 #: crates/net/src/imap_fetch.rs
+#, fuzzy
 msgid "Couldn't download the message"
-msgstr ""
+msgstr "לא ניתן היה להוריד את ההודעה"
 
 #. interface
 #: crates/ui-egui/src/updates.rs
@@ -4775,8 +4778,9 @@ msgstr "לא ניתן לקרוא את רשימת התיקיות"
 
 #. why a mail server couldn't be used
 #: crates/net/src/imap_fetch.rs
+#, fuzzy
 msgid "Couldn't read the sizes of the messages in \"{name}\""
-msgstr ""
+msgstr "לא ניתן היה לקרוא את גודלי ההודעות ב-\"{name}\""
 
 #. why a mail server couldn't be used
 #: crates/net/src/sync.rs
@@ -4798,8 +4802,9 @@ msgstr "לא ניתן לשמור את תיבת הדואר: {error}"
 
 #. why a mail server couldn't be used
 #: crates/net/src/sync.rs
+#, fuzzy
 msgid "Couldn't send \"{subject}\": it isn't downloaded yet"
-msgstr ""
+msgstr "לא ניתן היה לשלוח את \"{subject}\": היא טרם הורדה"
 
 #. why a mail server couldn't be used
 #: crates/net/src/sync.rs
@@ -8167,8 +8172,9 @@ msgstr "אני מנהל מערכת: אישור עבור הארגון שלי"
 
 #. command label
 #: crates/engine/src/cmd/imap_fetch.rs
+#, fuzzy
 msgid "IMAP Fetch Request"
-msgstr ""
+msgstr "בקשת הורדת IMAP"
 
 #. ribbon
 #: crates/ui-egui/src/ribbon.rs
@@ -20686,10 +20692,11 @@ msgstr "תשובת שירות הדיווחים לא הובנה על ידי MailC
 
 #. what a command says
 #: crates/engine/src/cmd/account.rs
+#, fuzzy
 msgid "The rule \"{rule}\" couldn't move {n} message: {why}"
 msgid_plural "The rule \"{rule}\" couldn't move {n} messages. First reason: {why}"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "הכלל \"{rule}\" לא הצליח להעביר {n} הודעה: {why}"
+msgstr[1] "הכלל \"{rule}\" לא הצליח להעביר {n} הודעות. הסיבה הראשונה: {why}"
 
 #. what a command says
 #: crates/engine/src/cmd/rules.rs
@@ -26088,8 +26095,9 @@ msgstr "לעולם לא"
 
 #. what a command says
 #: crates/engine/src/cmd/imap_fetch.rs
+#, fuzzy
 msgid "no IMAP account with id {id}"
-msgstr ""
+msgstr "אין חשבון IMAP עם המזהה {id}"
 
 #. what a command says, why a command can't run
 #: crates/engine/src/cmd/graph_switch.rs
@@ -26153,8 +26161,9 @@ msgstr "אין חשבון המחובר לשרת דואר (קובץ › הוספ�
 
 #. what a command says
 #: crates/engine/src/cmd/imap_fetch.rs
+#, fuzzy
 msgid "no account is connected to an IMAP server"
-msgstr ""
+msgstr "אין חשבון המחובר לשרת IMAP"
 
 #. what a command says, why a command can't run
 #: crates/engine/src/cmd/jmap_mail.rs
@@ -26170,8 +26179,9 @@ msgstr "אין חשבון שמסונכרן באמצעות Microsoft Graph"
 
 #. why a command can't run
 #: crates/engine/src/cmd/offline.rs
+#, fuzzy
 msgid "no account keeps a window of mail on this computer"
-msgstr ""
+msgstr "אף חשבון אינו שומר חלון של דואר במחשב זה"
 
 #. what a command says
 #: crates/engine/src/cmd/auto_replies.rs
@@ -28615,8 +28625,9 @@ msgstr "הודעה זו כבר נמצאת בתיקייה \"נדחה\""
 
 #. what a command says
 #: crates/engine/src/cmd/compose.rs
+#, fuzzy
 msgid "this message isn't downloaded yet: open it once you're online, then reply to it or forward it"
-msgstr ""
+msgstr "הודעה זו טרם הורדה: יש לפתוח אותה בעת חיבור לרשת, ולאחר מכן להשיב עליה או להעביר אותה"
 
 #. what a command says
 #: crates/engine/src/cmd/compose.rs
@@ -29520,8 +29531,9 @@ msgstr "{name} אינו מחובר לשרת דואר"
 
 #. what a command says
 #: crates/engine/src/cmd/imap_fetch.rs
+#, fuzzy
 msgid "{name} isn't connected to an IMAP server"
-msgstr ""
+msgstr "{name} אינו מחובר לשרת IMAP"
 
 #. what a command says
 #: crates/engine/src/cmd/jmap_mail.rs
@@ -29543,8 +29555,9 @@ msgstr "{name} אינו ממתין לתורו בפעולת שלח/קבל"
 
 #. what a command says
 #: crates/engine/src/cmd/offline.rs
+#, fuzzy
 msgid "{name} keeps all its mail on this computer: only a Microsoft, an Exchange server or an IMAP account keeps a window of it"
-msgstr ""
+msgstr "{name} שומר את כל הדואר שלו במחשב זה: רק חשבון Microsoft, חשבון שרת Exchange או חשבון IMAP שומרים חלון ממנו"
 
 #. interface
 #: crates/ui-egui/src/meeting_dialogs.rs
@@ -31054,8 +31067,9 @@ msgstr "\"{subject}\" טרם הורדה: יש לפתוח אותה בעת חיב�
 
 #. what a command says
 #: crates/engine/src/cmd/graph_send.rs
+#, fuzzy
 msgid "“{subject}” isn't downloaded yet: open it, then send it again"
-msgstr ""
+msgstr "\"{subject}\" טרם הורדה: יש לפתוח אותה ולאחר מכן לשלוח אותה שוב"
 
 #. what a command says
 #: crates/engine/src/cmd/compose.rs

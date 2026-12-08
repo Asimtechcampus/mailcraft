@@ -2115,8 +2115,9 @@ msgstr "Aplicar Tarefas Baixadas"
 
 #. command label
 #: crates/engine/src/cmd/imap_fetch.rs
+#, fuzzy
 msgid "Apply IMAP Fetch"
-msgstr ""
+msgstr "Aplicar Busca IMAP"
 
 #. command label
 #: crates/engine/src/cmd/ews_directory.rs
@@ -3258,8 +3259,9 @@ msgstr "Não é possível criptografar para todos"
 
 #. what a command says
 #: crates/engine/src/cmd/file.rs
+#, fuzzy
 msgid "Can't export “{folder}” whole. Messages not in full on this computer: {n}. Open those messages once you're online (or keep all mail offline in the account's settings), then export again. A message too large to download can't be exported."
-msgstr ""
+msgstr "Não é possível exportar “{folder}” inteira. Mensagens que não estão completas neste computador: {n}. Abra essas mensagens quando estiver online (ou mantenha todo o email offline nas configurações da conta) e exporte novamente. Uma mensagem grande demais para ser baixada não pode ser exportada."
 
 #. interface
 #: crates/ui-egui/src/security.rs
@@ -4657,8 +4659,9 @@ msgstr "Não foi possível baixar de novo uma mensagem de \"{name}\""
 
 #. why a mail server couldn't be used
 #: crates/net/src/imap_fetch.rs
+#, fuzzy
 msgid "Couldn't download the message"
-msgstr ""
+msgstr "Não foi possível baixar a mensagem"
 
 #. interface
 #: crates/ui-egui/src/updates.rs
@@ -4776,8 +4779,9 @@ msgstr "Não foi possível ler a lista de pastas"
 
 #. why a mail server couldn't be used
 #: crates/net/src/imap_fetch.rs
+#, fuzzy
 msgid "Couldn't read the sizes of the messages in \"{name}\""
-msgstr ""
+msgstr "Não foi possível ler os tamanhos das mensagens em \"{name}\""
 
 #. why a mail server couldn't be used
 #: crates/net/src/sync.rs
@@ -4799,8 +4803,9 @@ msgstr "Não foi possível salvar a caixa de correio: {error}"
 
 #. why a mail server couldn't be used
 #: crates/net/src/sync.rs
+#, fuzzy
 msgid "Couldn't send \"{subject}\": it isn't downloaded yet"
-msgstr ""
+msgstr "Não foi possível enviar \"{subject}\": ainda não foi baixada"
 
 #. why a mail server couldn't be used
 #: crates/net/src/sync.rs
@@ -8166,8 +8171,9 @@ msgstr "Sou administrador: aprovar para minha organização"
 
 #. command label
 #: crates/engine/src/cmd/imap_fetch.rs
+#, fuzzy
 msgid "IMAP Fetch Request"
-msgstr ""
+msgstr "Pedido de Busca IMAP"
 
 #. ribbon
 #: crates/ui-egui/src/ribbon.rs
@@ -20685,10 +20691,11 @@ msgstr "A resposta do serviço de relatórios não é uma que o MailCraft entend
 
 #. what a command says
 #: crates/engine/src/cmd/account.rs
+#, fuzzy
 msgid "The rule \"{rule}\" couldn't move {n} message: {why}"
 msgid_plural "The rule \"{rule}\" couldn't move {n} messages. First reason: {why}"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "A regra \"{rule}\" não conseguiu mover {n} mensagem: {why}"
+msgstr[1] "A regra \"{rule}\" não conseguiu mover {n} mensagens. Primeiro motivo: {why}"
 
 #. what a command says
 #: crates/engine/src/cmd/rules.rs
@@ -26085,8 +26092,9 @@ msgstr "nunca"
 
 #. what a command says
 #: crates/engine/src/cmd/imap_fetch.rs
+#, fuzzy
 msgid "no IMAP account with id {id}"
-msgstr ""
+msgstr "nenhuma conta IMAP com id {id}"
 
 #. what a command says, why a command can't run
 #: crates/engine/src/cmd/graph_switch.rs
@@ -26150,8 +26158,9 @@ msgstr "nenhuma conta está conectada a um servidor de email (Arquivo › Adicio
 
 #. what a command says
 #: crates/engine/src/cmd/imap_fetch.rs
+#, fuzzy
 msgid "no account is connected to an IMAP server"
-msgstr ""
+msgstr "nenhuma conta está conectada a um servidor IMAP"
 
 #. what a command says, why a command can't run
 #: crates/engine/src/cmd/jmap_mail.rs
@@ -26167,8 +26176,9 @@ msgstr "nenhuma conta é mantida em sincronia pelo Microsoft Graph"
 
 #. why a command can't run
 #: crates/engine/src/cmd/offline.rs
+#, fuzzy
 msgid "no account keeps a window of mail on this computer"
-msgstr ""
+msgstr "nenhuma conta mantém um período de email neste computador"
 
 #. what a command says
 #: crates/engine/src/cmd/auto_replies.rs
@@ -28612,8 +28622,9 @@ msgstr "esta mensagem já está na pasta Adiados"
 
 #. what a command says
 #: crates/engine/src/cmd/compose.rs
+#, fuzzy
 msgid "this message isn't downloaded yet: open it once you're online, then reply to it or forward it"
-msgstr ""
+msgstr "esta mensagem ainda não foi baixada: abra quando estiver online, depois responda ou encaminhe"
 
 #. what a command says
 #: crates/engine/src/cmd/compose.rs
@@ -29517,8 +29528,9 @@ msgstr "{name} não está conectado a um servidor de email"
 
 #. what a command says
 #: crates/engine/src/cmd/imap_fetch.rs
+#, fuzzy
 msgid "{name} isn't connected to an IMAP server"
-msgstr ""
+msgstr "{name} não está conectado a um servidor IMAP"
 
 #. what a command says
 #: crates/engine/src/cmd/jmap_mail.rs
@@ -29540,8 +29552,9 @@ msgstr "{name} não está na fila de um Enviar/Receber"
 
 #. what a command says
 #: crates/engine/src/cmd/offline.rs
+#, fuzzy
 msgid "{name} keeps all its mail on this computer: only a Microsoft, an Exchange server or an IMAP account keeps a window of it"
-msgstr ""
+msgstr "{name} mantém todo o seu email neste computador: só uma conta Microsoft, de servidor Exchange ou IMAP mantém um período dele"
 
 #. interface
 #: crates/ui-egui/src/meeting_dialogs.rs
@@ -31051,8 +31064,9 @@ msgstr "“{subject}” ainda não foi baixada: abra quando estiver online, depo
 
 #. what a command says
 #: crates/engine/src/cmd/graph_send.rs
+#, fuzzy
 msgid "“{subject}” isn't downloaded yet: open it, then send it again"
-msgstr ""
+msgstr "“{subject}” ainda não foi baixada: abra e envie novamente"
 
 #. what a command says
 #: crates/engine/src/cmd/compose.rs

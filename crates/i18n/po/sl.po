@@ -2123,8 +2123,9 @@ msgstr "Uporabi prenesena opravila"
 
 #. command label
 #: crates/engine/src/cmd/imap_fetch.rs
+#, fuzzy
 msgid "Apply IMAP Fetch"
-msgstr ""
+msgstr "Uporabi prenos IMAP"
 
 #. command label
 #: crates/engine/src/cmd/ews_directory.rs
@@ -3268,8 +3269,9 @@ msgstr "Šifriranje za vse ni mogoče"
 
 #. what a command says
 #: crates/engine/src/cmd/file.rs
+#, fuzzy
 msgid "Can't export “{folder}” whole. Messages not in full on this computer: {n}. Open those messages once you're online (or keep all mail offline in the account's settings), then export again. A message too large to download can't be exported."
-msgstr ""
+msgstr "Mape „{folder}“ ni mogoče izvoziti v celoti. Sporočila, ki niso v celoti v tem računalniku: {n}. Odprite ta sporočila, ko ste povezani (ali v nastavitvah računa hranite vso pošto brez povezave), in nato znova izvozite. Sporočila, ki je preveliko za prenos, ni mogoče izvoziti."
 
 #. interface
 #: crates/ui-egui/src/security.rs
@@ -4667,8 +4669,9 @@ msgstr "Sporočila iz „{name}“ ni bilo mogoče znova prenesti"
 
 #. why a mail server couldn't be used
 #: crates/net/src/imap_fetch.rs
+#, fuzzy
 msgid "Couldn't download the message"
-msgstr ""
+msgstr "Sporočila ni bilo mogoče prenesti"
 
 #. interface
 #: crates/ui-egui/src/updates.rs
@@ -4786,8 +4789,9 @@ msgstr "Seznama map ni bilo mogoče prebrati"
 
 #. why a mail server couldn't be used
 #: crates/net/src/imap_fetch.rs
+#, fuzzy
 msgid "Couldn't read the sizes of the messages in \"{name}\""
-msgstr ""
+msgstr "Velikosti sporočil v \"{name}\" ni bilo mogoče prebrati"
 
 #. why a mail server couldn't be used
 #: crates/net/src/sync.rs
@@ -4809,8 +4813,9 @@ msgstr "Poštnega predala ni bilo mogoče shraniti: {error}"
 
 #. why a mail server couldn't be used
 #: crates/net/src/sync.rs
+#, fuzzy
 msgid "Couldn't send \"{subject}\": it isn't downloaded yet"
-msgstr ""
+msgstr "\"{subject}\" ni bilo mogoče poslati: še ni preneseno"
 
 #. why a mail server couldn't be used
 #: crates/net/src/sync.rs
@@ -8206,8 +8211,9 @@ msgstr "Sem skrbnik: odobri ga za mojo organizacijo"
 
 #. command label
 #: crates/engine/src/cmd/imap_fetch.rs
+#, fuzzy
 msgid "IMAP Fetch Request"
-msgstr ""
+msgstr "Zahteva za prenos IMAP"
 
 #. ribbon
 #: crates/ui-egui/src/ribbon.rs
@@ -20755,12 +20761,13 @@ msgstr "Odgovor storitve za poročila ni bil tak, da bi ga MailCraft razumel, za
 
 #. what a command says
 #: crates/engine/src/cmd/account.rs
+#, fuzzy
 msgid "The rule \"{rule}\" couldn't move {n} message: {why}"
 msgid_plural "The rule \"{rule}\" couldn't move {n} messages. First reason: {why}"
-msgstr[0] ""
-msgstr[1] ""
-msgstr[2] ""
-msgstr[3] ""
+msgstr[0] "Pravilo \"{rule}\" ni moglo premakniti {n} sporočila: {why}"
+msgstr[1] "Pravilo \"{rule}\" ni moglo premakniti {n} sporočil. Prvi razlog: {why}"
+msgstr[2] "Pravilo \"{rule}\" ni moglo premakniti {n} sporočil. Prvi razlog: {why}"
+msgstr[3] "Pravilo \"{rule}\" ni moglo premakniti {n} sporočil. Prvi razlog: {why}"
 
 #. what a command says
 #: crates/engine/src/cmd/rules.rs
@@ -26207,8 +26214,9 @@ msgstr "nikoli"
 
 #. what a command says
 #: crates/engine/src/cmd/imap_fetch.rs
+#, fuzzy
 msgid "no IMAP account with id {id}"
-msgstr ""
+msgstr "ni računa IMAP z identifikatorjem {id}"
 
 #. what a command says, why a command can't run
 #: crates/engine/src/cmd/graph_switch.rs
@@ -26272,8 +26280,9 @@ msgstr "noben račun ni povezan s poštnim strežnikom (Datoteka › Dodaj raču
 
 #. what a command says
 #: crates/engine/src/cmd/imap_fetch.rs
+#, fuzzy
 msgid "no account is connected to an IMAP server"
-msgstr ""
+msgstr "noben račun ni povezan s strežnikom IMAP"
 
 #. what a command says, why a command can't run
 #: crates/engine/src/cmd/jmap_mail.rs
@@ -26289,8 +26298,9 @@ msgstr "noben račun ni sinhroniziran prek Microsoft Graph"
 
 #. why a command can't run
 #: crates/engine/src/cmd/offline.rs
+#, fuzzy
 msgid "no account keeps a window of mail on this computer"
-msgstr ""
+msgstr "noben račun ne hrani obdobja pošte v tem računalniku"
 
 #. what a command says
 #: crates/engine/src/cmd/auto_replies.rs
@@ -28734,8 +28744,9 @@ msgstr "to sporočilo je že v mapi Odloženo"
 
 #. what a command says
 #: crates/engine/src/cmd/compose.rs
+#, fuzzy
 msgid "this message isn't downloaded yet: open it once you're online, then reply to it or forward it"
-msgstr ""
+msgstr "to sporočilo še ni preneseno: odprite ga, ko ste povezani, in nato nanj odgovorite ali ga posredujte"
 
 #. what a command says
 #: crates/engine/src/cmd/compose.rs
@@ -29647,8 +29658,9 @@ msgstr "{name} ni povezan s poštnim strežnikom"
 
 #. what a command says
 #: crates/engine/src/cmd/imap_fetch.rs
+#, fuzzy
 msgid "{name} isn't connected to an IMAP server"
-msgstr ""
+msgstr "{name} ni povezan s strežnikom IMAP"
 
 #. what a command says
 #: crates/engine/src/cmd/jmap_mail.rs
@@ -29670,8 +29682,9 @@ msgstr "{name} ne čaka na vrsto pri Pošlji/prejmi"
 
 #. what a command says
 #: crates/engine/src/cmd/offline.rs
+#, fuzzy
 msgid "{name} keeps all its mail on this computer: only a Microsoft, an Exchange server or an IMAP account keeps a window of it"
-msgstr ""
+msgstr "{name} hrani vso svojo pošto v tem računalniku: samo račun Microsoft, račun strežnika Exchange ali račun IMAP hrani le obdobje pošte"
 
 #. interface
 #: crates/ui-egui/src/meeting_dialogs.rs
@@ -31457,8 +31470,9 @@ msgstr "„{subject}“ še ni preneseno: odprite ga, ko ste povezani, in ga nat
 
 #. what a command says
 #: crates/engine/src/cmd/graph_send.rs
+#, fuzzy
 msgid "“{subject}” isn't downloaded yet: open it, then send it again"
-msgstr ""
+msgstr "„{subject}“ še ni preneseno: odprite ga in ga nato znova pošljite"
 
 #. what a command says
 #: crates/engine/src/cmd/compose.rs

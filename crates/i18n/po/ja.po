@@ -2111,8 +2111,9 @@ msgstr "ダウンロードした To Do の適用"
 
 #. command label
 #: crates/engine/src/cmd/imap_fetch.rs
+#, fuzzy
 msgid "Apply IMAP Fetch"
-msgstr ""
+msgstr "IMAP 取得の適用"
 
 #. command label
 #: crates/engine/src/cmd/ews_directory.rs
@@ -3253,8 +3254,9 @@ msgstr "全員宛てには暗号化できません"
 
 #. what a command says
 #: crates/engine/src/cmd/file.rs
+#, fuzzy
 msgid "Can't export “{folder}” whole. Messages not in full on this computer: {n}. Open those messages once you're online (or keep all mail offline in the account's settings), then export again. A message too large to download can't be exported."
-msgstr ""
+msgstr "「{folder}」全体をエクスポートできません。このコンピューターに完全にはないメッセージ: {n}。オンラインのときにそれらのメッセージを一度開いてから (またはアカウントの設定ですべてのメールをオフラインで保持してから)、もう一度エクスポートしてください。大きすぎてダウンロードできないメッセージはエクスポートできません。"
 
 #. interface
 #: crates/ui-egui/src/security.rs
@@ -4652,8 +4654,9 @@ msgstr "「{name}」からメッセージを再ダウンロードできません
 
 #. why a mail server couldn't be used
 #: crates/net/src/imap_fetch.rs
+#, fuzzy
 msgid "Couldn't download the message"
-msgstr ""
+msgstr "メッセージをダウンロードできませんでした"
 
 #. interface
 #: crates/ui-egui/src/updates.rs
@@ -4771,8 +4774,9 @@ msgstr "フォルダーの一覧を読み取れませんでした"
 
 #. why a mail server couldn't be used
 #: crates/net/src/imap_fetch.rs
+#, fuzzy
 msgid "Couldn't read the sizes of the messages in \"{name}\""
-msgstr ""
+msgstr "「{name}」のメッセージのサイズを読み取れませんでした"
 
 #. why a mail server couldn't be used
 #: crates/net/src/sync.rs
@@ -4794,8 +4798,9 @@ msgstr "メールボックスを保存できませんでした: {error}"
 
 #. why a mail server couldn't be used
 #: crates/net/src/sync.rs
+#, fuzzy
 msgid "Couldn't send \"{subject}\": it isn't downloaded yet"
-msgstr ""
+msgstr "「{subject}」を送信できませんでした: まだダウンロードされていません"
 
 #. why a mail server couldn't be used
 #: crates/net/src/sync.rs
@@ -8149,8 +8154,9 @@ msgstr "管理者です: 組織に対して承認する"
 
 #. command label
 #: crates/engine/src/cmd/imap_fetch.rs
+#, fuzzy
 msgid "IMAP Fetch Request"
-msgstr ""
+msgstr "IMAP 取得要求"
 
 #. ribbon
 #: crates/ui-egui/src/ribbon.rs
@@ -20653,9 +20659,10 @@ msgstr "レポート サービスの応答を MailCraft が解釈できなかっ
 
 #. what a command says
 #: crates/engine/src/cmd/account.rs
+#, fuzzy
 msgid "The rule \"{rule}\" couldn't move {n} message: {why}"
 msgid_plural "The rule \"{rule}\" couldn't move {n} messages. First reason: {why}"
-msgstr[0] ""
+msgstr[0] "ルール「{rule}」は {n} 件のメッセージを移動できませんでした。最初の理由: {why}"
 
 #. what a command says
 #: crates/engine/src/cmd/rules.rs
@@ -26024,8 +26031,9 @@ msgstr "なし"
 
 #. what a command says
 #: crates/engine/src/cmd/imap_fetch.rs
+#, fuzzy
 msgid "no IMAP account with id {id}"
-msgstr ""
+msgstr "ID {id}の IMAP アカウントはありません"
 
 #. what a command says, why a command can't run
 #: crates/engine/src/cmd/graph_switch.rs
@@ -26089,8 +26097,9 @@ msgstr "メール サーバーに接続しているアカウントがありま�
 
 #. what a command says
 #: crates/engine/src/cmd/imap_fetch.rs
+#, fuzzy
 msgid "no account is connected to an IMAP server"
-msgstr ""
+msgstr "IMAP サーバーに接続されているアカウントはありません"
 
 #. what a command says, why a command can't run
 #: crates/engine/src/cmd/jmap_mail.rs
@@ -26106,8 +26115,9 @@ msgstr "Microsoft Graph で同期されているアカウントはありませ�
 
 #. why a command can't run
 #: crates/engine/src/cmd/offline.rs
+#, fuzzy
 msgid "no account keeps a window of mail on this computer"
-msgstr ""
+msgstr "このコンピューターにメールの一定期間分を保持しているアカウントはありません"
 
 #. what a command says
 #: crates/engine/src/cmd/auto_replies.rs
@@ -28551,8 +28561,9 @@ msgstr "このメッセージはすでに再通知フォルダーにあります
 
 #. what a command says
 #: crates/engine/src/cmd/compose.rs
+#, fuzzy
 msgid "this message isn't downloaded yet: open it once you're online, then reply to it or forward it"
-msgstr ""
+msgstr "このメッセージはまだダウンロードされていません。オンラインのときに一度開いてから、返信または転送してください"
 
 #. what a command says
 #: crates/engine/src/cmd/compose.rs
@@ -29452,8 +29463,9 @@ msgstr "{name}はメール サーバーに接続されていません"
 
 #. what a command says
 #: crates/engine/src/cmd/imap_fetch.rs
+#, fuzzy
 msgid "{name} isn't connected to an IMAP server"
-msgstr ""
+msgstr "{name}は IMAP サーバーに接続されていません"
 
 #. what a command says
 #: crates/engine/src/cmd/jmap_mail.rs
@@ -29475,8 +29487,9 @@ msgstr "{name}は送受信で順番待ちになっていません"
 
 #. what a command says
 #: crates/engine/src/cmd/offline.rs
+#, fuzzy
 msgid "{name} keeps all its mail on this computer: only a Microsoft, an Exchange server or an IMAP account keeps a window of it"
-msgstr ""
+msgstr "{name}はすべてのメールをこのコンピューターに保持しています。一定期間分だけを保持するのは Microsoft、Exchange サーバー、IMAP の各アカウントのみです"
 
 #. interface
 #: crates/ui-egui/src/meeting_dialogs.rs
@@ -30848,8 +30861,9 @@ msgstr "「{subject}」はまだダウンロードされていません。オン
 
 #. what a command says
 #: crates/engine/src/cmd/graph_send.rs
+#, fuzzy
 msgid "“{subject}” isn't downloaded yet: open it, then send it again"
-msgstr ""
+msgstr "「{subject}」はまだダウンロードされていません。開いてから、もう一度送信してください"
 
 #. what a command says
 #: crates/engine/src/cmd/compose.rs

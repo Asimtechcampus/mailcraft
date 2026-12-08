@@ -2117,8 +2117,9 @@ msgstr "İndirilen Yapılacakları Uygula"
 
 #. command label
 #: crates/engine/src/cmd/imap_fetch.rs
+#, fuzzy
 msgid "Apply IMAP Fetch"
-msgstr ""
+msgstr "IMAP Alımını Uygula"
 
 #. command label
 #: crates/engine/src/cmd/ews_directory.rs
@@ -3260,8 +3261,9 @@ msgstr "Herkes için şifrelenemiyor"
 
 #. what a command says
 #: crates/engine/src/cmd/file.rs
+#, fuzzy
 msgid "Can't export “{folder}” whole. Messages not in full on this computer: {n}. Open those messages once you're online (or keep all mail offline in the account's settings), then export again. A message too large to download can't be exported."
-msgstr ""
+msgstr "“{folder}” bütünüyle dışa aktarılamıyor. Bu bilgisayarda tam olmayan iletiler: {n}. Çevrimiçi olduğunuzda bu iletileri açın (ya da hesap ayarlarında tüm postayı çevrimdışı tutun), ardından yeniden dışa aktarın. İndirilemeyecek kadar büyük bir ileti dışa aktarılamaz."
 
 #. interface
 #: crates/ui-egui/src/security.rs
@@ -4659,8 +4661,9 @@ msgstr "\"{name}\" klasöründen bir ileti yeniden indirilemedi"
 
 #. why a mail server couldn't be used
 #: crates/net/src/imap_fetch.rs
+#, fuzzy
 msgid "Couldn't download the message"
-msgstr ""
+msgstr "İleti indirilemedi"
 
 #. interface
 #: crates/ui-egui/src/updates.rs
@@ -4778,8 +4781,9 @@ msgstr "Klasör listesi okunamadı"
 
 #. why a mail server couldn't be used
 #: crates/net/src/imap_fetch.rs
+#, fuzzy
 msgid "Couldn't read the sizes of the messages in \"{name}\""
-msgstr ""
+msgstr "\"{name}\" içindeki iletilerin boyutları okunamadı"
 
 #. why a mail server couldn't be used
 #: crates/net/src/sync.rs
@@ -4801,8 +4805,9 @@ msgstr "Posta kutusu kaydedilemedi: {error}"
 
 #. why a mail server couldn't be used
 #: crates/net/src/sync.rs
+#, fuzzy
 msgid "Couldn't send \"{subject}\": it isn't downloaded yet"
-msgstr ""
+msgstr "\"{subject}\" gönderilemedi: henüz indirilmedi"
 
 #. why a mail server couldn't be used
 #: crates/net/src/sync.rs
@@ -8170,8 +8175,9 @@ msgstr "Yöneticiyim: Kuruluşum için onayla"
 
 #. command label
 #: crates/engine/src/cmd/imap_fetch.rs
+#, fuzzy
 msgid "IMAP Fetch Request"
-msgstr ""
+msgstr "IMAP Alım İsteği"
 
 #. ribbon
 #: crates/ui-egui/src/ribbon.rs
@@ -20689,10 +20695,11 @@ msgstr "Rapor hizmetinin yanıtı MailCraft'ın anladığı biçimde değildi, b
 
 #. what a command says
 #: crates/engine/src/cmd/account.rs
+#, fuzzy
 msgid "The rule \"{rule}\" couldn't move {n} message: {why}"
 msgid_plural "The rule \"{rule}\" couldn't move {n} messages. First reason: {why}"
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "\"{rule}\" kuralı {n} iletiyi taşıyamadı: {why}"
+msgstr[1] "\"{rule}\" kuralı {n} iletiyi taşıyamadı. İlk neden: {why}"
 
 #. what a command says
 #: crates/engine/src/cmd/rules.rs
@@ -26089,8 +26096,9 @@ msgstr "hiçbir zaman"
 
 #. what a command says
 #: crates/engine/src/cmd/imap_fetch.rs
+#, fuzzy
 msgid "no IMAP account with id {id}"
-msgstr ""
+msgstr "{id} kimlikli IMAP hesabı yok"
 
 #. what a command says, why a command can't run
 #: crates/engine/src/cmd/graph_switch.rs
@@ -26154,8 +26162,9 @@ msgstr "hiçbir hesap bir posta sunucusuna bağlı değil (Dosya › Hesap Ekle)
 
 #. what a command says
 #: crates/engine/src/cmd/imap_fetch.rs
+#, fuzzy
 msgid "no account is connected to an IMAP server"
-msgstr ""
+msgstr "hiçbir hesap bir IMAP sunucusuna bağlı değil"
 
 #. what a command says, why a command can't run
 #: crates/engine/src/cmd/jmap_mail.rs
@@ -26171,8 +26180,9 @@ msgstr "hiçbir hesap Microsoft Graph üzerinden eşitlenmiyor"
 
 #. why a command can't run
 #: crates/engine/src/cmd/offline.rs
+#, fuzzy
 msgid "no account keeps a window of mail on this computer"
-msgstr ""
+msgstr "hiçbir hesap bu bilgisayarda postanın bir dönemini tutmuyor"
 
 #. what a command says
 #: crates/engine/src/cmd/auto_replies.rs
@@ -28616,8 +28626,9 @@ msgstr "bu ileti zaten Ertelenenler klasöründe"
 
 #. what a command says
 #: crates/engine/src/cmd/compose.rs
+#, fuzzy
 msgid "this message isn't downloaded yet: open it once you're online, then reply to it or forward it"
-msgstr ""
+msgstr "bu ileti henüz indirilmedi: çevrimiçi olduğunuzda açın, ardından yanıtlayın ya da iletin"
 
 #. what a command says
 #: crates/engine/src/cmd/compose.rs
@@ -29521,8 +29532,9 @@ msgstr "{name} bir posta sunucusuna bağlı değil"
 
 #. what a command says
 #: crates/engine/src/cmd/imap_fetch.rs
+#, fuzzy
 msgid "{name} isn't connected to an IMAP server"
-msgstr ""
+msgstr "{name} bir IMAP sunucusuna bağlı değil"
 
 #. what a command says
 #: crates/engine/src/cmd/jmap_mail.rs
@@ -29544,8 +29556,9 @@ msgstr "{name} bir Gönder/Al işleminde sırasını beklemiyor"
 
 #. what a command says
 #: crates/engine/src/cmd/offline.rs
+#, fuzzy
 msgid "{name} keeps all its mail on this computer: only a Microsoft, an Exchange server or an IMAP account keeps a window of it"
-msgstr ""
+msgstr "{name} tüm postasını bu bilgisayarda tutuyor: yalnızca bir Microsoft, Exchange sunucusu ya da IMAP hesabı onun bir dönemini tutar"
 
 #. interface
 #: crates/ui-egui/src/meeting_dialogs.rs
@@ -31054,8 +31067,9 @@ msgstr "“{subject}” henüz indirilmedi: çevrimiçi olduğunuzda açın, ard
 
 #. what a command says
 #: crates/engine/src/cmd/graph_send.rs
+#, fuzzy
 msgid "“{subject}” isn't downloaded yet: open it, then send it again"
-msgstr ""
+msgstr "“{subject}” henüz indirilmedi: açın, ardından yeniden gönderin"
 
 #. what a command says
 #: crates/engine/src/cmd/compose.rs
