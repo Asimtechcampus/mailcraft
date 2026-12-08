@@ -1454,6 +1454,9 @@ pub struct Session {
     /// for having the counts it had (#276): the next full sweep is due an hour later. Empty when
     /// a mailbox is opened, so the first run reads everything. Never saved.
     pub(crate) graph_swept: std::collections::HashMap<Id, Timestamp>,
+    /// Runs in a row, per Microsoft account, that read in full without finishing every folder while
+    /// mail waited set aside (#2401): after a few, that mail no longer forces a full run. Never saved.
+    pub(crate) graph_aside_full: std::collections::HashMap<Id, u8>,
     /// Microsoft and JMAP accounts whose last folder listing was cut short (#276): a folder it left
     /// out wasn't read, so the run that follows is no full sweep (and a JMAP run lists again).
     pub(crate) graph_listed_short: std::collections::HashSet<Id>,
@@ -1829,6 +1832,7 @@ impl Session {
             jmap_said: std::collections::HashMap::new(),
             jmap_noted: std::collections::HashMap::new(),
             graph_swept: Default::default(),
+            graph_aside_full: Default::default(),
             graph_listed_short: Default::default(),
             jmap_read: Default::default(),
             jmap_calendars_read: Default::default(),
@@ -4318,6 +4322,7 @@ impl Session {
         self.signatures.forget_messages();
         self.decryptions.forget_messages();
         self.graph_swept.clear();
+        self.graph_aside_full.clear();
         self.graph_listed_short.clear();
         self.run_had.clear();
         self.jmap_read.clear();

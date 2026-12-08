@@ -226,18 +226,46 @@ fn undoing_the_addition_of_an_account_takes_its_mail_set_aside_with_it() {
 /// every folder, and there it is the same message; only a run that passed nothing over lets go.
 #[test]
 fn mail_set_aside_waits_through_a_run_that_passed_a_folder_over() {
-    let (mut s, account, whole, _) = session();
-    take(&mut s, account, listing(vec![folder("in", "Inbox", FolderKind::Inbox), folder("ar", "Archive", FolderKind::Archive)]));
+    let (mut s, account, whole, headers) = session();
+    take(
+        &mut s,
+        account,
+        listing(vec![
+            folder("in", "Inbox", FolderKind::Inbox),
+            folder("ar", "Archive", FolderKind::Archive),
+            folder("cu", "Elsewhere", FolderKind::Custom),
+        ]),
+    );
     s.graph_swept.insert(account, s.now());
     let mut skipped = GraphMailResult { whole: true, ..Default::default() };
     skipped.timings.skipped = 1;
     take(&mut s, account, skipped);
     assert_eq!(s.mailbox.gone_with_folders.len(), 2, "a folder passed over may have it");
     assert!(graph_mail_request(&s, account).unwrap().full, "the next run reads every folder");
-    let page = MessagePage { folder: "ar".into(), messages: vec![there("m1", "ar", "Plans")], ..Default::default() };
+    let page = MessagePage { folder: "cu".into(), messages: vec![there("m1", "cu", "Plans")], ..Default::default() };
     let answer = take(&mut s, account, GraphMailResult { pages: vec![page], partial: true, ..Default::default() });
     assert_eq!(answer["new"], 0, "{answer}");
     assert_eq!(s.mailbox.message(whole).map(|m| m.body.text.as_str()), Some("The whole text, fetched once."));
     take(&mut s, account, GraphMailResult { whole: true, ..Default::default() });
     assert!(s.mailbox.gone_with_folders.is_empty(), "every folder read: what wasn't seen is gone");
+    assert!(s.mailbox.message(headers).is_none(), "m2, seen nowhere, is gone");
+    assert!(s.mailbox.message(whole).is_some(), "m1, listed in the custom folder, stays");
+}
+
+/// #2401: a folder that never finishes must not force a full run for ever on account of mail set
+/// aside: after a few such runs it stops forcing (the mail stays), and a full sweep resets it.
+#[test]
+fn mail_set_aside_forces_only_a_few_full_runs_that_do_not_finish() {
+    let (mut s, account, ..) = session();
+    take(&mut s, account, listing(vec![folder("in", "Inbox", FolderKind::Inbox)]));
+    s.graph_swept.insert(account, s.now());
+    for _ in 0..3 {
+        assert!(graph_mail_request(&s, account).unwrap().full, "forced while it is early");
+        take(&mut s, account, GraphMailResult::default());
+    }
+    assert!(!graph_mail_request(&s, account).unwrap().full, "given up forcing");
+    assert_eq!(s.mailbox.gone_with_folders.len(), 2, "the mail is kept");
+    take(&mut s, account, GraphMailResult { whole: true, ..Default::default() });
+    assert!(s.mailbox.gone_with_folders.is_empty());
+    assert!(!s.graph_aside_full.contains_key(&account), "a full sweep resets the count");
 }

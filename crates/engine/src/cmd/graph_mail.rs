@@ -124,8 +124,14 @@ fn full_sweep_due(s: &Session, account: Id) -> bool {
     let due = s.graph_swept.get(&account).is_none_or(|at| s.now().saturating_sub(*at) >= FULL_SWEEP_EVERY);
     due || s.mailbox.messages.values().any(|m| m.account == account && m.server.as_ref().is_some_and(|server| server.gone))
         // Mail set aside with a folder the server deleted may be in a folder passed over (#2401).
-        || s.mailbox.gone_with_folders.keys().any(|(a, _)| *a == account)
+        // (Not for ever: a folder that never finishes would force a full run every time, #2401.)
+        || (s.graph_aside_full.get(&account).copied().unwrap_or(0) < MAX_ASIDE_FULL_RUNS
+            && s.mailbox.gone_with_folders.keys().any(|(a, _)| *a == account))
 }
+
+/// How many full runs in a row that didn't finish every folder mail set aside may force (#2401);
+/// the hourly full sweep still comes, and the mail stays set aside either way.
+const MAX_ASIDE_FULL_RUNS: u8 = 3;
 
 /// The Inbox pass of `account` (#276): only its Inbox's delta, from the link kept for it, to be
 /// run before anything else of a Send/Receive. `None` for an account with no Inbox pass: not one
@@ -547,7 +553,19 @@ fn apply_graph_news(s: &mut Session, result: GraphMailResult) -> CmdResult {
             // What was set aside with a folder the server no longer lists and wasn't seen in
             // another; not after a run that passed a folder over, which may be where it went.
             down.removed += s.mailbox.forget_gone_with_folders(account);
+            s.graph_aside_full.remove(&account);
         }
+    }
+    // A full run that ended without every folder read counts against the mail set aside.
+    // lean: in memory, one count per account; a persisted back-off if sessions get long.
+    if !result.partial
+        && !result.inbox_pass
+        && !result.whole
+        && result.timings.skipped == 0
+        && s.mailbox.gone_with_folders.keys().any(|(a, _)| *a == account)
+    {
+        let n = s.graph_aside_full.entry(account).or_insert(0);
+        *n = n.saturating_add(1);
     }
     // A shared mailbox is named as its server names it, once its Sent Items say so (#70).
     let named = s.mailbox.name_shared_from_sent(account);
