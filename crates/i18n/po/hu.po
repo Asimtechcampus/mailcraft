@@ -15126,8 +15126,9 @@ msgstr "Minden eltávolítása"
 
 #. command label, interface
 #: crates/engine/src/cmd/compose.rs crates/ui-egui/src/compose.rs
+#, fuzzy
 msgid "Remove Forwarded Headers"
-msgstr ""
+msgstr "Továbbított fejlécek eltávolítása"
 
 #. ribbon
 #: crates/ui-egui/src/ribbon.rs

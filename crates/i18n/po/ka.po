@@ -15153,8 +15153,9 @@ msgstr "ყველაფრის წაშლა"
 
 #. command label, interface
 #: crates/engine/src/cmd/compose.rs crates/ui-egui/src/compose.rs
+#, fuzzy
 msgid "Remove Forwarded Headers"
-msgstr ""
+msgstr "გადაგზავნილი სათაურების წაშლა"
 
 #. ribbon
 #: crates/ui-egui/src/ribbon.rs

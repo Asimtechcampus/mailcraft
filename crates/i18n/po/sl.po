@@ -15205,8 +15205,9 @@ msgstr "Odstrani vse"
 
 #. command label, interface
 #: crates/engine/src/cmd/compose.rs crates/ui-egui/src/compose.rs
+#, fuzzy
 msgid "Remove Forwarded Headers"
-msgstr ""
+msgstr "Odstrani glave posredovanega sporočila"
 
 #. ribbon
 #: crates/ui-egui/src/ribbon.rs

@@ -14689,8 +14689,9 @@ msgstr "Alles verwijderen"
 
 #. command label, interface
 #: crates/engine/src/cmd/compose.rs crates/ui-egui/src/compose.rs
+#, fuzzy
 msgid "Remove Forwarded Headers"
-msgstr ""
+msgstr "Doorgestuurde kopteksten verwijderen"
 
 #. ribbon
 #: crates/ui-egui/src/ribbon.rs

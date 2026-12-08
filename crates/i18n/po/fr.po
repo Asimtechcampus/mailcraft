@@ -14745,8 +14745,9 @@ msgstr "Tout supprimer"
 
 #. command label, interface
 #: crates/engine/src/cmd/compose.rs crates/ui-egui/src/compose.rs
+#, fuzzy
 msgid "Remove Forwarded Headers"
-msgstr ""
+msgstr "Supprimer les en-têtes transférés"
 
 #. ribbon
 #: crates/ui-egui/src/ribbon.rs
