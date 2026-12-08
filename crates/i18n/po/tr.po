@@ -10059,7 +10059,7 @@ msgstr "Rust ile sıfırdan yazılmış posta, takvim, kişiler ve görevler. ma
 #: crates/ui-egui/src/backstage.rs
 #, fuzzy
 msgid "Mail, or the module that was open when MailCraft was closed: Mail, Calendar, People or Tasks."
-msgstr "Posta veya MailCraft kapatıldığında açık olan modül: Posta, Takvim, Kişiler ya da Görevler."
+msgstr "Posta veya MailCraft kapatıldığında açık olan modül: Posta, Takvim, Kişiler veya Görevler."
 
 #. interface
 #: crates/ui-egui/src/graph_switch.rs
@@ -18429,7 +18429,7 @@ msgstr "Başlat"
 #: crates/ui-egui/src/lib.rs
 #, fuzzy
 msgid "Start In"
-msgstr "Başlangıç Görünümü"
+msgstr "Başlatıldığı yer"
 
 #. interface
 #: crates/ui-egui/src/opening.rs
