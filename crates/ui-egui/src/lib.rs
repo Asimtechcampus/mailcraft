@@ -3433,21 +3433,15 @@ impl MailApp {
                 self.ui.replies_in_window = value;
                 Ok(json!({"value": value}))
             }
-            "ui.showBcc" => {
-                let value = match switched(p, self.ui.show_bcc) {
-                    Ok(value) => value,
+            "ui.showBcc" | "ui.showCc" => {
+                let field = if id == "ui.showBcc" { &mut self.ui.show_bcc } else { &mut self.ui.show_cc };
+                match switched(p, *field) {
+                    Ok(value) => {
+                        *field = value;
+                        Ok(json!({"value": value}))
+                    }
                     Err(e) => return Some(Err(e)),
-                };
-                self.ui.show_bcc = value;
-                Ok(json!({"value": value}))
-            }
-            "ui.showCc" => {
-                let value = match switched(p, self.ui.show_cc) {
-                    Ok(value) => value,
-                    Err(e) => return Some(Err(e)),
-                };
-                self.ui.show_cc = value;
-                Ok(json!({"value": value}))
+                }
             }
             "ui.attachmentPictures" => {
                 let value = match switched(p, self.ui.attachment_pictures) {
