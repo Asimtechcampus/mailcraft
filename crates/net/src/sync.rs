@@ -1738,7 +1738,10 @@ impl FolderSync<'_> {
         let mut suspects: Vec<u32> = Vec::new();
         let mut handed = false;
         // What of the gaps the limit still leaves out: each message that comes ends a stretch.
-        let mut left = still_left_out(&gaps, &present, |uid| known.contains(&uid));
+        // Its bounds come from every message listed: one marked as deleted (not fetched while
+        // marked) stays in its stretch, so it still comes down once the mark is taken off.
+        let listed_all: BTreeMap<u32, &Fetched> = listed.iter().map(|m| (m.uid, m)).collect();
+        let mut left = still_left_out(&gaps, &listed_all, |uid| known.contains(&uid));
         let sizes = if alive { self.sizes(imap, &wanted, run, &mut alive) } else { BTreeMap::new() };
         let total = wanted.len();
         // The bytes of the messages waiting to be handed over.
@@ -1820,7 +1823,7 @@ impl FolderSync<'_> {
                         message.gmail_category = sorted.get(&uid).copied();
                         message.gmail_id = present.get(&uid).and_then(|m| m.gmail_id).unwrap_or(0);
                     }
-                    came_down(&mut left, &present, uid);
+                    came_down(&mut left, &listed_all, uid);
                     delta.new.push(message);
                 }
                 // Gone between the listing and now, as a rule (looked into below).

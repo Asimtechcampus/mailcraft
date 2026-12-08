@@ -1172,6 +1172,43 @@ fn what_the_limit_leaves_out_of_mail_that_came_all_at_once_is_a_gap() {
     assert_eq!((uids(&inbox.new), inbox.uid_gaps.clone()), (vec![7, 8], Some(Vec::new())));
 }
 
+/// A message of a gap another program marked as deleted (#2384): it stays in the gap while
+/// marked, not fetched, both when the rest of the gap is left out and when the rest comes down,
+/// so once the mark is taken off it still comes down.
+#[test]
+fn a_message_marked_deleted_stays_in_its_gap() {
+    let imap = Fake::imap(imap_world());
+    let mut request = request(account(Some(&imap), None), local_folders());
+    let read = sync(&request);
+    request.folders = applied(&request.folders, &read);
+    imap.world().mailboxes.iter_mut().find(|m| m.raw == "INBOX").unwrap().messages.extend((7..=11).map(|uid| message(uid, "", "More")));
+    request.max_per_folder = 3;
+    let limited = sync(&request);
+    let inbox = delta(&limited, "INBOX");
+    assert_eq!((uids(&inbox.new), inbox.uid_gaps.clone()), (vec![9, 10, 11], Some(vec![(7, 8)])));
+    request.folders = applied(&request.folders, &limited);
+    let mark = |flags: &str| {
+        imap.world().mailboxes.iter_mut().find(|m| m.raw == "INBOX").unwrap().messages.iter_mut().find(|m| m.uid == 7).unwrap().flags = flags.into()
+    };
+    mark("\\Deleted");
+    // Read again with the limit as it is: the marked message is still part of the gap.
+    let again = sync(&request);
+    assert_eq!(
+        delta(&again, "INBOX").uid_gaps.clone().unwrap_or_else(|| request.folders.iter().find(|f| f.remote == "INBOX").unwrap().uid_gaps.clone()),
+        vec![(7, 8)]
+    );
+    request.folders = applied(&request.folders, &again);
+    // The limit raised: the rest comes down, the marked one doesn't, and stays in the gap.
+    request.max_per_folder = 0;
+    let raised = sync(&request);
+    let inbox = delta(&raised, "INBOX");
+    assert_eq!((uids(&inbox.new), inbox.uid_gaps.clone()), (vec![8], Some(vec![(7, 7)])));
+    request.folders = applied(&request.folders, &raised);
+    mark("");
+    let unmarked = sync(&request);
+    assert_eq!(uids(&delta(&unmarked, "INBOX").new), vec![7]);
+}
+
 /// A message put in a folder from here, then mail that came all at once after it, more of it than
 /// the limit takes (#2384): the message is no part of the gap, so once it leaves the folder here,
 /// raising the limit doesn't bring it back.
