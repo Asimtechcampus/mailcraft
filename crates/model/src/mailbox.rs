@@ -3415,6 +3415,7 @@ impl Mailbox {
             copy.stale = false;
             (copy.snooze, copy.follow_up) = (None, None);
             copy.placed.clear();
+            copy.vanished = false;
             copy.left_gmail_inbox();
             crate::auth_results::forget_stamps(&mut copy);
             hold_if_put_in_outbox(&mut copy, self.is_imap_outbox(folder));
@@ -3454,6 +3455,7 @@ impl Mailbox {
         // (#566).
         copy.stale = false;
         copy.placed.clear();
+        copy.vanished = false;
         copy.left_gmail_inbox();
         hold_if_put_in_outbox(&mut copy, self.is_imap_outbox(folder));
         let new = self.add_message(copy)?;
