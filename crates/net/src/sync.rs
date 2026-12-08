@@ -1274,8 +1274,9 @@ fn unchanged(state: &FolderState, now: FolderStatus, limit: u32) -> bool {
 /// ([`SyncResult::gmail_refused`]): the engine asks again at the next run, and after
 /// [`mailcraft_model::gmail::MAX_GMAIL_REFUSALS`] refusals gives the move up. Moves left
 /// when the requests run out go back as unsent ([`SyncResult::gmail_unsent`]) and wait for the
-/// next run. A token or a permission Gmail doesn't take, Gmail busy or out of reach stop the
-/// moves for this run, and that is said once.
+/// next run. A lasting 403 (the API not enabled, a permission missing) goes back as refused
+/// for every move left, and is said. A token Gmail doesn't take, Gmail busy or out of reach stop
+/// the moves for this run, and that is said once.
 fn gmail_moves(run: &mut Run, host: Host) {
     /// The most requests to Gmail's API in one run, the halves of refused batches included.
     const MAX_GMAIL_REQUESTS: usize = 32;
@@ -1320,6 +1321,15 @@ fn gmail_moves(run: &mut Run, host: Host) {
                 work.extend([first.to_vec(), second.to_vec()]);
             }
             Err(NetError::Proto(ProtoError::Rejected(_))) => run.out.gmail_refused.extend(batch.iter().copied().copied()),
+            // A lasting 403 (API not enabled, permission missing) won't pass next run either: every move
+            // left counts as refused, so the engine gives them up after a few runs instead of for ever.
+            Err(NetError::Forbidden(text)) => {
+                let left: Vec<_> = batch.iter().chain(work.iter().flatten()).copied().copied().collect();
+                log::info!("gmail: {} moves between categories refused for good", left.len());
+                run.out.errors.push(format!("Couldn't move mail between Gmail's categories: {text}"));
+                run.out.gmail_refused.extend(left);
+                return;
+            }
             // Nothing was sent (it can't be, for a batch made here): it waits.
             Err(NetError::Config(_)) => run.out.gmail_unsent = run.out.gmail_unsent.saturating_add(ids.len()),
             Err(e) => {
@@ -1501,6 +1511,18 @@ struct FolderSync<'a> {
     status: Option<FolderStatus>,
 }
 
+fn gmail_delta(sorted: BTreeMap<u32, GmailCategory>, present: &BTreeMap<u32, &Fetched>) -> impl Iterator<Item = GmailSorted> {
+    sorted.into_iter().map(move |(uid, category)| GmailSorted { uid, category, id: present.get(&uid).and_then(|m| m.gmail_id).unwrap_or(0) })
+}
+
+fn gmail_ranges(uids: &[u32]) -> impl Iterator<Item = (String, &[u32])> {
+    uids.chunks(MAX_GMAIL_FOUND).filter_map(|chunk| {
+        let (&first, &last) = (chunk.first()?, chunk.last()?);
+        let set = if first == last { first.to_string() } else { format!("{first}:{last}") };
+        Some((set, chunk))
+    })
+}
+
 impl FolderSync<'_> {
     /// Read the mailbox and note what changed in the run's answer. Returns whether the
     /// connection is still good for the next mailbox.
@@ -1559,9 +1581,6 @@ impl FolderSync<'_> {
         // Messages marked as deleted are on their way out; like other mail programs, we don't show them.
         let present: BTreeMap<u32, &Fetched> = listed.iter().filter(|m| !has(&m.flags, "\\Deleted")).map(|m| (m.uid, m)).collect();
         let mut alive = true;
-        // Gmail's categories, before any message comes down, so that each comes with its own.
-        let sorted = if self.gmail { self.gmail_sort(imap, &listed, &present, run, &mut alive) } else { None };
-
         // What to download, in UID order: what isn't here of the newest the limit allows (of
         // all, without one), above how far the mailbox was read or below how far down. So what
         // a smaller limit left out comes down once it is raised, and what left the folder here
@@ -1578,6 +1597,25 @@ impl FolderSync<'_> {
                 (*uid > uid_seen || *uid < uid_from || counted) && !known.contains(uid) && (reset || !self.given_up(*uid))
             })
             .collect();
+        // Classify incoming mail before it is handed over, so that Gmail tabs and Primary-only
+        // notifications use its real category. Known messages in the range can wait, even when
+        // we are also retrying an older UID or fetching mail after the limit was raised.
+        // The flags listing is already ordered by UID and contains each UID once.
+        let gmail_uids: Vec<u32> =
+            if self.gmail { listed.iter().skip(listed.len().saturating_sub(MAX_GMAIL_SORTED)).map(|m| m.uid).collect() } else { Vec::new() };
+        let history_end = gmail_uids.partition_point(|uid| wanted.first().is_none_or(|first| uid < first));
+        let (history, incoming) = gmail_uids.split_at(history_end);
+        let sparse = incoming.iter().any(|uid| present.contains_key(uid) && wanted.binary_search(uid).is_err());
+        let sorted = if sparse {
+            let incoming: Vec<_> = incoming.iter().copied().filter(|uid| wanted.binary_search(uid).is_ok()).collect();
+            self.gmail_sort(imap, uid_sets(&incoming), &present, run, &mut alive)
+        } else {
+            self.gmail_sort(imap, gmail_ranges(incoming), &present, run, &mut alive)
+        };
+        // Keep the original bounded ranges for the late pass when there are holes. Exclude the
+        // incoming UIDs from that pass's result so they are classified exactly once for the UI.
+        let history = if sparse { gmail_uids.as_slice() } else { history };
+
         // How far the mailbox is read while messages are still to come.
         let below = wanted.first().map_or(uid_seen, |lowest| lowest.saturating_sub(1).max(uid_seen));
         // What is said once, with the first piece: the flags of the messages already here, and
@@ -1821,11 +1859,9 @@ impl FolderSync<'_> {
                 limit: u32::try_from(self.max_new).unwrap_or(u32::MAX),
                 at: 0,
             });
+        let refresh_history = sorted.is_some() && alive && !history.is_empty() && !run.cancelled();
         if let Some(sorted) = sorted {
-            delta.gmail = sorted
-                .into_iter()
-                .map(|(uid, category)| GmailSorted { uid, category, id: present.get(&uid).and_then(|m| m.gmail_id).unwrap_or(0) })
-                .collect();
+            delta.gmail = gmail_delta(sorted, &present).collect();
         }
         delta.new.sort_by_key(|m| m.uid);
         blamed.sort_unstable();
@@ -1833,8 +1869,31 @@ impl FolderSync<'_> {
         self.leave_out(&blamed, run);
         delta.failed = blamed;
         log::debug!("a folder: {total} wanted, {} gone, read up to {}", delta.removed.len(), delta.uid_seen);
+        if refresh_history {
+            if handed {
+                // Even a single message (normally handed over at the end of this folder) reaches
+                // the window before the optional refresh of older categories.
+                let metadata = FolderDelta {
+                    id: delta.id,
+                    remote: delta.remote.clone(),
+                    kind: delta.kind,
+                    uid_validity: delta.uid_validity,
+                    ..Default::default()
+                };
+                run.out.folders.push(std::mem::replace(&mut delta, metadata));
+                run.hand_over_in(imap, SyncStep::new(SyncStage::Checking, &label, self.place.0, self.place.1));
+            }
+            if let Some(mut sorted) = self.gmail_sort(imap, gmail_ranges(history), &present, run, &mut alive) {
+                if sparse {
+                    sorted.retain(|uid, _| wanted.binary_search(uid).is_err());
+                }
+                delta.gmail.extend(gmail_delta(sorted, &present));
+            }
+        }
         // It goes with the next piece: the next mailbox's first line, or the end of the run.
-        run.out.folders.push(delta);
+        if !(refresh_history && handed) || !delta.gmail.is_empty() {
+            run.out.folders.push(delta);
+        }
         alive
     }
 
@@ -2017,25 +2076,21 @@ impl FolderSync<'_> {
     /// Which of Gmail's categories each message of a Gmail account's Inbox is in (#911): four of
     /// Gmail's own searches (`X-GM-RAW "category:social"` and the rest), each over sets of at most
     /// [`MAX_GMAIL_FOUND`] of the messages the server listed, marked as deleted or not, so that no
-    /// answer can be longer than a line may be; the newest [`MAX_GMAIL_SORTED`] alone; Primary is
-    /// what none of them found of the messages not marked as deleted. Only what the sets name is taken from an answer, and a message two
+    /// answer can be longer than a line may be. Primary is what none of them found of the messages
+    /// not marked as deleted. Only what the sets name is taken from an answer, and a message two
     /// answers name is in the first of them. `None` when any search didn't answer or the run was
     /// called off: no message is then taken for Primary for want of an answer. A refusal is not
     /// said to the owner, whose mail comes as it would without them; a lost connection is.
     fn gmail_sort(
         &self,
         imap: &mut Imap<Stream<'_>>,
-        listed: &[Fetched],
+        sets: impl IntoIterator<Item = (String, impl AsRef<[u32]>)>,
         present: &BTreeMap<u32, &Fetched>,
         run: &mut Run,
         alive: &mut bool,
     ) -> Option<BTreeMap<u32, GmailCategory>> {
-        let uids: Vec<u32> = listed.iter().map(|m| m.uid).collect::<BTreeSet<u32>>().into_iter().collect();
-        let newest = uids.get(uids.len().saturating_sub(MAX_GMAIL_SORTED)..).unwrap_or_default();
         let mut sorted: BTreeMap<u32, GmailCategory> = BTreeMap::new();
-        for chunk in newest.chunks(MAX_GMAIL_FOUND) {
-            let (Some(first), Some(last)) = (chunk.first(), chunk.last()) else { continue };
-            let set = if first == last { first.to_string() } else { format!("{first}:{last}") };
+        for (set, chunk) in sets {
             for category in GmailCategory::SEARCHED {
                 let Some(query) = category.query() else { continue };
                 if run.cancelled() {
@@ -2058,7 +2113,7 @@ impl FolderSync<'_> {
                     }
                 }
             }
-            for uid in chunk.iter().filter(|uid| present.contains_key(uid)) {
+            for uid in chunk.as_ref().iter().filter(|uid| present.contains_key(uid)) {
                 sorted.entry(*uid).or_insert(GmailCategory::Primary);
             }
         }
