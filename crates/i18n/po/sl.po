@@ -26077,8 +26077,8 @@ msgstr "ima dve izjemi iste vrste, ki iščeta različne stvari, strežnik pa vz
 #. interface
 #: crates/ui-egui/src/reading/images.rs
 #, fuzzy
-msgid "it is a drawing of a kind that isn't shown (SVG)"
-msgstr "je risba vrste, ki se ne prikaže (SVG)"
+msgid "it is a drawing (SVG) that is damaged or can't be shown"
+msgstr "gre za risbo (SVG), ki je poškodovana ali je ni mogoče prikazati"
 
 #. interface
 #: crates/ui-egui/src/reading/images.rs
@@ -31653,6 +31653,10 @@ msgstr "−Bin"
 #, fuzzy
 msgid "−Lines"
 msgstr "−Vrstice"
+
+#, fuzzy
+#~ msgid "it is a drawing of a kind that isn't shown (SVG)"
+#~ msgstr "je risba vrste, ki se ne prikaže (SVG)"
 
 #, fuzzy
 #~ msgid "Couldn't reach Microsoft to open the calendar of {address}. Try again in a moment."

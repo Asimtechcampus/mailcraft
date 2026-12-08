@@ -25957,8 +25957,8 @@ msgstr "tem duas exceções do mesmo tipo que procuram coisas diferentes, e o se
 #. interface
 #: crates/ui-egui/src/reading/images.rs
 #, fuzzy
-msgid "it is a drawing of a kind that isn't shown (SVG)"
-msgstr "é um desenho de um tipo que não é mostrado (SVG)"
+msgid "it is a drawing (SVG) that is damaged or can't be shown"
+msgstr "é um desenho (SVG) danificado ou que não pode ser mostrado"
 
 #. interface
 #: crates/ui-egui/src/reading/images.rs
@@ -31243,6 +31243,10 @@ msgstr "−Bin"
 #, fuzzy
 msgid "−Lines"
 msgstr "−Linhas"
+
+#, fuzzy
+#~ msgid "it is a drawing of a kind that isn't shown (SVG)"
+#~ msgstr "é um desenho de um tipo que não é mostrado (SVG)"
 
 #, fuzzy
 #~ msgid "Couldn't reach Microsoft to open the calendar of {address}. Try again in a moment."

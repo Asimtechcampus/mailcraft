@@ -25920,8 +25920,8 @@ msgstr "két azonos fajtájú, de mást kereső kivétele van, a kiszolgáló pe
 #. interface
 #: crates/ui-egui/src/reading/images.rs
 #, fuzzy
-msgid "it is a drawing of a kind that isn't shown (SVG)"
-msgstr "Ez egy olyan rajz, amely nem jelenik meg (SVG)"
+msgid "it is a drawing (SVG) that is damaged or can't be shown"
+msgstr "ez egy sérült vagy nem megjeleníthető rajz (SVG)"
 
 #. interface
 #: crates/ui-egui/src/reading/images.rs
@@ -31206,6 +31206,10 @@ msgstr "−Bin"
 #, fuzzy
 msgid "−Lines"
 msgstr "−Sorok"
+
+#, fuzzy
+#~ msgid "it is a drawing of a kind that isn't shown (SVG)"
+#~ msgstr "Ez egy olyan rajz, amely nem jelenik meg (SVG)"
 
 #, fuzzy
 #~ msgid "Couldn't reach Microsoft to open the calendar of {address}. Try again in a moment."
