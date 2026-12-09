@@ -217,6 +217,9 @@ struct Key {
     /// High contrast, which the colours of the text are worked out for and which leaves out the
     /// pictures behind boxes ([`super::backdrop::tint`]): turning it on or off lays out again.
     high_contrast: bool,
+    /// The colour of a link that names none ([`super::colors`]): it follows the accent, so
+    /// choosing another accent lays out again.
+    link: egui::Color32,
     /// Whether kanji are drawn in their Japanese shapes ([`crate::theme::japanese_preferred`],
     /// #1870): the faces change but not their generation, so turning it on or off lays out again.
     japanese: bool,
@@ -517,6 +520,7 @@ pub fn show(app: &mut MailApp, ui: &mut Ui, message: &Arc<Message>, place: Place
         dark: t.dark,
         light: light && Tokens::get(&ctx).dark,
         high_contrast: t.high_contrast,
+        link: t.accent_text,
         japanese: crate::theme::japanese_preferred(&ctx),
         scale: ctx.pixels_per_point().to_bits(),
         line: ctx.fonts_mut(|f| f.row_height(&regular(super::layout::BASE_SIZE))).to_bits(),
