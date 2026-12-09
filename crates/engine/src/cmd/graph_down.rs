@@ -278,6 +278,19 @@ pub fn take_page(mb: &mut Mailbox, index: &mut ServerIndex, account: Id, page: &
                     down.changed += 1;
                 }
             }
+            // Set aside with a folder the server no longer lists, and moved here before that
+            // folder went: the same message, with its id here and what was fetched of it.
+            None if let Some(mut kept) = mb.take_gone_with_folder(account, &there.server.id) => {
+                let id = kept.id;
+                // (Its folder here went; it lies in this one before anything else is looked at.)
+                let m = std::sync::Arc::make_mut(&mut kept);
+                m.folder = folder;
+                m.rules_waiting = None;
+                mb.messages.insert(id, kept);
+                index.note(mb, account, &there.server.id, id);
+                update(mb, account, id, folder, &page.folder, there, answers);
+                down.changed += 1;
+            }
             None if moving_out.contains(&there.server.id) => {
                 // Moved on there by another program while being moved out: it is in this folder now.
                 if let Some(m) = self::moving_out(mb, account, &there.server.id)
