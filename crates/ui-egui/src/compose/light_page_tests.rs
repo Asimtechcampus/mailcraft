@@ -76,3 +76,17 @@ fn the_switch_is_kept_with_the_window_settings() {
     old.as_object_mut().unwrap().remove("lightCompose");
     assert!(!serde_json::from_value::<crate::UiState>(old).unwrap().light_compose);
 }
+
+/// With High Contrast on, the light page is High Contrast's light one: the message is written in
+/// its stronger ink, not the ordinary light theme's.
+#[test]
+fn the_light_page_keeps_high_contrast() {
+    let mut h = writing();
+    h.state_mut().execute("ui.theme", json!({"value": "dark"})).unwrap();
+    h.state_mut().execute("ui.highContrast", json!({"on": true})).unwrap();
+    h.state_mut().execute("ui.lightCompose", json!({"value": true})).unwrap();
+    type_in(&mut h, "Thursday at ten works");
+    let strong = Tokens::light().high_contrast().text;
+    assert_ne!(strong, Tokens::light().text);
+    assert_eq!(ink(&mut h), strong);
+}

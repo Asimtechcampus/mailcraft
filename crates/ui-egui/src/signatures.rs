@@ -792,7 +792,7 @@ mod signature_menu_tests;
 /// the light theme's visuals when the owner writes on a light page (#2172).
 fn paper(app: &MailApp, ui: &mut egui::Ui, t: &Tokens) -> egui::Frame {
     let place = crate::reading::Place::Preview;
-    let border = if crate::reading::on_light_page(app, place) { Tokens::light().border } else { t.border };
+    let border = if crate::reading::on_light_page(app, place) { Tokens::light_of(ui.ctx()).border } else { t.border };
     let page = crate::reading::page(app, place, ui);
     let page = if page.fill == egui::Color32::TRANSPARENT { page.fill(t.surface) } else { page };
     page.stroke(egui::Stroke::new(1.0, border)).inner_margin(10.0)

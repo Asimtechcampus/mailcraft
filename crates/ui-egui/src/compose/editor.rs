@@ -1060,7 +1060,7 @@ pub(crate) fn show_doc(app: &mut MailApp, ui: &mut Ui, which: Which, min_height:
     // to egui, so a font chosen here is drawn in a frame or two.
     crate::fonts::tick(&ctx);
     // On a light page, in the light theme's colours, when the owner asked for one (#2172).
-    let t = if crate::reading::on_light_page(app, crate::reading::Place::Quote) { Tokens::light() } else { Tokens::get(&ctx) };
+    let t = if crate::reading::on_light_page(app, crate::reading::Place::Quote) { Tokens::light_of(&ctx) } else { Tokens::get(&ctx) };
     let id = which.id(app);
     ctx.data_mut(|d| d.insert_temp(id.with(BODY), true));
     let width = ui.available_width().max(40.0);
