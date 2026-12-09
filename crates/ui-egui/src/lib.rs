@@ -1167,6 +1167,10 @@ pub struct UiState {
     /// A message's body on a light page in the light theme's colours, as its sender made it, also
     /// when the window is dark: the reading pane and a message's own window, not its header.
     pub light_messages: bool,
+    /// The message being written on a light page in the light theme's colours, also when the
+    /// window is dark (#2172): its text, its signature and the original under it, and a signature
+    /// in File › Signatures. Only the screen: what is sent is as it was written.
+    pub light_compose: bool,
     /// Check spelling while a message is written. On unless the owner turns it off.
     #[serde(deserialize_with = "spelling::read_on")]
     pub check_spelling_as_you_type: bool,
@@ -1339,6 +1343,7 @@ impl Default for UiState {
             dark_style: theme::DarkStyle::default(),
             start_view: start_view::StartView::default(),
             light_messages: false,
+            light_compose: false,
             check_spelling_as_you_type: true,
             spelling_language: String::new(),
             custom_dictionary: Vec::new(),
@@ -1512,6 +1517,12 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
         "Messages on a Light Background",
         "File › Options",
         r#"{"value"?: bool (default: toggle)} — a message's body on a light page as its sender made it, also in the dark theme"#,
+    ),
+    (
+        "ui.lightCompose",
+        "Write on a Light Background",
+        "File › Options",
+        r#"{"value"?: bool (default: toggle)} — the message being written (and a signature in File › Signatures) on a light page, also in the dark theme; what is sent is unchanged"#,
     ),
     (
         "ui.showBcc",
@@ -3612,6 +3623,10 @@ impl MailApp {
             "ui.lightMessages" => {
                 self.ui.light_messages = b("value").unwrap_or(!self.ui.light_messages);
                 Ok(json!({"value": self.ui.light_messages}))
+            }
+            "ui.lightCompose" => {
+                self.ui.light_compose = b("value").unwrap_or(!self.ui.light_compose);
+                Ok(json!({"value": self.ui.light_compose}))
             }
             "ui.collapseRibbon" => {
                 self.ui.ribbon_collapsed = b("value").unwrap_or(!self.ui.ribbon_collapsed);

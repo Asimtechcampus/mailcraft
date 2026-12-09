@@ -618,10 +618,13 @@ fn wheel_zoom(app: &mut MailApp, ui: &Ui) {
 }
 
 /// Whether a message's body is shown on a light page in the light theme's colours, whatever the
-/// window's theme: the owner asked for it, and it is a message being read (not the original
-/// under a reply being written, nor File › Signatures' sample).
+/// window's theme: the owner asked for it for the messages being read, or for what is being
+/// written (#2172), which the original under a reply and File › Signatures' sample are part of.
 pub fn on_light_page(app: &MailApp, place: Place) -> bool {
-    app.ui.light_messages && matches!(place, Place::Pane | Place::Window(_))
+    match place {
+        Place::Pane | Place::Window(_) => app.ui.light_messages,
+        Place::Quote | Place::Preview => app.ui.light_compose,
+    }
 }
 
 /// What the body scrolls on: the light theme's page when [`on_light_page`] (the edges of the
