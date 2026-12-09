@@ -18462,6 +18462,12 @@ msgid "Some characters in this message couldn't be read: the sender's program di
 msgstr "Alguns caracteres nesta mensagem não puderam ser lidos: o programa do remetente não disse corretamente como foram escritos."
 
 #. interface
+#: crates/ui-egui/src/drag_out.rs
+#, fuzzy
+msgid "Some messages couldn't be dragged out: any beyond the first 20, and those that couldn't be written."
+msgstr "Algumas mensagens não puderam ser arrastadas para fora: as que passam das 20 primeiras e as que não puderam ser gravadas."
+
+#. interface
 #: crates/ui-egui/src/data_removal.rs
 #, fuzzy
 msgid "Some of it is still there, as listed above. MailCraft quits when you close this."
@@ -31528,4 +31534,8 @@ msgstr "−Linhas"
 
 #~ msgid "{address} is a Microsoft 365 group. Its calendar opens once your organisation's administrator allows MailCraft to read groups (Group.Read.All); it waits on your list until then."
 #~ msgstr "{address} é um grupo do Microsoft 365. O calendário abre quando o administrador da sua organização permitir que o MailCraft leia grupos (Group.Read.All); até lá, fica à espera na sua lista."
+
+#, fuzzy
+#~ msgid "Some messages couldn't be dragged out: those not downloaded whole, and any beyond the first 20. Save Message As takes those."
+#~ msgstr "Algumas mensagens não puderam ser arrastadas para fora da janela: as que não foram transferidas por inteiro e todas além das primeiras 20. Guarde-as com Guardar mensagem como."
 

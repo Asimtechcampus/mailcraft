@@ -18493,6 +18493,12 @@ msgid "Some characters in this message couldn't be read: the sender's program di
 msgstr "Některé znaky v této zprávě nešlo přečíst: program odesílatele správně neuvedl, jak jsou zapsány."
 
 #. interface
+#: crates/ui-egui/src/drag_out.rs
+#, fuzzy
+msgid "Some messages couldn't be dragged out: any beyond the first 20, and those that couldn't be written."
+msgstr "Některé zprávy nebylo možné přetáhnout ven: všechny za prvními 20 a ty, které nešlo zapsat."
+
+#. interface
 #: crates/ui-egui/src/data_removal.rs
 #, fuzzy
 msgid "Some of it is still there, as listed above. MailCraft quits when you close this."
@@ -31967,4 +31973,8 @@ msgstr "−Řádky"
 
 #~ msgid "{address} is a Microsoft 365 group. Its calendar opens once your organisation's administrator allows MailCraft to read groups (Group.Read.All); it waits on your list until then."
 #~ msgstr "{address} je skupina Microsoft 365. Její kalendář se otevře, jakmile správce vaší organizace povolí aplikaci MailCraft číst skupiny (Group.Read.All); do té doby čeká ve vašem seznamu."
+
+#, fuzzy
+#~ msgid "Some messages couldn't be dragged out: those not downloaded whole, and any beyond the first 20. Save Message As takes those."
+#~ msgstr "Některé zprávy nešlo vytáhnout z okna: ty, které nejsou stažené celé, a všechny za prvními 20. Ty uložte přes Uložit zprávu jako."
 

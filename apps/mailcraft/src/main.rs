@@ -52,6 +52,8 @@ mod desktop_theme;
 mod diagnostics;
 #[cfg(test)]
 mod diagnostics_problem_tests;
+#[cfg(target_os = "windows")]
+mod drag_out;
 #[cfg(test)]
 mod ews_archive_flow;
 #[cfg(test)]
@@ -274,10 +276,18 @@ impl eframe::App for App {
     }
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         self.0.ui(ui);
+        // Messages dragged out of the window become `.eml` files wherever they are let go.
+        #[cfg(target_os = "windows")]
+        if let Some(out) = self.0.take_drag_out(ui.ctx()) {
+            drag_out::start(frame, out);
+        }
         self.3.show(frame);
         open_pages(ui.ctx(), frame);
     }
     fn on_exit(&mut self) {
+        // Mail a drag out left in the temporary folder, if the system was still holding it.
+        #[cfg(target_os = "windows")]
+        mailcraft_ui_egui::drag_out::sweep();
         // A window closed while its mailbox was still opening has nothing to save (#519).
         if !self.0.is_opening() {
             save_prefs(&self.0);
@@ -1723,6 +1733,9 @@ fn main() -> eframe::Result {
         };
         std::process::exit(code);
     }
+    // Mail a drag out of an earlier run left in the temporary folder (it ended without its sweep).
+    #[cfg(target_os = "windows")]
+    mailcraft_ui_egui::drag_out::sweep();
     let mut control_port: Option<u16> = std::env::var("MAILCRAFT_CONTROL_PORT").ok().and_then(|p| p.parse().ok());
     let mut control_agents_only = std::env::var("MAILCRAFT_CONTROL_AGENTS_ONLY").is_ok_and(|v| v == "1");
     let mut files = Vec::new();

@@ -15294,6 +15294,11 @@ msgid "Some characters in this message couldn't be read: the sender's program di
 msgstr ""
 
 #. interface
+#: crates/ui-egui/src/drag_out.rs
+msgid "Some messages couldn't be dragged out: any beyond the first 20, and those that couldn't be written."
+msgstr ""
+
+#. interface
 #: crates/ui-egui/src/data_removal.rs
 msgid "Some of it is still there, as listed above. MailCraft quits when you close this."
 msgstr ""
