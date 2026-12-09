@@ -1125,6 +1125,13 @@ fn switched(p: &serde_json::Value, now: bool) -> Result<bool, String> {
     }
 }
 
+/// A `ui.*` switch: set to `p`'s `value`, or turned over when none is given; the answer says where
+/// it is. A `value` that isn't true or false is refused, and the switch stays as it was.
+fn flip(switch: &mut bool, p: &serde_json::Value) -> Result<Value, String> {
+    *switch = switched(p, *switch)?;
+    Ok(json!({"value": *switch}))
+}
+
 /// UI state that persists between runs (and that agents can read and set).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -3624,7 +3631,10 @@ impl MailApp {
                 self.ui.light_messages = b("value").unwrap_or(!self.ui.light_messages);
                 Ok(json!({"value": self.ui.light_messages}))
             }
-            "ui.lightCompose" => Ok(flip(&mut self.ui.light_compose, b("value"))),
+            "ui.lightCompose" => match flip(&mut self.ui.light_compose, p) {
+                Ok(value) => Ok(value),
+                Err(e) => return Some(Err(e)),
+            },
             "ui.collapseRibbon" => {
                 self.ui.ribbon_collapsed = b("value").unwrap_or(!self.ui.ribbon_collapsed);
                 Ok(json!({"value": self.ui.ribbon_collapsed}))
@@ -7547,12 +7557,6 @@ pub fn fetched_again_notices(unreadable: usize, hollow: usize) -> Vec<String> {
 /// What the status bar says after a command the user ran, when it is worth saying.
 /// The window's input this frame came from the owner's hand: a press or a release of the pointer,
 /// or a key going down (#152). Moving the pointer about isn't doing anything.
-/// A `ui.*` switch: set to `value`, or turned over when none is given; the answer says where it is.
-fn flip(switch: &mut bool, value: Option<bool>) -> Value {
-    *switch = value.unwrap_or(!*switch);
-    json!({"value": *switch})
-}
-
 fn owner_input(ctx: &egui::Context) -> bool {
     ctx.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::PointerButton { .. } | egui::Event::Key { pressed: true, .. })))
 }

@@ -90,3 +90,28 @@ fn the_light_page_keeps_high_contrast() {
     assert_ne!(strong, Tokens::light().text);
     assert_eq!(ink(&mut h), strong);
 }
+
+/// A value that isn't true or false is refused, and the switch stays where it was: it isn't
+/// turned over as if no value were given.
+#[test]
+fn a_value_that_is_not_true_or_false_is_refused() {
+    let mut h = writing();
+    assert!(h.state_mut().execute("ui.lightCompose", json!({"value": "false"})).is_err());
+    assert!(!h.state().ui.light_compose);
+    h.state_mut().execute("ui.lightCompose", json!({"value": true})).unwrap();
+    assert!(h.state_mut().execute("ui.lightCompose", json!({"value": 0})).is_err());
+    assert!(h.state().ui.light_compose);
+}
+
+/// Turning High Contrast on while a message is written on the light page draws the text already
+/// there in High Contrast's ink at once, without an edit to lay it out again.
+#[test]
+fn high_contrast_turned_on_later_reaches_the_text_already_written() {
+    let mut h = writing();
+    h.state_mut().execute("ui.theme", json!({"value": "dark"})).unwrap();
+    h.state_mut().execute("ui.lightCompose", json!({"value": true})).unwrap();
+    type_in(&mut h, "Thursday at ten works");
+    assert_eq!(ink(&mut h), Tokens::light().text);
+    h.state_mut().execute("ui.highContrast", json!({"on": true})).unwrap();
+    assert_eq!(ink(&mut h), Tokens::light().high_contrast().text);
+}
