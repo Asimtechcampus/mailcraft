@@ -11,6 +11,7 @@
 - And more fixes, listed below.
 
 **What's new**
+- Exchange server accounts have File › Info › Automatic Replies: turn them on or off, or set them for a time range, with the replies inside and outside your organisation and who outside gets one, read and changed on your Exchange server, as for Microsoft accounts. A reply too long for the server is refused with the reason rather than cut, for Microsoft accounts too. ([#2110](https://github.com/GITHUB_REPOSITORY/issues/2110))
 - **Android:** the first release of MailCraft for Android, for phones and tablets: mail, calendar, people and tasks for Microsoft accounts, signed in on Microsoft's own page. The signed APK is attached to this release, and the app is on Google Play (`work.mailcraft.android`).
 - **Message Details.** Right-click ▸ Details on a message (or the Details button in its own window) shows where it came from: the server checks its own server wrote down (SPF, DKIM, DMARC), the sender's IP address, marked when it is only what the sender's software wrote, and the route, the servers it passed. Nothing is guessed, and a line the sender could have written is never shown as the server's verdict ([#2535](https://github.com/GITHUB_REPOSITORY/issues/2535)).
 - An account's outgoing (SMTP) server can sign in with a user name and password of its own, kept in the system's credential store ([#1089](https://github.com/GITHUB_REPOSITORY/issues/1089)).
@@ -60,6 +61,7 @@
 - **The message list in columns.** As in Outlook: turn them on in View › Message Preview › Columns. Click a heading to sort by it, and again to reverse; drag its edge to make the column wider or narrower. When the list is too narrow for all its columns, beside the reading pane for one, it shows its usual rows until it has room ([#344](https://github.com/GITHUB_REPOSITORY/issues/344)).
 
 **Fixes**
+- Mail already on this computer that you have read on an Exchange server (EWS) account no longer turns unread when the server answers without saying whether it is read — measured on Kerio Connect — and the unread marks are no longer pushed back to the server ([#1783](https://github.com/GITHUB_REPOSITORY/issues/1783)).
 - Microsoft 365: mail the server moved out of a folder before deleting it stays the same message here in its new folder, with what was fetched of it, instead of being downloaded again as new mail ([#2400](https://github.com/UCSLabs/mailcraft/issues/2400)).
 - A server answer or file with deeply nested JSON can no longer overflow the stack and close MailCraft: the JSON reader is updated for RUSTSEC-2026-0650 and RUSTSEC-2026-0649 ([#2480](https://github.com/GITHUB_REPOSITORY/pull/2480)).
 - Opening an Outlook data file (.pst) is about 5–6 times faster: folder lists and message bodies are read from pages already loaded. Thanks to vangel76 ([#2292](https://github.com/GITHUB_REPOSITORY/issues/2292), [#2293](https://github.com/GITHUB_REPOSITORY/issues/2293)).
