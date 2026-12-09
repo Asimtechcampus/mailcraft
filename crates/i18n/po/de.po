@@ -2032,6 +2032,12 @@ msgid "Apply Downloaded To-dos"
 msgstr "Heruntergeladene Aufgaben übernehmen"
 
 #. command label
+#: crates/engine/src/cmd/imap_fetch.rs
+#, fuzzy
+msgid "Apply IMAP Fetch"
+msgstr "IMAP-Abruf übernehmen"
+
+#. command label
 #: crates/engine/src/cmd/ews_directory.rs
 #, fuzzy
 msgid "Apply Read Exchange Calendar"
@@ -3118,6 +3124,12 @@ msgstr "Kann hier nicht geöffnet werden. Speichern Sie die Datei, um sie zu beh
 #, fuzzy
 msgid "Can't encrypt for everybody"
 msgstr "Verschlüsselung für alle nicht möglich"
+
+#. what a command says
+#: crates/engine/src/cmd/file.rs
+#, fuzzy
+msgid "Can't export “{folder}” whole. Messages not in full on this computer: {n}. Open those messages once you're online (or keep all mail offline in the account's settings), then export again. A message too large to download can't be exported."
+msgstr "„{folder}“ kann nicht vollständig exportiert werden. Nicht vollständig auf diesem Computer vorhandene Nachrichten: {n}. Öffnen Sie diese Nachrichten, sobald Sie online sind (oder behalten Sie in den Kontoeinstellungen alle E-Mails offline), und exportieren Sie dann erneut. Eine Nachricht, die zum Herunterladen zu groß ist, kann nicht exportiert werden."
 
 #. interface
 #: crates/ui-egui/src/security.rs
@@ -4451,7 +4463,7 @@ msgid "Couldn't delete messages from \"{name}\""
 msgstr "Nachrichten in „{name}“ konnten nicht gelöscht werden"
 
 #. why a mail server couldn't be used
-#: crates/net/src/sync.rs
+#: crates/net/src/imap_fetch.rs crates/net/src/sync.rs
 #, fuzzy
 msgid "Couldn't download a message from \"{name}\""
 msgstr "Eine Nachricht aus „{name}“ konnte nicht heruntergeladen werden"
@@ -4461,6 +4473,12 @@ msgstr "Eine Nachricht aus „{name}“ konnte nicht heruntergeladen werden"
 #, fuzzy
 msgid "Couldn't download a message from \"{name}\" again"
 msgstr "Eine Nachricht aus „{name}“ konnte nicht erneut heruntergeladen werden"
+
+#. why a mail server couldn't be used
+#: crates/net/src/imap_fetch.rs
+#, fuzzy
+msgid "Couldn't download the message"
+msgstr "Die Nachricht konnte nicht heruntergeladen werden"
 
 #. interface
 #: crates/ui-egui/src/updates.rs
@@ -4517,7 +4535,7 @@ msgid "Couldn't move messages to \"{name}\": the folder is no longer on the serv
 msgstr "Nachrichten konnten nicht nach „{name}“ verschoben werden: Der Ordner ist nicht mehr auf dem Server"
 
 #. why a mail server couldn't be used
-#: crates/net/src/sync.rs
+#: crates/net/src/imap_fetch.rs crates/net/src/sync.rs
 #, fuzzy
 msgid "Couldn't open \"{name}\""
 msgstr "„{name}“ konnte nicht geöffnet werden"
@@ -4569,10 +4587,16 @@ msgid "Couldn't read Gmail's categories of \"{name}\""
 msgstr "Die Gmail-Kategorien von \"{name}\" konnten nicht gelesen werden"
 
 #. why a mail server couldn't be used
-#: crates/net/src/sync.rs
+#: crates/net/src/imap_fetch.rs crates/net/src/sync.rs
 #, fuzzy
 msgid "Couldn't read the list of folders"
 msgstr "Die Liste der Ordner konnte nicht gelesen werden"
+
+#. why a mail server couldn't be used
+#: crates/net/src/imap_fetch.rs
+#, fuzzy
+msgid "Couldn't read the sizes of the messages in \"{name}\""
+msgstr "Die Größen der Nachrichten in „{name}“ konnten nicht gelesen werden"
 
 #. why a mail server couldn't be used
 #: crates/net/src/sync.rs
@@ -4591,6 +4615,12 @@ msgstr "Der Entwurf „{subject}“ konnte nicht auf dem Server gespeichert werd
 #, fuzzy
 msgid "Couldn't save the mailbox: {error}"
 msgstr "Das Postfach konnte nicht gespeichert werden: {error}"
+
+#. why a mail server couldn't be used
+#: crates/net/src/sync.rs
+#, fuzzy
+msgid "Couldn't send \"{subject}\": it isn't downloaded yet"
+msgstr "„{subject}“ konnte nicht gesendet werden. Die Nachricht wurde noch nicht heruntergeladen."
 
 #. why a mail server couldn't be used
 #: crates/net/src/sync.rs
@@ -7790,6 +7820,12 @@ msgstr "Ich bin Administrator: MailCraft für meine Organisation genehmigen"
 #, fuzzy
 msgid "I'm an administrator: approve it for my organisation"
 msgstr "Ich bin Administrator: für meine Organisation genehmigen"
+
+#. command label
+#: crates/engine/src/cmd/imap_fetch.rs
+#, fuzzy
+msgid "IMAP Fetch Request"
+msgstr "IMAP-Abrufanfrage"
 
 #. ribbon
 #: crates/ui-egui/src/ribbon.rs
@@ -15935,7 +15971,7 @@ msgid "Send & Receive"
 msgstr "Senden und Empfangen"
 
 #. ribbon location
-#: crates/engine/src/cmd/account.rs crates/engine/src/cmd/auto_replies.rs crates/engine/src/cmd/calendar_settings.rs crates/engine/src/cmd/calendar_subscribed.rs crates/engine/src/cmd/categories_remote.rs crates/engine/src/cmd/contacts_remote.rs crates/engine/src/cmd/dav_sync.rs crates/engine/src/cmd/ews_directory.rs crates/engine/src/cmd/ews_mail.rs crates/engine/src/cmd/followup.rs crates/engine/src/cmd/graph_mail.rs crates/engine/src/cmd/graph_send.rs crates/engine/src/cmd/jmap_mail.rs crates/engine/src/cmd/remote.rs crates/engine/src/cmd/rules_remote.rs crates/engine/src/cmd/send_later.rs crates/engine/src/cmd/send_receive.rs crates/engine/src/cmd/snooze.rs crates/engine/src/cmd/sync_progress.rs crates/engine/src/cmd/tasks_remote.rs crates/engine/src/cmd/zimbra_mail.rs crates/ui-egui/src/lib.rs
+#: crates/engine/src/cmd/account.rs crates/engine/src/cmd/auto_replies.rs crates/engine/src/cmd/calendar_settings.rs crates/engine/src/cmd/calendar_subscribed.rs crates/engine/src/cmd/categories_remote.rs crates/engine/src/cmd/contacts_remote.rs crates/engine/src/cmd/dav_sync.rs crates/engine/src/cmd/ews_directory.rs crates/engine/src/cmd/ews_mail.rs crates/engine/src/cmd/followup.rs crates/engine/src/cmd/graph_mail.rs crates/engine/src/cmd/graph_send.rs crates/engine/src/cmd/imap_fetch.rs crates/engine/src/cmd/jmap_mail.rs crates/engine/src/cmd/remote.rs crates/engine/src/cmd/rules_remote.rs crates/engine/src/cmd/send_later.rs crates/engine/src/cmd/send_receive.rs crates/engine/src/cmd/snooze.rs crates/engine/src/cmd/sync_progress.rs crates/engine/src/cmd/tasks_remote.rs crates/engine/src/cmd/zimbra_mail.rs crates/ui-egui/src/lib.rs
 #, fuzzy
 msgid "Send / Receive"
 msgstr "Senden/Empfangen"
@@ -19815,6 +19851,14 @@ msgstr "Der Meldedienst funktioniert derzeit nicht. Versuchen Sie es später ern
 #: crates/ui-egui/src/report_problem.rs
 msgid "The report service's answer wasn't one MailCraft understands, so the report may have arrived. Try again later, or open it on GitHub."
 msgstr "Die Antwort des Meldedienstes konnte von MailCraft nicht verstanden werden, daher ist der Bericht möglicherweise eingegangen. Versuchen Sie es später erneut oder öffnen Sie ihn auf GitHub."
+
+#. what a command says
+#: crates/engine/src/cmd/account.rs
+#, fuzzy
+msgid "The rule \"{rule}\" couldn't move {n} message: {why}"
+msgid_plural "The rule \"{rule}\" couldn't move {n} messages. First reason: {why}"
+msgstr[0] "Die Regel „{rule}“ konnte {n} Nachricht nicht verschieben: {why}"
+msgstr[1] "Die Regel „{rule}“ konnte {n} Nachrichten nicht verschieben. Erster Grund: {why}"
 
 #. what a command says
 #: crates/engine/src/cmd/rules.rs
@@ -25011,15 +25055,16 @@ msgstr "erfordert mindestens zwei Postfächer (ein freigegebenes Postfach zählt
 msgid "never"
 msgstr "niemals"
 
+#. what a command says
+#: crates/engine/src/cmd/imap_fetch.rs
+#, fuzzy
+msgid "no IMAP account with id {id}"
+msgstr "kein IMAP-Konto mit der ID {id}"
+
 #. what a command says, why a command can't run
 #: crates/engine/src/cmd/graph_switch.rs
 msgid "no Microsoft account is kept in step by IMAP"
 msgstr "kein Microsoft-Konto wird über IMAP auf dem neuesten Stand gehalten"
-
-#. why a command can't run
-#: crates/engine/src/cmd/offline.rs
-msgid "no Microsoft or Exchange server account keeps mail offline"
-msgstr "kein Microsoft- oder Exchange-Server-Konto hält E-Mails offline verfügbar"
 
 #. what a command says
 #: crates/engine/src/cmd/keys.rs crates/engine/src/digital_signature.rs
@@ -25071,6 +25116,12 @@ msgstr "kein Konto ist mit einem Mailserver verbunden"
 msgid "no account is connected to a mail server (File › Add Account)"
 msgstr "kein Konto ist mit einem Mailserver verbunden (Datei › Konto hinzufügen)"
 
+#. what a command says
+#: crates/engine/src/cmd/imap_fetch.rs
+#, fuzzy
+msgid "no account is connected to an IMAP server"
+msgstr "kein Konto ist mit einem IMAP-Server verbunden"
+
 #. what a command says, why a command can't run
 #: crates/engine/src/cmd/jmap_mail.rs
 msgid "no account is kept in step over JMAP"
@@ -25082,13 +25133,19 @@ msgstr "kein Konto wird über JMAP auf dem neuesten Stand gehalten"
 msgid "no account is kept in step through Microsoft Graph"
 msgstr "kein Konto wird über Microsoft Graph auf dem neuesten Stand gehalten"
 
+#. why a command can't run
+#: crates/engine/src/cmd/offline.rs
+#, fuzzy
+msgid "no account keeps a window of mail on this computer"
+msgstr "kein Konto hält nur einen Zeitraum seiner E-Mails auf diesem Computer vor"
+
 #. what a command says
 #: crates/engine/src/cmd/auto_replies.rs
 msgid "no account with id {account}"
 msgstr "kein Konto mit der ID {account}"
 
 #. what a command says
-#: crates/engine/src/cmd/account.rs crates/engine/src/cmd/calendar_opened.rs crates/engine/src/cmd/calendar_settings.rs crates/engine/src/cmd/compose.rs crates/engine/src/cmd/contacts_remote.rs crates/engine/src/cmd/dav_account.rs crates/engine/src/cmd/encrypting.rs crates/engine/src/cmd/ews_directory.rs crates/engine/src/cmd/ews_mail.rs crates/engine/src/cmd/folder.rs crates/engine/src/cmd/graph_mail.rs crates/engine/src/cmd/graph_send.rs crates/engine/src/cmd/graph_switch.rs crates/engine/src/cmd/jmap_mail.rs crates/engine/src/cmd/offline.rs crates/engine/src/cmd/remote.rs crates/engine/src/cmd/rules.rs crates/engine/src/cmd/search_server.rs crates/engine/src/cmd/senders.rs crates/engine/src/cmd/shared.rs crates/engine/src/cmd/signature.rs crates/engine/src/cmd/signing.rs crates/engine/src/cmd/zimbra_mail.rs
+#: crates/engine/src/cmd/account.rs crates/engine/src/cmd/calendar_opened.rs crates/engine/src/cmd/calendar_settings.rs crates/engine/src/cmd/compose.rs crates/engine/src/cmd/contacts_remote.rs crates/engine/src/cmd/dav_account.rs crates/engine/src/cmd/encrypting.rs crates/engine/src/cmd/ews_directory.rs crates/engine/src/cmd/ews_mail.rs crates/engine/src/cmd/folder.rs crates/engine/src/cmd/graph_mail.rs crates/engine/src/cmd/graph_send.rs crates/engine/src/cmd/graph_switch.rs crates/engine/src/cmd/imap_fetch.rs crates/engine/src/cmd/jmap_mail.rs crates/engine/src/cmd/offline.rs crates/engine/src/cmd/remote.rs crates/engine/src/cmd/rules.rs crates/engine/src/cmd/search_server.rs crates/engine/src/cmd/senders.rs crates/engine/src/cmd/shared.rs crates/engine/src/cmd/signature.rs crates/engine/src/cmd/signing.rs crates/engine/src/cmd/zimbra_mail.rs
 #, fuzzy
 msgid "no account with id {id}"
 msgstr "kein Konto mit der ID {id}"
@@ -25197,7 +25254,7 @@ msgid "no message with id {id}"
 msgstr "keine Nachricht mit der ID {id}"
 
 #. what a command says
-#: crates/engine/src/cmd/ews_mail.rs crates/engine/src/cmd/graph_mail.rs crates/engine/src/cmd/jmap_mail.rs
+#: crates/engine/src/cmd/ews_mail.rs crates/engine/src/cmd/graph_mail.rs crates/engine/src/cmd/imap_fetch.rs crates/engine/src/cmd/jmap_mail.rs
 #, fuzzy
 msgid "no message with id {id} in {name}"
 msgstr "keine Nachricht mit der ID {id} in {name}"
@@ -27199,7 +27256,7 @@ msgid "there is nothing to take in"
 msgstr "es gibt nichts zu importieren"
 
 #. what a command says
-#: crates/engine/src/cmd/graph_mail.rs
+#: crates/engine/src/cmd/graph_mail.rs crates/engine/src/cmd/imap_fetch.rs
 #, fuzzy
 msgid "these messages were for another account, not for {name}"
 msgstr "diese Nachrichten waren für ein anderes Konto, nicht für {name}"
@@ -27447,6 +27504,12 @@ msgstr "diese Nachricht hat keinen Betreff, nach dem gesucht werden kann"
 #: crates/model/src/mailbox_snooze.rs
 msgid "this message is in the Snoozed folder already"
 msgstr "diese Nachricht befindet sich bereits im Ordner für zurückgestellte Nachrichten"
+
+#. what a command says
+#: crates/engine/src/cmd/compose.rs
+#, fuzzy
+msgid "this message isn't downloaded yet: open it once you're online, then reply to it or forward it"
+msgstr "diese Nachricht ist noch nicht heruntergeladen: öffnen Sie sie, sobald Sie online sind, und antworten Sie dann darauf oder leiten Sie sie weiter"
 
 #. what a command says
 #: crates/engine/src/cmd/compose.rs
@@ -28278,11 +28341,6 @@ msgid "{name} isn't a Microsoft account kept in step by IMAP"
 msgstr "{name} ist kein über IMAP synchronisiertes Microsoft-Konto"
 
 #. what a command says
-#: crates/engine/src/cmd/offline.rs
-msgid "{name} isn't a Microsoft or Exchange server account"
-msgstr "{name} ist kein Microsoft- oder Exchange-Server-Konto"
-
-#. what a command says
 #: crates/engine/src/cmd/zimbra_mail.rs
 #, fuzzy
 msgid "{name} isn't a Zimbra account"
@@ -28326,6 +28384,12 @@ msgid "{name} isn't connected to a mail server"
 msgstr "{name} ist mit keinem Mailserver verbunden"
 
 #. what a command says
+#: crates/engine/src/cmd/imap_fetch.rs
+#, fuzzy
+msgid "{name} isn't connected to an IMAP server"
+msgstr "{name} ist nicht mit einem IMAP-Server verbunden"
+
+#. what a command says
 #: crates/engine/src/cmd/jmap_mail.rs
 msgid "{name} isn't kept in step over JMAP"
 msgstr "{name} wird nicht über JMAP auf dem neuesten Stand gehalten"
@@ -28340,6 +28404,12 @@ msgstr "{name} wird nicht über Microsoft Graph auf dem neuesten Stand gehalten"
 #, fuzzy
 msgid "{name} isn't waiting its turn in a Send/Receive"
 msgstr "{name} wartet in keinem Senden/Empfangen auf seine Reihe"
+
+#. what a command says
+#: crates/engine/src/cmd/offline.rs
+#, fuzzy
+msgid "{name} keeps all its mail on this computer: only a Microsoft, an Exchange server or an IMAP account keeps a window of it"
+msgstr "{name} behält alle E-Mails auf diesem Computer. Nur Microsoft-, Exchange-Server- und IMAP-Konten begrenzen den Zeitraum."
 
 #. interface
 #: crates/ui-egui/src/meeting_dialogs.rs
@@ -29786,7 +29856,7 @@ msgid "“{subject}” is kept Encrypted and its Encrypted message isn't on this
 msgstr "„{subject}“ wird verschlüsselt aufbewahrt, und die verschlüsselte Nachricht ist nicht auf diesem Computer, daher kann sie nicht als Anlage weitergeleitet werden"
 
 #. what a command says
-#: crates/engine/src/cmd/compose.rs
+#: crates/engine/src/cmd/attach_item.rs crates/engine/src/cmd/compose.rs
 #, fuzzy
 msgid "“{subject}” isn't downloaded yet: open it once you're online, then forward it as an attachment"
 msgstr "„{subject}“ ist noch nicht heruntergeladen: öffnen Sie die Nachricht, sobald Sie online sind, und leiten Sie sie dann als Anlage weiter"
@@ -29796,6 +29866,12 @@ msgstr "„{subject}“ ist noch nicht heruntergeladen: öffnen Sie die Nachrich
 #, fuzzy
 msgid "“{subject}” isn't downloaded yet: open it once you're online, then save it"
 msgstr "„{subject}“ ist noch nicht heruntergeladen: Öffnen Sie die Nachricht, sobald Sie online sind, und speichern Sie sie dann"
+
+#. what a command says
+#: crates/engine/src/cmd/graph_send.rs
+#, fuzzy
+msgid "“{subject}” isn't downloaded yet: open it, then send it again"
+msgstr "„{subject}“ wurde noch nicht heruntergeladen. Öffnen Sie die Nachricht und senden Sie sie danach erneut."
 
 #. what a command says
 #: crates/engine/src/cmd/compose.rs
@@ -29846,6 +29922,12 @@ msgstr "−Bin"
 #, fuzzy
 msgid "−Lines"
 msgstr "−Zeilen"
+
+#~ msgid "no Microsoft or Exchange server account keeps mail offline"
+#~ msgstr "kein Microsoft- oder Exchange-Server-Konto hält E-Mails offline verfügbar"
+
+#~ msgid "{name} isn't a Microsoft or Exchange server account"
+#~ msgstr "{name} ist kein Microsoft- oder Exchange-Server-Konto"
 
 #, fuzzy
 #~ msgid "GNOME requires SMTP authentication, but this server does not offer a supported sign-in."
