@@ -18,7 +18,7 @@ const PATIENCE: Duration = Duration::from_secs(30);
 const TOKENS: &str = r#"{"token_type":"Bearer","scope":"mail.read mail.send","expires_in":3599,"ext_expires_in":3599,"access_token":"acc-ess.tok_en","refresh_token":"re-fresh.tok_en"}"#;
 
 /// Who the tests' identity tokens are checked against: Microsoft, for [`oauth`]'s client.
-const MS: Expected<'static> = Expected { provider: OAuthProvider::Microsoft, client_id: "client-1" };
+const MS: Expected<'static> = Expected { provider: OAuthProvider::Microsoft, client_id: "client-1", issuer: "" };
 
 fn oauth() -> OAuth {
     OAuth { provider: OAuthProvider::Microsoft, client_id: "client-1".into(), tenant: String::new(), ..Default::default() }
@@ -1329,7 +1329,7 @@ fn how_long_a_token_lasts() {
     };
     assert_eq!(
         lasting(r#","expires_in":3599"#),
-        Tokens { access: "acc-ess".into(), refresh: "kept".into(), expires_at: 4_599, ..Default::default() }
+        Tokens { access: "acc-ess".into(), refresh: "kept".into(), expires_at: 4_599, issued_at: 1_000, ..Default::default() }
     );
     assert_eq!(lasting(r#","expires_in":" 3600 ""#).expires_at, 4_600);
     assert_eq!(lasting(r#","expires_in":90.9"#).expires_at, 1_090);
@@ -1337,10 +1337,16 @@ fn how_long_a_token_lasts() {
     for unsaid in ["", r#","expires_in":null"#, r#","expires_in":"soon""#, r#","expires_in":[3600]"#] {
         assert_eq!(lasting(unsaid).expires_at, 1_000 + DEFAULT_LIFETIME, "{unsaid}");
     }
-    // Already over, and longer than any token lasts.
+    // Said to have no life at all: a minute, so that it is used as it comes rather than renewed
+    // again and again before anything is done with it. A short life it does have is the life it
+    // has, never more (#1844 review).
     for over in [r#","expires_in":0"#, r#","expires_in":-5"#, r#","expires_in":"-99999999999999""#, r#","expires_in":-1e300"#] {
-        assert_eq!(lasting(over).expires_at, 1_000, "{over}");
+        assert_eq!(lasting(over).expires_at, 1_000 + MIN_LIFETIME, "{over}");
+        assert!(lasting(over).fresh(1_000), "used as it comes: {over}");
     }
+    let short = lasting(r#","expires_in":30"#);
+    assert_eq!(short.expires_at, 1_030);
+    assert!(short.fresh(1_000) && !short.fresh(1_030), "fresh as it comes, never past its end");
     for forever in [r#","expires_in":99999999999"#, r#","expires_in":1e300"#, r#","expires_in":18446744073709551615"#] {
         assert_eq!(lasting(forever).expires_at, 1_000 + MAX_LIFETIME, "{forever}");
     }
@@ -1426,7 +1432,9 @@ fn a_hostile_identity_token_leaves_the_name_empty() {
     let long = who(&id_token(&format!(r#"{{"name":"{}","email":"{}@example.org"}}"#, "é".repeat(1_000), "a".repeat(300))));
     assert_eq!((long.0.chars().count(), long.1.as_str()), (MAX_IDENTITY, ""));
     let odd = id_token(r#"{"name":"  Ada\r\n\tLovelace\u0000\u001b[31m \u202egro.elpmaxe  ","email":"ada@example.org\r\nBcc: eve@example.org"}"#);
-    assert_eq!(who(&odd), named("Ada Lovelace [31m gro.elpmaxe", ""));
+    // (A name as every name coming in is, #454: a line break or a tab parts words with one space,
+    // and what shows nothing goes.)
+    assert_eq!(who(&odd), named("Ada Lovelace[31m gro.elpmaxe", ""));
     for not_an_address in ["ada", "@example.org", "ada@", "a@b@c", "ada lovelace@example.org", "ada@exam\u{202e}ple.org", "ada@example.org\u{0}"] {
         let claims = serde_json::json!({ "email": not_an_address, "preferred_username": not_an_address }).to_string();
         assert_eq!(who(&id_token(&claims)), named("", ""), "{not_an_address:?}");
@@ -1731,6 +1739,17 @@ fn the_identity_token_says_which_directory_signed_in() {
         ["", "common", "consumers", "organizations", "lumen.example"].map(Directory::of_tenant),
         [Directory::Unknown, Directory::Unknown, Directory::Personal, Directory::Organisation, Directory::Organisation]
     );
+}
+
+#[test]
+fn the_name_of_a_sign_in_is_kept_as_names_are() {
+    // A line break or a tab parts words, and what shows nothing goes (#454): not only the marks
+    // that turn the text around.
+    let name = |said: &str| who(&id_token(&serde_json::json!({ "name": said, "email": "ada@example.org" }).to_string())).0;
+    assert_eq!(name("Ada\n\tLovelace"), "Ada Lovelace");
+    assert_eq!(name("Ada\u{200b} Love\u{feff}lace\u{202e}"), "Ada Lovelace");
+    assert_eq!(name("\u{200b}\u{3164}"), "");
+    assert_eq!(name(&"\u{200b}".repeat(1_000)), "");
 }
 
 // ---- an administrator's approval ----
