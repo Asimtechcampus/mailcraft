@@ -78,3 +78,10 @@ sync_github_name = true
 [people.Asimtechcampus]
 real_name = "Asim Alzubaidi"
 display_name = "Asim Alzubaidi"
+
+[people.inluck]
+real_name = "Jon Mitchell"
+display_name = "Jon Mitchell"
+
+[people.sealad886]
+sync_github_name = true
