@@ -68,7 +68,7 @@ fn lost() -> SendOutcome {
 }
 
 fn is(message: u64, outcome: SendOutcome) -> SendDone {
-    SendDone { message, outcome, draft: None, draft_left: String::new() }
+    SendDone { message, outcome, draft: None, draft_left: String::new(), blind_sent: Vec::new() }
 }
 
 /// What a server that sends answers to the calls of a send (and to the others as [`reading`] does).
@@ -227,7 +227,7 @@ fn what_is_sent_lies_in_sent_without_its_draft_mark_and_the_window_read_after_sh
     // The window of Sent, read afterwards, has both.
     let sent = pieces.iter().flat_map(|p| p.pages.iter()).find(|page| page.folder == ids.sent).unwrap();
     assert_eq!(sent.messages.len(), 2);
-    assert!(sent.messages.iter().all(|m| m.subject == "Lunch" && m.draft == Some(false) && m.server.read));
+    assert!(sent.messages.iter().all(|m| m.subject == "Lunch" && m.draft == Some(false) && m.server.read == Some(true)));
     assert!(last(&pieces).whole);
     // The identities and the roles once, then for each message an upload and one request.
     let calls = stand_in.calls();
@@ -367,6 +367,25 @@ fn a_message_to_be_signed_that_isnt_is_held_before_anything_is_uploaded() {
     let pieces = send(&stand_in, vec![outbox(41, signed), simple(42)]);
     assert_eq!(sent_of(&pieces), [is(41, held(NOT_SIGNED)), is(42, SendOutcome::Sent)]);
     assert_eq!(uploads(&stand_in), 1, "only the unsigned one was uploaded");
+}
+
+/// #30 part 7: a message to be Encrypted (moved into a JMAP account's Outbox from one that
+/// encrypts) is held, never uploaded or sent in the clear; nothing encrypts for JMAP yet.
+#[test]
+fn a_message_to_be_encrypted_is_held_before_anything_is_uploaded() {
+    let (stand_in, _) = world();
+    let mut asked = message(&["bob@example.org"], &[], &[]);
+    asked.encrypt = Some(true);
+    let mut decided = message(&["bob@example.org"], &[], &[]);
+    decided.encrypt_with = Some(mailcraft_model::encrypting::Encryption {
+        format: mailcraft_model::digital_signature::SignatureFormat::Smime,
+        recipients: Vec::new(),
+        own_address: String::new(),
+    });
+    let pieces = send(&stand_in, vec![outbox(41, asked), outbox(43, decided), simple(42)]);
+    let not = held(mailcraft_mime_model::NOT_ENCRYPTED);
+    assert_eq!(sent_of(&pieces), [is(41, not.clone()), is(43, not), is(42, SendOutcome::Sent)]);
+    assert_eq!(uploads(&stand_in), 1, "only the clear one was uploaded");
 }
 
 #[test]

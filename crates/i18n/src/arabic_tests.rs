@@ -11,7 +11,7 @@ fn arabic_is_offered_by_its_own_name_on_desktop_only() {
     assert_eq!(Lang::from_code("ar"), Some(Lang::Arabic));
     assert_eq!(Lang::Arabic.code(), "ar");
     assert!(Lang::Arabic.is_rtl());
-    assert!(Lang::ALL.iter().filter(|l| l.is_rtl()).count() == 1);
+    assert!(Lang::ALL.iter().filter(|l| l.is_rtl()).count() == 2);
     // The bundled faces have no Arabic glyphs and the browser has no system fallback.
     assert!(Lang::Arabic.supported_on(false));
     assert!(!Lang::Arabic.supported_on(true));
