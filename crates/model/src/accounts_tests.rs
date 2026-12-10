@@ -348,7 +348,7 @@ fn the_checks_of_the_kind_say_what_the_kind_says() {
         let oauth = (kind == AccountKind::Microsoft).then(work).flatten();
         let a = Account { oauth, outgoing: smtp(), ..account("ada@example.org", kind) };
         let said = of(a, |row| (row.has_server(), row.can_send_mail(), row.can_limit_offline_mail()));
-        assert_eq!(said, (kind.has_server(), kind.sends_mail(), kind.has_offline_window()), "{kind:?}");
+        assert_eq!(said, (kind.has_server(), kind.sends_mail(), kind.keeps_offline_window()), "{kind:?}");
     }
     // Nobody signs in for it, or nothing sends it: its mail can't be sent.
     assert!(!of(account("ada@example.org", AccountKind::Microsoft), |row| row.can_send_mail()));
@@ -587,12 +587,13 @@ fn contacts_server() -> Option<DavServer> {
 }
 
 /// An account's calendar is kept in step whichever server keeps it: an Exchange server account's
-/// through its server (#962), and one with a calendar server through that (#209). Nothing else
-/// of Microsoft's comes with either.
+/// through its server (#962), and one with a calendar server through that (#209). An Exchange
+/// server account's automatic replies are set through its server too (#2110). Nothing else of
+/// Microsoft's comes with either.
 #[test]
 fn a_calendar_is_kept_whichever_server_keeps_it() {
     let ews = || Some(EwsServer { url: "https://mail.example.org/EWS/Exchange.asmx".into(), ..Default::default() });
-    assert_eq!(alone_with(AccountKind::Exchange, |a| a.ews = ews()), ["calendar", "contacts"]);
+    assert_eq!(alone_with(AccountKind::Exchange, |a| a.ews = ews()), ["calendar", "contacts", "auto_replies"]);
     assert!(alone_with(AccountKind::Exchange, |_| {}).is_empty(), "no server set");
     assert!(alone_with(AccountKind::Exchange, |a| a.ews = Some(EwsServer::default())).is_empty(), "a server that can't be used");
     for kind in [AccountKind::Imap, AccountKind::Jmap, AccountKind::Exchange] {
@@ -610,7 +611,7 @@ fn a_calendar_is_kept_whichever_server_keeps_it() {
     let owner = mb.add_account(Account { ews: ews(), ..account("ada@example.org", AccountKind::Exchange) });
     let archive = mb.add_archive(owner).unwrap();
     let shared = mb.add_account(Account { ews: ews(), shared_of: Some(owner), ..account("team@example.org", AccountKind::Exchange) });
-    assert_eq!(can(&mb, owner), ["calendar", "contacts"]);
+    assert_eq!(can(&mb, owner), ["calendar", "contacts", "auto_replies"]);
     assert!(can(&mb, archive).is_empty() && can(&mb, shared).is_empty());
     mb.account_mut(archive).unwrap().ews = ews();
     assert!(can(&mb, archive).is_empty(), "an online archive is read through its account's server");
@@ -766,7 +767,7 @@ fn the_checks_say_what_mains_functions_say() {
         assert_eq!((row.can_sign(), row.can_encrypt()), (signs, signs), "{}", a.email);
         assert_eq!(row.can_send_reactions(), matches!(a.kind, AccountKind::Local | AccountKind::Imap | AccountKind::Jmap), "{}", a.email);
         let own = !a.is_shared() && !a.is_archive();
-        assert_eq!(row.can_limit_offline_mail(), a.kind.has_offline_window() && own, "{}", a.email);
+        assert_eq!(row.can_limit_offline_mail(), a.kind.keeps_offline_window() && own, "{}", a.email);
         let known = a.kind != AccountKind::Unknown;
         assert_eq!((row.can_have_signatures(), row.can_change_settings()), (known, known && !a.is_archive()), "{}", a.email);
     }

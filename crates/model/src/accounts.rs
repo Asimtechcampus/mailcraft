@@ -212,19 +212,21 @@ impl<'a> AccountRow<'a> {
     }
 
     /// Whether its mail to keep offline can be set here: how far back its mail is kept in full,
-    /// with older mail as headers and a preview ([`AccountKind::has_offline_window`]). Not for a
-    /// shared mailbox, which has no window of its own to set ([`Mailbox::keep_offline_of`]), nor
-    /// for an online archive, which has no settings to change here
-    /// ([`AccountRow::can_change_settings`]).
-    /// To move here (#775): `has_offline_window() && !is_shared()` in File › Info
-    /// (`crates/ui-egui/src/backstage.rs`, `info`), `AccountSetup::edit`
-    /// (`crates/ui-egui/src/account_setup.rs`), `account_of` in `crates/engine/src/cmd/offline.rs`
-    /// and `offline_freed` in `crates/mobile/src/settings.rs`, which take an online archive;
-    /// `keepOffline` in `edit` (`crates/engine/src/cmd/account.rs`) and `set_keep_offline` in the
-    /// phone's settings, which ask only whether it is a shared mailbox; and `own_account` and the
-    /// phone's defaults in `crates/mobile/src/limits.rs`, which ask for a Microsoft account only.
+    /// with older mail as headers and a preview ([`AccountKind::keeps_offline_window`], an IMAP
+    /// account's too since #653). Not for a shared mailbox, which has no window of its own to set
+    /// ([`Mailbox::keep_offline_of`]), nor for an online archive, which has no settings to change
+    /// here ([`AccountRow::can_change_settings`]).
+    /// To move here (#775): File › Info (`crates/ui-egui/src/backstage.rs`, `info`), which asks
+    /// `has_offline_window() && !is_shared()` and, apart, whether it is an IMAP account;
+    /// `AccountSetup::edit` (`crates/ui-egui/src/account_setup.rs`) and `account_of` in
+    /// `crates/engine/src/cmd/offline.rs`, which ask `keeps_offline_window()` and take an online
+    /// archive; `offline_freed` in `crates/mobile/src/settings.rs`, which asks
+    /// `has_offline_window()` and takes an online archive; `keepOffline` in `edit`
+    /// (`crates/engine/src/cmd/account.rs`) and `set_keep_offline` in the phone's settings, which
+    /// ask only whether it is a shared mailbox; and `own_account` and the phone's defaults in
+    /// `crates/mobile/src/limits.rs`, which ask for a Microsoft account only.
     pub fn can_limit_offline_mail(&self) -> bool {
-        self.account.kind.has_offline_window() && !self.account.is_shared() && !self.account.is_archive()
+        self.account.kind.keeps_offline_window() && !self.account.is_shared() && !self.account.is_archive()
     }
 
     /// What a menu or a list calls it: its account name (Account Settings › Account name), or its
@@ -311,9 +313,11 @@ impl<'a> AccountRow<'a> {
         self.signs_in()
     }
 
-    /// Whether its automatic replies can be read and set on its server.
+    /// Whether its automatic replies can be read and set on its server: it signs in with
+    /// Microsoft, or it is an Exchange server account of its own whose server can be used (#2110).
+    /// To move here (#775): `can_reply` in `crates/engine/src/cmd/auto_replies.rs`.
     pub fn can_set_auto_replies(&self) -> bool {
-        self.signs_in()
+        self.signs_in() || has_calendar_on_exchange_server(self.account)
     }
 
     /// Whether its server can be asked when a meeting's attendees are free or busy: it signs in
@@ -368,9 +372,10 @@ impl<'a> AccountRow<'a> {
     /// ([`AccountKind::Unknown`]), whose rules this version can't tell.
     /// To move here (#775): `has_rules` and `first_with_rules` of the Rules dialog in
     /// `crates/ui-egui/src/forms.rs`. Asked of the account a new rule is for: `rule_account` and
-    /// `rule_from_message` in `crates/engine/src/cmd/rules.rs`, and Always Move Messages From This
-    /// Sender in `crates/ui-egui/src/ribbon.rs`. Each of these treats a shared mailbox in its own
-    /// way today, and none refuses an account a newer MailCraft added.
+    /// `rule_from_message` in `crates/engine/src/cmd/rules.rs`, Create Rule… and Always Move
+    /// Messages From This Sender (`rules_menu` in `crates/ui-egui/src/ribbon.rs`), and
+    /// `offer_from_message` in `crates/ui-egui/src/forms.rs`. Each of these treats a shared mailbox
+    /// in its own way today, and none refuses an account a newer MailCraft added.
     pub fn can_have_rules(&self) -> bool {
         !self.account.is_shared() && !self.account.is_archive() && self.account.kind != AccountKind::Unknown
     }
