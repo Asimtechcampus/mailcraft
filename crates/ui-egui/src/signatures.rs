@@ -35,13 +35,14 @@ pub(crate) fn page(app: &mut MailApp, ui: &mut Ui, t: &Tokens) {
         let _ = app.execute("signature.open", json!({"name": first}));
     }
     let open = app.session.signature_edit.as_ref().map(|e| e.signature.name.clone());
-    ui.horizontal_top(|ui| {
-        ui.vertical(|ui| {
+    // The list first, at the reading edge: at the right in Arabic and Hebrew.
+    crate::rtl::row(ui, |ui| {
+        crate::rtl::column(ui, |ui| {
             ui.set_width(180.0);
             list(app, ui, t, &names, open.as_deref());
         });
         ui.add_space(12.0);
-        ui.vertical(|ui| {
+        crate::rtl::column(ui, |ui| {
             ui.set_width((ui.available_width()).clamp(320.0, 560.0));
             if open.is_some() {
                 editing(app, ui, t);
