@@ -317,7 +317,7 @@ impl<'a> AccountRow<'a> {
     /// Microsoft, or it is an Exchange server account of its own whose server can be used (#2110).
     /// To move here (#775): `can_reply` in `crates/engine/src/cmd/auto_replies.rs`, which, of an
     /// account that is neither a shared mailbox nor an Exchange server account, asks only that it
-    /// signs in with Microsoft and isn't a JMAP account.
+    /// has a Microsoft sign-in and isn't a JMAP account.
     pub fn can_set_auto_replies(&self) -> bool {
         self.signs_in() || has_own_exchange_server(self.account)
     }

@@ -137,8 +137,8 @@ const KINDS: [AccountKind; 7] = [
 /// What an account can do, written out: an account that signs in with Microsoft, one of this
 /// computer's too, has what Microsoft keeps beside the mail, and one whose mail goes through
 /// Microsoft's server what it keeps for the mail too. Only one at a work or school sees other
-/// people's calendars and when they are busy. No other account with no other server set can do
-/// any of it, whatever sign-in a file or a command gives it.
+/// people's calendars and when they are busy. Alone in a mailbox with nothing else set, no other
+/// account can do any of it, whatever sign-in a file or a command gives it.
 #[test]
 fn each_account_can_do_what_the_table_says() {
     let with = |more: &[&'static str]| SIGNED_IN.iter().chain(more).copied().collect::<Vec<_>>();
