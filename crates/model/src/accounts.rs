@@ -91,8 +91,8 @@ fn signs_in_with_microsoft(account: &Account) -> bool {
 }
 
 /// Whether `account` is an Exchange server account of its own whose server settings can be used
-/// ([`crate::EwsServer::problem`]): its calendar and contacts are read from that server
-/// (Exchange Web Services, #962), and its automatic replies set there (#2110). Not a shared
+/// ([`crate::EwsServer::problem`]): its calendar and contacts are kept in step through that
+/// server (Exchange Web Services, #962), and its automatic replies set there (#2110). Not a shared
 /// mailbox nor an online archive, which have no server of their own.
 fn has_own_exchange_server(account: &Account) -> bool {
     account.kind == AccountKind::Exchange
@@ -315,9 +315,9 @@ impl<'a> AccountRow<'a> {
 
     /// Whether its automatic replies can be read and set on its server: it signs in with
     /// Microsoft, or it is an Exchange server account of its own whose server can be used (#2110).
-    /// To move here (#775): `can_reply` in `crates/engine/src/cmd/auto_replies.rs`, which takes any
-    /// account with a Microsoft sign-in but a JMAP one, also one of another kind or linked in GNOME
-    /// Online Accounts.
+    /// To move here (#775): `can_reply` in `crates/engine/src/cmd/auto_replies.rs`, which, of an
+    /// account that is neither a shared mailbox nor an Exchange server account, asks only that it
+    /// signs in with Microsoft and isn't a JMAP account.
     pub fn can_set_auto_replies(&self) -> bool {
         self.signs_in() || has_own_exchange_server(self.account)
     }
@@ -377,8 +377,10 @@ impl<'a> AccountRow<'a> {
     /// Messages From This Sender fill the dialog (`offer_from_message`, `fill_from_message`).
     /// Asked of the account a new rule is for: those menu items in `rules_menu`
     /// (`crates/ui-egui/src/ribbon.rs`), which grey them for a shared mailbox's message, and
-    /// `rule_account` and `rule_from_message` in `crates/engine/src/cmd/rules.rs`. These treat a
-    /// shared mailbox in their own ways, and refuse no account a newer MailCraft added.
+    /// `rule_account` and `rule_from_message` in `crates/engine/src/cmd/rules.rs`. The menu items
+    /// and the engine's commands treat a shared mailbox in their own ways, and refuse no account a
+    /// newer MailCraft added. `has_rules` takes an online archive, which `rule_accounts` leaves out
+    /// through [`Mailbox::accounts_in_order`] and `first_with_rules` doesn't.
     pub fn can_have_rules(&self) -> bool {
         !self.account.is_shared() && !self.account.is_archive() && self.account.kind != AccountKind::Unknown
     }
