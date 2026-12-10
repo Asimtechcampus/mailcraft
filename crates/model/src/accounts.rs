@@ -90,11 +90,11 @@ fn signs_in_with_microsoft(account: &Account) -> bool {
         && account.oauth.as_ref().is_some_and(|o| o.provider == OAuthProvider::Microsoft)
 }
 
-/// Whether the calendar of `account` is read from its Exchange server (Exchange Web Services,
-/// #962): an Exchange server account of its own whose server settings can be used
-/// ([`crate::EwsServer::problem`]). Not a shared mailbox nor an online archive, which have no
-/// server of their own to read it from.
-fn has_calendar_on_exchange_server(account: &Account) -> bool {
+/// Whether `account` is an Exchange server account of its own whose server settings can be used
+/// ([`crate::EwsServer::problem`]): its calendar and contacts are read from that server
+/// (Exchange Web Services, #962), and its automatic replies set there (#2110). Not a shared
+/// mailbox nor an online archive, which have no server of their own.
+fn has_own_exchange_server(account: &Account) -> bool {
     account.kind == AccountKind::Exchange
         && !account.is_shared()
         && !account.is_archive()
@@ -219,9 +219,9 @@ impl<'a> AccountRow<'a> {
     /// To move here (#775): File › Info (`crates/ui-egui/src/backstage.rs`, `info`), which asks
     /// `has_offline_window() && !is_shared()` and, apart, whether it is an IMAP account;
     /// `AccountSetup::edit` (`crates/ui-egui/src/account_setup.rs`) and `account_of` in
-    /// `crates/engine/src/cmd/offline.rs`, which ask `keeps_offline_window()` and take an online
-    /// archive; `offline_freed` in `crates/mobile/src/settings.rs`, which asks
-    /// `has_offline_window()` and takes an online archive; `keepOffline` in `edit`
+    /// `crates/engine/src/cmd/offline.rs`, which ask `keeps_offline_window() && !is_shared()` and
+    /// take an online archive; `offline_freed` in `crates/mobile/src/settings.rs`, which asks
+    /// `has_offline_window() && !is_shared()` and takes an online archive; `keepOffline` in `edit`
     /// (`crates/engine/src/cmd/account.rs`) and `set_keep_offline` in the phone's settings, which
     /// ask only whether it is a shared mailbox; and `own_account` and the phone's defaults in
     /// `crates/mobile/src/limits.rs`, which ask for a Microsoft account only.
@@ -281,7 +281,7 @@ impl<'a> AccountRow<'a> {
     pub fn can_sync_calendar(&self) -> bool {
         self.signs_in()
             || (self.account.is_shared() && self.has_ticked_calendar && self.reader.is_some())
-            || has_calendar_on_exchange_server(self.account)
+            || has_own_exchange_server(self.account)
             || has_calendar_server(self.account)
             || self.has_jmap_calendar
     }
@@ -298,7 +298,7 @@ impl<'a> AccountRow<'a> {
     /// or its JMAP server once that has listed an address book of it (one that keeps none has
     /// nowhere to put a contact). A contacts server (CardDAV) set for it isn't read in this version.
     pub fn can_sync_contacts(&self) -> bool {
-        (self.account.keeps_contacts() && (self.signs_in() || has_calendar_on_exchange_server(self.account)))
+        (self.account.keeps_contacts() && (self.signs_in() || has_own_exchange_server(self.account)))
             || (self.account.kind == AccountKind::Jmap && self.has_address_book)
     }
 
@@ -315,9 +315,11 @@ impl<'a> AccountRow<'a> {
 
     /// Whether its automatic replies can be read and set on its server: it signs in with
     /// Microsoft, or it is an Exchange server account of its own whose server can be used (#2110).
-    /// To move here (#775): `can_reply` in `crates/engine/src/cmd/auto_replies.rs`.
+    /// To move here (#775): `can_reply` in `crates/engine/src/cmd/auto_replies.rs`, which takes any
+    /// account with a Microsoft sign-in but a JMAP one, also one of another kind or linked in GNOME
+    /// Online Accounts.
     pub fn can_set_auto_replies(&self) -> bool {
-        self.signs_in() || has_calendar_on_exchange_server(self.account)
+        self.signs_in() || has_own_exchange_server(self.account)
     }
 
     /// Whether its server can be asked when a meeting's attendees are free or busy: it signs in
@@ -370,12 +372,13 @@ impl<'a> AccountRow<'a> {
     /// the rules leave alone), nor an online archive (whose rules are its owner's,
     /// [`Mailbox::rules_owner`]), nor an account a newer MailCraft added
     /// ([`AccountKind::Unknown`]), whose rules this version can't tell.
-    /// To move here (#775): `has_rules` and `first_with_rules` of the Rules dialog in
-    /// `crates/ui-egui/src/forms.rs`. Asked of the account a new rule is for: `rule_account` and
-    /// `rule_from_message` in `crates/engine/src/cmd/rules.rs`, Create Rule… and Always Move
-    /// Messages From This Sender (`rules_menu` in `crates/ui-egui/src/ribbon.rs`), and
-    /// `offer_from_message` in `crates/ui-egui/src/forms.rs`. Each of these treats a shared mailbox
-    /// in its own way today, and none refuses an account a newer MailCraft added.
+    /// To move here (#775): `has_rules` of the Rules dialog in `crates/ui-egui/src/forms.rs`, asked
+    /// through `rule_accounts` and `first_with_rules`, also when Create Rule… and Always Move
+    /// Messages From This Sender fill the dialog (`offer_from_message`, `fill_from_message`).
+    /// Asked of the account a new rule is for: those menu items in `rules_menu`
+    /// (`crates/ui-egui/src/ribbon.rs`), which grey them for a shared mailbox's message, and
+    /// `rule_account` and `rule_from_message` in `crates/engine/src/cmd/rules.rs`. These treat a
+    /// shared mailbox in their own ways, and refuse no account a newer MailCraft added.
     pub fn can_have_rules(&self) -> bool {
         !self.account.is_shared() && !self.account.is_archive() && self.account.kind != AccountKind::Unknown
     }

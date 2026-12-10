@@ -138,7 +138,7 @@ const KINDS: [AccountKind; 7] = [
 /// computer's too, has what Microsoft keeps beside the mail, and one whose mail goes through
 /// Microsoft's server what it keeps for the mail too. Only one at a work or school sees other
 /// people's calendars and when they are busy. No other account can do any of it, whatever sign-in
-/// a file or a command gives it.
+/// a file or a command gives it, save through an Exchange server of its own (below).
 #[test]
 fn each_account_can_do_what_the_table_says() {
     let with = |more: &[&'static str]| SIGNED_IN.iter().chain(more).copied().collect::<Vec<_>>();
@@ -265,7 +265,8 @@ fn no_two_checks_contradict_each_other() {
                     let yes = can(&mb, id);
                     let has = |name: &str| yes.contains(&name);
                     let when = format!("{kind:?} {oauth:?} owner {owner_kind:?} ticked {ticked}: {yes:?}");
-                    // What Microsoft keeps beside the mail goes together.
+                    // What Microsoft keeps beside the mail goes together (none of these has an
+                    // Exchange server of its own).
                     let beside = SIGNED_IN.iter().skip(1).filter(|name| has(name)).count();
                     assert!(beside == 0 || beside == SIGNED_IN.len() - 1, "{when}");
                     assert!(beside == 0 || has("calendar"), "{when}");
@@ -588,8 +589,8 @@ fn contacts_server() -> Option<DavServer> {
 
 /// An account's calendar is kept in step whichever server keeps it: an Exchange server account's
 /// through its server (#962), and one with a calendar server through that (#209). An Exchange
-/// server account's automatic replies are set through its server too (#2110). Nothing else of
-/// Microsoft's comes with either.
+/// server account's contacts are read through its server too (#962), and its automatic replies
+/// set there (#2110). Nothing else of Microsoft's comes with either.
 #[test]
 fn a_calendar_is_kept_whichever_server_keeps_it() {
     let ews = || Some(EwsServer { url: "https://mail.example.org/EWS/Exchange.asmx".into(), ..Default::default() });
