@@ -195,3 +195,24 @@ fn a_window_the_owner_opened_asks_for_the_main_window_once() {
     }
     assert!(!app.wants_main, "and does not ask again while it waits");
 }
+
+#[test]
+fn an_appointment_an_agent_drops_on_the_calendar_waits_in_the_tray_without_asking_for_the_main_window() {
+    let asked = Rc::new(Cell::new(0));
+    let hidden = Rc::new(Cell::new(true));
+    let ctx = tray_backend(&asked, &hidden);
+    let mut app = MailApp::new(Session::at(mailcraft_engine::sample::mailbox(NOW, 0), NOW, 0), Services::default());
+    app.autosave = false;
+    app.session.driver.set_auto_sync(false);
+    app.in_tray = true;
+    let message = app.session.mailbox.messages.values().find(|m| !m.draft).map(|m| m.id).unwrap();
+    let (req, _rx) = ControlRequest::new("engine.execute", json!({"command": "ui.dropOnModule", "params": {"module": "calendar", "ids": [message]}}));
+    assert!(matches!(crate::control::handle(&mut app, &egui::Context::default(), &req.from_agent(Class::ALL.to_vec())), Outcome::Done(_)));
+    assert!(!app.windows.is_empty(), "the appointment has a window");
+    app.set_monitors(Vec::new());
+    for _ in 0..3 {
+        frame(&ctx, &mut app, false);
+    }
+    assert_eq!(asked.get(), 0, "it waits");
+    assert!(!app.wants_main, "an agent's appointment does not bring the main window out of the tray");
+}

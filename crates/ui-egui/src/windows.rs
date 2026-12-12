@@ -313,6 +313,18 @@ impl Windows {
         self.last
     }
 
+    /// The number the newest window was given, for [`Self::opened_by_agent_after`].
+    pub(crate) fn newest(&self) -> u64 {
+        self.last
+    }
+
+    /// The windows opened after `since` ([`Self::newest`]) were opened by the control channel.
+    pub(crate) fn opened_by_agent_after(&mut self, since: u64) {
+        for window in self.open.iter_mut().filter(|w| w.id > since) {
+            window.by_agent = true;
+        }
+    }
+
     /// The window that shows the message being written `compose`, by its number.
     pub fn of_compose(&self, compose: u64) -> Option<u64> {
         let open = self.open.iter().find(|w| w.what.compose() == Some(compose)).map(|w| w.id);
