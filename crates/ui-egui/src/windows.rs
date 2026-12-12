@@ -139,7 +139,8 @@ pub(crate) struct Open {
     /// It opened behind the owner's window without the keyboard (an agent's message, #286): it
     /// takes the keyboard once the owner goes to it.
     behind: bool,
-    /// The control channel opened it (an agent's message, appointment or meeting), not the owner.
+    /// The control channel opened it, not the owner: a control request ([`crate::control::handle`]
+    /// marks what it opened) or the input it injects (made while the window is driven).
     by_agent: bool,
     /// It has asked for the main window to come back from the tray ([`MailApp::wants_main`]).
     asked_main: bool,
@@ -288,17 +289,18 @@ impl Windows {
         if self.open.len() >= MAX_WINDOWS {
             return Err(tl!("Too many windows are open: close one first").to_string());
         }
-        Ok(self.add(What::File { message, bytes }))
+        Ok(self.add(What::File { message, bytes }, false))
     }
 
-    fn add(&mut self, what: What) -> u64 {
+    /// `by_agent`: the control channel opened it ([`Open::by_agent`]).
+    fn add(&mut self, what: What, by_agent: bool) -> u64 {
         self.last = self.last.saturating_add(1);
         self.open.push(Open {
             id: self.last,
             what,
             raise: true,
             behind: false,
-            by_agent: false,
+            by_agent,
             asked_main: false,
             embedded: true,
             title: String::new(),
@@ -411,7 +413,7 @@ fn open_message(app: &mut MailApp, id: Id) -> Result<Value, String> {
     if app.windows.len() >= MAX_WINDOWS {
         return Err(tl!("Too many windows are open: close one first").to_string());
     }
-    let window = app.windows.add(What::Message { message: id, seen: m });
+    let window = app.windows.add(What::Message { message: id, seen: m }, app.driven);
     // A window the owner opened is the owner's choice; one the control channel opened is not.
     if !app.driven && !app.control_recent() {
         app.owner_picks(id);
@@ -456,7 +458,7 @@ fn open_event(app: &mut MailApp, id: Id, p: &Value) -> Result<Value, String> {
         fields.insert("proposed".into(), proposed.clone());
     }
     let Some(form) = Form::open("editEvent", app, &which) else { return Err(format!("no event with id {id}")) };
-    let window = app.windows.add(What::Event { event: Some((id, uid)), form: Box::new(form) });
+    let window = app.windows.add(What::Event { event: Some((id, uid)), form: Box::new(form) }, app.driven);
     Ok(json!({"window": window, "event": id}))
 }
 
@@ -469,7 +471,7 @@ fn open_new(app: &mut MailApp, meeting: bool, p: &Value) -> Result<Value, String
     }
     let name = if meeting { "meeting" } else { "event" };
     let Some(form) = Form::open(name, app, p) else { return Err(tl!("That can't be opened in a window of its own").to_string()) };
-    let window = app.windows.add(What::Event { event: None, form: Box::new(form) });
+    let window = app.windows.add(What::Event { event: None, form: Box::new(form) }, app.driven);
     Ok(json!({"window": window, "new": if meeting { "meeting" } else { "appointment" }}))
 }
 
@@ -841,24 +843,12 @@ fn event_window(app: &mut MailApp, p: &Value) -> Result<Value, String> {
     Ok(state)
 }
 
-/// A window that `ui.openWindow` opened is the control channel's, not the owner's, when the
-/// control channel is at work ([`MailApp::control_recent`], as [`open_message`] judges it).
-fn mark_by_agent(app: &mut MailApp, opened: &Result<Value, String>) {
-    let Some(window) = opened.as_ref().ok().and_then(|v| v.get("window")).and_then(Value::as_u64) else { return };
-    if (app.driven || app.control_recent())
-        && let Some(open) = app.windows.open.iter_mut().find(|w| w.id == window)
-    {
-        open.by_agent = true;
-    }
-}
-
 /// The window commands that are about these windows (`UI_COMMANDS` lists them).
 pub(crate) fn ui_command(app: &mut MailApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
     let number = |key: &str| p.get(key).filter(|v| !v.is_null()).map(Value::as_u64);
     let new = p.get("new").filter(|v| !v.is_null()).map(Value::as_str);
     Some(match id {
-        "ui.openWindow" => {
-            let opened = match (number("message"), number("event"), new, number("compose")) {
+        "ui.openWindow" => match (number("message"), number("event"), new, number("compose")) {
             (Some(Some(message)), None, None, None) => open_message(app, message),
             (None, Some(Some(event)), None, None) => open_event(app, event, p),
             (None, None, Some(Some("appointment")), None) => open_new(app, false, p),
@@ -868,10 +858,7 @@ pub(crate) fn ui_command(app: &mut MailApp, id: &str, p: &Value) -> Option<Resul
                 "Say what to open: `message` or `event` by its id, `compose` (a message being written) by its id, or `new` (\"appointment\" or \"meeting\")"
             )
             .to_string()),
-            };
-            mark_by_agent(app, &opened);
-            opened
-        }
+        },
         "ui.closeWindow" => close(app, p),
         "ui.moveWindowMessage" => move_opened(app, p),
         "ui.saveWindowMessage" => save_opened(app, p),
@@ -1303,12 +1290,10 @@ fn show_native(app: &mut MailApp, ctx: &egui::Context, window: &mut Open, last: 
     // egui panics (#1224). The window waits, still open, until the main window is on screen. On
     // Windows and X11 a main window the host put away in the tray reports neither minimized nor
     // occluded (#2767), so the host's word for it counts too. One the owner opened asks for the
-    // main window back, once; one an agent opened does not: behind, opened by a control request,
-    // or opened while the control channel is at work (its keys and clicks, as `open_message`
-    // judges them).
+    // main window back, once; one an agent opened (behind, or `by_agent`) does not.
     if !window.asked && (main_is_hidden(ctx) || app.in_tray) {
         if app.in_tray && !std::mem::replace(&mut window.asked_main, true) {
-            app.wants_main |= !(window.behind || window.by_agent || app.driven || app.control_recent());
+            app.wants_main |= !(window.behind || window.by_agent);
         }
         ctx.request_repaint_after(std::time::Duration::from_millis(250));
         return false;

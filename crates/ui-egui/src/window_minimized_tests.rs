@@ -241,3 +241,23 @@ fn a_window_the_control_channel_s_input_opens_waits_in_the_tray_without_asking_f
     assert_eq!(asked.get(), 0, "it waits");
     assert!(!app.wants_main, "the agent's input does not bring the main window out of the tray, then or later");
 }
+
+#[test]
+fn the_owners_window_asks_for_the_main_window_even_just_after_an_unrelated_control_request() {
+    let asked = Rc::new(Cell::new(0));
+    let hidden = Rc::new(Cell::new(true));
+    let ctx = tray_backend(&asked, &hidden);
+    let mut app = MailApp::new(Session::at(mailcraft_engine::sample::mailbox(NOW, 0), NOW, 0), Services::default());
+    app.autosave = false;
+    app.session.driver.set_auto_sync(false);
+    app.in_tray = true;
+    let (req, _rx) = ControlRequest::new("app.status", json!({}));
+    let _ = crate::control::handle(&mut app, &egui::Context::default(), &req);
+    let message = app.session.mailbox.messages.values().find(|m| !m.draft).map(|m| m.id).unwrap();
+    app.run("ui.openWindow", json!({"message": message})).unwrap();
+    app.set_monitors(Vec::new());
+    for _ in 0..3 {
+        frame(&ctx, &mut app, false);
+    }
+    assert!(app.wants_main, "the owner's window still brings the main window back");
+}
