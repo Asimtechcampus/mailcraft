@@ -185,6 +185,8 @@ pub mod people;
 pub mod people_merge;
 pub mod picture;
 #[cfg(test)]
+mod picture_link_tests;
+#[cfg(test)]
 mod picture_tests;
 #[cfg(test)]
 mod protected_moves_tests;

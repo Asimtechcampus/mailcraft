@@ -677,14 +677,19 @@ fn append_plain_run(out: &mut String, text: &str, style: &Style) {
         out.push_str(text);
     }
     if let Some(url) = &style.link {
-        let shown = text.trim();
-        let bare = url.split_once(':').map_or(url.as_str(), |(_, r)| r.trim_start_matches('/'));
-        // A telephone number says its link however it is spaced (`+44 (0)20…`).
-        let digits = |t: &str| t.replace("(0)", "").chars().filter(char::is_ascii_digit).collect::<String>();
-        let number = url.to_ascii_lowercase().starts_with("tel:") && digits(shown) == digits(bare);
-        if !number && !shown.eq_ignore_ascii_case(url) && !shown.eq_ignore_ascii_case(bare) {
-            out.push_str(&format!(" <{url}>"));
-        }
+        append_plain_link(out, text, url);
+    }
+}
+
+/// ` <url>` after `shown` (a link's text, or a picture's description), unless it already says it.
+fn append_plain_link(out: &mut String, shown: &str, url: &str) {
+    let shown = shown.trim();
+    let bare = url.split_once(':').map_or(url, |(_, r)| r.trim_start_matches('/'));
+    // A telephone number says its link however it is spaced (`+44 (0)20…`).
+    let digits = |t: &str| t.replace("(0)", "").chars().filter(char::is_ascii_digit).collect::<String>();
+    let number = url.to_ascii_lowercase().starts_with("tel:") && digits(shown) == digits(bare);
+    if !number && !shown.eq_ignore_ascii_case(url) && !shown.eq_ignore_ascii_case(bare) {
+        out.push_str(&format!(" <{url}>"));
     }
 }
 
@@ -1057,7 +1062,8 @@ impl RichText {
     }
 
     /// [`RichText::to_plain`], with a picture as its description in brackets when `describe` has
-    /// one for it (`[Lumen Studio logo]`), else left out.
+    /// one for it (`[Lumen Studio logo]`), its link's address after it as a text link's is (one
+    /// [`safe_link`] accepts), else left out.
     pub fn to_plain_with(&self, describe: impl Fn(u32) -> Option<String>) -> String {
         let mut out = String::new();
         let numbers = numbers(&self.paragraphs);
@@ -1081,6 +1087,10 @@ impl RichText {
                 if let Some(id) = run.picture {
                     if let Some(text) = describe(id).map(|t| clean_line(&t)).filter(|t| !t.trim().is_empty()) {
                         out.push_str(&format!("[{}]", text.trim()));
+                        // Only an address the HTML part would write.
+                        if let Some(url) = run.style.link.as_deref().and_then(safe_link) {
+                            append_plain_link(&mut out, &text, &url);
+                        }
                     }
                     continue;
                 }
@@ -1599,6 +1609,8 @@ pub fn numbers(paragraphs: &[Paragraph]) -> Vec<u32> {
 
 #[cfg(test)]
 mod align_tests;
+#[cfg(test)]
+mod picture_link_tests;
 #[cfg(test)]
 mod tests;
 
