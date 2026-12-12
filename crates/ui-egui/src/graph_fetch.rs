@@ -179,6 +179,7 @@ impl MailApp {
         }
         let first = plan.first;
         let note = self.session.fetch_waiting(plan);
+        self.fetch_driven = self.driven;
         self.status(match note {
             FirstNote::ForwardCalledOff => {
                 tl!("The forward of several messages that was waiting was called off: another download took its place.")
@@ -201,7 +202,9 @@ impl MailApp {
         }
         let Waiting { command, params, tried, .. } = waiting;
         self.session.fetch_running(tried);
+        let was = std::mem::replace(&mut self.driven, self.fetch_driven);
         let _ = self.run(&command, params);
+        self.driven = was;
         self.session.fetch_ran();
     }
 

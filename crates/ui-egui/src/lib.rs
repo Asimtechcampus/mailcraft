@@ -2379,6 +2379,9 @@ pub struct MailApp {
     /// being handled: a password's eye doesn't answer it (#438), and what it selects in a message
     /// isn't put in the primary selection (`reading::select::settle`, `compose::editor`).
     driven: bool,
+    /// The command waiting for its message to download was asked while [`Self::driven`]: it runs
+    /// driven too, so what it opens is the control channel's ([`graph_fetch`], #2767).
+    fetch_driven: bool,
     /// The account whose Inbox pass is under way.
     inbox_run: Option<Id>,
     /// The Inbox checked by itself every minute, between rounds (#276, [`inbox_pass`]).
@@ -2695,6 +2698,7 @@ impl MailApp {
             overlay_scroll_bars: cfg!(target_os = "macos"),
             headless_shots: false,
             driven: false,
+            fetch_driven: false,
             inbox_run: None,
             inbox_check: Default::default(),
             folder_look: Default::default(),

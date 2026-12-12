@@ -315,6 +315,12 @@ impl Windows {
         self.last
     }
 
+    /// Whether the window `id` is the control channel's ([`Open::by_agent`]).
+    #[cfg(test)]
+    pub(crate) fn is_agents(&self, id: u64) -> bool {
+        self.open.iter().any(|w| w.id == id && w.by_agent)
+    }
+
     /// The number the newest window was given, for [`Self::opened_by_agent_after`].
     pub(crate) fn newest(&self) -> u64 {
         self.last
