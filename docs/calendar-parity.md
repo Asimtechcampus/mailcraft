@@ -86,7 +86,7 @@ server; what has met the real Microsoft 365 service is only what the owner has u
 
 | Outlook does | MailCraft |
 |---|---|
-| A reminders window of its own, listing what is due, with Dismiss, Dismiss All and Snooze for a chosen time | Done |
+| A reminders window of its own, listing what is due, with Dismiss, Dismiss All and Snooze for a chosen time | Done: a card for each, with the time and day, how soon or how long ago, and the place (MailCraft's own layout); Snooze All puts off everything that is showing |
 | Double-click opens the item | Done: in the item's own window; of an item that repeats, the occurrence the reminder is for, without asking |
 | Join Online on the reminder of an online meeting | Done: Join beside Dismiss, for a meeting that has a link (shown when the pointer rests on it) |
 | Sound, and a notification while the program is in the background | Later (the taskbar asks for attention) |
