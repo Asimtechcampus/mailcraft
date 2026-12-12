@@ -216,3 +216,28 @@ fn an_appointment_an_agent_drops_on_the_calendar_waits_in_the_tray_without_askin
     assert_eq!(asked.get(), 0, "it waits");
     assert!(!app.wants_main, "an agent's appointment does not bring the main window out of the tray");
 }
+
+#[test]
+fn a_window_the_control_channel_s_input_opens_waits_in_the_tray_without_asking_for_the_main_window() {
+    let asked = Rc::new(Cell::new(0));
+    let hidden = Rc::new(Cell::new(true));
+    let ctx = tray_backend(&asked, &hidden);
+    let mut app = MailApp::new(Session::at(mailcraft_engine::sample::mailbox(NOW, 0), NOW, 0), Services::default());
+    app.autosave = false;
+    app.session.driver.set_auto_sync(false);
+    app.in_tray = true;
+    app.ui.replies_in_window = true;
+    // As an agent's Ctrl+N (`ui.key`) runs New Email in a frame of its own: the window is driven,
+    // and New Email opens in a window of its own as the owner's would.
+    app.driven = true;
+    app.run("mail.new", json!({})).unwrap();
+    assert!(!app.windows.is_empty(), "New Email has a window");
+    app.set_monitors(Vec::new());
+    frame(&ctx, &mut app, false);
+    app.driven = false;
+    for _ in 0..3 {
+        frame(&ctx, &mut app, false);
+    }
+    assert_eq!(asked.get(), 0, "it waits");
+    assert!(!app.wants_main, "the agent's input does not bring the main window out of the tray, then or later");
+}

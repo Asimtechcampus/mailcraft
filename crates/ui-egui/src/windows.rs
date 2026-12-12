@@ -1303,10 +1303,12 @@ fn show_native(app: &mut MailApp, ctx: &egui::Context, window: &mut Open, last: 
     // egui panics (#1224). The window waits, still open, until the main window is on screen. On
     // Windows and X11 a main window the host put away in the tray reports neither minimized nor
     // occluded (#2767), so the host's word for it counts too. One the owner opened asks for the
-    // main window back, once; one an agent opened does not.
+    // main window back, once; one an agent opened does not: behind, opened by a control request,
+    // or opened while the control channel is at work (its keys and clicks, as `open_message`
+    // judges them).
     if !window.asked && (main_is_hidden(ctx) || app.in_tray) {
-        if app.in_tray && !window.behind && !window.by_agent && !std::mem::replace(&mut window.asked_main, true) {
-            app.wants_main = true;
+        if app.in_tray && !std::mem::replace(&mut window.asked_main, true) {
+            app.wants_main |= !(window.behind || window.by_agent || app.driven || app.control_recent());
         }
         ctx.request_repaint_after(std::time::Duration::from_millis(250));
         return false;
