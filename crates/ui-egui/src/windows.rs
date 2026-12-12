@@ -139,6 +139,10 @@ pub(crate) struct Open {
     /// It opened behind the owner's window without the keyboard (an agent's message, #286): it
     /// takes the keyboard once the owner goes to it.
     behind: bool,
+    /// The control channel opened it (an agent's message, appointment or meeting), not the owner.
+    by_agent: bool,
+    /// It has asked for the main window to come back from the tray ([`MailApp::wants_main`]).
+    asked_main: bool,
     /// It was last shown inside the main window rather than as a window of the system.
     embedded: bool,
     title: String,
@@ -294,6 +298,8 @@ impl Windows {
             what,
             raise: true,
             behind: false,
+            by_agent: false,
+            asked_main: false,
             embedded: true,
             title: String::new(),
             asking: false,
@@ -823,12 +829,24 @@ fn event_window(app: &mut MailApp, p: &Value) -> Result<Value, String> {
     Ok(state)
 }
 
+/// A window that `ui.openWindow` opened is the control channel's, not the owner's, when the
+/// control channel is at work ([`MailApp::control_recent`], as [`open_message`] judges it).
+fn mark_by_agent(app: &mut MailApp, opened: &Result<Value, String>) {
+    let Some(window) = opened.as_ref().ok().and_then(|v| v.get("window")).and_then(Value::as_u64) else { return };
+    if (app.driven || app.control_recent())
+        && let Some(open) = app.windows.open.iter_mut().find(|w| w.id == window)
+    {
+        open.by_agent = true;
+    }
+}
+
 /// The window commands that are about these windows (`UI_COMMANDS` lists them).
 pub(crate) fn ui_command(app: &mut MailApp, id: &str, p: &Value) -> Option<Result<Value, String>> {
     let number = |key: &str| p.get(key).filter(|v| !v.is_null()).map(Value::as_u64);
     let new = p.get("new").filter(|v| !v.is_null()).map(Value::as_str);
     Some(match id {
-        "ui.openWindow" => match (number("message"), number("event"), new, number("compose")) {
+        "ui.openWindow" => {
+            let opened = match (number("message"), number("event"), new, number("compose")) {
             (Some(Some(message)), None, None, None) => open_message(app, message),
             (None, Some(Some(event)), None, None) => open_event(app, event, p),
             (None, None, Some(Some("appointment")), None) => open_new(app, false, p),
@@ -838,7 +856,10 @@ pub(crate) fn ui_command(app: &mut MailApp, id: &str, p: &Value) -> Option<Resul
                 "Say what to open: `message` or `event` by its id, `compose` (a message being written) by its id, or `new` (\"appointment\" or \"meeting\")"
             )
             .to_string()),
-        },
+            };
+            mark_by_agent(app, &opened);
+            opened
+        }
         "ui.closeWindow" => close(app, p),
         "ui.moveWindowMessage" => move_opened(app, p),
         "ui.saveWindowMessage" => save_opened(app, p),
@@ -1223,8 +1244,9 @@ fn placed(window: &Open) -> Option<egui::Rect> {
     window.seen.and_then(|p| p.rect()).or(window.start.and_then(|s| s.rect()))
 }
 
-/// The main window is minimized, or hidden (a pass of it may then run with no event loop to make
-/// a window in).
+/// The main window is minimized or covered, as the system reports it (a pass of it may then run
+/// with no event loop to make a window in). One hidden with `Visible(false)` is neither on
+/// Windows and X11: [`MailApp::in_tray`] is the host's word for that.
 fn main_is_hidden(ctx: &egui::Context) -> bool {
     ctx.input(|i| i.viewport().visible()) == Some(false)
 }
@@ -1266,8 +1288,14 @@ fn show_native(app: &mut MailApp, ctx: &egui::Context, window: &mut Open, last: 
     // A window of the system that doesn't exist yet is made by the backend from inside this
     // frame, which it can't do for a main window that is minimized or hidden: it paints such a
     // main window outside its event loop, finds no window to make, never runs the callback, and
-    // egui panics (#1224). The window waits, still open, until the main window is on screen.
-    if !window.asked && main_is_hidden(ctx) {
+    // egui panics (#1224). The window waits, still open, until the main window is on screen. On
+    // Windows and X11 a main window the host put away in the tray reports neither minimized nor
+    // occluded (#2767), so the host's word for it counts too. One the owner opened asks for the
+    // main window back, once; one an agent opened does not.
+    if !window.asked && (main_is_hidden(ctx) || app.in_tray) {
+        if app.in_tray && !window.behind && !window.by_agent && !std::mem::replace(&mut window.asked_main, true) {
+            app.wants_main = true;
+        }
         ctx.request_repaint_after(std::time::Duration::from_millis(250));
         return false;
     }
