@@ -216,12 +216,9 @@ fn route(ui: &mut Ui, source: &Source, t: &Tokens) {
     });
 }
 
-/// The dialog's content; whether Close was pressed.
-pub(crate) fn show(ui: &mut Ui, source: &Source, t: &Tokens) -> bool {
-    let mut close = false;
-    if source.details {
-        details_summary(ui, source, t);
-    }
+/// The word of care over the message's text, and the text in a box of its own, `height` points
+/// tall, that scrolls.
+fn text_box(ui: &mut Ui, source: &Source, t: &Tokens, height: f32) {
     crate::rtl::body(ui, |ui| {
         ui.label(egui::RichText::new(tl!("Shown as text: nothing in it runs, opens or is downloaded.")).color(t.text_dim).size(11.5));
         if source.truncated {
@@ -229,12 +226,52 @@ pub(crate) fn show(ui: &mut Ui, source: &Source, t: &Tokens) -> bool {
         }
     });
     egui::Frame::new().stroke(egui::Stroke::new(1.0, t.border)).fill(t.panel).inner_margin(6.0).show(ui, |ui| {
-        egui::ScrollArea::both().max_height(if source.details { 260.0 } else { 420.0 }).auto_shrink([false, false]).show(ui, |ui| {
+        // As tall as asked, whatever room is left: under a long summary, in Details, there is none.
+        egui::ScrollArea::both().max_height(height).min_scrolled_height(height).auto_shrink([false, false]).show(ui, |ui| {
             // Read only, selectable, and never a link.
             let mut text = source.text.as_str();
             ui.add(egui::TextEdit::multiline(&mut text).code_editor().desired_width(f32::INFINITY).frame(egui::Frame::NONE));
         });
     });
+}
+
+/// How much of the main window's height the dialog leaves for its title, its buttons, its frame
+/// and the room round it.
+const AROUND: f32 = 160.0;
+
+/// The dialog's content; whether Close was pressed. No taller than the main window has room for,
+/// so that its title and its buttons stay on screen however many servers the message passed and
+/// however long its addresses are (#2685): Details' summary, its word of care and its box of
+/// header lines scroll together, from the top each time the dialog opens; the box of lines is as
+/// tall as the room left under its word of care, up to 260 points in Details and 420 in View
+/// Source. `opening` tells one opening of the dialog from the next
+/// ([`crate::windows::Windows::dialog_gen`]).
+pub(crate) fn show(ui: &mut Ui, source: &Source, t: &Tokens, opening: u64) -> bool {
+    let mut close = false;
+    let room = (ui.ctx().content_rect().height() - AROUND).max(160.0);
+    // (Less the word of care, the box's frame and the gaps round them.)
+    let lines = room - 48.0;
+    if source.details {
+        // One scroll state for Details, at the top again for another opening: the server checks
+        // first, not where the last message's Details were left.
+        let mut area = egui::ScrollArea::vertical().id_salt("details_body").max_height(room).auto_shrink([false, true]);
+        let shown = egui::Id::unique("mailcraft-details-shown");
+        if ui.ctx().data(|d| d.get_temp::<u64>(shown)) != Some(opening) {
+            ui.ctx().data_mut(|d| d.insert_temp(shown, opening));
+            area = area.vertical_scroll_offset(0.0);
+        }
+        area.show(ui, |ui| {
+            // Room for the scroll bar beside the box of header lines and its own.
+            egui::Frame::NONE.inner_margin(egui::Margin { right: 12, ..egui::Margin::ZERO }).show(ui, |ui| {
+                details_summary(ui, source, t);
+                // No taller than the area, so that the box's top and its own scroll bar can be
+                // in view together.
+                text_box(ui, source, t, lines.clamp(120.0, 260.0));
+            });
+        });
+    } else {
+        text_box(ui, source, t, lines.clamp(120.0, 420.0));
+    }
     ui.add_space(4.0);
     crate::dialogs::button_row(ui, |ui| {
         if ui.add(egui::Button::new(tl!("Close")).min_size(vec2(72.0, 26.0))).clicked() {
