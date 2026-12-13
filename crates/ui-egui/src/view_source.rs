@@ -253,14 +253,19 @@ pub(crate) fn show(ui: &mut Ui, source: &Source, t: &Tokens, opening: u64) -> bo
     let lines = room - 48.0;
     if source.details {
         // One scroll state for Details, at the top again for another opening: the server checks
-        // first, not where the last message's Details were left.
-        let mut area = egui::ScrollArea::vertical().id_salt("details_body").max_height(room).auto_shrink([false, true]);
+        // first, not where the last message's Details were left. Another opening drops what egui
+        // kept of the last one, so the area starts as it did the first time. (The offset set back
+        // to 0 alone would keep the speed of a flick still coasting when Details were closed, and
+        // that would carry the new opening down with nobody touching it.)
+        let area = egui::ScrollArea::vertical().id_salt("details_body").max_height(room).auto_shrink([false, true]);
+        // The opening drawn last, and the area's id then.
         let shown = egui::Id::unique("mailcraft-details-shown");
-        if ui.ctx().data(|d| d.get_temp::<u64>(shown)) != Some(opening) {
-            ui.ctx().data_mut(|d| d.insert_temp(shown, opening));
-            area = area.vertical_scroll_offset(0.0);
+        if let Some((last, id)) = ui.ctx().data(|d| d.get_temp::<(u64, egui::Id)>(shown))
+            && last != opening
+        {
+            ui.ctx().data_mut(|d| d.remove::<egui::scroll_area::State>(id));
         }
-        area.show(ui, |ui| {
+        let drawn = area.show(ui, |ui| {
             // Room for the scroll bar beside the box of header lines and its own.
             egui::Frame::NONE.inner_margin(egui::Margin { right: 12, ..egui::Margin::ZERO }).show(ui, |ui| {
                 details_summary(ui, source, t);
@@ -269,6 +274,7 @@ pub(crate) fn show(ui: &mut Ui, source: &Source, t: &Tokens, opening: u64) -> bo
                 text_box(ui, source, t, lines.clamp(120.0, 260.0));
             });
         });
+        ui.ctx().data_mut(|d| d.insert_temp(shown, (opening, drawn.id)));
     } else {
         text_box(ui, source, t, lines.clamp(120.0, 420.0));
     }

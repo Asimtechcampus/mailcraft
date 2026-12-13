@@ -171,3 +171,62 @@ fn view_source_keeps_its_buttons_in_the_smallest_window() {
         }
     }
 }
+
+/// One frame of a finger on a touch screen at `pos`: the touch, and the pointer event the system
+/// sends with it (`pressed` for a finger put down or lifted, none for one that moves).
+fn finger(w: &mut Window, pos: egui::Pos2, phase: egui::TouchPhase) {
+    let events = &mut w.input_mut().events;
+    events.push(egui::Event::Touch { device_id: egui::TouchDeviceId(1), id: egui::TouchId(1), phase, pos, force: None });
+    match phase {
+        egui::TouchPhase::Start | egui::TouchPhase::End => {
+            let pressed = phase == egui::TouchPhase::Start;
+            events.push(egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE });
+        }
+        _ => events.push(egui::Event::PointerMoved(pos)),
+    }
+    w.step();
+}
+
+/// Details flicked down on a touch screen and closed with Escape while they still coast, then
+/// opened again: they open at the top, the server checks in view, and stay there, not carried
+/// down by what was left of the flick.
+#[test]
+fn details_flicked_and_closed_open_at_the_top_again_and_stay() {
+    for theme in ["light", "dark"] {
+        let (mut w, id) = window_with_a_long_route(theme);
+        w.state_mut().run("mail.details", json!({"id": id})).unwrap();
+        w.run_steps(4);
+        let top = lowest(&w, "Server checks").min.y - 4.0;
+        // A finger put down on the area beside the heading, off any of its widgets, and thrown
+        // upwards: the content coasts down. (egui lets a finger drag a scroll area only on a
+        // screen it has seen touched before: a touch that came to nothing comes first.)
+        let heading = lowest(&w, "Server checks");
+        let mut at = egui::pos2(dialog_rect(&w).center().x.max(heading.max.x + 40.0), heading.center().y);
+        for phase in [egui::TouchPhase::Start, egui::TouchPhase::Cancel] {
+            w.input_mut().events.push(egui::Event::Touch { device_id: egui::TouchDeviceId(1), id: egui::TouchId(0), phase, pos: at, force: None });
+        }
+        w.run_steps(2);
+        finger(&mut w, at, egui::TouchPhase::Start);
+        for _ in 0..4 {
+            at.y -= 25.0;
+            finger(&mut w, at, egui::TouchPhase::Move);
+        }
+        finger(&mut w, at, egui::TouchPhase::End);
+        w.step();
+        let coasting = lowest(&w, "Server checks").min.y - 4.0;
+        assert!(coasting < top - 0.5, "{theme}: fixture: the flick scrolls Details down (the server checks at {coasting}, first at {top})");
+        w.step();
+        let still = lowest(&w, "Server checks").min.y - 4.0;
+        assert!(
+            still < coasting - 0.5,
+            "{theme}: fixture: Details still coast when Escape is pressed (the server checks at {coasting}, then at {still})"
+        );
+        testing::key(&mut w, egui::Key::Escape);
+        assert!(w.state().dialog.is_none(), "{theme}: Escape closes Details");
+        w.state_mut().run("mail.details", json!({"id": id})).unwrap();
+        w.run_steps(30);
+        let again = lowest(&w, "Server checks").min.y - 4.0;
+        assert!((again - top).abs() < 0.5, "{theme}: opened again, Details stay at the top (the server checks at {again}, first at {top})");
+        close(&mut w, &format!("{theme} Details opened again"));
+    }
+}
