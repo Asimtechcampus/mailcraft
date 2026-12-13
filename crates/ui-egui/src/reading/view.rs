@@ -572,10 +572,12 @@ pub fn show(app: &mut MailApp, ui: &mut Ui, message: &Arc<Message>, place: Place
         (entry.key, entry.laid) = (Some(key), next);
     }
     drop(pictures);
+    // The words of the search in view, tinted in the message being read from its list (#2086).
+    let found = (place == Place::Pane).then(|| crate::search_marks::Found::in_view(app, &ctx, mailcraft_model::words::BODY)).flatten();
     let mut state = app.text_selection.state(place);
     // A copy that waited for the layout to be whole is due now.
     let due = state.as_deref_mut().and_then(|state| state.bind(&entry.doc, entry.laid.done));
-    let (origin, asked) = paint(ui, &entry.laid, &t, access, state, &flagged);
+    let (origin, asked) = paint(ui, &entry.laid, &t, access, state, &flagged, found.as_deref());
     #[cfg(test)]
     {
         entry.origin = origin;
@@ -703,7 +705,8 @@ struct Hover {
 /// its links, and through its text when it selects (`state` is the selection of the place the
 /// layout is shown in). Where its top left is, and what its menu was asked to do.
 /// `flagged` are the addresses of the links that go somewhere other than their text says: each
-/// wears a frame, and its tip says so.
+/// wears a frame, and its tip says so. What `found` names has [`Tokens::find_highlight`] behind
+/// it: the words of the search in view (#2086).
 pub fn paint(
     ui: &mut Ui,
     laid: &Laid,
@@ -711,6 +714,7 @@ pub fn paint(
     access: Access,
     mut state: Option<&mut select::PlaceState>,
     flagged: &[String],
+    found: Option<&crate::search_marks::Found>,
 ) -> (egui::Pos2, Option<Action>) {
     let (area, _) = ui.allocate_exact_size(vec2(laid.size.x.max(1.0), laid.size.y.max(1.0)), Sense::hover());
     let origin = area.min.to_vec2();
@@ -774,6 +778,13 @@ pub fn paint(
                                     egui::StrokeKind::Outside,
                                 );
                             }
+                        }
+                    }
+                }
+                if let Some(found) = found {
+                    for range in found.chars_in(&text.job.text) {
+                        for r in char_rects(&galley, &range) {
+                            painter.rect_filled(r.translate(at.to_vec2()), 2.0, t.find_highlight);
                         }
                     }
                 }
