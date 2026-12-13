@@ -688,9 +688,22 @@ fn append_plain_link(out: &mut String, shown: &str, url: &str) {
     // A telephone number says its link however it is spaced (`+44 (0)20…`).
     let digits = |t: &str| t.replace("(0)", "").chars().filter(char::is_ascii_digit).collect::<String>();
     let number = url.to_ascii_lowercase().starts_with("tel:") && digits(shown) == digits(bare);
-    if !number && !shown.eq_ignore_ascii_case(url) && !shown.eq_ignore_ascii_case(bare) {
+    if !number && !same_address(shown, url) && !same_address(shown, bare) {
         out.push_str(&format!(" <{url}>"));
     }
+}
+
+/// Whether two addresses are the same: their scheme and host (`https://Lumen.example` of
+/// `https://Lumen.example/Sale`, `Lumen.example` of `Lumen.example/Sale`) in either case, what
+/// follows (path, query) letter for letter, as `/Sale` and `/sale` can be different pages.
+fn same_address(a: &str, b: &str) -> bool {
+    let host_end = |s: &str| {
+        let start = s.find("://").filter(|&i| !s[..i].contains(['/', '?', '#'])).map_or(0, |i| i + 3);
+        s[start..].find(['/', '?', '#']).map_or(s.len(), |i| start + i)
+    };
+    let (a_host, a_rest) = a.split_at(host_end(a));
+    let (b_host, b_rest) = b.split_at(host_end(b));
+    a_host.eq_ignore_ascii_case(b_host) && a_rest == b_rest
 }
 
 impl Run {

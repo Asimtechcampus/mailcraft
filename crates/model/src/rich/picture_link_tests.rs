@@ -38,3 +38,20 @@ fn a_picture_s_address_is_written_only_after_its_description_and_only_where_the_
     // An address the HTML part doesn't write (a quoted original's `cid:` link) isn't written here.
     assert_eq!(text_with_picture(linked("cid:logo@lumen.example")).to_plain_with(logo), "See [Lumen Studio logo] here");
 }
+
+#[test]
+fn a_description_or_link_text_that_differs_from_the_address_past_its_host_is_followed_by_it() {
+    // `/SALE` and `/sale` can be different pages: only the scheme and host are the same in either
+    // case.
+    let sale = "https://lumen.example/sale";
+    let text = text_with_picture(linked(sale));
+    assert_eq!(text.to_plain_with(|_| Some("lumen.example/SALE".into())), format!("See [lumen.example/SALE] <{sale}> here"));
+    let words = |shown: &str| RichText::from_paragraphs(vec![Paragraph::new(vec![Run::new(shown, linked(sale))], ListKind::None)]);
+    assert_eq!(words("lumen.example/SALE").to_plain(), format!("lumen.example/SALE <{sale}>"));
+    // A scheme, host or mail address in other capitals still says the address, as before.
+    assert_eq!(text.to_plain_with(|_| Some("HTTPS://Lumen.Example/sale".into())), "See [HTTPS://Lumen.Example/sale] here");
+    assert_eq!(words("Lumen.Example/sale").to_plain(), "Lumen.Example/sale");
+    let ada =
+        |shown: &str| RichText::from_paragraphs(vec![Paragraph::new(vec![Run::new(shown, linked("mailto:ada@lumen.example"))], ListKind::None)]);
+    assert_eq!(ada("Ada@Lumen.example").to_plain(), "Ada@Lumen.example");
+}
