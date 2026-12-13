@@ -402,6 +402,8 @@ mod view_source;
 #[cfg(test)]
 mod view_source_fit_tests;
 #[cfg(test)]
+mod view_source_route_tests;
+#[cfg(test)]
 mod view_source_tests;
 mod web_gif;
 pub mod widgets;

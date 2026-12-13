@@ -186,32 +186,54 @@ fn details_summary(ui: &mut Ui, source: &Source, t: &Tokens) {
     heading(ui, t, tl!("All header lines"));
 }
 
+/// How wide `text` is on one line, in `ui`'s font.
+fn one_line_width(ui: &Ui, text: &egui::RichText) -> f32 {
+    egui::WidgetText::from(text.clone()).into_galley(ui, Some(egui::TextWrapMode::Extend), f32::INFINITY, egui::FontSelection::Default).size().x
+}
+
 /// The servers it passed, side by side: each with its address and, after the first, when it took
-/// the message in; the account's own, the last, marked.
+/// the message in; the account's own, the last, marked. A server that doesn't fit in what is left
+/// of its row starts the next row, its arrow with it (#2685): egui gives a frame in a wrapping row
+/// whatever is left of the row, and a long name there was wrapped down to a letter a line, as
+/// tall as many screens, and its frame, wider than that end of the row, ran past it and made the
+/// dialog wider than the window. A name longer than a whole row still wraps, in a row of its own.
 fn route(ui: &mut Ui, source: &Source, t: &Tokens) {
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing = vec2(6.0, 8.0);
+        // The whole of a row: nothing is on it yet.
+        let row = ui.available_size_before_wrap().x;
+        let gap = ui.spacing().item_spacing.x;
         let last = source.route.len().saturating_sub(1);
         for (n, hop) in source.route.iter().enumerate() {
-            if n > 0 {
-                ui.label(egui::RichText::new("→").color(t.text_dim));
-            }
             let own = n == last && source.route.len() > 1;
             let (fill, edge) = if own { (t.accent_soft, t.accent) } else { (t.surface_sunken, t.border) };
-            egui::Frame::new().fill(fill).stroke(egui::Stroke::new(1.0, edge)).corner_radius(6.0).inner_margin(egui::Margin::symmetric(10, 6)).show(
-                ui,
-                |ui| {
-                    ui.vertical(|ui| {
-                        if own {
-                            ui.label(egui::RichText::new(tl!("your server")).size(11.0).color(t.accent_soft_text));
-                        }
-                        ui.label(egui::RichText::new(hop.name.as_str()).color(t.text));
-                        for line in [hop.ip.as_deref(), hop.date.as_deref()].into_iter().flatten() {
-                            ui.label(egui::RichText::new(line).size(11.0).color(t.text_dim));
-                        }
-                    });
-                },
-            );
+            let frame =
+                egui::Frame::new().fill(fill).stroke(egui::Stroke::new(1.0, edge)).corner_radius(6.0).inner_margin(egui::Margin::symmetric(10, 6));
+            let mut lines = Vec::new();
+            if own {
+                lines.push(egui::RichText::new(tl!("your server")).size(11.0).color(t.accent_soft_text));
+            }
+            lines.push(egui::RichText::new(hop.name.as_str()).color(t.text));
+            for line in [hop.ip.as_deref(), hop.date.as_deref()].into_iter().flatten() {
+                lines.push(egui::RichText::new(line).size(11.0).color(t.text_dim));
+            }
+            if n > 0 {
+                let arrow = egui::RichText::new("→").color(t.text_dim);
+                let width = lines.iter().map(|line| one_line_width(ui, line)).fold(0.0, f32::max) + frame.total_margin().sum().x;
+                // The arrow and the whole of the server after it, or a whole row.
+                let wanted = (one_line_width(ui, &arrow) + gap + width).min(row);
+                if ui.available_size_before_wrap().x < wanted {
+                    ui.end_row();
+                }
+                ui.label(arrow);
+            }
+            frame.show(ui, |ui| {
+                ui.vertical(|ui| {
+                    for line in lines {
+                        ui.label(line);
+                    }
+                });
+            });
         }
     });
 }
