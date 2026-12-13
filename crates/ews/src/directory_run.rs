@@ -1320,7 +1320,10 @@ fn refusal(mut outcome: EventOutcome, asked: Asked) -> EventOutcome {
         Asked::Code(ResponseCode::ItemNotFound | ResponseCode::FolderNotFound) => (EventResult::Gone, ""),
         Asked::Code(ResponseCode::AccessDenied) => (EventResult::Denied, ""),
         Asked::Code(
-            ResponseCode::ServerBusy | ResponseCode::InternalServerError | ResponseCode::MailboxUnavailable | ResponseCode::TimeoutExpired,
+            ResponseCode::ServerBusy
+            | ResponseCode::InternalServerError { .. }
+            | ResponseCode::MailboxUnavailable { .. }
+            | ResponseCode::TimeoutExpired,
         ) => (EventResult::Failed, "the server couldn't do it just now"),
         // Changed on the server since it was read: the server's version is kept, and the owner
         // told (the read that follows brings it).
@@ -1334,11 +1337,12 @@ fn refusal(mut outcome: EventOutcome, asked: Asked) -> EventOutcome {
             outcome.error = why;
             return outcome;
         }
-        // (Any other code is named, as the short identifier it is, and said in the log with the
-        // kind of change: the next refusal of a new kind names itself, #2682. Nothing else the
-        // server wrote is kept, and nothing of the event is logged.)
+        // (Any other code is named, as the short identifier it is, and the log says the refusal
+        // with the kind of change: the next refusal of a new kind names itself, #2682. The log
+        // names the code only when it is one named here (`ResponseCode::logged`). Nothing else
+        // the server wrote is kept, and nothing of the event is logged.)
         Asked::Code(code) => {
-            log::warn!("ews calendar: the server refused an event change ({:?}) with {code}", outcome.op.kind);
+            log::warn!("ews calendar: the server refused an event change ({:?}) with {}", outcome.op.kind, code.logged());
             outcome.result = EventResult::Refused;
             outcome.error = Error::Server(code).to_string();
             return outcome;
@@ -1364,7 +1368,10 @@ fn refusal_contact(mut outcome: ContactOutcome, asked: Asked) -> ContactOutcome 
         Asked::Code(ResponseCode::ItemNotFound | ResponseCode::FolderNotFound) => (ContactResult::Gone, ""),
         Asked::Code(ResponseCode::AccessDenied) => (ContactResult::Denied, ""),
         Asked::Code(
-            ResponseCode::ServerBusy | ResponseCode::InternalServerError | ResponseCode::MailboxUnavailable | ResponseCode::TimeoutExpired,
+            ResponseCode::ServerBusy
+            | ResponseCode::InternalServerError { .. }
+            | ResponseCode::MailboxUnavailable { .. }
+            | ResponseCode::TimeoutExpired,
         ) => (ContactResult::Failed, "the server couldn't do it just now"),
         // Changed on the server since it was read: the server's version is kept, and the owner
         // told (the read that follows brings it).
@@ -1380,7 +1387,7 @@ fn refusal_contact(mut outcome: ContactOutcome, asked: Asked) -> ContactOutcome 
         }
         // (Any other code is named and logged as an event's is, #2682.)
         Asked::Code(code) => {
-            log::warn!("ews contacts: the server refused a contact change ({:?}) with {code}", outcome.op.kind);
+            log::warn!("ews contacts: the server refused a contact change ({:?}) with {}", outcome.op.kind, code.logged());
             outcome.result = ContactResult::Refused;
             outcome.error = Error::Server(code).to_string();
             return outcome;

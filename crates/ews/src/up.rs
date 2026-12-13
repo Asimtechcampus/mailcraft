@@ -88,8 +88,8 @@ fn refused_status(code: &ResponseCode) -> u16 {
 }
 
 /// Why a folder change was refused, in words that name nothing of the folder. A code these words
-/// don't cover is named as the short identifier it is, and said in the log with the kind of change
-/// (#2682).
+/// don't cover is named as the short identifier it is, and the log says the refusal with the kind
+/// of change, naming the code only when it is one named here ([`ResponseCode::logged`], #2682).
 fn why(code: &ResponseCode, change: &FolderChange) -> String {
     let text = match code.to_string().as_str() {
         "ErrorAccessDenied" => "the server doesn't allow it",
@@ -103,7 +103,7 @@ fn why(code: &ResponseCode, change: &FolderChange) -> String {
                 FolderChange::Move { .. } => "Move",
                 FolderChange::Delete { .. } => "Delete",
             };
-            log::warn!("ews up: the server refused a folder change ({kind}) with {code}");
+            log::warn!("ews up: the server refused a folder change ({kind}) with {}", code.logged());
             return Error::Server(code.clone()).to_string();
         }
     };
@@ -121,7 +121,7 @@ fn plain(code: &ResponseCode) -> String {
             "a recipient's address isn't one the server accepts".to_owned()
         }
         _ => {
-            log::warn!("ews sending: the server turned a send away with {code}");
+            log::warn!("ews sending: the server turned a send away with {}", code.logged());
             Error::Server(code.clone()).to_string()
         }
     }
@@ -647,8 +647,9 @@ impl<E: HttpExchange> Run<'_, E> {
                     return Ok(());
                 }
                 Err(Asked::Code(code)) => {
-                    // (The owner has the status; the log has the code, #2682.)
-                    log::warn!("ews up: the server refused a draft's change with {code}");
+                    // (The owner has the status; the log has the code when it is one named here,
+                    // #2682.)
+                    log::warn!("ews up: the server refused a draft's change with {}", code.logged());
                     done.refused = Some(refused_status(&code));
                     return Ok(());
                 }
@@ -698,7 +699,7 @@ impl<E: HttpExchange> Run<'_, E> {
             }
             Err(Asked::Stop(stop)) => return Err(Asked::Stop(stop)),
             Err(Asked::Code(code)) => {
-                log::warn!("ews up: the server refused a new draft with {code}");
+                log::warn!("ews up: the server refused a new draft with {}", code.logged());
                 done.refused = Some(refused_status(&code));
                 return Ok(());
             }
@@ -921,9 +922,12 @@ fn plain_or_lost(error: &Asked) -> SendOutcome {
     match error {
         Asked::Code(code) if NOT_SENT.contains(&code.to_string().as_str()) => SendOutcome::Held { lost: false, why: plain(code) },
         // (Any other code may follow the server having sent it: held as "may have been sent" all
-        // the same, and the code said in the log, #2682.)
+        // the same, and said in the log, its code when it is one named here, #2682.)
         Asked::Code(code) => {
-            log::warn!("ews sending: a send was answered with {code}, which may follow its being sent; it is held, not sent again by itself");
+            log::warn!(
+                "ews sending: a send was answered with {}, which may follow its being sent; it is held, not sent again by itself",
+                code.logged()
+            );
             SendOutcome::Held { lost: true, why: String::new() }
         }
         // (An answer that is none the service gives, a fault that may follow processing, or none

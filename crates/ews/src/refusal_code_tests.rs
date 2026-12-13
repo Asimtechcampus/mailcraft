@@ -1,9 +1,11 @@
 // SPDX-FileCopyrightText: MailCraft contributors
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! A change the server refuses with a code this program has no words of its own for (#2682): the
-//! reason the owner reads names the code, and the log says it at warn level with the kind of
-//! change. Nothing else the server wrote (its `MessageText`) and nothing of the item (a title, a
-//! name, a folder's name) reaches either.
+//! reason the owner reads names the code, and the log says the refusal at warn level with the kind
+//! of change. The log names the code only when it is one named here (`ResponseCode::logged`): any
+//! other is whatever the server wrote, which could be the password it was sent. Nothing else the
+//! server wrote (its `MessageText`) and nothing of the item (a title, a name, a folder's name)
+//! reaches either.
 
 use std::cell::RefCell;
 use std::collections::BTreeSet;
@@ -17,12 +19,16 @@ use mailcraft_model::sync::{
 };
 use mailcraft_model::{Address, Message, Response};
 
+use crate::error::UNLOGGED_CODE;
 use crate::standin::{AUTHORIZATION, StandIn, block_on};
 use crate::*;
 
 const URL: &str = "https://mail.example.org/EWS/Exchange.asmx";
 /// A code this program has no words for: a short identifier, as a server's codes are.
 const NEW_CODE: &str = "ErrorNobodyHasWordsForThis";
+/// A password, as a server that was sent it could write it back in place of a code: letters and
+/// digits, as a code is. The reason may name it (only the owner reads that), the log never.
+const PASSWORD: &str = "Hunter2Secret";
 /// What the server writes beside its code: its own words, which may hold anything.
 const SERVER_TEXT: &str = "Lovelace may not have this one";
 /// What the items are called here: never in a reason a server's code gives, nor in the log.
@@ -81,6 +87,13 @@ fn assert_warned(code: &str, doing: &str) {
 fn assert_not_logged(code: &str) {
     let logged = logged();
     assert!(logged.iter().all(|(_, line)| !line.contains(code)), "nothing logged names {code}: {logged:?}");
+}
+
+/// The warn line says what was asked (`doing`) and that its code isn't named, and no line of the
+/// log names `code`: a code none of those named here may be anything, a password included.
+fn assert_warned_unnamed(code: &str, doing: &str) {
+    assert_warned(UNLOGGED_CODE, doing);
+    assert_not_logged(code);
 }
 
 /// The reason names `code`, and nothing of the item or of the server's words.
@@ -160,8 +173,8 @@ fn events_refused(kind: EventChangeKind, operation: &'static str, code: &'static
 }
 
 /// An appointment the server won't make, change, delete or answer for a code this program has no
-/// words for says the code, and the log says it with the kind of change: the next such refusal
-/// names itself in the account's problems (#2682).
+/// words for says the code, and the log says the refusal with the kind of change: the next such
+/// refusal names itself in the account's problems (#2682).
 #[test]
 fn an_event_refused_with_a_code_of_no_words_here_names_the_code() {
     for (kind, operation) in [
@@ -170,11 +183,13 @@ fn an_event_refused_with_a_code_of_no_words_here_names_the_code() {
         (EventChangeKind::Delete, "DeleteItem"),
         (EventChangeKind::Respond, "CreateItem"),
     ] {
-        keep_log();
-        let outcome = events_refused(kind, operation, NEW_CODE);
-        assert_eq!(outcome.result, EventResult::Refused, "{kind:?}: {outcome:?}");
-        assert_named(&outcome.error, NEW_CODE);
-        assert_warned(NEW_CODE, &format!("{kind:?}"));
+        for code in [NEW_CODE, PASSWORD] {
+            keep_log();
+            let outcome = events_refused(kind, operation, code);
+            assert_eq!(outcome.result, EventResult::Refused, "{kind:?}: {outcome:?}");
+            assert_named(&outcome.error, code);
+            assert_warned_unnamed(code, &format!("{kind:?}"));
+        }
     }
 }
 
@@ -186,7 +201,7 @@ fn an_event_refused_with_words_for_a_code_names_none_of_them() {
     let outcome = events_refused(EventChangeKind::Create, "CreateItem", "Lovelace and Grace said no");
     assert_eq!(outcome.result, EventResult::Refused, "{outcome:?}");
     assert_named(&outcome.error, "an unnamed error");
-    assert_warned("an unnamed error", "Create");
+    assert_warned(UNLOGGED_CODE, "Create");
 }
 
 /// A code that has words here still has them, and nothing of it is logged.
@@ -219,22 +234,24 @@ fn a_contact_refused_with_a_code_of_no_words_here_names_the_code() {
     for (kind, operation) in
         [(ContactChangeKind::Create, "CreateItem"), (ContactChangeKind::Change, "UpdateItem"), (ContactChangeKind::Delete, "DeleteItem")]
     {
-        keep_log();
-        let standin = StandIn::new();
-        let refusing = Refusing { inner: &standin, operation, code: NEW_CODE };
-        let request = EwsDirectoryRequest {
-            account: 1,
-            email: "ada@example.org".into(),
-            url: URL.into(),
-            contact_changes: Some(ContactsUpload { account: 1, email: "ada@example.org".into(), ops: vec![contact_op(kind)] }),
-            ..Default::default()
-        };
-        let result = directory(&refusing, &request);
-        let outcomes = result.contacts_uploaded.expect("the change was answered").outcomes;
-        assert_eq!(outcomes.len(), 1);
-        assert_eq!(outcomes[0].result, ContactResult::Refused, "{kind:?}: {:?}", outcomes[0]);
-        assert_named(&outcomes[0].error, NEW_CODE);
-        assert_warned(NEW_CODE, &format!("{kind:?}"));
+        for code in [NEW_CODE, PASSWORD] {
+            keep_log();
+            let standin = StandIn::new();
+            let refusing = Refusing { inner: &standin, operation, code };
+            let request = EwsDirectoryRequest {
+                account: 1,
+                email: "ada@example.org".into(),
+                url: URL.into(),
+                contact_changes: Some(ContactsUpload { account: 1, email: "ada@example.org".into(), ops: vec![contact_op(kind)] }),
+                ..Default::default()
+            };
+            let result = directory(&refusing, &request);
+            let outcomes = result.contacts_uploaded.expect("the change was answered").outcomes;
+            assert_eq!(outcomes.len(), 1);
+            assert_eq!(outcomes[0].result, ContactResult::Refused, "{kind:?}: {:?}", outcomes[0]);
+            assert_named(&outcomes[0].error, code);
+            assert_warned_unnamed(code, &format!("{kind:?}"));
+        }
     }
 }
 
@@ -256,12 +273,14 @@ fn a_folder_change_refused_with_a_code_of_no_words_here_names_the_code() {
         (FolderChange::Delete { id: empty.id.clone(), shown: Default::default() }, "DeleteFolder", "Delete"),
     ];
     for (change, operation, doing) in changes {
-        keep_log();
-        let refusing = Refusing { inner: &standin, operation, code: NEW_CODE };
-        let result = mail(&refusing, &folder_request(change));
-        let ChangeOutcome::Refused { why } = &result.changes[0].outcome else { panic!("{doing}: {:?}", result.changes) };
-        assert_named(why, NEW_CODE);
-        assert_warned(NEW_CODE, doing);
+        for code in [NEW_CODE, PASSWORD] {
+            keep_log();
+            let refusing = Refusing { inner: &standin, operation, code };
+            let result = mail(&refusing, &folder_request(change.clone()));
+            let ChangeOutcome::Refused { why } = &result.changes[0].outcome else { panic!("{doing}: {:?}", result.changes) };
+            assert_named(why, code);
+            assert_warned_unnamed(code, doing);
+        }
     }
 }
 
@@ -278,20 +297,28 @@ fn a_folder_change_refused_with_a_code_that_has_words_here_says_them() {
     assert_not_logged("ErrorFolderExists");
 }
 
-/// A draft the server won't make or change has a status only, and its code is said in the log.
+/// A draft the server won't make or change has a status only, and the refusal is said in the log
+/// (its code only when it is one named here).
 #[test]
-fn a_draft_refused_with_a_code_is_logged_with_the_code() {
+fn a_draft_refused_with_a_code_is_logged() {
     let new = DraftUp { message: 5, marker: "mark-9".into(), saves: 1, subject: Some(TITLE.into()), ..Default::default() };
     let changed = DraftUp { id: "draft-1".into(), change_key: "key-1".into(), ..new.clone() };
     for (draft, operation, doing) in [(new, "CreateItem", "a new draft"), (changed, "UpdateItem", "a draft's change")] {
-        keep_log();
-        let standin = StandIn::new();
-        let refusing = Refusing { inner: &standin, operation, code: NEW_CODE };
-        let request =
-            EwsMailRequest { email: "ada@example.org".into(), url: URL.into(), inbox_pass: false, drafts: vec![draft], ..Default::default() };
-        let result = mail(&refusing, &request);
-        assert_eq!(result.drafts[0].refused, Some(400), "{doing}: {:?}", result.drafts);
-        assert_warned(NEW_CODE, doing);
+        for code in [NEW_CODE, PASSWORD] {
+            keep_log();
+            let standin = StandIn::new();
+            let refusing = Refusing { inner: &standin, operation, code };
+            let request = EwsMailRequest {
+                email: "ada@example.org".into(),
+                url: URL.into(),
+                inbox_pass: false,
+                drafts: vec![draft.clone()],
+                ..Default::default()
+            };
+            let result = mail(&refusing, &request);
+            assert_eq!(result.drafts[0].refused, Some(400), "{doing}: {:?}", result.drafts);
+            assert_warned_unnamed(code, doing);
+        }
     }
 }
 
@@ -337,11 +364,45 @@ fn a_send_turned_away_with_a_code_that_has_words_here_says_them() {
 }
 
 /// A send answered with a code that may follow its being sent is held as "may have been sent", as
-/// before; the log names the code, and doesn't call the answer lost.
+/// before; the log says so (naming the code only when it is one named here), and doesn't call the
+/// answer lost. (A send turned away before anything was done has a code of `NOT_SENT`'s, each
+/// one named here.)
 #[test]
-fn a_send_answered_with_a_code_that_may_follow_it_is_held_and_the_code_logged() {
-    keep_log();
-    assert_eq!(send_answered(NEW_CODE), SendOutcome::Held { lost: true, why: String::new() });
-    assert_warned(NEW_CODE, "send");
-    assert!(logged().iter().all(|(_, line)| !line.contains("was lost")), "{:?}", logged());
+fn a_send_answered_with_a_code_that_may_follow_it_is_held_and_logged() {
+    for code in [NEW_CODE, PASSWORD] {
+        keep_log();
+        assert_eq!(send_answered(code), SendOutcome::Held { lost: true, why: String::new() });
+        assert_warned_unnamed(code, "send");
+        assert!(logged().iter().all(|(_, line)| !line.contains("was lost")), "{:?}", logged());
+    }
+}
+
+/// Two codes taken here as one case (`ErrorMailboxMoveInProgress` with
+/// `ErrorMailboxStoreUnavailable`, `ErrorInternalServerTransientError` with
+/// `ErrorInternalServerError`) are named as the server gave them, in the reason and in the log;
+/// what is done about them is the same as before (an event's change waits to be tried again).
+#[test]
+fn a_code_taken_as_one_case_with_another_is_named_as_the_server_gave_it() {
+    for (code, other) in
+        [("ErrorMailboxMoveInProgress", "ErrorMailboxStoreUnavailable"), ("ErrorInternalServerTransientError", "ErrorInternalServerError")]
+    {
+        keep_log();
+        let standin = StandIn::new();
+        let refusing = Refusing { inner: &standin, operation: "CreateFolder", code };
+        let change = FolderChange::Create { folder: 10, name: TITLE.into(), parent: String::new(), parent_folder: None };
+        let result = mail(&refusing, &folder_request(change));
+        let ChangeOutcome::Refused { why } = &result.changes[0].outcome else { panic!("{code}: {:?}", result.changes) };
+        assert_named(why, code);
+        assert!(!why.contains(other), "{code} is not named {other}: {why:?}");
+        assert_warned(code, "Create");
+        assert_not_logged(other);
+
+        keep_log();
+        assert_eq!(send_answered(code), SendOutcome::Held { lost: true, why: String::new() }, "{code}");
+        assert_warned(code, "send");
+        assert_not_logged(other);
+
+        let outcome = events_refused(EventChangeKind::Create, "CreateItem", code);
+        assert_eq!((outcome.result, outcome.error.as_str()), (EventResult::Failed, "the server couldn't do it just now"), "{code}");
+    }
 }
