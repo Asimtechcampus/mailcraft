@@ -37,9 +37,16 @@ END:VCARD\r\n");
         b"BEGIN:VCARD\nVERSION:3.0\nFN:Party \xf0\x9f\n\t\x8e\x89 time\nEND:VCARD\n",
         b"BEGIN:VCARD\rFN:Party \xf0\x9f\x8e\r \x89 time\rEND:VCARD\r",
         b"BEGIN:VCARD\r\nFN:Party \xf0\x9f\x8e\r\n \x89\r\n  time\r\nEND:VCARD",
+        // A line that holds less than the rest of the character: it goes on across more folds than
+        // one, an empty line among them, with or without a charset.
+        b"BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Party \xf0\r\n \x9f\r\n \x8e\x89 time\r\nEND:VCARD\r\n",
+        b"BEGIN:VCARD\nVERSION:4.0\nFN;CHARSET=UTF-8:Party \xf0\n \x9f\n\t\n \x8e\r \x89 time\nEND:VCARD\n",
     ] {
         assert_eq!(one(card).display_name, "Party 🎉 time", "{}", String::from_utf8_lossy(card));
     }
+    // One more cut right after the character that went on across folds.
+    let c = one(b"BEGIN:VCARD\r\nVERSION:3.0\r\nFN:\xf0\r\n \x9f\r\n \x8e\x89 Zo\xc3\r\n \xab\r\nEND:VCARD\r\n");
+    assert_eq!(c.display_name, "🎉 Zoë");
 }
 
 #[test]
@@ -76,6 +83,11 @@ fn what_no_split_character_explains_is_read_as_before() {
     assert_eq!(one(b"BEGIN:VCARD\r\nVERSION:3.0\r\nFN;CHARSET=UTF-8:Zo\xc3\r\n Ng\r\nEND:VCARD\r\n").display_name, "Zo\u{fffd}Ng");
     let c = one(b"BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Zo\xc3\r\nNOTE:\xab\r\nEND:VCARD\r\n");
     assert_eq!((c.display_name.as_str(), c.notes.as_str()), ("ZoÃ", "«"));
+    let c = one(b"BEGIN:VCARD\r\nVERSION:3.0\r\nFN:\xf0\r\n \x9f\r\nNOTE:\x8e\x89\r\nEND:VCARD\r\n");
+    assert_eq!((c.display_name.as_str(), c.notes.as_str()), ("ðŸ", "Ž‰"));
+    // Guessed, a line the character ends on that isn't UTF-8 anyway stays Windows-1252.
+    let c = one(b"BEGIN:VCARD\r\nVERSION:3.0\r\nNOTE:\xf0\r\n \x9f\r\n \x8e\x89 caf\xe9 x\r\nEND:VCARD\r\n");
+    assert_eq!(c.notes, "ðŸŽ‰ café x");
     // Quoted-printable soft line breaks are untouched.
     let c = one(b"BEGIN:VCARD\r\nVERSION:2.1\r\nFN:Zo\xc3\xab\r\nNOTE;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:M=C3=\r\n=BCller\r\nEND:VCARD\r\n");
     assert_eq!((c.display_name.as_str(), c.notes.as_str()), ("Zoë", "Müller"));
@@ -95,11 +107,32 @@ BEGIN:VCARD\r\nFN:Bj\xc3\r\n \xb6rk\r\nEND:VCARD\r\n",
     assert_eq!(read, [("Ada", "CAFÉ – BAR"), ("Zoë", ""), ("Björk", "")]);
 }
 
+#[test]
+fn a_card_is_vcard_2_1_where_parse_reads_it_so() {
+    // The cut that isn't (vCard 2.1 keeps a fold's white space), after a version that `parse` reads
+    // as 2.1: folded, or with a version in a component of the card's own, or in a quoted-printable
+    // value, which it doesn't read as the card's.
+    let note = b"NOTE:CAF\xc9\r\n \x96 BAR\r\nEND:VCARD\r\n";
+    for head in [
+        &b"BEGIN:VCARD\r\nVERSION:\r\n 2.1\r\n"[..],
+        b"BEGIN:VCARD\r\nVERSION:2\r\n .1\r\n",
+        b"BEGIN:VCARD\r\nVERSION:2.1\r\nBEGIN:X-THING\r\nVERSION:3.0\r\nEND:X-THING\r\n",
+        b"BEGIN:VCARD\r\nVERSION:2.1\r\nX-NOTE;ENCODING=QUOTED-PRINTABLE:a=\r\nVERSION:3.0\r\n",
+    ] {
+        let card = [head, note].concat();
+        assert_eq!(one(&card).notes, "CAFÉ – BAR", "{}", String::from_utf8_lossy(&card));
+    }
+    // And a card it doesn't read as 2.1, though a 2.1 is written in it.
+    let c = one(b"BEGIN:VCARD\r\nBEGIN:X-THING\r\nVERSION:2.1\r\nEND:X-THING\r\nFN:Zo\xc3\r\n \xab\r\nEND:VCARD\r\n");
+    assert_eq!(c.display_name, "Zoë");
+}
+
 proptest! {
     #[test]
     fn a_value_folded_at_any_byte_reads_as_it_does_unfolded(
         text in "(\\PC|[aé東🎉 ]){0,100}",
-        width in 4usize..80,
+        // Down to a byte a line, so that a character goes on across more folds than one.
+        width in 1usize..80,
         version in prop::sample::select(vec!["3.0", "4.0"]),
     ) {
         // Folded by counting bytes, wherever the characters are.
@@ -114,5 +147,25 @@ proptest! {
         let card = |note: &[u8]| [format!("BEGIN:VCARD\r\nVERSION:{version}\r\nFN:x\r\n").as_bytes(), note, b"\r\nEND:VCARD\r\n"].concat();
         let unfolded = String::from_utf8(card(line.as_bytes())).unwrap();
         prop_assert_eq!(parse_bytes(&card(&folded)), parse(&unfolded));
+    }
+
+    #[test]
+    fn where_a_version_is_folded_changes_nothing(
+        note in prop::collection::vec(any::<u8>().prop_filter("one line", |b| !matches!(b, b'\r' | b'\n')), 0..60),
+        width in 1usize..20,
+        version in prop::sample::select(vec!["2.1", "3.0", "4.0"]),
+        at in 0usize..4,
+    ) {
+        // The note's bytes, whatever they are, folded by counting them.
+        let mut folded = b"NOTE:".to_vec();
+        for (i, piece) in note.chunks(width).enumerate() {
+            if i > 0 {
+                folded.extend_from_slice(b"\r\n ");
+            }
+            folded.extend_from_slice(piece);
+        }
+        let card = |version: &str| [b"BEGIN:VCARD\r\nVERSION:", version.as_bytes(), b"\r\nFN:x\r\n", &folded, b"\r\nEND:VCARD\r\n"].concat();
+        let split = format!("{}\r\n {}", &version[..at.min(version.len())], &version[at.min(version.len())..]);
+        prop_assert_eq!(parse_bytes(&card(&split)), parse_bytes(&card(version)));
     }
 }

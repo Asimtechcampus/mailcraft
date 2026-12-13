@@ -39,9 +39,10 @@ pub fn reading(label: &str) -> Reading {
     }
 }
 
-/// How many bytes at the start of `after` finish the UTF-8 character that `before` stops in the
-/// middle of: 0 when `before` doesn't stop inside one, or when those bytes don't make a character
-/// UTF-8 allows.
+/// How far into `after`, what comes after a fold's space or tab, the UTF-8 character that `before`
+/// stops in the middle of goes on: the bytes that finish it, and the folds (line break, then a
+/// space or a tab) between them when a line holds less than the rest of it. 0 when `before` doesn't
+/// stop inside a character, or when what comes after doesn't finish one UTF-8 allows.
 pub fn split_character(before: &[u8], after: &[u8]) -> usize {
     // A character is at most four bytes, so one that isn't finished began at most three back.
     let from = before.len().saturating_sub(3);
@@ -55,18 +56,38 @@ pub fn split_character(before: &[u8], after: &[u8]) -> usize {
         Some(0xF0..=0xF4) => 4,
         _ => return 0,
     };
-    let need = width.saturating_sub(begun.len());
-    match after.get(..need) {
-        Some(end) if need > 0 && std::str::from_utf8(&[begun, end].concat()).is_ok() => need,
-        _ => 0,
+    if begun.len() >= width {
+        return 0;
     }
+    let mut character = begun.to_vec();
+    let mut at = 0usize;
+    while character.len() < width {
+        match after.get(at) {
+            Some(b'\r' | b'\n') => {
+                let fold = at.saturating_add(if after.get(at..at.saturating_add(2)) == Some(b"\r\n") { 2 } else { 1 });
+                // A line break that isn't a fold ends the property, and the character with it.
+                if !matches!(after.get(fold), Some(b' ' | b'\t')) {
+                    return 0;
+                }
+                at = fold.saturating_add(1);
+            }
+            Some(&byte) => {
+                character.push(byte);
+                at = at.saturating_add(1);
+            }
+            None => return 0,
+        }
+    }
+    if std::str::from_utf8(&character).is_ok() { at } else { 0 }
 }
 
 /// `bytes`, content lines that are read as UTF-8 (iCalendar's are; [`reading`] says which named sets
 /// are, or may be), with every character that a
 /// fold cut in two whole again before the fold: the bytes that finish it come up from after the
-/// fold's space or tab. Nothing else moves, so a text folded between characters, or not folded at
-/// all, comes back as it was (borrowed). The text unfolded is the same either way.
+/// fold's space or tab, and from after the folds that follow it when a line holds less than the
+/// rest of the character; the folds stay, one after the other. Nothing else moves, so a text folded
+/// between characters, or not folded at all, comes back as it was (borrowed). The text unfolded is
+/// the same either way.
 ///
 /// Only for content lines whose folds come out whole, line break and space: a vCard 2.1 fold,
 /// whose white space is part of the value, or a vCard value in a `CHARSET` of its own, is no place
@@ -89,12 +110,15 @@ pub fn mended(bytes: &[u8]) -> Cow<'_, [u8]> {
         }
         let after = next.saturating_add(1);
         // (A line break is no part of a character, so the look back never goes past this line.)
-        let taken = split_character(bytes.get(copied..end).unwrap_or(&[]), bytes.get(after..).unwrap_or(&[]));
-        if taken > 0 {
-            let finish = after.saturating_add(taken);
+        let span = split_character(bytes.get(copied..end).unwrap_or(&[]), bytes.get(after..).unwrap_or(&[]));
+        if span > 0 {
+            let finish = after.saturating_add(span);
             out.extend_from_slice(bytes.get(copied..end).unwrap_or(&[]));
-            out.extend_from_slice(bytes.get(after..finish).unwrap_or(&[]));
-            out.extend_from_slice(bytes.get(end..after).unwrap_or(&[]));
+            // From this fold to the character's end: its bytes, none of them ASCII, then the line
+            // breaks and spaces or tabs of the folds it went on across, each in its order.
+            let folded = bytes.get(end..finish).unwrap_or(&[]);
+            out.extend(folded.iter().filter(|b| !b.is_ascii()));
+            out.extend(folded.iter().filter(|b| b.is_ascii()));
             (copied, line) = (finish, finish);
         }
     }

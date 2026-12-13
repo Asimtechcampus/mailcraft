@@ -17,6 +17,11 @@ fn the_bytes_that_finish_a_cut_character_are_counted() {
     for (cut, rest) in cuts {
         assert_eq!(split_character(&b"Party \xf0\x9f\x8e"[..6 + cut], rest), rest.len(), "{cut}");
     }
+    // A line that holds less than the rest of the character: it goes on after the next fold, and
+    // the folds it goes on across count too (an empty line among them).
+    assert_eq!(split_character(b"\xf0", b"\x9f\r\n \x8e\x89"), 6);
+    assert_eq!(split_character(b"\xf0", b"\x9f\n\t\x8e\r \x89 time"), 7);
+    assert_eq!(split_character(b"\xc3", b"\r\n \xab"), 4);
     // Nothing cut, or no end for it.
     let whole: &[(&[u8], &[u8])] = &[
         (b"Zo\xc3\xab", b"\xab"),
@@ -25,6 +30,10 @@ fn the_bytes_that_finish_a_cut_character_are_counted() {
         (b"Zo\xc3", b""),
         (b"Zo\xc3", b"Ng"),
         (b"Zo\xe6\x9d", b"\r\n"),
+        // A line break that isn't a fold, a fold's white space that isn't all of it, no end.
+        (b"\xf0", b"\x9f\r\n\x8e\x89"),
+        (b"\xf0", b"\x9f\r\n  \x8e\x89"),
+        (b"\xf0", b"\x9f\r\n \x8e"),
         (b"\x9f\x8e\x89", b"\x89"),
         // Not a first byte UTF-8 has, or an end that makes no character it allows: an overlong
         // form, a surrogate, past U+10FFFF.
@@ -47,9 +56,23 @@ fn a_cut_character_comes_together_before_its_fold() {
     // A line whose start went up, and that ends in a cut character of its own.
     assert_eq!(mend(b"X:\xc3\r\n \xabcd\xc3\r\n \xbc"), b"X:\xc3\xab\r\n cd\xc3\xbc\r\n ");
     assert_eq!(mend(b"X:\xc3\r\n \xab\xc3\r\n \xbc"), b"X:\xc3\xab\r\n \xc3\xbc\r\n ");
+    // A character that goes on across more folds than one, an empty line among them: all of it
+    // comes up before the first fold, and the folds stay, one after the other.
+    assert_eq!(mend(b"SUMMARY:\xf0\r\n \x9f\r\n \x8e\x89"), b"SUMMARY:\xf0\x9f\x8e\x89\r\n \r\n ");
+    assert_eq!(mend(b"A:\xf0\n \x9f\r\n\t\r\n \x8e\r \x89!"), b"A:\xf0\x9f\x8e\x89\n \r\n\t\r\n \r !");
+    assert_eq!(mend(b"X:\xf0\r\n \x9f\r\n \x8e\x89\xc3\r\n \xa9"), b"X:\xf0\x9f\x8e\x89\r\n \r\n \xc3\xa9\r\n ");
     // Nothing to do: the same bytes, not a copy.
-    let alone: [&[u8]; 7] =
-        [b"SUMMARY:Zo\xc3\xab\r\n  Ng\r\n", b"", b"\r\n \r\n", b"X:\xc3\r\nY:\xab", b"X:\xc3\r\n  \xab", b"X:\xc3\r\n\xab", b"X:\xc3"];
+    let alone: [&[u8]; 9] = [
+        b"SUMMARY:Zo\xc3\xab\r\n  Ng\r\n",
+        b"",
+        b"\r\n \r\n",
+        b"X:\xc3\r\nY:\xab",
+        b"X:\xc3\r\n  \xab",
+        b"X:\xc3\r\n\xab",
+        b"X:\xc3",
+        b"X:\xf0\r\n \x9f\r\nY:\x8e\x89",
+        b"X:\xf0\r\n \x9f\r\n \x8e",
+    ];
     for same in alone {
         assert!(matches!(mended(same), Cow::Borrowed(b) if b == same), "{same:?}");
     }
@@ -98,7 +121,8 @@ proptest! {
     #[test]
     fn text_folded_at_any_byte_unfolds_to_itself_with_every_line_utf8(
         text in "(\\PC|[aé東🎉 ]){0,200}",
-        width in 4usize..80,
+        // Down to a byte a line, so that a character goes on across more folds than one.
+        width in 1usize..80,
         fold in prop::sample::select(vec!["\r\n ", "\r\n\t", "\n "]),
     ) {
         // Folded by counting bytes, wherever the characters are.

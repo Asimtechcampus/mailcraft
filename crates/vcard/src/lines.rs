@@ -40,8 +40,11 @@ pub(crate) fn prefix(s: &str, max: usize) -> &str {
 ///
 /// A UTF-8 character that a fold cut in two (a writer that counts 75 bytes and nothing else, RFC
 /// 6350 §3.2) is read whole: the bytes that finish it come up from after the fold's space or tab
-/// to the line it began on, so that neither line is read with half a character ([`cut_end`] says
-/// when). The text unfolded is the same either way.
+/// (and after the folds that follow, when a line holds less than the rest of it) to the line it
+/// began on, so that no line is read with part of a character ([`cut_end`] says when). The text
+/// unfolded is the same either way. Not in a card [`parse`](crate::parse) reads as vCard 2.1,
+/// which folds where there is white space and keeps it: which cards those are is read by `parse`
+/// itself, from the text with every line read on its own, as before anything moves.
 pub(crate) fn text_from_bytes(bytes: &[u8]) -> String {
     if bytes.starts_with(&[0xFF, 0xFE]) || bytes.starts_with(&[0xFE, 0xFF]) {
         return mailcraft_charset::decode(bytes, "utf-16");
@@ -50,49 +53,72 @@ pub(crate) fn text_from_bytes(bytes: &[u8]) -> String {
     if bytes.is_ascii() {
         return String::from_utf8_lossy(bytes).into_owned();
     }
+    // No character cut at a fold, as in most files: read once.
+    let (text, moved) = lines_read(bytes, |_| true);
+    if !moved {
+        return text;
+    }
+    // Read again, leaving the lines of vCard 2.1 cards as they were.
+    let v21 = crate::read::v21_lines(&lines_read(bytes, |_| false).0);
+    lines_read(bytes, |line| v21.get(line) != Some(&true)).0
+}
+
+/// The text of `bytes` line by line, as [`text_from_bytes`] reads it, with a character cut at a
+/// fold read whole where `mend` says so for the physical line it began on (counted from 0); and
+/// whether one was.
+fn lines_read(bytes: &[u8], mend: impl Fn(usize) -> bool) -> (String, bool) {
     let mut out = String::with_capacity(bytes.len());
     // The charset of the property being read, for the folded lines that go on with it.
     let mut charset = String::new();
-    // For each card that is open, outermost first, whether it is vCard 2.1, as `parse` reads it.
-    let mut cards: Vec<bool> = Vec::new();
-    // How many bytes at the start of this line, after its space or tab, were read with the line
-    // before.
-    let mut taken = 0;
+    // How many bytes of the folded lines that come next, after their space or tab, were read with
+    // a line before them, and whether any were.
+    let (mut owed, mut moved) = (0usize, false);
     let mut rest = bytes;
+    let mut number = 0usize;
     while !rest.is_empty() {
         let (line, ending, after) = physical(rest);
         rest = after;
         let value = match line.split_first() {
             Some((&fold @ (b' ' | b'\t'), more)) => {
                 out.push(char::from(fold));
-                more.get(taken..).unwrap_or(&[])
+                let skip = owed.min(more.len());
+                owed = owed.saturating_sub(skip);
+                more.get(skip..).unwrap_or(&[])
             }
-            _ => match head_end(line) {
-                Some(colon) => {
-                    let (head, value) = (line.get(..colon).unwrap_or(&[]), line.get(colon..).unwrap_or(&[]));
-                    charset = charset_of(head);
-                    follow_cards(&mut cards, head, value);
-                    out.push_str(&String::from_utf8_lossy(head));
-                    value
+            _ => {
+                owed = 0;
+                match head_end(line) {
+                    Some(colon) => {
+                        let (head, value) = (line.get(..colon).unwrap_or(&[]), line.get(colon..).unwrap_or(&[]));
+                        charset = charset_of(head);
+                        out.push_str(&String::from_utf8_lossy(head));
+                        value
+                    }
+                    None => {
+                        charset.clear();
+                        line
+                    }
                 }
-                None => {
-                    charset.clear();
-                    line
-                }
-            },
+            }
         };
-        // vCard 2.1 folds where there is white space, and keeps it: no character is cut there.
-        let end = match physical(rest).0.split_first() {
-            Some((b' ' | b'\t', next)) if cards.last() != Some(&true) => next.get(..cut_end(value, next, &charset)).unwrap_or(&[]),
+        let end = match rest.split_first() {
+            Some((b' ' | b'\t', folded)) if mend(number) => folded.get(..cut_end(value, folded, &charset)).unwrap_or(&[]),
             _ => &[],
         };
-        taken = end.len();
-        let value = if end.is_empty() { Cow::Borrowed(value) } else { Cow::Owned([value, end].concat()) };
+        let value = if end.is_empty() {
+            Cow::Borrowed(value)
+        } else {
+            // The character's own bytes, without the folds it went on across.
+            let finish: Vec<u8> = end.iter().copied().filter(|b| !b.is_ascii()).collect();
+            (owed, moved) = (finish.len(), true);
+            Cow::Owned([value, &finish].concat())
+        };
         out.push_str(&value_text(&value, &charset));
         // The line break itself, as it was.
         out.push_str(&String::from_utf8_lossy(ending));
+        number = number.saturating_add(1);
     }
-    out
+    (out, moved)
 }
 
 /// The first physical line of `bytes` without its line break (CRLF, LF or CR), the line break,
@@ -107,14 +133,16 @@ fn physical(bytes: &[u8]) -> (&[u8], &[u8], &[u8]) {
     (bytes.get(..end).unwrap_or(&[]), bytes.get(end..next).unwrap_or(&[]), bytes.get(next..).unwrap_or(&[]))
 }
 
-/// How many bytes at the start of `next`, a folded line after its space or tab, finish a UTF-8
-/// character that `value` stops in the middle of, to be read with `value`. Only when the value is
-/// read as UTF-8 ([`value_text`]): its `CHARSET` is read as UTF-8, or the value is guessed (no
-/// `CHARSET`, US-ASCII) and both lines are UTF-8 once those bytes have moved. Otherwise none
-/// move, and each line is read on its own as before (Windows-1252 among them).
-fn cut_end(value: &[u8], next: &[u8], charset: &str) -> usize {
-    let taken = mailcraft_charset::fold::split_character(value, next);
-    if taken == 0 {
+/// How far into `folded`, what comes after the space or tab of the fold that follows `value`, a
+/// UTF-8 character that `value` stops in the middle of goes on (its bytes, and the folds between
+/// them: [`mailcraft_charset::fold::split_character`]), for it to be read with `value`. Only when
+/// the value is read as UTF-8 ([`value_text`]): its `CHARSET` is read as UTF-8, or the value is
+/// guessed (no `CHARSET`, US-ASCII) and the line the character begins on and the one it ends on are
+/// UTF-8 once its bytes have moved. Otherwise none move, and each line is read on its own as before
+/// (Windows-1252 among them).
+fn cut_end(value: &[u8], folded: &[u8], charset: &str) -> usize {
+    let span = mailcraft_charset::fold::split_character(value, folded);
+    if span == 0 {
         return 0;
     }
     // UTF-8 but for a character cut at the end.
@@ -122,27 +150,10 @@ fn cut_end(value: &[u8], next: &[u8], charset: &str) -> usize {
     let reading = if guessed_set(charset) { Reading::Guessed } else { mailcraft_charset::fold::reading(charset) };
     let is_utf8 = match reading {
         Reading::Utf8 => true,
-        Reading::Guessed => utf8(value) && next.get(taken..).is_some_and(utf8),
+        Reading::Guessed => utf8(value) && utf8(physical(folded.get(span..).unwrap_or(&[])).0),
         Reading::Other => false,
     };
-    if is_utf8 { taken } else { 0 }
-}
-
-/// Keeps `cards` in step with the cards `parse` reads: `BEGIN:VCARD` opens one, `END:VCARD`
-/// closes it, and `VERSION` says whether it is vCard 2.1. `value` starts with the `:`.
-fn follow_cards(cards: &mut Vec<bool>, head: &[u8], value: &[u8]) {
-    let name = head.split(|b| *b == b';').next().unwrap_or(&[]);
-    let name = name.rsplit(|b| *b == b'.').next().unwrap_or(&[]).trim_ascii();
-    let value = value.get(1..).unwrap_or(&[]).trim_ascii();
-    if name.eq_ignore_ascii_case(b"BEGIN") && value.eq_ignore_ascii_case(b"VCARD") {
-        cards.push(false);
-    } else if name.eq_ignore_ascii_case(b"END") && value.eq_ignore_ascii_case(b"VCARD") {
-        cards.pop();
-    } else if name.eq_ignore_ascii_case(b"VERSION")
-        && let Some(card) = cards.last_mut()
-    {
-        *card = value.starts_with(b"2.");
-    }
+    if is_utf8 { span } else { 0 }
 }
 
 /// Where the `:` that ends a line's name and parameters is: outside quotes, in the first kilobyte.
@@ -188,11 +199,18 @@ fn guessed_set(charset: &str) -> bool {
 #[derive(Clone, Copy)]
 pub(crate) struct Lines<'a> {
     rest: &'a str,
+    /// How many physical lines have been read.
+    read: usize,
 }
 
 impl<'a> Lines<'a> {
     pub(crate) fn new(text: &'a str) -> Lines<'a> {
-        Lines { rest: text.strip_prefix('\u{feff}').unwrap_or(text) }
+        Lines { rest: text.strip_prefix('\u{feff}').unwrap_or(text), read: 0 }
+    }
+
+    /// How many physical lines have been read so far.
+    pub(crate) fn read(&self) -> usize {
+        self.read
     }
 
     /// The next physical line, without its line break.
@@ -209,6 +227,7 @@ impl<'a> Lines<'a> {
         };
         let line = self.rest.get(..end).unwrap_or("");
         self.rest = self.rest.get(end.saturating_add(skip)..).unwrap_or("");
+        self.read = self.read.saturating_add(1);
         Some(line)
     }
 
