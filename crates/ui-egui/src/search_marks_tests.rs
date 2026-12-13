@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! The words of the search in view are tinted in the list and in the message being read (#2086).
 
-use egui::Shape;
 use egui::text::{LayoutJob, TextFormat};
+use egui::{Color32, Shape};
 use serde_json::json;
 
 use crate::people_view::testing::{self, Window};
-use crate::search_marks::{Found, tint};
+use crate::search_marks::{Found, tint, tint_galley};
 use crate::theme::Tokens;
 
 const BODY: u8 = mailcraft_model::words::BODY;
@@ -166,9 +166,18 @@ fn tinted_texts(w: &Window) -> Vec<String> {
 }
 
 /// How many rectangles were painted in the search's tint (the reading pane's).
+/// How many tints the reading pane's text has: they are put into the galleys, under the letters.
 fn tinted_rects(w: &Window) -> usize {
     let fill = Tokens::get(&w.ctx).find_highlight;
-    painted(w).into_iter().filter(|s| matches!(s, Shape::Rect(r) if r.fill == fill && r.rect.width() > 0.1)).count()
+    painted(w)
+        .into_iter()
+        .filter_map(|s| match s {
+            Shape::Text(text) => {
+                Some(text.galley.rows.iter().map(|row| row.row.visuals.mesh.vertices.iter().filter(|v| v.color == fill).count() / 4).sum::<usize>())
+            }
+            _ => None,
+        })
+        .sum()
 }
 
 fn search(w: &mut Window, query: &str) {
@@ -252,4 +261,55 @@ fn the_list_in_columns_tints_the_subject_too() {
     assert!(w.state().hit.rect("columnHeader", subject_column).is_some(), "the list is in columns");
     let subjects = tinted(&w, Line::Subject);
     assert!(!subjects.is_empty() && subjects.iter().all(|t| mailcraft_model::words::fold(t) == "atlas"), "{subjects:?}");
+}
+
+/// A found word on a background the message gives it is tinted over that background, under its
+/// letters and under a selection (#2086): the tint goes into the galley as a selection does.
+#[test]
+fn a_found_word_on_a_background_is_tinted_over_it_and_under_a_selection() {
+    use egui::text::{CCursor, CCursorRange};
+    let (background, fill, selected) = (Color32::from_rgb(200, 0, 0), Color32::from_rgb(0, 200, 0), Color32::from_rgb(0, 0, 200));
+    let ctx = egui::Context::default();
+    let mut order = Vec::new();
+    let mut frame = ctx.run_ui(egui::RawInput::default(), |ui| {
+        let mut job = LayoutJob::default();
+        let font = egui::FontId::proportional(14.0);
+        job.append("see ", 0.0, TextFormat::simple(font.clone(), Color32::BLACK));
+        job.append("the atlas", 0.0, TextFormat { background, ..TextFormat::simple(font.clone(), Color32::BLACK) });
+        job.append(" now", 0.0, TextFormat::simple(font, Color32::BLACK));
+        let mut galley = ui.fonts_mut(|f| f.layout_job(job));
+        let mut visuals = egui::Visuals::light();
+        visuals.selection.bg_fill = selected;
+        let range = CCursorRange::two(CCursor::new(4), CCursor::new(13));
+        egui::text_selection::visuals::paint_text_selection(&mut galley, &visuals, &range, None);
+        let atlas: Vec<_> = std::iter::once(8..13).collect();
+        tint_galley(&mut galley, &atlas, fill);
+        let row = &galley.rows[0].row;
+        let mesh = &row.visuals.mesh;
+        let glyphs = &row.visuals.glyph_vertex_range;
+        order = mesh
+            .indices
+            .chunks(3)
+            .map(|t| {
+                let v = t[0] as usize;
+                if glyphs.contains(&v) {
+                    "letter"
+                } else if mesh.vertices[v].color == background {
+                    "background"
+                } else if mesh.vertices[v].color == fill {
+                    "found"
+                } else if mesh.vertices[v].color == selected {
+                    "selected"
+                } else {
+                    "other"
+                }
+            })
+            .collect::<Vec<_>>();
+    });
+    frame.textures_delta.clear();
+    let first = |what: &str| order.iter().position(|o| *o == what).unwrap();
+    let last = |what: &str| order.iter().rposition(|o| *o == what).unwrap();
+    assert!(last("background") < first("found"), "{order:?}");
+    assert!(last("found") < first("selected"), "{order:?}");
+    assert!(last("selected") < first("letter"), "{order:?}");
 }

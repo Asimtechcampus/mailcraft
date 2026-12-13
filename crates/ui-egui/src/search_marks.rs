@@ -166,3 +166,48 @@ pub(crate) fn tint(job: &mut LayoutJob, marks: &[Range<usize>], fill: Color32) {
     }
     job.sections = out;
 }
+
+/// Tint `ranges` (characters, sorted, as [`Found::in_texts`] gives them) inside a laid-out text's
+/// galley, as egui puts a selection there: after the backgrounds the message gives its spans, so a
+/// word on a coloured background is still seen to be found, and before the letters. A selection
+/// already in the galley stays over the tint: each is put at the row's first letter, in front of
+/// what was put there before.
+pub(crate) fn tint_galley(galley: &mut Arc<egui::Galley>, ranges: &[Range<usize>], fill: Color32) {
+    let Some(last) = ranges.last().map(|r| r.end) else { return };
+    let galley = Arc::make_mut(galley);
+    let mut index = 0usize;
+    for placed in &mut galley.rows {
+        let glyphs = placed.row.glyphs.len();
+        let spans: Vec<(f32, f32)> = ranges
+            .iter()
+            .filter(|r| r.start < index.saturating_add(glyphs) && r.end > index)
+            .filter_map(|r| {
+                let mut span: Option<(f32, f32)> = None;
+                for (i, g) in placed.row.glyphs.iter().enumerate() {
+                    if r.contains(&index.saturating_add(i)) {
+                        let (left, right) = (g.pos.x, g.pos.x + g.advance_width);
+                        span = Some(span.map_or((left, right), |(l, r)| (l.min(left), r.max(right))));
+                    }
+                }
+                span
+            })
+            .collect();
+        if !spans.is_empty() {
+            let row = Arc::make_mut(&mut placed.row);
+            let height = row.size.y;
+            let mesh = &mut row.visuals.mesh;
+            for (left, right) in spans {
+                let before = mesh.indices.len();
+                mesh.add_colored_rect(egui::Rect::from_min_max(egui::pos2(left, 0.0), egui::pos2(right, height)), fill);
+                let added = mesh.indices.split_off(before.min(mesh.indices.len()));
+                let at = row.visuals.glyph_index_start.min(mesh.indices.len());
+                mesh.indices.splice(at..at, added);
+            }
+            row.visuals.mesh_bounds = mesh.calc_bounds();
+        }
+        index = index.saturating_add(glyphs).saturating_add(usize::from(placed.ends_with_newline));
+        if index >= last {
+            break;
+        }
+    }
+}

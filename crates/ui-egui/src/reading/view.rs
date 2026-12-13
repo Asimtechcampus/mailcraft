@@ -815,11 +815,7 @@ pub fn paint(
                     }
                 }
                 if let Some(ranges) = found.and_then(|found| found.get(&index)) {
-                    for range in ranges {
-                        for r in char_rects(&galley, range) {
-                            painter.rect_filled(r.translate(at.to_vec2()), 2.0, t.find_highlight);
-                        }
-                    }
+                    crate::search_marks::tint_galley(&mut galley, ranges, t.find_highlight);
                 }
                 if let Some(halo) = text.halo {
                     // A thin edge round each letter over a picture (`TextItem::halo`).
