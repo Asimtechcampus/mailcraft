@@ -74,17 +74,18 @@ impl Found {
         merged
     }
 
-    /// Where they are in each of `texts` (a key, and the text), in characters, found in all of them
-    /// read one after another: a run of words a message's paragraphs split in two (`"budget
-    /// review"` across a paragraph's end) is tinted where each part is, as search found it there.
-    /// Texts with nothing found are left out.
-    pub(crate) fn in_texts<'a>(&self, texts: impl Iterator<Item = (usize, &'a str)>) -> HashMap<usize, Vec<Range<usize>>> {
-        // The texts joined with a line between each, and where each starts in that.
+    /// Where they are in each of `texts` (a key, what stands between it and the text before as the
+    /// text is copied, and the text), in characters, found in all of them read one after another:
+    /// a run of words a message's paragraphs split in two (`"budget review"` across a paragraph's
+    /// end) is tinted where each part is, as search found it there, and a word a long paragraph
+    /// was cut inside (nothing between) stays one word. Texts with nothing found are left out.
+    pub(crate) fn in_texts<'a>(&self, texts: impl Iterator<Item = (usize, String, &'a str)>) -> HashMap<usize, Vec<Range<usize>>> {
+        // The texts joined as they are copied, and where each starts in that.
         let mut whole = String::new();
         let mut starts: Vec<(usize, usize, &str)> = Vec::new();
-        for (key, text) in texts {
+        for (key, between, text) in texts {
             if !whole.is_empty() {
-                whole.push('\n');
+                whole.push_str(&between);
             }
             starts.push((key, whole.len(), text));
             whole.push_str(text);

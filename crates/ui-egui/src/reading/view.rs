@@ -455,14 +455,18 @@ pub fn doc_shown(ctx: &egui::Context, message: &Arc<Message>, place: Place, can_
     }
 }
 
-/// Where the words `found` names are in each text of `laid` (by its place in `laid.items`), in
-/// characters: found in its texts read in order, so a phrase a paragraph's end splits is found
-/// too. Worked out again only when the layout grows or another search is in view.
-fn found_in_texts(ctx: &egui::Context, laid: &Laid, found: &crate::search_marks::Found) -> Arc<HashMap<usize, Vec<std::ops::Range<usize>>>> {
-    // (The layout by where it is, how much of it there is and how tall: another message's layout
-    // can come to stand where this one stood.)
-    type Kept = ((usize, usize, u32), crate::search_marks::Found, Arc<HashMap<usize, Vec<std::ops::Range<usize>>>>);
-    let key = (std::ptr::from_ref(laid) as usize, laid.items.len(), laid.size.y.to_bits());
+/// Where the words of a search are in each text of a layout, by its place in `laid.items`, in
+/// characters ([`crate::search_marks::Found::in_texts`]).
+type FoundMarks = HashMap<usize, Vec<std::ops::Range<usize>>>;
+
+/// Where the words `found` names are in each text of `laid`, the layout of `message` made for
+/// `key`: found in its texts read in order, joined as they are copied, so a phrase a paragraph's
+/// end splits is found too. Worked out again only when another message, layout or search is in
+/// view, or the layout grows.
+fn found_in_texts(ctx: &egui::Context, message: &Arc<Message>, key: Option<Key>, laid: &Laid, found: &crate::search_marks::Found) -> Arc<FoundMarks> {
+    // (The message by its address as well as its id: an edited message is a new one.)
+    type Kept = ((usize, u64, Option<Key>, usize), crate::search_marks::Found, Arc<FoundMarks>);
+    let key = (Arc::as_ptr(message) as usize, message.id, key, laid.items.len());
     let slot = egui::Id::unique("reading_found_in_texts");
     if let Some((kept, kept_found, marks)) = ctx.data(|d| d.get_temp::<Kept>(slot))
         && kept == key
@@ -471,7 +475,11 @@ fn found_in_texts(ctx: &egui::Context, laid: &Laid, found: &crate::search_marks:
         return marks;
     }
     let texts = laid.segs.iter().filter_map(|&i| match laid.items.get(i as usize).map(|item| &item.kind) {
-        Some(ItemKind::Text(text)) => Some((i as usize, text.job.text.as_str())),
+        Some(ItemKind::Text(text)) => {
+            let mut between = String::new();
+            text.join.write(&mut between);
+            Some((i as usize, between, text.job.text.as_str()))
+        }
         _ => None,
     });
     let marks = Arc::new(found.in_texts(texts));
@@ -601,6 +609,7 @@ pub fn show(app: &mut MailApp, ui: &mut Ui, message: &Arc<Message>, place: Place
     let mut state = app.text_selection.state(place);
     // A copy that waited for the layout to be whole is due now.
     let due = state.as_deref_mut().and_then(|state| state.bind(&entry.doc, entry.laid.done));
+    let found = found.map(|found| found_in_texts(&ctx, &entry.message, entry.key, &entry.laid, &found));
     let (origin, asked) = paint(ui, &entry.laid, &t, access, state, &flagged, found.as_deref());
     #[cfg(test)]
     {
@@ -729,8 +738,8 @@ struct Hover {
 /// its links, and through its text when it selects (`state` is the selection of the place the
 /// layout is shown in). Where its top left is, and what its menu was asked to do.
 /// `flagged` are the addresses of the links that go somewhere other than their text says: each
-/// wears a frame, and its tip says so. What `found` names has [`Tokens::find_highlight`] behind
-/// it: the words of the search in view (#2086).
+/// wears a frame, and its tip says so. `found` has [`Tokens::find_highlight`] behind the
+/// characters it names in each text: the words of the search in view (#2086).
 pub fn paint(
     ui: &mut Ui,
     laid: &Laid,
@@ -738,7 +747,7 @@ pub fn paint(
     access: Access,
     mut state: Option<&mut select::PlaceState>,
     flagged: &[String],
-    found: Option<&crate::search_marks::Found>,
+    found: Option<&FoundMarks>,
 ) -> (egui::Pos2, Option<Action>) {
     let (area, _) = ui.allocate_exact_size(vec2(laid.size.x.max(1.0), laid.size.y.max(1.0)), Sense::hover());
     let origin = area.min.to_vec2();
@@ -765,7 +774,6 @@ pub fn paint(
     let mut pictures = None;
     // What is left of the copies of pictures behind boxes this frame may paint.
     let mut copies_left = super::backdrop::MAX_FRAME_TILES;
-    let found = found.map(|found| found_in_texts(&ctx, laid, found));
     for (index, item) in laid.items.iter().enumerate() {
         let rect = item.rect.translate(origin);
         if !clip.intersects(rect) {
@@ -806,7 +814,7 @@ pub fn paint(
                         }
                     }
                 }
-                if let Some(ranges) = found.as_ref().and_then(|found| found.get(&index)) {
+                if let Some(ranges) = found.and_then(|found| found.get(&index)) {
                     for range in ranges {
                         for r in char_rects(&galley, range) {
                             painter.rect_filled(r.translate(at.to_vec2()), 2.0, t.find_highlight);

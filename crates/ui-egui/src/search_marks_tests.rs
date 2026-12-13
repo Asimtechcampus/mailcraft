@@ -20,7 +20,7 @@ fn the_words_are_found_whatever_their_case_and_accents_in_bytes_and_in_character
     let bytes: Vec<&str> = found.in_text(text).into_iter().map(|r| &text[r]).collect();
     assert_eq!(bytes, ["Café", "NEXT week", "café"]);
     let chars: Vec<String> = found
-        .in_texts(std::iter::once((0, text)))
+        .in_texts(std::iter::once((0, String::new(), text)))
         .remove(&0)
         .unwrap_or_default()
         .into_iter()
@@ -40,11 +40,21 @@ fn only_the_words_that_look_in_a_part_are_tinted_there() {
 #[test]
 fn a_phrase_a_paragraph_s_end_splits_is_tinted_in_both() {
     let found = Found::of("body:\"budget review\"", BODY);
-    let marks = found.in_texts([(3, "The budget"), (7, "review is Thursday"), (9, "Nothing here")].into_iter());
+    let marks = found.in_texts(
+        [(3, "", "The budget"), (7, "\n\n", "review is Thursday"), (9, "\n\n", "Nothing here")].into_iter().map(|(k, b, t)| (k, b.to_string(), t)),
+    );
     let at = |key| marks.get(&key).map(|v| v.iter().map(|r| (r.start, r.end)).collect::<Vec<_>>());
     assert_eq!(at(3), Some(vec![(4, 10)]));
     assert_eq!(at(7), Some(vec![(0, 6)]));
     assert!(!marks.contains_key(&9), "a text with nothing found is left out");
+}
+
+#[test]
+fn a_word_a_long_paragraph_was_cut_inside_stays_one_word() {
+    // "budgetreview" cut in two with nothing between: not the phrase "budget review".
+    let found = Found::of("body:\"budget review\"", BODY);
+    let cut = [(0, "", "x budget"), (1, "", "review y")].into_iter().map(|(k, b, t)| (k, b.to_string(), t));
+    assert!(found.in_texts(cut).is_empty());
 }
 
 #[test]
