@@ -835,7 +835,9 @@ impl Run<'_> {
             Verdict::Done if response.body().len() > MAX_READ => Ok(Got::Never),
             Verdict::Done => {
                 let etag = response.header("etag").map(str::to_owned);
-                Ok(Got::Doc(etag, String::from_utf8_lossy(response.body()).into_owned()))
+                // (A character a fold cut in two is put back together first: RFC 5545 §3.1.)
+                let whole = mailcraft_charset::fold::mended(response.body());
+                Ok(Got::Doc(etag, String::from_utf8_lossy(&whole).into_owned()))
             }
             // (Not there, or refused for good: asking again brings the same.)
             Verdict::Gone | Verdict::Forbidden | Verdict::Other(405) => Ok(Got::Never),

@@ -1238,3 +1238,25 @@ fn r6_the_generation_asked_under_comes_back_with_the_download() {
     let x = Scripted::new(|_| multistatus(""));
     assert_eq!(run(&ask, &Held::new(Some(PASSWORD)).lookup(), &x, NOW, &Limits::default()).generation, 3);
 }
+
+#[test]
+fn a_document_read_by_get_keeps_a_character_a_fold_splits_whole() {
+    // A writer that folds at 75 bytes can cut a character in two (RFC 5545 §3.1). A report that
+    // carries the document as it is isn't UTF-8, so it can't be read as XML: the document is asked
+    // for on its own.
+    const DOC: &[u8] = b"BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a\r\nSUMMARY:Caf\xc3\xa9 with Zo\xc3\r\n \xab\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+    let x = Scripted::new(|request| match kind(request) {
+        "members" => multistatus(&format!("{}{}", base("/cal/work/", "200 OK"), member("/cal/work/a.ics", "\"1\"", None))),
+        "multiget" => {
+            let head = "<d:response><d:href>/cal/work/a.ics</d:href><d:propstat><d:prop><d:getetag>\"1\"</d:getetag><c:calendar-data>";
+            let tail = "</c:calendar-data></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>";
+            HttpResponse::new(207, [XML.as_bytes(), head.as_bytes(), DOC, tail.as_bytes()].concat())
+        }
+        "get" => HttpResponse::new(200, DOC.to_vec()),
+        _ => multistatus(""),
+    });
+    let out = run(&collection_ask(), &Held::new(Some(PASSWORD)).lookup(), &x, NOW, &Limits::default());
+    let raw = out.collections[0].changes.iter().find_map(|c| c.raw.clone()).unwrap_or_else(|| panic!("{out:?} {:?}", x.seen.borrow()));
+    assert!(raw.contains("SUMMARY:Caf\u{e9} with Zo\u{eb}") && !raw.contains('\u{fffd}'), "{raw}");
+    assert!(x.seen.borrow().iter().any(|(url, _)| url.ends_with("/cal/work/a.ics")), "{:?}", x.seen.borrow());
+}
