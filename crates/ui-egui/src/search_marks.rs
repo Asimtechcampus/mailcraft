@@ -3,6 +3,7 @@
 //! The words of the search in view, tinted where the list and the reading pane show them, so the
 //! owner sees at once why a message matched and where in it the words are (#2086).
 
+use std::collections::HashMap;
 use std::ops::Range;
 use std::sync::Arc;
 
@@ -46,10 +47,11 @@ impl Found {
         (!search.trim().is_empty()).then(|| Found::kept(ctx, search, field)).filter(|f| !f.is_empty())
     }
 
-    /// [`Found::in_text`], but only what lies wholly within `part` of `text`: the subject's words
-    /// in a cell that writes more around it (`[Draft]`, a count).
+    /// [`Found::in_text`] in `part` of `text` alone, where `text` names them: the subject's words
+    /// in a cell that writes more around it (`[Draft]`, a count), which is never searched.
     pub(crate) fn in_part(&self, text: &str, part: Range<usize>) -> Vec<Range<usize>> {
-        self.in_text(text).into_iter().filter(|r| part.start <= r.start && r.end <= part.end).collect()
+        let from = part.start;
+        text.get(part).map(|t| self.in_text(t).into_iter().map(|r| r.start + from..r.end + from).collect()).unwrap_or_default()
     }
 
     pub(crate) fn is_empty(&self) -> bool {
@@ -72,30 +74,63 @@ impl Found {
         merged
     }
 
-    /// [`Found::in_text`], counted in characters rather than bytes: where a laid-out text's glyphs
-    /// are.
-    pub(crate) fn chars_in(&self, text: &str) -> Vec<Range<usize>> {
-        let ranges = self.in_text(text);
-        if ranges.is_empty() {
-            return ranges;
-        }
-        // Each byte offset the ranges name, as a character index (one pass over the text).
-        let mut out = Vec::with_capacity(ranges.len());
-        let mut chars = 0usize;
-        let mut bytes = text.char_indices().map(|(i, _)| i).chain(std::iter::once(text.len())).peekable();
-        let mut at = |offset: usize| {
-            while bytes.next_if(|b| *b < offset).is_some() {
-                chars += 1;
+    /// Where they are in each of `texts` (a key, and the text), in characters, found in all of them
+    /// read one after another: a run of words a message's paragraphs split in two (`"budget
+    /// review"` across a paragraph's end) is tinted where each part is, as search found it there.
+    /// Texts with nothing found are left out.
+    pub(crate) fn in_texts<'a>(&self, texts: impl Iterator<Item = (usize, &'a str)>) -> HashMap<usize, Vec<Range<usize>>> {
+        // The texts joined with a line between each, and where each starts in that.
+        let mut whole = String::new();
+        let mut starts: Vec<(usize, usize, &str)> = Vec::new();
+        for (key, text) in texts {
+            if !whole.is_empty() {
+                whole.push('\n');
             }
-            chars
-        };
-        for r in ranges {
-            let start = at(r.start);
-            let end = at(r.end);
-            out.push(start..end);
+            starts.push((key, whole.len(), text));
+            whole.push_str(text);
+        }
+        let mut out = HashMap::new();
+        let found = self.in_text(&whole);
+        if found.is_empty() {
+            return out;
+        }
+        for (key, from, text) in starts {
+            let to = from.saturating_add(text.len());
+            let mine: Vec<Range<usize>> = found
+                .iter()
+                .filter(|r| r.start < to && from < r.end)
+                .map(|r| r.start.max(from).saturating_sub(from)..r.end.min(to).saturating_sub(from))
+                .filter(|r| !r.is_empty())
+                .collect();
+            if !mine.is_empty() {
+                out.insert(key, in_chars(text, mine));
+            }
         }
         out
     }
+}
+
+/// `ranges` of bytes in `text` (in order) as ranges of characters.
+fn in_chars(text: &str, ranges: Vec<Range<usize>>) -> Vec<Range<usize>> {
+    if ranges.is_empty() {
+        return ranges;
+    }
+    // Each byte offset the ranges name, as a character index (one pass over the text).
+    let mut out = Vec::with_capacity(ranges.len());
+    let mut chars = 0usize;
+    let mut bytes = text.char_indices().map(|(i, _)| i).chain(std::iter::once(text.len())).peekable();
+    let mut at = |offset: usize| {
+        while bytes.next_if(|b| *b < offset).is_some() {
+            chars += 1;
+        }
+        chars
+    };
+    for r in ranges {
+        let start = at(r.start);
+        let end = at(r.end);
+        out.push(start..end);
+    }
+    out
 }
 
 /// `job` with `fill` behind the bytes `marks` names ([`Found::in_text`] of its text): its sections

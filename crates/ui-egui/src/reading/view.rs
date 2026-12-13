@@ -16,7 +16,7 @@
 //! A message can be on screen in more than one place (the reading pane, a window of its own),
 //! each as wide as it likes: every [`Place`] has its own layout, and they share the parsed body.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
 use egui::{Color32, Rect, Sense, Stroke, Ui, pos2, vec2};
@@ -455,6 +455,30 @@ pub fn doc_shown(ctx: &egui::Context, message: &Arc<Message>, place: Place, can_
     }
 }
 
+/// Where the words `found` names are in each text of `laid` (by its place in `laid.items`), in
+/// characters: found in its texts read in order, so a phrase a paragraph's end splits is found
+/// too. Worked out again only when the layout grows or another search is in view.
+fn found_in_texts(ctx: &egui::Context, laid: &Laid, found: &crate::search_marks::Found) -> Arc<HashMap<usize, Vec<std::ops::Range<usize>>>> {
+    // (The layout by where it is, how much of it there is and how tall: another message's layout
+    // can come to stand where this one stood.)
+    type Kept = ((usize, usize, u32), crate::search_marks::Found, Arc<HashMap<usize, Vec<std::ops::Range<usize>>>>);
+    let key = (std::ptr::from_ref(laid) as usize, laid.items.len(), laid.size.y.to_bits());
+    let slot = egui::Id::unique("reading_found_in_texts");
+    if let Some((kept, kept_found, marks)) = ctx.data(|d| d.get_temp::<Kept>(slot))
+        && kept == key
+        && kept_found == *found
+    {
+        return marks;
+    }
+    let texts = laid.segs.iter().filter_map(|&i| match laid.items.get(i as usize).map(|item| &item.kind) {
+        Some(ItemKind::Text(text)) => Some((i as usize, text.job.text.as_str())),
+        _ => None,
+    });
+    let marks = Arc::new(found.in_texts(texts));
+    ctx.data_mut(|d| d.insert_temp::<Kept>(slot, (key, found.clone(), marks.clone())));
+    marks
+}
+
 /// Paint the body of `message` in the width there is. Links open in the browser and its text can
 /// be selected and copied ([`select`]); nothing else in a message is interactive and nothing in
 /// it runs. Pictures from the web are shown when `access` says the owner asked for them, as far
@@ -741,7 +765,8 @@ pub fn paint(
     let mut pictures = None;
     // What is left of the copies of pictures behind boxes this frame may paint.
     let mut copies_left = super::backdrop::MAX_FRAME_TILES;
-    for item in &laid.items {
+    let found = found.map(|found| found_in_texts(&ctx, laid, found));
+    for (index, item) in laid.items.iter().enumerate() {
         let rect = item.rect.translate(origin);
         if !clip.intersects(rect) {
             continue;
@@ -781,9 +806,9 @@ pub fn paint(
                         }
                     }
                 }
-                if let Some(found) = found {
-                    for range in found.chars_in(&text.job.text) {
-                        for r in char_rects(&galley, &range) {
+                if let Some(ranges) = found.as_ref().and_then(|found| found.get(&index)) {
+                    for range in ranges {
+                        for r in char_rects(&galley, range) {
                             painter.rect_filled(r.translate(at.to_vec2()), 2.0, t.find_highlight);
                         }
                     }

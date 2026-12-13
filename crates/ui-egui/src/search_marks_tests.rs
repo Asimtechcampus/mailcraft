@@ -19,7 +19,13 @@ fn the_words_are_found_whatever_their_case_and_accents_in_bytes_and_in_character
     let text = "Café? See you NEXT week at the café.";
     let bytes: Vec<&str> = found.in_text(text).into_iter().map(|r| &text[r]).collect();
     assert_eq!(bytes, ["Café", "NEXT week", "café"]);
-    let chars: Vec<String> = found.chars_in(text).into_iter().map(|r| text.chars().skip(r.start).take(r.len()).collect()).collect();
+    let chars: Vec<String> = found
+        .in_texts(std::iter::once((0, text)))
+        .remove(&0)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| text.chars().skip(r.start).take(r.len()).collect())
+        .collect();
     assert_eq!(chars, ["Café", "NEXT week", "café"], "counted in characters: é is two bytes");
 }
 
@@ -29,6 +35,25 @@ fn only_the_words_that_look_in_a_part_are_tinted_there() {
     assert!(!Found::of("subject:budget", SUBJECT).is_empty());
     assert!(Found::of("is:unread has:attachment -draft from:ada@example.org", BODY).is_empty());
     assert!(Found::of("", SUBJECT).is_empty());
+}
+
+#[test]
+fn a_phrase_a_paragraph_s_end_splits_is_tinted_in_both() {
+    let found = Found::of("body:\"budget review\"", BODY);
+    let marks = found.in_texts([(3, "The budget"), (7, "review is Thursday"), (9, "Nothing here")].into_iter());
+    let at = |key| marks.get(&key).map(|v| v.iter().map(|r| (r.start, r.end)).collect::<Vec<_>>());
+    assert_eq!(at(3), Some(vec![(4, 10)]));
+    assert_eq!(at(7), Some(vec![(0, 6)]));
+    assert!(!marks.contains_key(&9), "a text with nothing found is left out");
+}
+
+#[test]
+fn a_subject_in_a_cell_is_searched_alone() {
+    // A draft's subject "budget", in a cell that says "[Draft] budget": the phrase "draft budget"
+    // would run into the label, and must not take the subject's own word with it.
+    let found = Found::of("budget \"draft budget\"", SUBJECT);
+    assert_eq!(found.in_part("[Draft] budget", 8..14).into_iter().map(|r| (r.start, r.end)).collect::<Vec<_>>(), [(8, 14)]);
+    assert!(found.in_part("[Draft] budget", 8..99).is_empty(), "a part past the end finds nothing");
 }
 
 #[test]
