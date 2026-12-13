@@ -307,7 +307,7 @@ fn send_answered(code: &'static str) -> SendOutcome {
         message_id: "m1@example.org".into(),
         ..Default::default()
     });
-    let send = SendUp { message: 3, draft: None, mime: Some(message), discard: String::new() };
+    let send = SendUp { message: 3, draft: None, mime: Some(message), discard: String::new(), ..Default::default() };
     let request = EwsMailRequest { email: "ada@example.org".into(), url: URL.into(), inbox_pass: false, sends: vec![send], ..Default::default() };
     let mut result = mail(&refusing, &request);
     assert_eq!(result.sent.len(), 1, "{code}");
