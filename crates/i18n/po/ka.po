@@ -15537,6 +15537,12 @@ msgstr "მიღებულია შუალედში"
 msgid "Received between takes one day or two (YYYY-MM-DD), the earlier first."
 msgstr "„მიღებულია შუალედში“ იღებს ერთ ან ორ დღეს (YYYY-MM-DD), ჯერ ადრინდელს."
 
+#. interface
+#: crates/ui-egui/src/mail_view.rs
+#, fuzzy
+msgid "Receiving mail…"
+msgstr "ფოსტის მიღება…"
+
 #. what a command says
 #: crates/engine/src/cmd/graph_down.rs
 #, fuzzy

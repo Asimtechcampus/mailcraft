@@ -15512,6 +15512,12 @@ msgstr "Érkezés ideje"
 msgid "Received between takes one day or two (YYYY-MM-DD), the earlier first."
 msgstr "Az Érkezés ideje egy vagy két napot vár (ÉÉÉÉ-HH-NN), a korábbit elöl."
 
+#. interface
+#: crates/ui-egui/src/mail_view.rs
+#, fuzzy
+msgid "Receiving mail…"
+msgstr "Levelek fogadása…"
+
 #. what a command says
 #: crates/engine/src/cmd/graph_down.rs
 #, fuzzy

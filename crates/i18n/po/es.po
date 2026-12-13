@@ -15521,6 +15521,12 @@ msgstr "Recibido entre"
 msgid "Received between takes one day or two (YYYY-MM-DD), the earlier first."
 msgstr "«Recibido entre» necesita uno o dos días (AAAA-MM-DD), el anterior primero."
 
+#. interface
+#: crates/ui-egui/src/mail_view.rs
+#, fuzzy
+msgid "Receiving mail…"
+msgstr "Recibiendo correo…"
+
 #. what a command says
 #: crates/engine/src/cmd/graph_down.rs
 #, fuzzy
