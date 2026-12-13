@@ -814,14 +814,15 @@ pub fn paint(
                         }
                     }
                 }
-                if let Some(ranges) = found.and_then(|found| found.get(&index)) {
-                    crate::search_marks::tint_galley(&mut galley, ranges, t.find_highlight);
-                }
                 if let Some(halo) = text.halo {
                     // A thin edge round each letter over a picture (`TextItem::halo`).
                     for (dx, dy) in [(-1.0, 0.0), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0), (-0.7, -0.7), (0.7, -0.7), (-0.7, 0.7), (0.7, 0.7)] {
                         painter.galley_with_override_text_color(at + vec2(dx, dy), Arc::clone(&galley), halo);
                     }
+                }
+                // After the halo: its eight copies would each carry the tint and darken it.
+                if let Some(ranges) = found.and_then(|found| found.get(&index)) {
+                    crate::search_marks::tint_galley(&mut galley, ranges, t.find_highlight);
                 }
                 painter.galley(at, Arc::clone(&galley), t.text);
                 paint_link_underlines(&painter, at, &galley, &text.links);

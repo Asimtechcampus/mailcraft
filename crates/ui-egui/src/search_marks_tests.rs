@@ -167,12 +167,14 @@ fn tinted_texts(w: &Window) -> Vec<String> {
 
 /// How many rectangles were painted in the search's tint (the reading pane's).
 /// How many tints the reading pane's text has: they are put into the galleys, under the letters.
-fn tinted_rects(w: &Window) -> usize {
+/// Only the texts right of the list's row for `id` are counted, so the list's tints are not.
+fn tinted_rects(w: &Window, id: u64) -> usize {
     let fill = Tokens::get(&w.ctx).find_highlight;
+    let list = w.state().hit.rect("message", id).map_or(0.0, |r| r.max.x);
     painted(w)
         .into_iter()
         .filter_map(|s| match s {
-            Shape::Text(text) => {
+            Shape::Text(text) if text.pos.x > list => {
                 Some(text.galley.rows.iter().map(|row| row.row.visuals.mesh.vertices.iter().filter(|v| v.color == fill).count() / 4).sum::<usize>())
             }
             _ => None,
@@ -212,10 +214,11 @@ fn the_message_opened_from_a_search_has_its_words_tinted() {
     let id = first.expect("a message whose text has atlas").id;
     w.state_mut().execute("mail.select", json!({"id": id})).unwrap();
     w.run_steps(6);
-    assert!(tinted_rects(&w) > 0, "the body shows where atlas is");
+    assert!(w.state().hit.rect("message", id).is_some(), "the list is beside the pane");
+    assert!(tinted_rects(&w, id) > 0, "the body shows where atlas is");
     search(&mut w, "");
     w.run_steps(2);
-    assert_eq!(tinted_rects(&w), 0);
+    assert_eq!(tinted_rects(&w, id), 0);
 }
 
 #[test]
