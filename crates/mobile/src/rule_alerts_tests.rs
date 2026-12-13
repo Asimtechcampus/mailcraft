@@ -367,3 +367,51 @@ fn a_rules_alert_during_a_round_for_mail_it_brought_comes_once_at_its_end() {
     told.extend(notifications(&drain(&core)));
     assert_eq!(said(&told), [("Zoe Park".to_string(), "Statement n2".to_string())]);
 }
+
+/// Rounds of a Graph stand-in: the first download, then a run that lists each of `lists` in turn
+/// (and nothing new after the last).
+fn listing(lists: Vec<Vec<String>>) -> SendReceive {
+    let runs = AtomicUsize::new(0);
+    SendReceive::with_runner(move |req: GraphRequest| {
+        let n = runs.fetch_add(1, Ordering::SeqCst);
+        let piece = match n.checked_sub(1).and_then(|i| lists.get(i)) {
+            None if n == 0 => first_download(req.account.id),
+            None => later_run(req.account.id, &[]),
+            Some(ids) => later_run(req.account.id, &ids.iter().map(String::as_str).collect::<Vec<_>>()),
+        };
+        if let Some(pieces) = &req.mail_pieces {
+            let _ = pieces.send(GraphMailResult { email: req.account.email.clone(), ..piece });
+        }
+        GraphResult { account: req.account.id, ..Default::default() }
+    })
+}
+
+#[test]
+fn mail_told_of_while_its_rules_wait_is_not_told_of_again_however_much_is_told_of_after_it() {
+    // m1, then as much new mail as a round tells of, every rule waiting for its message whole.
+    let more: Vec<String> = (0..mailcraft_engine::arrivals::MOST).map(|i| format!("p{i}")).collect();
+    let platform = FakePlatform::new();
+    let core = Core::start_with(platform.clone(), || account().0, listing(vec![vec!["m1".to_string()], more])).unwrap();
+    sign_in(&core, &platform);
+    let (run, _fake) = runner(Arc::new(invoices_whole), nothing_found(), true);
+    core.sync.set_fetch_runner(run);
+    let round = || {
+        assert!(block_on(core.sync_now()).unwrap().started);
+        notifications(&until(&core, |e| matches!(e, Event::SyncFinished { .. })))
+    };
+    assert!(round().is_empty(), "the first download tells of nothing");
+    assert_eq!(said(&round()), [("Zoe Park".to_string(), "Statement m1".to_string())]);
+    let told = round();
+    assert_eq!(told.len(), 1, "one notification counts them: {:?}", said(&told));
+    let m1 = id_of(&core, "m1");
+    let still = block_on(core.call(|s| Ok(s.mailbox.messages.values().filter(|m| m.rules_waiting.is_some()).count()))).unwrap();
+    assert_eq!(still, mailcraft_engine::arrivals::MOST + 1, "every rule still waits");
+    // Fetched whole, m1's rule shows an alert: it was told of already, while its rule waited.
+    assert_eq!(block_on(core.open_message(m1)).unwrap(), OpenState::Fetching);
+    let events = until(&core, |e| matches!(e, Event::MessageFetched { message } if *message == m1));
+    assert!(block_on(core.call(move |s| Ok(s.mailbox.message(m1).is_some_and(|m| m.rule_alert)))).unwrap(), "the rule acted");
+    tick(&core);
+    let mut told = notifications(&events);
+    told.extend(notifications(&drain(&core)));
+    assert!(told.is_empty(), "{:?}", said(&told));
+}

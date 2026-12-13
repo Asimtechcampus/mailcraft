@@ -17,7 +17,7 @@
 //! output, an event, an error or a log line. The names of the entries written are kept in an
 //! index entry of that same store, so that "remove all my data" can find every one.
 
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
@@ -272,9 +272,11 @@ struct RuleAlerts {
     /// [`arrivals::MOST`].
     later: Vec<Id>,
     /// Of the messages a round's end told of, those whose rules still waited: a rule's alert once
-    /// they have run is not a second notification. At most [`arrivals::MOST`], the latest. Not
-    /// kept: after a restart such a message may have both.
-    told: VecDeque<Id>,
+    /// they have run is not a second notification. Each is kept while its rules wait, however much
+    /// is told of after it; as more is told of, those whose rules have run or that are gone are let
+    /// go of (nothing more can come for them), so there are never more than there were messages
+    /// here with rules waiting then. Not kept: after a restart such a message may have both.
+    told: BTreeSet<Id>,
 }
 
 impl RuleAlerts {
@@ -1141,9 +1143,7 @@ impl SyncHost {
         let alerts = inner.rule_alerts.of(session.openings());
         let mut fresh = Vec::new();
         for id in std::mem::take(&mut alerts.later) {
-            if let Some(at) = alerts.told.iter().position(|t| *t == id) {
-                alerts.told.remove(at);
-            } else if !found.iter().any(|a| a.message == id) {
+            if !alerts.told.remove(&id) && !found.iter().any(|a| a.message == id) {
                 fresh.push(id);
             }
         }
@@ -1152,14 +1152,12 @@ impl SyncHost {
             return;
         }
         let told = if self.notify_primary_only.load(Ordering::Relaxed) { primary_only(&session.mailbox, &found) } else { found };
-        for a in &told {
-            if session.mailbox.message(a.message).is_some_and(|m| m.rules_waiting.is_some()) {
-                if alerts.told.len() >= arrivals::MOST {
-                    alerts.told.pop_front();
-                }
-                alerts.told.push_back(a.message);
-            }
-        }
+        // Kept while their rules wait. A rule's alert as they run is in `later` before the next
+        // telling (a tick's, a run's or a fetch's answer puts it there), so it was matched above
+        // before one is let go of here.
+        let waits = |id: &Id| session.mailbox.message(*id).is_some_and(|m| m.rules_waiting.is_some());
+        alerts.told.retain(waits);
+        alerts.told.extend(told.iter().map(|a| a.message).filter(waits));
         for n in plan_notifications(session, &told, &mut inner.next_key, self.notify_new_mail_only.load(Ordering::Relaxed)) {
             self.sink.push(Event::Notification { notification: n });
         }
