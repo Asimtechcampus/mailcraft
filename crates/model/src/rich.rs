@@ -688,22 +688,31 @@ fn append_plain_link(out: &mut String, shown: &str, url: &str) {
     // A telephone number says its link however it is spaced (`+44 (0)20…`).
     let digits = |t: &str| t.replace("(0)", "").chars().filter(char::is_ascii_digit).collect::<String>();
     let number = url.to_ascii_lowercase().starts_with("tel:") && digits(shown) == digits(bare);
-    if !number && !same_address(shown, url) && !same_address(shown, bare) {
+    // A host after `//` (`https://`, not `mailto:`) may have a user name before it.
+    let authority = url.split_once(':').is_some_and(|(_, r)| r.starts_with("//"));
+    if !number && !same_address(shown, url, authority) && !same_address(shown, bare, authority) {
         out.push_str(&format!(" <{url}>"));
     }
 }
 
 /// Whether two addresses are the same: their scheme and host (`https://Lumen.example` of
 /// `https://Lumen.example/Sale`, `Lumen.example` of `Lumen.example/Sale`) in either case, what
-/// follows (path, query) letter for letter, as `/Sale` and `/sale` can be different pages.
-fn same_address(a: &str, b: &str) -> bool {
-    let host_end = |s: &str| {
-        let start = s.find("://").filter(|&i| !s[..i].contains(['/', '?', '#'])).map_or(0, |i| i + 3);
-        s[start..].find(['/', '?', '#']).map_or(s.len(), |i| start + i)
+/// follows (path, query) letter for letter, as `/Sale` and `/sale` can be different pages. With an
+/// `authority`, a user name before the host (`Ada@` of `https://Ada@Lumen.example`) is letter for
+/// letter too; a mail address (`Ada@Lumen.example` of `mailto:`) has none and is in either case.
+fn same_address(a: &str, b: &str, authority: bool) -> bool {
+    // Where the user name starts (after the scheme), where the host starts and where it ends.
+    let bounds = |s: &str| {
+        let user = s.find("://").filter(|&i| !s[..i].contains(['/', '?', '#'])).map_or(0, |i| i + 3);
+        let end = s[user..].find(['/', '?', '#']).map_or(s.len(), |i| user + i);
+        let host = if authority { s[user..end].rfind('@').map_or(user, |i| user + i + 1) } else { user };
+        (user, host, end)
     };
-    let (a_host, a_rest) = a.split_at(host_end(a));
-    let (b_host, b_rest) = b.split_at(host_end(b));
-    a_host.eq_ignore_ascii_case(b_host) && a_rest == b_rest
+    let ((a_user, a_host, a_end), (b_user, b_host, b_end)) = (bounds(a), bounds(b));
+    a[..a_user].eq_ignore_ascii_case(&b[..b_user])
+        && a[a_user..a_host] == b[b_user..b_host]
+        && a[a_host..a_end].eq_ignore_ascii_case(&b[b_host..b_end])
+        && a[a_end..] == b[b_end..]
 }
 
 impl Run {

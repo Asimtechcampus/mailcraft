@@ -55,3 +55,19 @@ fn a_description_or_link_text_that_differs_from_the_address_past_its_host_is_fol
         |shown: &str| RichText::from_paragraphs(vec![Paragraph::new(vec![Run::new(shown, linked("mailto:ada@lumen.example"))], ListKind::None)]);
     assert_eq!(ada("Ada@Lumen.example").to_plain(), "Ada@Lumen.example");
 }
+
+#[test]
+fn a_description_or_link_text_whose_user_name_differs_from_the_address_s_is_followed_by_it() {
+    // `Alice@` and `alice@` can be different accounts: a user name before the host is compared
+    // letter for letter, as the path is, with or without the scheme.
+    let alice = "https://alice@lumen.example/studio";
+    let text = text_with_picture(linked(alice));
+    for shown in ["https://Alice@lumen.example/studio", "Alice@lumen.example/studio"] {
+        assert_eq!(text.to_plain_with(|_| Some(shown.into())), format!("See [{shown}] <{alice}> here"));
+        let words = RichText::from_paragraphs(vec![Paragraph::new(vec![Run::new(shown, linked(alice))], ListKind::None)]);
+        assert_eq!(words.to_plain(), format!("{shown} <{alice}>"));
+    }
+    // The same user name at a host in other capitals still says the address.
+    assert_eq!(text.to_plain_with(|_| Some("HTTPS://alice@Lumen.Example/studio".into())), "See [HTTPS://alice@Lumen.Example/studio] here");
+    assert_eq!(text.to_plain_with(|_| Some("alice@Lumen.Example/studio".into())), "See [alice@Lumen.Example/studio] here");
+}
