@@ -8,7 +8,9 @@
 //! is the day before (with a day it skips), a series with no zone of its own, and events at a
 //! time the clocks show twice, all through the real commands, in a session carried from New York
 //! to London (and on to Tokyo); and one on the last day a date can name, at times the step's clock
-//! can't show, in a session set from an hour ahead of UTC to UTC.
+//! can't show, in a session set from an hour ahead of UTC to UTC, and again, selected, in one set
+//! from fourteen hours ahead of UTC to twelve behind, where the selection must be dated by the day
+//! the event is put back on.
 
 use mailcraft_model::{Event, Id};
 use mailcraft_time::{Date, DateTime, Timestamp, Zone, format_iso_utc};
@@ -364,4 +366,58 @@ fn an_undo_or_redo_after_a_move_keeps_a_subscribed_event_the_steps_clock_cannot_
     assert_eq!(s.mailbox.zone, "UTC");
     assert_eq!(instants(&s, "Last quarter"), want, "redone");
     assert_eq!(instants(&s, "Match one"), (at(2026, 10, 15, 10, 0), at(2026, 10, 15, 12, 0)), "redone");
+}
+
+/// "Last quarter" as the file has it first, a day earlier: from 23:30 to 23:45 UTC on 30 December
+/// 9999, times every clock can show.
+const LAST_QUARTER_A_DAY_EARLIER: &str = "UID:u-9\r\nSUMMARY:Last quarter\r\nDTSTART:99991230T233000Z\r\nDTEND:99991230T234500Z\r\n";
+
+/// The sample mailbox on a computer fourteen hours ahead of UTC, subscribed to a calendar with
+/// "Last quarter" a day earlier than its last times in it, the event selected when the step
+/// ("Lunch here") is taken and, when `undone`, when it is undone. Then the computer is set to
+/// twelve hours behind UTC and the file comes down again with "Last quarter" at its last times:
+/// from 11:30 on 31 December 9999 by that clock. Answers the session and the event.
+fn far_ahead_then_far_behind(undone: bool) -> (Session, Id) {
+    let now = at(2026, 10, 14, 16, 0);
+    let mut s = Session::in_zone(crate::sample::mailbox(now, 14 * 60), now, Zone::named("UTC+14:00").unwrap());
+    s.settle_zone();
+    assert_eq!(s.mailbox.zone, "UTC+14:00");
+    let calendar = run(&mut s, "calendar.subscribe", json!({"address": ADDRESS}))["id"].as_u64().unwrap();
+    came(&mut s, calendar, &ics(&[MATCH_ONE, LAST_QUARTER_A_DAY_EARLIER]), "\"1\"");
+    s.forget_history();
+    let quarter = called(&s, "Last quarter").id;
+    let select = |s: &mut Session| run(s, "calendar.select", json!({"items": [{"id": quarter}]}));
+    select(&mut s);
+    lunch(&mut s);
+    if undone {
+        select(&mut s);
+        run(&mut s, "edit.undo", json!({}));
+        assert!(!has_lunch(&s));
+    }
+    s.clock.zone = Zone::named("UTC-12:00");
+    s.settle_zone();
+    assert_eq!(s.mailbox.zone, "UTC-12:00");
+    came(&mut s, calendar, &ics(&[MATCH_ONE, LAST_QUARTER]), "\"2\"");
+    assert_eq!(called(&s, "Last quarter").id, quarter, "the file's event keeps its id");
+    assert_eq!(instants(&s, "Last quarter"), (at(9999, 12, 31, 23, 30), at(9999, 12, 31, 23, 45)), "twelve hours behind UTC");
+    (s, quarter)
+}
+
+#[test]
+fn an_undo_or_redo_after_a_move_dates_a_selected_subscribed_event_by_the_day_it_is_put_back_on() {
+    // The step's selection has "Last quarter" in it, and the step's clock is twenty-six hours ahead
+    // of this one: its last times came through the settle at the last second that clock shows,
+    // 21:59:59 on 30 December by this one, before the undo put them back as they are, on 31
+    // December. The selected event's date is the day it is on.
+    let day = Date::new(9999, 12, 31).unwrap();
+    for undo in [true, false] {
+        let (mut s, quarter) = far_ahead_then_far_behind(!undo);
+        run(&mut s, if undo { "edit.undo" } else { "edit.redo" }, json!({}));
+        let label = if undo { "undone" } else { "redone" };
+        assert_eq!(has_lunch(&s), !undo, "{label}: the appointment");
+        assert_eq!(s.mailbox.zone, "UTC-12:00", "{label}");
+        assert_eq!(instants(&s, "Last quarter"), (at(9999, 12, 31, 23, 30), at(9999, 12, 31, 23, 45)), "{label}");
+        assert_eq!(s.mailbox.event(quarter).map(|e| e.start.date), Some(day), "{label}: the event's day");
+        assert_eq!((s.sel.event, s.sel.event_day), (Some(quarter), Some(day)), "{label}: the selection");
+    }
 }
