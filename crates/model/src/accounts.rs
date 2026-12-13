@@ -409,11 +409,15 @@ impl<'a> AccountRow<'a> {
     /// Whether a calendar and contacts server (CalDAV, CardDAV) can be set for it
     /// ([`Account::may_have_dav`]): an IMAP, JMAP or Exchange server account of its own, not a
     /// shared mailbox nor an online archive. What a file sets for any other account is never used.
+    /// Its contacts server is read only for an IMAP account whose contacts no other server keeps
+    /// ([`Account::may_have_contacts_in_dav`]). Whether the host has switched the feature on
+    /// (`Session::dav_enabled`) is the caller's to check.
     /// To move here (#775): `may_have` in `crates/engine/src/cmd/dav_account.rs` and its callers in
     /// `crates/ui-egui/src/dav_settings.rs` and `dialogs.rs`; [`Account::may_have_dav`] in
-    /// `crates/engine/src/cmd/dav_sync.rs`, `crates/ui-egui/src/dav_password_ask.rs` and
-    /// `dav_secret_read.rs`. (In `crates/engine/src/cmd/account.rs`, `edit` asks it of the copy it
-    /// is changing, which no row reads, and `servers_text` of an account that may have no row.)
+    /// `crates/engine/src/cmd/dav_sync.rs`, in `dav_changed` (`crates/engine/src/session.rs`, asked
+    /// of the mailbox as it was before a command), and in `crates/ui-egui/src/dav_password_ask.rs`
+    /// and `dav_secret_read.rs`. (In `crates/engine/src/cmd/account.rs`, `edit` asks it of the copy
+    /// it is changing, which no row reads, and `servers_text` of an account that may have no row.)
     pub fn can_have_dav_server(&self) -> bool {
         self.account.may_have_dav()
     }
