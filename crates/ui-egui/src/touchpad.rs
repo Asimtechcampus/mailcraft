@@ -90,17 +90,20 @@ impl Scroll {
     }
 
     /// Multiply the points of the plain scrolls in `events`, the input of `viewport` at `time`.
-    fn amplify(&mut self, viewport: ViewportId, time: f64, events: &mut [Event]) {
+    /// Returns what each wheel event was multiplied by, in order.
+    fn amplify(&mut self, viewport: ViewportId, time: f64, events: &mut [Event]) -> Vec<f32> {
+        let mut applied = Vec::new();
         if self.gain == 1.0 || !self.gain.is_finite() {
-            return;
+            return applied;
         }
         for event in events {
             let Event::MouseWheel { unit, delta, phase, modifiers, source } = event else { continue };
             let zoom = self.zooming(viewport, time, *phase, *source, zoom_keys(*modifiers));
-            if *unit == MouseWheelUnit::Point && !zoom {
-                *delta *= self.gain;
-            }
+            let factor = if *unit == MouseWheelUnit::Point && !zoom { self.gain } else { 1.0 };
+            *delta *= factor;
+            applied.push(factor);
         }
+        applied
     }
 }
 
@@ -112,7 +115,8 @@ impl egui::Plugin for Scroll {
     fn input_hook(&mut self, ctx: &egui::Context, input: &mut egui::RawInput) {
         publish(ctx, self.gain);
         let time = input.time.unwrap_or(0.0);
-        self.amplify(input.viewport_id, time, &mut input.events);
+        let applied = self.amplify(input.viewport_id, time, &mut input.events);
+        ctx.data_mut(|data| data.insert_temp(applied_slot(input.viewport_id), applied));
     }
 }
 
@@ -128,4 +132,14 @@ pub(crate) fn publish(ctx: &egui::Context, gain: f32) {
 /// What the points of plain scrolls are multiplied by: one where nothing does.
 pub(crate) fn published(ctx: &egui::Context) -> f32 {
     ctx.data(|data| data.get_temp::<f32>(slot())).filter(|gain| gain.is_finite() && *gain > 0.0).unwrap_or(1.0)
+}
+
+fn applied_slot(viewport: ViewportId) -> egui::Id {
+    egui::Id::unique("touchpad_applied").with(viewport)
+}
+
+/// What each wheel event of this pass of `viewport` was multiplied by, in order: none where the
+/// plugin didn't run (a zoom's points, for one, are left as they are).
+pub(crate) fn applied(ctx: &egui::Context, viewport: ViewportId) -> Vec<f32> {
+    ctx.data(|data| data.get_temp::<Vec<f32>>(applied_slot(viewport))).unwrap_or_default()
 }
