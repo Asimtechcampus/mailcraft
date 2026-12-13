@@ -318,6 +318,25 @@ fn a_saved_draft_goes_as_its_mime_and_a_draft_left_after_the_send_is_deleted_by_
 /// it can be sent a second time.
 #[test]
 fn a_draft_left_on_the_server_after_its_send_does_not_come_back_as_a_draft() {
+    draft_left_after_send_stays_gone("D1", false);
+}
+
+/// The save was never answered and the draft could not be looked for: only its marker is known,
+/// and the listing has the server's own id.
+#[test]
+fn a_draft_known_only_by_its_marker_does_not_come_back_after_its_send() {
+    draft_left_after_send_stays_gone(&mailcraft_model::sync::marker_id("mark-9"), false);
+}
+
+/// The server refused the delete: the queued delete is gone, and the draft still must not return.
+#[test]
+fn a_draft_whose_delete_is_refused_does_not_come_back_after_its_send() {
+    draft_left_after_send_stays_gone("D1", true);
+}
+
+/// Sends a saved draft that the run left on the server as `left`, then reads Drafts with it still
+/// listed (after a refused delete of it, with `refused`).
+fn draft_left_after_send_stays_gone(left: &str, refused: bool) {
     let (mut s, account, ..) = setup();
     s.run("mail.new", &json!({"account": account, "to": "kit@example.org", "subject": "Hello"})).unwrap();
     s.run("compose.saveDraft", &json!({})).unwrap();
@@ -340,8 +359,16 @@ fn a_draft_left_on_the_server_after_its_send_does_not_come_back_as_a_draft() {
     let message_id = s.mailbox.message(queued).unwrap().message_id.clone();
     // It went, the draft could not be taken away, and the read of Drafts that follows in the same
     // run still lists it.
-    let sent = SendDone { message: queued, outcome: SendOutcome::Sent, draft: None, draft_left: "D1".into(), blind_sent: Vec::new() };
-    let left = GraphMessage {
+    let sent = SendDone { message: queued, outcome: SendOutcome::Sent, draft: None, draft_left: left.into(), blind_sent: Vec::new() };
+    let mut said = None;
+    let mut sent = Some(sent);
+    if refused {
+        took(&mut s, account, mailcraft_model::sync::EwsMailResult { sent: sent.take().into_iter().collect(), partial: true, ..piece(account) });
+        let change = MessageChange::Delete { id: left.into() };
+        let messages = vec![MessageChangeDone { change, outcome: MessageOutcome::Refused { status: 400 }, there: None }];
+        said = Some(took(&mut s, account, mailcraft_model::sync::EwsMailResult { messages, partial: true, ..piece(account) }));
+    }
+    let listed = GraphMessage {
         server: ServerMessage { id: "D1".into(), folder: "F3".into(), change_key: "CK2".into(), ..Default::default() },
         message_id,
         subject: "Hello".into(),
@@ -352,16 +379,25 @@ fn a_draft_left_on_the_server_after_its_send_does_not_come_back_as_a_draft() {
         received: 1_000,
         ..Default::default()
     };
-    let page = EwsMessagePage { folder: "F3".into(), messages: vec![left], afresh: true, last: true, state: "S3".into(), ..Default::default() };
-    took(&mut s, account, mailcraft_model::sync::EwsMailResult { sent: vec![sent], pages: vec![page], partial: true, ..piece(account) });
+    let page = EwsMessagePage { folder: "F3".into(), messages: vec![listed], afresh: true, last: true, state: "S3".into(), ..Default::default() };
+    took(
+        &mut s,
+        account,
+        mailcraft_model::sync::EwsMailResult { sent: sent.into_iter().collect(), pages: vec![page], partial: true, ..piece(account) },
+    );
     let drafts = s.mailbox.folder_of_kind(account, FolderKind::Drafts).unwrap();
     let back: Vec<(Id, String)> = s.mailbox.messages.values().filter(|m| m.folder == drafts).map(|m| (m.id, m.subject.clone())).collect();
     assert!(back.is_empty(), "the message that went is a draft again: {back:?}");
     let sent_items = s.mailbox.folder_of_kind(account, FolderKind::Sent).unwrap();
     assert!(s.mailbox.message(queued).is_some_and(|m| m.folder == sent_items), "it stays in Sent Items");
-    // The takeaway of the server's copy is still asked for.
-    let next = ews_mail_request(&s, account, false).unwrap();
-    assert!(next.messages.contains(&MessageChange::Delete { id: "D1".into() }), "{:?}", next.messages);
+    if let Some(said) = said {
+        // No notice of a delete the owner never asked for.
+        assert!(!said["errors"].to_string().contains("delete"), "{said}");
+    } else {
+        // The takeaway of the server's copy is still asked for.
+        let next = ews_mail_request(&s, account, false).unwrap();
+        assert!(next.messages.contains(&MessageChange::Delete { id: left.into() }), "{:?}", next.messages);
+    }
 }
 
 #[test]

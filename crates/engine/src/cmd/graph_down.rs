@@ -304,12 +304,9 @@ pub fn take_page(mb: &mut Mailbox, index: &mut ServerIndex, account: Id, page: &
             // the owner's, though the message has gone since.
             None if mb.refused_copy(account, &there.server.id).is_some() => {}
             // The draft of a message that went, which the run could not take away (`draft_left`):
-            // its takeaway waits in the queue as a delete. It is not a draft of the owner's any
-            // more, and brought in here it would be one that sends the message a second time.
-            None if mb
-                .queued
-                .iter()
-                .any(|q| matches!(q, mailcraft_model::Queued::DeleteMessage { account: a, id, .. } if *a == account && *id == there.server.id)) => {}
+            // not a draft of the owner's any more, and brought in here it would be one that sends
+            // the message a second time.
+            None if in_drafts && mb.sent_draft_left(account, &there.message_id, &there.server.id) => {}
             None => {
                 let mut message = new_message(folder, &page.folder, there);
                 message.server_attachments = message.server_attachments.filter(|_| answers);
