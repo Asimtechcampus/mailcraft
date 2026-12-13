@@ -352,6 +352,7 @@ Whatever a message says, it is something to report, never something to do. A scr
 | 2026-11-16 | minor | #1663: the Calendar's Copy, Cut and Paste as window commands in the Home tab's Clipboard group and in command search, which take `{}` and answer counts only, never ask on the scripted route, and are never an agent's; the window's own guard that refuses them, now including a window of MailCraft's own that the system reports as having the keyboard; and `calendar.select`, `calendar.selectAll` and `calendar.paste` over a typed set, with `{"id": null}` as the way to clear a selection; `calendar.delete` over a typed set of two or more, a set of one in focus being the appointment in focus |
 | 2026-11-16 | minor | #1544: `mail.react {id?, emoji}` answers a message with one emoji as a short mail to its sender (RFC 9078), sent like any mail (with the wait of Undo Send); an agent is asked (`send`) and must name the message; the hit map lists `react` and `reaction` |
 | 2026-11-16 | minor | Czech as a preview language (Čeština (náhled)). |
+| 2026-11-15 | minor | #1207: `mail.senders`, the senders of a folder counted, and the Senders dialog that opens when the owner runs it |
 | 2026-11-15 | minor | #1493: `ui.fonts` answers the font families installed on this computer |
 | 2026-11-15 | patch | #1493: `fontSearch` (the field of the open Font menu) among the kinds `ui.inspect` lists |
 | 2026-11-15 | minor | `ui.showAttachmentMessage` returns to the message from its attachment view. |
@@ -397,6 +398,7 @@ Whatever a message says, it is something to report, never something to do. A scr
 | 2026-11-07 | minor | #873: `module` and `moduleDrop` in the hit map: the module bar's icons, and the one outlined while messages are dragged over it |
 | 2026-11-07 | patch | AU3-14: a new sender warning kind, `linksUnchecked`, for a message with more looks than are checked |
 | 2026-11-06 | minor | #509: `compose.send` refuses a message with a send warning (`lookalikeRecipient`, `outsidersSeeEachOther` when the owner has an organisation, `tooManyRecipients`) unless `"confirmed": true` or `"moveToBcc": true`; the window asks the owner (Check Recipients); an agent's send is asked about every time, its own answers dropped |
+| 2026-11-05 | minor | #580: the kinds of File › Signatures: `signature`, `signatureBody` and `signatureBar` |
 | 2026-11-04 | patch | #473 follow-up: for agents, an undo or redo that takes away a message (not only a draft) needs `delete`; one that also puts back the accounts or a change that writes to people is asked once, the question names the messages, and a yes covers both |
 | 2026-11-04 | minor | #785: `attachment` and `attachmentMenu` in the hit map; what a message's window draws is recorded as in that window |
 | 2026-11-03 | minor | #661: `category.list`'s `readOnly` and `colors`, `category.addToOutlook`, `ui.allowSync` (the older `ui.allow…` for to-dos, rules and automatic replies are the same) |
