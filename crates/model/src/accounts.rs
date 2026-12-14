@@ -419,8 +419,9 @@ impl<'a> AccountRow<'a> {
     /// `crates/engine/src/cmd/dav_sync.rs`, in `dav_changed` (`crates/engine/src/session.rs`, asked
     /// of the mailbox as it was before a command), and in `crates/ui-egui/src/dav_password_ask.rs`
     /// and `dav_secret_read.rs`. (In `crates/engine/src/cmd/account.rs`, `apply_fields`, which
-    /// `account.add` and `account.edit` go through, asks it of the copy it is changing, before and
-    /// after the change, which no row reads; and `servers_text` of an account that may have no row.)
+    /// `account.add` and `account.edit` go through, asks it of the account it is making or
+    /// changing, before and after the change, which no row reads; and `servers_text` of an account
+    /// that may have no row.)
     pub fn can_have_dav_server(&self) -> bool {
         self.account.may_have_dav()
     }
