@@ -6,7 +6,7 @@
 //! while the mailbox stands as it was at the last count, the answer is the last one.
 //!
 //! It stands as it was while the revision, the mailbox opened, the numbers of messages, folders
-//! and queued changes, and the day are the same, and for no longer than [`LONGEST_KEPT_SECS`]
+//! and queued changes, the day and whether it is saved are the same, and for no longer than [`LONGEST_KEPT_SECS`]
 //! whatever else says (the count reads the day and the time: a due date, a time to send; and a
 //! change made without being noted is looked for again by then). In doubt it counts again.
 
@@ -30,6 +30,8 @@ pub(crate) struct Stamp {
     pub queued: usize,
     /// The day, which the count reads.
     pub today: i64,
+    /// The mailbox file holds it all, which the count reads (what may go once it is saved).
+    pub saved: bool,
 }
 
 /// The last count of each account: when the mailbox was as `Stamp` says, at what time, and what
@@ -81,6 +83,7 @@ impl Session {
             folders: self.mailbox.folders.len(),
             queued: self.mailbox.queued.len(),
             today: self.today().to_days(),
+            saved: self.file_is_current(),
         }
     }
 

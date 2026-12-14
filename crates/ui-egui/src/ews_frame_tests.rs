@@ -137,4 +137,10 @@ fn the_first_run_and_the_runs_beside_it_share_one_quota() {
     }
     a.poll_sync();
     assert_eq!(messages(&a), before + 1, "one piece in all, not one for each run");
+    // The runs take turns at going first: none of them waits for the others to run dry.
+    let of = |a: &MailApp, account| a.session.mailbox.messages.values().filter(|m| m.account == account).count();
+    let (ada_had, bo_had) = (of(&a, ada), of(&a, bo));
+    a.poll_sync();
+    a.poll_sync();
+    assert_eq!((of(&a, ada), of(&a, bo)), (ada_had + 1, bo_had + 1), "a piece of each in two frames");
 }

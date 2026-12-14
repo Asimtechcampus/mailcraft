@@ -211,7 +211,8 @@ pub fn waiting_to_go(s: &crate::Session, account: Id) -> usize {
 /// changes made here are counted again only when the mailbox is not as it was at the last count
 /// ([`crate::unpushed_cache`]), instead of by a walk over every message each time. The same number
 /// as [`waiting_to_go`] for a mailbox that was changed through the commands or noted by
-/// `mailbox_changed`; a change made without either is seen within half a minute.
+/// `mailbox_changed`. Without either, a change to what was done here is seen within half a
+/// minute; one to what lies in the Outbox only once the folders' lists are made again.
 pub fn waiting_to_go_looked(s: &crate::Session, account: Id) -> usize {
     let mb = &s.mailbox;
     let now = s.now();

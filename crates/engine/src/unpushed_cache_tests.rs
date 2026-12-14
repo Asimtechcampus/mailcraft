@@ -14,7 +14,7 @@ use crate::unpushed_cache::{LONGEST_KEPT_SECS, Stamp, UnpushedCache};
 const NOW: i64 = 1_791_993_600;
 
 fn stamp() -> Stamp {
-    Stamp { rev: 7, openings: 1, messages: 100, folders: 5, queued: 0, today: 20_000 }
+    Stamp { rev: 7, openings: 1, messages: 100, folders: 5, queued: 0, today: 20_000, saved: false }
 }
 
 #[test]
@@ -37,6 +37,7 @@ fn a_count_stands_while_the_mailbox_is_as_it_was_and_is_made_again_when_it_is_no
         Stamp { folders: 6, ..stamp() },
         Stamp { queued: 1, ..stamp() },
         Stamp { today: 20_001, ..stamp() },
+        Stamp { saved: true, ..stamp() },
     ];
     for other in changed {
         assert_eq!(cache.get_or(1, other, NOW + 2, || count(10)), 10, "{other:?}");

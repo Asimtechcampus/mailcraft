@@ -2221,6 +2221,9 @@ pub struct MailApp {
     /// frame left some waiting, so that the window looks again at once.
     ews_frame_budget: std::time::Duration,
     ews_more: bool,
+    /// The frames that took pieces in: it says whether the first Exchange run or those beside it
+    /// go first.
+    ews_turn: usize,
     ews_push_checked: f64,
     ews_extra_checked: f64,
     /// A piece of the run in flight said the server refused the sign-in.
@@ -2588,6 +2591,7 @@ impl MailApp {
             ews_extra: Vec::new(),
             ews_frame_budget: SYNC_FRAME_BUDGET,
             ews_more: false,
+            ews_turn: 0,
             ews_push_checked: 0.0,
             ews_extra_checked: 0.0,
             sync_refused: false,
@@ -5876,6 +5880,12 @@ impl MailApp {
         // (One quota for the first Exchange run and those beside it together: each piece taken in
         // has the lists made again.)
         let mut ews_frame = ews_mail::EwsFrame::new(self.ews_frame_budget);
+        // (The first run has its turn at going first as each of those beside it has.)
+        self.ews_turn = self.ews_turn.wrapping_add(1);
+        if matches!(self.sync_rx, Some(MailRun::Ews { .. })) && self.ews_turn.is_multiple_of(self.ews_extra.len().saturating_add(1)) {
+            self.poll_ews(&mut ews_frame);
+            return self.poll_ews_extras(&mut ews_frame);
+        }
         while std::mem::take(&mut first) || started.so_far() < SYNC_FRAME_BUDGET {
             // (The runs beside the first have their own pieces: [`ews_push_lane`].)
             self.poll_ews_extras(&mut ews_frame);

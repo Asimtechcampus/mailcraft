@@ -297,6 +297,10 @@ impl MailApp {
     /// Take in what the runs beside the first have brought, a few pieces a frame. Called by
     /// [`MailApp::poll_sync`].
     pub(crate) fn poll_ews_extras(&mut self, frame: &mut crate::ews_mail::EwsFrame) {
+        // A piece can take the whole frame: another of the runs goes first each time.
+        if self.ews_extra.len() > 1 {
+            self.ews_extra.rotate_left(1);
+        }
         let mut at = 0;
         while at < self.ews_extra.len() {
             if self.poll_extra(at, frame) {
