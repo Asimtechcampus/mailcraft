@@ -642,9 +642,9 @@ fn a_jmap_accounts_contacts_are_kept_once_it_has_an_address_book() {
 }
 
 /// A JMAP account's calendar is kept in step with its server once the server has listed a calendar
-/// of it (#1072), and nothing else comes with it. A calendar of this computer's, or one of an
-/// account of another kind, isn't enough, and a JMAP account a file calls a shared mailbox keeps
-/// none of its own.
+/// of it (#1072), and nothing else comes with it. A calendar of this computer's, one of an account
+/// of another kind, or one at an address (a calendar server's, which its settings don't name)
+/// isn't enough, and a JMAP account a file calls a shared mailbox keeps none of its own.
 #[test]
 fn a_jmap_accounts_calendar_is_kept_once_its_server_lists_one() {
     let mut mb = Mailbox::default();
@@ -661,6 +661,8 @@ fn a_jmap_accounts_calendar_is_kept_once_its_server_lists_one() {
     assert!(!kept(&mb, jmap), "a calendar of this computer's");
     mb.calendars.push(listed(other, "cal-2"));
     assert!(!kept(&mb, jmap) && !kept(&mb, other), "another account's");
+    mb.calendars.push(listed(jmap, "https://dav.example.org/calendars/ada/work/"));
+    assert!(!kept(&mb, jmap), "a calendar server's, which its settings don't name");
     mb.calendars.push(listed(jmap, "cal-1"));
     assert_eq!(can(&mb, jmap), ["calendar"]);
     mb.account_mut(jmap).unwrap().shared_of = Some(other);

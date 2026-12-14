@@ -67,8 +67,9 @@ pub struct AccountRow<'a> {
     has_ticked_calendar: bool,
     /// Whether its JMAP or contacts server (CardDAV) has listed an address book of it.
     has_address_book: bool,
-    /// Whether it is a JMAP account of its own with a calendar a server keeps for it: one its JMAP
-    /// server listed, or one of a calendar server set for it.
+    /// Whether it is a JMAP account of its own whose JMAP server has listed a calendar of it. Not
+    /// one at an address ([`crate::remote::at_address`]): that is a calendar server's, whatever
+    /// its settings have of it.
     has_jmap_calendar: bool,
     /// The account whose rules are its rules ([`Mailbox::rules_owner`]).
     rules_owner: Id,
@@ -166,8 +167,9 @@ impl<'a> AccountRow<'a> {
         let has_ticked_calendar = account.is_shared() && mailbox.calendars.iter().any(|c| c.origin.account == account.id && c.visible);
         let has_address_book =
             (account.kind == AccountKind::Jmap || account.contacts_in_dav()) && mailbox.contact_folders.iter().any(|f| f.account == account.id);
-        let has_jmap_calendar =
-            account.kind == AccountKind::Jmap && !account.is_shared() && mailbox.calendars.iter().any(|c| c.origin.account == account.id);
+        let has_jmap_calendar = account.kind == AccountKind::Jmap
+            && !account.is_shared()
+            && mailbox.calendars.iter().any(|c| c.origin.account == account.id && !crate::remote::at_address(&c.origin.id));
         let rules_owner = mailbox.rules_owner(account.id);
         let can_be_default = mailbox.default_refusal(account).is_none();
         AccountRow { account, is_default, reader, has_ticked_calendar, has_address_book, has_jmap_calendar, rules_owner, can_be_default }
@@ -416,8 +418,9 @@ impl<'a> AccountRow<'a> {
     /// `crates/ui-egui/src/dav_settings.rs` and `dialogs.rs`; [`Account::may_have_dav`] in
     /// `crates/engine/src/cmd/dav_sync.rs`, in `dav_changed` (`crates/engine/src/session.rs`, asked
     /// of the mailbox as it was before a command), and in `crates/ui-egui/src/dav_password_ask.rs`
-    /// and `dav_secret_read.rs`. (In `crates/engine/src/cmd/account.rs`, `edit` asks it of the copy
-    /// it is changing, which no row reads, and `servers_text` of an account that may have no row.)
+    /// and `dav_secret_read.rs`. (In `crates/engine/src/cmd/account.rs`, `apply_fields`, which
+    /// `account.add` and `account.edit` go through, asks it of the copy it is changing, before and
+    /// after the change, which no row reads; and `servers_text` of an account that may have no row.)
     pub fn can_have_dav_server(&self) -> bool {
         self.account.may_have_dav()
     }
