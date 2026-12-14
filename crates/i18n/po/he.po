@@ -725,7 +725,7 @@ msgstr "תיבת דואר מקומית, ללא שרת דואר"
 #: crates/ui-egui/src/shared_calendars.rs
 #, fuzzy
 msgid "A meeting answer or invitation from this shared mailbox waits: sending from shared mailboxes needs your permission. Use Send/Receive."
-msgstr "תגובה להזמנה לפגישה או הזמנה חדשה מתיבת דואר משותפת זו ממתינה: שליחה מתיבות דואר משותפות מחייבת הרשאה. יש להשתמש בשלח/קבל."
+msgstr "תגובה להזמנה לפגישה או הזמנה חדשה מתיבת דואר משותפת זו ממתינה: שליחה מתיבות דואר משותפות מחייבת הרשאה. יש להשתמש ב״שליחה/קבלה״."
 
 #. what a command says
 #: crates/engine/src/cmd/calendar/meeting.rs
@@ -6205,7 +6205,7 @@ msgstr "כל שולח יקבל תשובה אוטומטית אחת ובה ההו�
 #: crates/ui-egui/src/senders.rs
 #, fuzzy
 msgid "Each ticked sender's newest message says how: MailCraft asks first."
-msgstr "ההודעה האחרונה של כל שולח מסומן אומרת איך: MailCraft שואל קודם."
+msgstr "אופן ביטול ההרשמה נקבע לפי ההודעה האחרונה מכל שולח שסומן. MailCraft מבקשת אישור מראש."
 
 #. android, interface, name
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarEditor.kt crates/ui-egui/src/menubar.rs crates/ui-egui/src/people_view.rs crates/ui-egui/src/tasks_view.rs
@@ -9867,7 +9867,7 @@ msgstr "שם משפחה"
 #: crates/ui-egui/src/senders.rs
 #, fuzzy
 msgid "Last received"
-msgstr "התקבלה לאחרונה"
+msgstr "מועד קבלה אחרון"
 
 #. interface, name
 #: crates/ui-egui/src/graph_switch.rs crates/ui-egui/src/tasks_view.rs
@@ -10365,13 +10365,13 @@ msgstr "דואר בארכיון מקוון מועתק בתוך הארכיון: �
 #: crates/ui-egui/src/lib.rs
 #, fuzzy
 msgid "Mail in the Outbox waits: the outgoing server's password is needed. Use Send/Receive."
-msgstr "הודעות בדואר היוצא ממתינות: נדרשת הסיסמה של שרת הדואר היוצא. יש להשתמש בשלח/קבל."
+msgstr "הודעות בדואר היוצא ממתינות: נדרשת הסיסמה של שרת הדואר היוצא. יש להשתמש ב״שליחה/קבלה״."
 
 #. interface
 #: crates/ui-egui/src/shared_mailboxes.rs
 #, fuzzy
 msgid "Mail in this shared mailbox's Outbox waits: sending from shared mailboxes needs your permission. Use Send/Receive."
-msgstr "הודעות בדואר היוצא של תיבה משותפת זו ממתינות: שליחה מתיבות דואר משותפות מחייבת הרשאה. יש להשתמש בשלח/קבל."
+msgstr "הודעות בדואר היוצא של תיבה משותפת זו ממתינות: שליחה מתיבות דואר משותפות מחייבת הרשאה. יש להשתמש ב״שליחה/קבלה״."
 
 #. why a mail server couldn't be used
 #: apps/mailcraft/src/gnome_accounts.rs
@@ -11453,7 +11453,7 @@ msgstr "הכניסה לחשבון Microsoft או תיבת הדואר השתנו"
 #: crates/ui-egui/src/shared_mailboxes.rs
 #, fuzzy
 msgid "Microsoft won't open this shared mailbox for you: Send/Receive tries again"
-msgstr "Microsoft אינה מאפשרת לפתוח את תיבת הדואר המשותפת הזו. יתבצע ניסיון נוסף בפעולת שלח/קבל."
+msgstr "Microsoft אינה מאפשרת לפתוח את תיבת הדואר המשותפת הזו. יתבצע ניסיון נוסף בפעולת ״שליחה/קבלה״."
 
 #. name
 #: crates/model/src/sync.rs
@@ -12455,7 +12455,7 @@ msgstr "ללא תזכורת"
 #: crates/ui-egui/src/lib.rs
 #, fuzzy
 msgid "No Send/Receive is running"
-msgstr "אין פעולת שלח/קבל פעילה כעת"
+msgstr "אין פעולת ״שליחה/קבלה״ פעילה כעת"
 
 #. what a command says
 #: crates/engine/src/cmd/calendar/invitation.rs
@@ -13493,7 +13493,7 @@ msgstr "דבר לא הועתק או נגזר: יש להעתיק או לגזור 
 #: crates/ui-egui/src/senders.rs
 #, fuzzy
 msgid "Nothing was done: these senders have {n} messages in this folder, and Delete All and Move All take at most {max} at once. Tick fewer senders, or delete or move some of their messages from the message list first."
-msgstr "לא בוצע דבר: לשולחים אלה יש {n} הודעות בתיקייה זו, ומחיקת הכול והעברת הכול מטפלות לכל היותר ב-{max} בבת אחת. יש לסמן פחות שולחים, או למחוק או להעביר תחילה חלק מההודעות שלהם מרשימת ההודעות."
+msgstr "לא בוצעה כל פעולה: לשולחים שסומנו יש {n} הודעות בתיקייה זו. ניתן למחוק או להעביר עד {max} הודעות בכל פעולה באמצעות ״מחיקת הכול״ או ״העברת הכול״. יש לסמן פחות שולחים, או למחוק או להעביר תחילה חלק מהודעותיהם מתוך רשימת ההודעות."
 
 #. interface
 #: crates/ui-egui/src/agent_gate.rs
@@ -13679,7 +13679,7 @@ msgstr "ב־Wayland, יש להפעיל מחדש את MailCraft לאחר הפעל
 #: crates/ui-egui/src/senders.rs
 #, fuzzy
 msgid "On its own page"
-msgstr "בדף משלה"
+msgstr "בדף ביטול ההרשמה"
 
 #. interface
 #: crates/ui-egui/src/forms.rs
@@ -15103,7 +15103,7 @@ msgstr "הכנת תצוגה מקדימה של הקובץ המצורף…"
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "Press Send/Receive to download your mail."
-msgstr "יש ללחוץ על שלח/קבל כדי להוריד את הדואר."
+msgstr "יש ללחוץ על ״שליחה/קבלה״ כדי להוריד את הדואר."
 
 #. interface, name
 #: crates/engine/src/cmd/view/display.rs crates/ui-egui/src/signatures.rs
@@ -15541,7 +15541,7 @@ msgstr "חלונית קריאה מימין"
 #: crates/ui-egui/src/shared_mailboxes.rs
 #, fuzzy
 msgid "Reading shared mailboxes needs your permission: use Send/Receive"
-msgstr "קריאת תיבות דואר משותפות מחייבת הרשאה. יש להשתמש בשלח/קבל"
+msgstr "קריאת תיבות דואר משותפות מחייבת הרשאה. יש להשתמש ב״שליחה/קבלה״"
 
 #. interface
 #: crates/ui-egui/src/auto_replies.rs
@@ -17737,7 +17737,7 @@ msgstr "בעיות בשליחה ובקבלה"
 #: crates/ui-egui/src/mail_view/server_rows.rs
 #, fuzzy
 msgid "Send/Receive signs in to Microsoft; then the server can be searched."
-msgstr "פעולת שלח/קבל תבצע כניסה ל־Microsoft; לאחר מכן ניתן יהיה לחפש בשרת."
+msgstr "פעולת ״שליחה/קבלה״ תבצע כניסה ל־Microsoft; לאחר מכן ניתן יהיה לחפש בשרת."
 
 #. interface
 #: crates/ui-egui/src/ews_mail.rs crates/ui-egui/src/jmap_mail.rs crates/ui-egui/src/lib.rs
@@ -18777,7 +18777,7 @@ msgstr "יש להתחבר שם באמצעות חשבון מנהל מערכת ו�
 #: crates/ui-egui/src/lib.rs
 #, fuzzy
 msgid "Sign in to Microsoft again to get the mail of {account}: press Send/Receive"
-msgstr "יש להתחבר שוב אל Microsoft כדי לקבל את הדואר של {account}: יש ללחוץ על שלח/קבל"
+msgstr "יש להתחבר שוב אל Microsoft כדי לקבל את הדואר של {account}: יש ללחוץ על ״שליחה/קבלה״"
 
 #. interface
 #: crates/ui-egui/src/account_setup.rs
@@ -18789,7 +18789,7 @@ msgstr "כניסה לחשבון"
 #: crates/ui-egui/src/shared_mailboxes.rs
 #, fuzzy
 msgid "Sign in to {owner} first (Send/Receive), then add the shared mailbox."
-msgstr "יש להיכנס תחילה לחשבון {owner} באמצעות שלח/קבל, ולאחר מכן להוסיף את תיבת הדואר המשותפת."
+msgstr "יש להיכנס תחילה לחשבון {owner} באמצעות ״שליחה/קבלה״, ולאחר מכן להוסיף את תיבת הדואר המשותפת."
 
 #. interface
 #: crates/ui-egui/src/account_setup.rs
@@ -18819,7 +18819,7 @@ msgstr "תחילה יש להתחבר באמצעות שליחה/קבלה, ולא�
 #: crates/ui-egui/src/scheduling.rs
 #, fuzzy
 msgid "Sign in with Send/Receive to see when other people are busy."
-msgstr "יש להתחבר באמצעות שלח/קבל כדי לראות מתי אנשים אחרים עסוקים."
+msgstr "יש להתחבר באמצעות ״שליחה/קבלה״ כדי לראות מתי אנשים אחרים עסוקים."
 
 #. interface
 #: crates/ui-egui/src/account_setup.rs
@@ -18909,7 +18909,7 @@ msgstr "מחובר בשם"
 #: crates/ui-egui/src/lib.rs
 #, fuzzy
 msgid "Signed in, but Microsoft still won't let MailCraft read the mail of {account}. Try Send/Receive again later."
-msgstr "ההתחברות הצליחה, אך Microsoft עדיין אינה מאפשרת ל־MailCraft לקרוא את הדואר של {account}. יש לנסות שוב מאוחר יותר באמצעות שלח/קבל."
+msgstr "ההתחברות הצליחה, אך Microsoft עדיין אינה מאפשרת ל־MailCraft לקרוא את הדואר של {account}. יש לנסות שוב מאוחר יותר באמצעות ״שליחה/קבלה״."
 
 #. interface
 #: crates/ui-egui/src/lib.rs
@@ -20307,7 +20307,7 @@ msgstr "סיסמת הדואר של החשבון משמשת, ורק עבור הכ
 #: crates/ui-egui/src/address_book.rs crates/ui-egui/src/auto_replies.rs crates/ui-egui/src/check_names.rs
 #, fuzzy
 msgid "The account's password is needed first: press Send/Receive and type it"
-msgstr "נדרשת תחילה סיסמת החשבון: יש ללחוץ על שלח/קבל ולהקליד אותה"
+msgstr "נדרשת תחילה סיסמת החשבון: יש ללחוץ על ״שליחה/קבלה״ ולהקליד אותה"
 
 #. interface
 #: crates/ui-egui/src/meeting_dialogs.rs
@@ -21983,7 +21983,7 @@ msgstr "השרת מציג תעודת אבטחה הממתינה להחלטה."
 #: crates/ui-egui/src/graph_fetch.rs crates/ui-egui/src/reading.rs
 #, fuzzy
 msgid "The server turned down the sign-in for this account. Use Send/Receive to sign in again."
-msgstr "השרת דחה את הכניסה עבור חשבון זה. יש להשתמש בשלח/קבל כדי להיכנס שוב."
+msgstr "השרת דחה את הכניסה עבור חשבון זה. יש להשתמש ב״שליחה/קבלה״ כדי להיכנס שוב."
 
 #. interface
 #: crates/ui-egui/src/chrome.rs
@@ -22205,7 +22205,7 @@ msgstr "הכניסה נשלחת רק אל: {servers}"
 #: crates/engine/src/sync_driver/calendar_plan.rs crates/ui-egui/src/shared_mailboxes.rs
 #, fuzzy
 msgid "The sign-in of the account this shared mailbox is opened through was refused: sign in again with Send/Receive"
-msgstr "הכניסה לחשבון שבאמצעותו נפתחת תיבת הדואר המשותפת נדחתה. יש להיכנס שוב באמצעות שלח/קבל"
+msgstr "הכניסה לחשבון שבאמצעותו נפתחת תיבת הדואר המשותפת נדחתה. יש להיכנס שוב באמצעות ״שליחה/קבלה״"
 
 #. what a command says
 #: crates/mobile/src/sync_api.rs
@@ -22217,7 +22217,7 @@ msgstr "לא ניתן היה לפתוח את דף הכניסה."
 #: crates/ui-egui/src/shared_mailboxes.rs
 #, fuzzy
 msgid "The sign-in to {address} waiting in your browser was stopped so the shared mailbox could be read. Send/Receive will ask you to sign in again."
-msgstr "הכניסה לחשבון {address} שהמתינה בדפדפן הופסקה כדי לאפשר קריאה של תיבת הדואר המשותפת. בפעולת שלח/קבל תתבקש כניסה מחדש."
+msgstr "הכניסה לחשבון {address} שהמתינה בדפדפן הופסקה כדי לאפשר קריאה של תיבת הדואר המשותפת. בפעולת ״שליחה/קבלה״ תתבקש כניסה מחדש."
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/Accounts.kt
@@ -22825,7 +22825,7 @@ msgstr "המועדפים של חשבון זה מגיעים מ־Outlook ומשת�
 #: crates/ui-egui/src/calendar_sync.rs
 #, fuzzy
 msgid "This account's calendar can't be asked yet: Send/Receive signs it in first."
-msgstr "עדיין לא ניתן לתשאל את לוח השנה של חשבון זה: שלח/קבל מחבר אותו תחילה."
+msgstr "עדיין אי אפשר לקבל נתונים מלוח השנה של חשבון זה: יש להתחבר תחילה באמצעות ״שליחה/קבלה״."
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
@@ -23519,7 +23519,7 @@ msgstr "הודעה זו מושהית. היא תישלח {when}."
 #: crates/ui-egui/src/send_later.rs
 #, fuzzy
 msgid "This message is due and goes with the next Send/Receive."
-msgstr "מועד שליחתה של הודעה זו הגיע, והיא תישלח בפעולת שלח/קבל הבאה."
+msgstr "מועד שליחתה של הודעה זו הגיע, והיא תישלח בפעולת ״שליחה/קבלה״ הבאה."
 
 #. interface
 #: crates/ui-egui/src/reading/encrypted.rs
@@ -24095,7 +24095,7 @@ msgstr "מחר"
 #: crates/engine/src/cmd/calendar/selection.rs crates/engine/src/cmd/remote.rs
 #, fuzzy
 msgid "Too many calendar changes are waiting to be sent to the server. Let Send/Receive get them through first."
-msgstr "יותר מדי שינויים בלוח השנה ממתינים לשליחה לשרת. אפשר תחילה לפעולת שלח/קבל להעביר אותם."
+msgstr "יותר מדי שינויים בלוח השנה ממתינים לשליחה לשרת. יש להמתין עד שפעולת ״שליחה/קבלה״ תעביר אותם."
 
 #. what a command says
 #: crates/engine/src/cmd/contacts_remote.rs
@@ -24601,7 +24601,7 @@ msgstr "שימוש בכניסה באמצעות Google במקום זאת"
 #: crates/ui-egui/src/lib.rs crates/ui-egui/src/shared_mailboxes.rs
 #, fuzzy
 msgid "Use Send/Receive to sign in to {address}"
-msgstr "יש להשתמש בשלח/קבל כדי להיכנס לחשבון {address}"
+msgstr "יש להשתמש ב״שליחה/קבלה״ כדי להיכנס לחשבון {address}"
 
 #. interface
 #: crates/ui-egui/src/backstage.rs
@@ -27748,7 +27748,7 @@ msgstr "אינה כתובת שניתן לשלוח אליה"
 #: crates/ui-egui/src/ews_setup.rs
 #, fuzzy
 msgid "not known until the first Send/Receive"
-msgstr "לא ידוע עד פעולת שלח/קבל הראשונה"
+msgstr "לא ידוע עד פעולת ״שליחה/קבלה״ הראשונה"
 
 #. what a command says
 #: crates/engine/src/cmd/compose.rs
@@ -29954,13 +29954,13 @@ msgstr "לחשבון שרת Exchange זה אין הגדרות שרת"
 #: crates/engine/src/cmd/account.rs crates/engine/src/cmd/ews_mail.rs crates/engine/src/cmd/graph_mail.rs crates/engine/src/cmd/jmap_mail.rs
 #, fuzzy
 msgid "this Send/Receive was for another account, not for {name}"
-msgstr "פעולת שלח/קבל זו הייתה עבור חשבון אחר, לא עבור {name}"
+msgstr "פעולת ״שליחה/קבלה״ זו הייתה עבור חשבון אחר, לא עבור {name}"
 
 #. what a command says
 #: crates/engine/src/cmd/ews_mail.rs crates/engine/src/cmd/jmap_mail.rs
 #, fuzzy
 msgid "this Send/Receive was for the server {name} named before"
-msgstr "פעולת שלח/קבל זו הייתה עבור השרת {name} שצוין קודם לכן"
+msgstr "פעולת ״שליחה/קבלה״ זו הייתה עבור השרת {name} שצוין קודם לכן"
 
 #. why a mail server couldn't be used
 #: crates/net/src/oauth/custom.rs
@@ -30678,7 +30678,7 @@ msgstr "{address} דומה אל {like}, שאליה נשלח דואר בעבר, �
 #: crates/ui-egui/src/shared_mailboxes.rs
 #, fuzzy
 msgid "{address}: {error}. It will try again at the next Send/Receive."
-msgstr "{address}: {error}. המערכת תנסה שוב בפעולת שלח/קבל הבאה."
+msgstr "{address}: {error}. המערכת תנסה שוב בפעולת ״שליחה/קבלה״ הבאה."
 
 #. interface
 #: crates/ui-egui/src/shared_mailboxes.rs
@@ -31202,7 +31202,7 @@ msgstr "{name} אינו מסונכרן דרך Microsoft Graph"
 #: crates/ui-egui/src/lib.rs
 #, fuzzy
 msgid "{name} isn't waiting its turn in a Send/Receive"
-msgstr "{name} אינו ממתין לתורו בפעולת שלח/קבל"
+msgstr "{name} אינו ממתין לתורו בפעולת ״שליחה/קבלה״"
 
 #. what a command says
 #: crates/engine/src/cmd/offline.rs
@@ -31523,8 +31523,8 @@ msgstr[1] "{n} אנשי קשר לא הועברו, כיוון שהם עדיין �
 #, fuzzy
 msgid "{n} copy on this computer of mail its server has removed"
 msgid_plural "{n} copies on this computer of mail its server has removed"
-msgstr[0] "{n} עותק במחשב זה של דואר שהוסר מהשרת שלו"
-msgstr[1] "{n} עותקים במחשב זה של דואר שהוסר מהשרת שלו"
+msgstr[0] "{n} עותק מקומי של דואר שקיים בשרת הוסר מהמחשב הזה"
+msgstr[1] "{n} עותקים מקומיים של דואר שקיים בשרת הוסרו מהמחשב הזה"
 
 #. interface
 #: crates/ui-egui/src/lib.rs
@@ -31835,8 +31835,8 @@ msgstr[1] "{n} הודעות שונו"
 #, fuzzy
 msgid "{n} message copied into the account: Send/Receive puts it on Microsoft's server, without most of its headers (such as Received)"
 msgid_plural "{n} messages copied into the account: Send/Receive puts them on Microsoft's server, without most of their headers (such as Received)"
-msgstr[0] "{n} הודעה הועתקה אל החשבון: שלח/קבל מעלה אותה לשרת של Microsoft, ללא רוב הכותרות שלה (כגון Received)"
-msgstr[1] "{n} הודעות הועתקו אל החשבון: שלח/קבל מעלה אותן לשרת של Microsoft, ללא רוב הכותרות שלהן (כגון Received)"
+msgstr[0] "{n} הודעה הועתקה אל החשבון: ״שליחה/קבלה״ מעלה אותה לשרת של Microsoft, ללא רוב הכותרות שלה (כגון Received)"
+msgstr[1] "{n} הודעות הועתקו אל החשבון: ״שליחה/קבלה״ מעלה אותן לשרת של Microsoft, ללא רוב הכותרות שלהן (כגון Received)"
 
 #. what a command says
 #: crates/engine/src/cmd/account.rs
@@ -31915,8 +31915,8 @@ msgstr[1] "{n} הודעות הועברו"
 #, fuzzy
 msgid "{n} message moved into the account: Send/Receive puts it on Microsoft's server, without most of its headers (such as Received)"
 msgid_plural "{n} messages moved into the account: Send/Receive puts them on Microsoft's server, without most of their headers (such as Received)"
-msgstr[0] "{n} הודעה הועברה אל החשבון: שלח/קבל מעלה אותה לשרת של Microsoft, ללא רוב הכותרות שלה (כגון Received)"
-msgstr[1] "{n} הודעות הועברו אל החשבון: שלח/קבל מעלה אותן לשרת של Microsoft, ללא רוב הכותרות שלהן (כגון Received)"
+msgstr[0] "{n} הודעה הועברה אל החשבון: ״שליחה/קבלה״ מעלה אותה לשרת של Microsoft, ללא רוב הכותרות שלה (כגון Received)"
+msgstr[1] "{n} הודעות הועברו אל החשבון: ״שליחה/קבלה״ מעלה אותן לשרת של Microsoft, ללא רוב הכותרות שלהן (כגון Received)"
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/MailListScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/NoticeActions.kt
