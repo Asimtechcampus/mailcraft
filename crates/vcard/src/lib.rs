@@ -10,6 +10,7 @@
 //! makes no sense is skipped.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
+mod card;
 #[cfg(test)]
 mod fold_tests;
 mod key;
@@ -22,5 +23,6 @@ mod tests;
 mod text;
 mod write;
 
+pub use card::{ServerCard, read_card};
 pub use read::{parse, parse_bytes};
 pub use write::write;
