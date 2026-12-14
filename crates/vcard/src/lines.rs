@@ -176,10 +176,25 @@ fn head_end(line: &[u8]) -> Option<usize> {
     None
 }
 
-/// The `CHARSET` named among a line's parameters; empty when there is none.
+/// The `CHARSET` named among a line's parameters; empty when there is none. A `;` inside double
+/// quotes is part of a value, so `TYPE="x;CHARSET=y"` names none; quotes are read as [`head_end`]
+/// reads them.
 fn charset_of(head: &[u8]) -> String {
     let head = String::from_utf8_lossy(head);
-    let named = head.split(';').skip(1).find_map(|param| {
+    let mut params = Vec::new();
+    let (mut quoted, mut start) = (false, 0);
+    for (at, c) in head.char_indices() {
+        match c {
+            '"' => quoted = !quoted,
+            ';' if !quoted => {
+                params.push(&head[start..at]);
+                start = at + 1;
+            }
+            _ => {}
+        }
+    }
+    params.push(&head[start..]);
+    let named = params.into_iter().skip(1).find_map(|param| {
         let (name, value) = param.split_once('=')?;
         name.trim().eq_ignore_ascii_case("CHARSET").then(|| value.trim().trim_matches('"').trim().to_string())
     });

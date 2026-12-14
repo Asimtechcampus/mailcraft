@@ -116,6 +116,30 @@ fn a_charset_named_before_a_fold_says_how_a_cut_is_read() {
 }
 
 #[test]
+fn charset_written_inside_a_quoted_value_is_not_the_propertys() {
+    // A `;` (or a `:`) inside double quotes is part of a parameter's value, as `ContentLine::parse`
+    // reads it: `CHARSET=` in a quoted TYPE names no set, and the cut character is read whole,
+    // with the fold before the `:` that ends the parameters, after it, or no fold at all.
+    for card in [
+        &b"BEGIN:VCARD\r\nVERSION:3.0\r\nFN;TYPE=\"x;CHARSET=windows-1252\"\r\n :Zo\xc3\r\n \xab\r\nEND:VCARD\r\n"[..],
+        b"BEGIN:VCARD\r\nVERSION:3.0\r\nFN;TYPE=\"x;CHARSET=windows-1252\":Zo\xc3\r\n \xab\r\nEND:VCARD\r\n",
+        b"BEGIN:VCARD\r\nVERSION:3.0\r\nFN;TYPE=\"x:y;CHARSET=windows-1252\"\r\n :Zo\xc3\r\n \xab\r\nEND:VCARD\r\n",
+        b"BEGIN:VCARD\r\nVERSION:3.0\r\nFN;TYPE=\"x:y;CHARSET=windows-1252\":Zo\xc3\r\n \xab\r\nEND:VCARD\r\n",
+        b"BEGIN:VCARD\r\nVERSION:3.0\r\nFN;TYPE=\"x;CHARSET=windows-1252\":Zo\xc3\xab\r\nEND:VCARD\r\n",
+    ] {
+        assert_eq!(one(card).display_name, "Zoë", "{}", String::from_utf8_lossy(card));
+    }
+    // The property's own set, after a quoted value that names another: Windows-1252 bytes that
+    // would make a UTF-8 character across the fold stay as they are.
+    for card in [
+        &b"BEGIN:VCARD\r\nVERSION:3.0\r\nFN;TYPE=\"x;CHARSET=UTF-8\";CHARSET=windows-1252\r\n :\xc3\r\n \xbc\r\nEND:VCARD\r\n"[..],
+        b"BEGIN:VCARD\r\nVERSION:3.0\r\nFN;TYPE=\"x;CHARSET=UTF-8\";CHARSET=windows-1252:\xc3\r\n \xbc\r\nEND:VCARD\r\n",
+    ] {
+        assert_eq!(one(card).display_name, "Ã¼", "{}", String::from_utf8_lossy(card));
+    }
+}
+
+#[test]
 fn each_card_is_read_in_its_own_version() {
     // A 2.1 card with a card in it (an AGENT) that names no version, and one more card after it
     // that names none: the 2.1 card's fold keeps its white space after the card in it is over,
