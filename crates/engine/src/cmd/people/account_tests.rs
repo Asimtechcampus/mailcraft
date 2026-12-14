@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Each account's contacts apart (#631).
 
+use mailcraft_model::contact_sync::ContactFolder;
 use mailcraft_model::remote::{ContactsDownload, RemoteContact};
 use mailcraft_model::{Account, AccountChoice, AccountKind, Id, Labeled};
 use serde_json::{Value, json};
@@ -345,6 +346,25 @@ fn a_new_contact_with_nothing_to_go_by_goes_to_the_first_account_down_the_folder
     assert_eq!((shown_account(&s), s.mailbox.contact_place), (AccountChoice::All, None));
     let made = run(&mut s, "people.new", json!({"first": "Noor"}))["id"].as_u64().unwrap();
     assert_eq!(s.mailbox.contact(made).unwrap().origin.account, home);
+}
+
+/// An account whose contacts come from a contacts server (CardDAV, #209) goes in the folder
+/// pane's order too. A new contact with nothing to go by passes over it while its address books
+/// may only be read, to the next account down the pane.
+#[test]
+fn an_account_on_a_contacts_server_goes_in_the_folder_panes_order_too() {
+    let (mut s, work, home, ..) = session();
+    s.dav_enabled = true;
+    let bo = imap(&mut s);
+    run(&mut s, "account.davSet", json!({"id": bo, "contactHomes": ["https://dav.example.org/card/bo/"]}));
+    let id = s.mailbox.alloc_id();
+    let book = "https://dav.example.org/card/bo/people/";
+    s.mailbox.contact_folders.push(ContactFolder { id, account: bo, name: "People".into(), remote: book.into(), ..Default::default() });
+    run(&mut s, "account.move", json!({"id": bo, "before": work}));
+    assert_eq!(contact_accounts(&s.mailbox), [bo, work, home]);
+    assert_eq!((shown_account(&s), s.mailbox.contact_place), (AccountChoice::All, None));
+    let made = run(&mut s, "people.new", json!({"first": "Noor"}))["id"].as_u64().unwrap();
+    assert_eq!(s.mailbox.contact(made).unwrap().origin.account, work);
 }
 
 /// On this computer stays chosen beside a JMAP account once its server has listed an address
