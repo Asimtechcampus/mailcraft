@@ -1928,14 +1928,6 @@ pub fn held_for_moving_in(held: &str) -> bool {
 /// server is still to file in Sent Items (#1160): the owner has put it somewhere, and that move
 /// goes up as any other. Nor is what Send decided of its Digital signature its own any more
 /// ([`Message::unsigned_at_send`], #2168): put back in an Outbox, it follows the account's setting.
-/// Moved on by its owner, once the move is made: a move its server refused is asked again, also
-/// when it comes back to that folder before the next run (#1928 review). A move that fails keeps it.
-fn moved_on(m: &mut Message) {
-    if let Some(server) = m.server.as_mut() {
-        server.refused_move = None;
-    }
-}
-
 fn hold_if_put_in_outbox(m: &mut Message, into_outbox: bool) {
     m.sending = false;
     m.sent_here = false;
@@ -1946,6 +1938,14 @@ fn hold_if_put_in_outbox(m: &mut Message, into_outbox: bool) {
         }
     } else if held_for_moving_in(&m.held) {
         m.held.clear();
+    }
+}
+
+/// Moved on by its owner, once the move is made: a move its server refused is asked again, also
+/// when it comes back to that folder before the next run (#1928 review). A move that fails keeps it.
+fn moved_on(m: &mut Message) {
+    if let Some(server) = m.server.as_mut() {
+        server.refused_move = None;
     }
 }
 
