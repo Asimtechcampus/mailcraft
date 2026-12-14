@@ -68,8 +68,11 @@ pub(crate) fn text_from_bytes(bytes: &[u8]) -> String {
 /// whether one was.
 fn lines_read(bytes: &[u8], mend: impl Fn(usize) -> bool) -> (String, bool) {
     let mut out = String::with_capacity(bytes.len());
-    // The charset of the property being read, for the folded lines that go on with it.
-    let mut charset = String::new();
+    // The charset of the property being read, for the folded lines that go on with it: the one
+    // named on the line the property begins on, which its value is read in. And the one its
+    // parameters name when a fold comes before their `:` too, which says whether a character cut
+    // in the value is read whole ([`cut_end`]).
+    let (mut charset, mut named) = (String::new(), String::new());
     // How many bytes of the folded lines that come next, after their space or tab, were read with
     // a line before them, and whether any were.
     let (mut owed, mut moved) = (0usize, false);
@@ -91,18 +94,21 @@ fn lines_read(bytes: &[u8], mend: impl Fn(usize) -> bool) -> (String, bool) {
                     Some(colon) => {
                         let (head, value) = (line.get(..colon).unwrap_or(&[]), line.get(colon..).unwrap_or(&[]));
                         charset = charset_of(head);
+                        named.clone_from(&charset);
                         out.push_str(&String::from_utf8_lossy(head));
                         value
                     }
                     None => {
+                        // (Its value is guessed line by line, as before.)
                         charset.clear();
+                        named = charset_across(line, rest);
                         line
                     }
                 }
             }
         };
         let end = match rest.split_first() {
-            Some((b' ' | b'\t', folded)) if mend(number) => folded.get(..cut_end(value, folded, &charset)).unwrap_or(&[]),
+            Some((b' ' | b'\t', folded)) if mend(number) => folded.get(..cut_end(value, folded, &named)).unwrap_or(&[]),
             _ => &[],
         };
         let value = if end.is_empty() {
@@ -139,7 +145,8 @@ fn physical(bytes: &[u8]) -> (&[u8], &[u8], &[u8]) {
 /// the value is read as UTF-8 ([`value_text`]): its `CHARSET` is read as UTF-8, or the value is
 /// guessed (no `CHARSET`, US-ASCII) and the line the character begins on and the one it ends on are
 /// UTF-8 once its bytes have moved. Otherwise none move, and each line is read on its own as before
-/// (Windows-1252 among them).
+/// (Windows-1252 among them). `charset` is the one the parameters name, wherever a fold puts them
+/// ([`charset_across`]): a set of its own named before a fold moves nothing either.
 fn cut_end(value: &[u8], folded: &[u8], charset: &str) -> usize {
     let span = mailcraft_charset::fold::split_character(value, folded);
     if span == 0 {
@@ -177,6 +184,20 @@ fn charset_of(head: &[u8]) -> String {
         name.trim().eq_ignore_ascii_case("CHARSET").then(|| value.trim().trim_matches('"').trim().to_string())
     });
     named.unwrap_or_default()
+}
+
+/// The `CHARSET` named among the parameters of the property that `line` begins, when the `:` that
+/// ends them isn't on `line`: they go on across the folded lines that come next, in `rest`, as far
+/// as [`head_end`] looks. Empty when there is none.
+fn charset_across(line: &[u8], mut rest: &[u8]) -> String {
+    let mut head = line.get(..MAX_HEAD).unwrap_or(line).to_vec();
+    while head.len() < MAX_HEAD {
+        let (next, _, after) = physical(rest);
+        let Some((b' ' | b'\t', folded)) = next.split_first() else { break };
+        head.extend_from_slice(folded.get(..MAX_HEAD.saturating_sub(head.len())).unwrap_or(folded));
+        rest = after;
+    }
+    head_end(&head).map(|colon| charset_of(head.get(..colon).unwrap_or(&[]))).unwrap_or_default()
 }
 
 /// A value's bytes as text in `charset`, or guessed without one. ASCII stays as it is; a set that

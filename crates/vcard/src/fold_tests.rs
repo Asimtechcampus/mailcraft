@@ -94,6 +94,28 @@ fn what_no_split_character_explains_is_read_as_before() {
 }
 
 #[test]
+fn a_charset_named_before_a_fold_says_how_a_cut_is_read() {
+    // A set of its own, with a fold before the `:` that ends the parameters (in their name, or in
+    // a quoted value among them): Windows-1252 bytes that would make a UTF-8 character across
+    // the value's fold stay as they are.
+    for card in [
+        &b"BEGIN:VCARD\r\nVERSION:3.0\r\nFN;CHARSET=windows-1252\r\n :\xc3\r\n \xbc\r\nEND:VCARD\r\n"[..],
+        b"BEGIN:VCARD\r\nVERSION:3.0\r\nFN;CHAR\r\n SET=windows-1252:\xc3\r\n \xbc\r\nEND:VCARD\r\n",
+        b"BEGIN:VCARD\nVERSION:4.0\nFN;TYPE=x;CHARSET=\"windows\n\t-1252\"\n :\xc3\n \n \xbc\nEND:VCARD\n",
+    ] {
+        assert_eq!(one(card).display_name, "Ã¼", "{}", String::from_utf8_lossy(card));
+    }
+    // UTF-8 named there, or no set at all: the cut character is read whole.
+    for card in [
+        &b"BEGIN:VCARD\r\nVERSION:3.0\r\nFN;CHARSET=UTF-8\r\n :Zo\xc3\r\n \xab\r\nEND:VCARD\r\n"[..],
+        b"BEGIN:VCARD\r\nVERSION:3.0\r\nFN;CHARSET=U\r\n TF-8:Zo\xc3\r\n \xab\r\nEND:VCARD\r\n",
+        b"BEGIN:VCARD\r\nVERSION:3.0\r\nFN\r\n :Zo\xc3\r\n \xab\r\nEND:VCARD\r\n",
+    ] {
+        assert_eq!(one(card).display_name, "Zoë", "{}", String::from_utf8_lossy(card));
+    }
+}
+
+#[test]
 fn each_card_is_read_in_its_own_version() {
     // A 2.1 card with a card in it (an AGENT) that names no version, and one more card after it
     // that names none: the 2.1 card's fold keeps its white space after the card in it is over,
