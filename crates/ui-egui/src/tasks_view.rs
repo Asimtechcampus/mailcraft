@@ -477,6 +477,8 @@ fn quick_add(app: &mut MailApp, ui: &mut Ui) {
     let field = Rect::from_min_max(pos2(r.min.x + 10.0, r.min.y + 4.0), pos2(r.max.x - 10.0, r.max.y - 8.0));
     let id = egui::Id::unique("task_quick_add");
     let focused = ui.memory(|m| m.has_focus(id));
+    // The plus stands at the start of the field: at its right in a window that reads from the right.
+    let flip = crate::rtl::Flip::new(field);
     ui.painter().rect(
         field,
         6.0,
@@ -486,12 +488,12 @@ fn quick_add(app: &mut MailApp, ui: &mut Ui) {
     );
     icons::paint(
         ui.painter(),
-        Rect::from_center_size(pos2(field.min.x + 16.0, field.center().y), vec2(12.0, 12.0)),
+        flip.rect(Rect::from_center_size(pos2(field.min.x + 16.0, field.center().y), vec2(12.0, 12.0))),
         "plus",
         if focused { t.accent_text } else { t.text_dim },
         t.accent,
     );
-    let edit_rect = Rect::from_min_max(pos2(field.min.x + 30.0, field.min.y + 1.0), pos2(field.max.x - 6.0, field.max.y - 1.0));
+    let edit_rect = flip.rect(Rect::from_min_max(pos2(field.min.x + 30.0, field.min.y + 1.0), pos2(field.max.x - 6.0, field.max.y - 1.0)));
     // A pane squeezed too narrow to type in shows the empty field.
     if edit_rect.width() < 24.0 || edit_rect.height() < 12.0 {
         return;
