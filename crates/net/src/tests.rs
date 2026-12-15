@@ -3179,6 +3179,10 @@ fn a_run_that_only_tells_brings_nothing_down() {
     assert_eq!(result.flagged.len(), 1, "the change went up");
     assert!(result.folders.is_empty(), "and nothing came down");
     assert_eq!(fetched(&imap), before, "no message was fetched");
+    // #2208: nor does it say every folder was read.
+    assert!(!result.read_through);
+    only.push_only = false;
+    assert!(sync(&only).read_through);
 }
 
 /// #276: a run says how long its phases took and how many commands it sent, by phase, with
@@ -3536,3 +3540,6 @@ fn checking_an_account_uses_the_outgoing_servers_own_password() {
     assert!(said.contains("This account signs in to its outgoing server, but the server offers no sign-in MailCraft supports."), "{said}");
     assert!(!said.contains("GNOME"), "{said}");
 }
+
+#[path = "special_folders_tests.rs"]
+mod special_folders;
