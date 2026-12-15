@@ -78,16 +78,25 @@ pub fn show(app: &mut MailApp, ui: &mut Ui) {
             ui.add_space(top);
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                 // Never more than is on screen: egui would lay the page out wider and cut it off.
-                ui.set_max_width(ui.available_width().min(760.0));
+                let width = ui.available_width().min(760.0);
                 ui.spacing_mut().item_spacing = vec2(8.0, 8.0);
-                // Hebrew: every line starts at the right edge.
-                crate::rtl::body(ui, |ui| match app.ui.backstage_page.as_str() {
+                let mut page = |ui: &mut Ui| match app.ui.backstage_page.as_str() {
                     "open" => open(app, ui, &t),
                     "options" => options(app, ui, &t),
                     "signatures" => crate::signatures::page(app, ui, &t),
                     "about" => about(app, ui, &t),
                     _ => info(app, ui, &t),
-                });
+                };
+                if crate::rtl::is_rtl() {
+                    // Arabic and Hebrew: the page's column stands against the side bar, at the
+                    // right, and every line in it starts at its right edge.
+                    let room = ui.available_rect_before_wrap();
+                    let column = Rect::from_min_max(pos2((room.max.x - width).max(room.min.x), room.min.y), room.max);
+                    ui.scope_builder(egui::UiBuilder::new().max_rect(column).layout(crate::rtl::column_layout()), page);
+                } else {
+                    ui.set_max_width(width);
+                    page(ui);
+                }
             });
         });
 }
