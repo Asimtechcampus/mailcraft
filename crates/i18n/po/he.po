@@ -2873,7 +2873,7 @@ msgstr "תשובות אוטומטיות: כבויות"
 #: crates/ui-egui/src/auto_replies.rs
 #, fuzzy
 msgid "Automatic replies: on, until you turn them off"
-msgstr "תשובות אוטומטיות: מופעלות עד שתכבה אותן"
+msgstr "תשובות אוטומטיות: מופעלות עד לכיבוי"
 
 #. interface
 #: crates/ui-egui/src/auto_replies.rs
@@ -9391,7 +9391,7 @@ msgstr "הכתובת שלו לא נשמרה (ייתכן שהיא מכילה סו
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "Its mail can be read here. What you change in it is kept in this mailbox, and this version tells no mail server about it."
-msgstr "אפשר לקרוא כאן את הדואר שלו. מה שתשנה בו נשמר בתיבת דואר זו, וגרסה זו אינה מדווחת על כך לאף שרת דואר."
+msgstr "אפשר לקרוא כאן את הדואר שלו. שינויים שיתבצעו בו נשמרים בתיבת דואר זו, וגרסה זו אינה מדווחת על כך לאף שרת דואר."
 
 #. interface
 #: crates/ui-egui/src/account_setup.rs
@@ -10047,7 +10047,7 @@ msgstr "קישור"
 #: crates/ui-egui/src/backstage.rs
 #, fuzzy
 msgid "Link an existing GNOME mail account or set it up separately"
-msgstr "קשר חשבון דואר קיים של GNOME או הגדר אותו בנפרד"
+msgstr "קישור חשבון דואר קיים של GNOME או הגדרה בנפרד"
 
 #. interface
 #: crates/ui-egui/src/gnome_accounts.rs
@@ -28994,7 +28994,7 @@ msgstr "הרשימה מציגה את התיקייה של כל חשבון: יש �
 #: crates/proto/src/oauthbearer.rs
 #, fuzzy
 msgid "the mail server says the sign-in doesn't allow MailCraft to use the mail: sign in again, and allow all it asks for"
-msgstr "שרת הדואר אומר שההתחברות אינה מאפשרת ל-MailCraft להשתמש בדואר: התחברו שוב ואשרו את כל מה שמתבקש"
+msgstr "שרת הדואר אומר שההתחברות אינה מאפשרת ל-MailCraft להשתמש בדואר: יש להתחבר שוב ולאשר את כל ההרשאות המבוקשות"
 
 #. why a mail server couldn't be used
 #: crates/proto/src/oauthbearer.rs
