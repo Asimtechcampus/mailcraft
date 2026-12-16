@@ -334,6 +334,36 @@ fn a_draft_whose_delete_is_refused_does_not_come_back_after_its_send() {
     draft_left_after_send_stays_gone("D1", true);
 }
 
+/// What the server holds is not the owner's to undo.
+#[test]
+fn an_undo_keeps_what_is_known_of_drafts_left_by_a_send() {
+    let (mut s, account, a, _) = setup();
+    s.run("mail.markRead", &json!({"id": a})).unwrap();
+    s.mailbox.note_sent_draft_left(account, "m@example.org", "D1");
+    s.run("edit.undo", &json!({})).unwrap();
+    assert!(s.mailbox.sent_draft_left(account, "", "D1"));
+}
+
+/// A copy of a refused send changed in another program is a draft of the owner's again, even with
+/// the Message-ID of a message that went.
+#[test]
+fn a_released_copy_comes_down_though_its_message_went() {
+    let (mut s, account, ..) = setup();
+    s.mailbox.set_aside_refused_copy(account, "D1", "CK1");
+    s.mailbox.note_sent_draft_left(account, "m@example.org", "D0");
+    let listed = GraphMessage {
+        server: ServerMessage { id: "D1".into(), folder: "F3".into(), change_key: "CK2".into(), ..Default::default() },
+        message_id: "m@example.org".into(),
+        subject: "Changed there".into(),
+        draft: Some(true),
+        received: 1_000,
+        ..Default::default()
+    };
+    let page = EwsMessagePage { folder: "F3".into(), messages: vec![listed], afresh: true, last: true, state: "S3".into(), ..Default::default() };
+    took(&mut s, account, mailcraft_model::sync::EwsMailResult { pages: vec![page], partial: true, ..piece(account) });
+    assert!(s.mailbox.messages.values().any(|m| m.subject == "Changed there"));
+}
+
 /// Sends a saved draft that the run left on the server as `left`, then reads Drafts with it still
 /// listed (after a refused delete of it, with `refused`).
 fn draft_left_after_send_stays_gone(left: &str, refused: bool) {

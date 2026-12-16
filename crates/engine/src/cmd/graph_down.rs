@@ -306,7 +306,8 @@ pub fn take_page(mb: &mut Mailbox, index: &mut ServerIndex, account: Id, page: &
             // The draft of a message that went, which the run could not take away (`draft_left`):
             // not a draft of the owner's any more, and brought in here it would be one that sends
             // the message a second time.
-            None if in_drafts && mb.sent_draft_left(account, &there.message_id, &there.server.id) => {}
+            // (Not one released just above: changed in another program, it is the owner's.)
+            None if in_drafts && !released && mb.sent_draft_left(account, &there.message_id, &there.server.id) => {}
             None => {
                 let mut message = new_message(folder, &page.folder, there);
                 message.server_attachments = message.server_attachments.filter(|_| answers);
