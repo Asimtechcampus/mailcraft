@@ -111,6 +111,36 @@ fn email_calendar_opens_a_message_with_the_days_and_sends_nothing() {
     assert_eq!(s.mailbox.messages.len(), messages, "nothing was sent or saved");
 }
 
+/// #2843: a link to join a call is often longer than 200 characters, and stands below more than a
+/// dozen lines: it reaches the message and the file whole, from the notes and from the place.
+#[test]
+fn a_long_link_in_the_notes_or_the_place_is_not_cut() {
+    let mut s = session();
+    let link = |host: &str| format!("https://{host}.example/join/{}", "a1B2".repeat(100));
+    let (notes, place) = (link("notes"), link("place"));
+    let description = format!("{}{notes}", "One more line\n".repeat(20));
+    add(&mut s, Event { title: "Call".into(), location: place.clone(), description, start: at(20, 9), end: at(20, 10), ..Default::default() });
+    run(&mut s, "calendar.email", json!({"from": "2026-10-20", "to": "2026-10-20", "detail": "full"}));
+    let text = body(&s);
+    assert!(text.lines().any(|l| l.trim() == notes), "{text}");
+    assert!(text.contains(&format!("({place})")), "{text}");
+    let file = String::from_utf8(s.compose.as_ref().unwrap().attachments[0].data.to_vec()).unwrap().replace("\r\n ", "");
+    assert!(file.contains(&notes) && file.contains(&place), "{file}");
+}
+
+/// Notes without end stop between two lines, never inside one.
+#[test]
+fn endless_notes_stop_at_the_end_of_a_line() {
+    let mut s = session();
+    let line = "n".repeat(3_000);
+    let description = [line.as_str(); 5].join("\n");
+    add(&mut s, Event { title: "Call".into(), description, start: at(20, 9), end: at(20, 10), ..Default::default() });
+    run(&mut s, "calendar.email", json!({"from": "2026-10-20", "to": "2026-10-20", "detail": "full"}));
+    let text = body(&s);
+    let notes: Vec<&str> = text.lines().map(str::trim).filter(|l| l.starts_with('n') || *l == "…").collect();
+    assert_eq!(notes, [line.as_str(), &line, &line, "…"]);
+}
+
 #[test]
 fn availability_alone_is_the_default_and_limited_adds_the_titles() {
     let mut s = session();

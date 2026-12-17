@@ -25,6 +25,8 @@ use crate::{CmdError, CmdResult, CommandSpec, Session, p};
 pub const MAX_DAYS: i64 = 366;
 /// Most appointments a summary lists; past them it says how many more there are.
 const MAX_ITEMS: usize = 2_000;
+/// The most characters of one appointment's notes, or of its place, in a summary.
+const MAX_NOTES: usize = 10_000;
 /// Most people a message to a meeting's people is addressed to.
 const MAX_PEOPLE: usize = 500;
 /// Most appointments a search answers with.
@@ -126,9 +128,20 @@ fn one_line(text: &str, max: usize) -> String {
     mailcraft_names::shown(text, max)
 }
 
-/// The notes of an appointment, for a few lines of a message.
+/// The notes of an appointment, line by line. No line is cut, for it may be the link to join:
+/// notes past [`MAX_NOTES`] end at the line before, and say so.
 fn notes_of(text: &str) -> String {
-    text.lines().map(|l| one_line(l, 200)).filter(|l| !l.is_empty()).take(12).collect::<Vec<_>>().join("\n")
+    let mut left = MAX_NOTES;
+    let mut lines = Vec::new();
+    for line in text.lines().map(|l| one_line(l, usize::MAX)).filter(|l| !l.is_empty()) {
+        let Some(rest) = left.checked_sub(line.chars().count()) else {
+            lines.push("…".to_string());
+            break;
+        };
+        left = rest;
+        lines.push(line);
+    }
+    lines.join("\n")
 }
 
 fn day_said(w: Dated, d: Date) -> String {
@@ -292,7 +305,7 @@ fn item(e: &Event, start: DateTime, end: DateTime, detail: Detail) -> Item {
     let (title, location, notes) = match detail {
         Detail::Availability => (String::new(), String::new(), String::new()),
         Detail::Limited => (one_line(&e.title, 200), String::new(), String::new()),
-        Detail::Full => (one_line(&e.title, 200), one_line(&e.location, 200), notes_of(&e.description)),
+        Detail::Full => (one_line(&e.title, 200), one_line(&e.location, MAX_NOTES), notes_of(&e.description)),
     };
     Item { start, end, all_day: e.all_day, show_as: e.show_as, title, location, notes }
 }
