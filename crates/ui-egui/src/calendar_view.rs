@@ -27,6 +27,9 @@ use serde_json::{Value, json};
 use crate::theme::{Tokens, c32, medium, paint_clipped, regular, semibold};
 use crate::{MailApp, icons};
 
+mod daily_tasks;
+#[cfg(test)]
+mod daily_tasks_tests;
 #[cfg(test)]
 mod event_color_tests;
 
@@ -4208,6 +4211,10 @@ fn time_grid(app: &mut MailApp, ui: &mut Ui, frame: &mut Frame, from: Date, to: 
     let heads = day_headers(ui, &g);
     zone_labels(app, ui, &g, Rect::from_min_max(pos2(full.min.x, heads.min.y), pos2(blocks.left(), heads.max.y)));
     all_day_row(app, ui, &g, frame, &bars, &hidden);
+    if let (Some(first), Some(last)) = (days.first(), days.last()) {
+        let due = daily_tasks::due_on(&app.session.mailbox, *first, *last, g.today);
+        daily_tasks::row(app, ui, &g, &due);
+    }
     hour_grid(app, ui, &g, frame, &mut segs);
 }
 
@@ -5117,6 +5124,11 @@ fn month_grid(app: &mut MailApp, ui: &mut Ui, frame: &mut Frame, from: Date, to:
         }
     }
     let drawn_items: Vec<Item> = items.iter().zip(&drawn).filter(|(_, seen)| **seen).map(|(item, _)| item.clone()).collect();
+    // The to-dos due on the days in view, under each day's events (#2839).
+    let due = match (days.first(), days.last()) {
+        (Some(first), Some(last)) => daily_tasks::due_on(&app.session.mailbox, *first, *last, today),
+        _ => Vec::new(),
+    };
     for week in 0..weeks {
         let top = area.min.y + week as f32 * cell_h;
         let day_at = |d: usize| days.get(week * 7 + d).copied();
@@ -5299,6 +5311,19 @@ fn month_grid(app: &mut MailApp, ui: &mut Ui, frame: &mut Frame, from: Date, to:
                 };
                 more_link(app, ui, rect, ("month_more", k * 1000 + week * 7 + d), *count, day);
             }
+            // The day's to-dos, in the rows its events leave free.
+            for d in 0..7usize {
+                let Some(day) = day_at(d) else { continue };
+                let list: Vec<&daily_tasks::DueTask> = due.iter().filter(|task| task.day == day).collect();
+                if list.is_empty() {
+                    continue;
+                }
+                let crowded = more.get(d).copied().unwrap_or(0) > 0;
+                let used = if crowded { limit_of(d).saturating_add(1) } else { layout.rows.get(d).copied().unwrap_or(0).min(rows) };
+                let free = if compact { 0 } else { rows.saturating_sub(used) };
+                let cell = cols.span(d, d, top, top + cell_h);
+                daily_tasks::month_cell(app, ui, cell, row_top(used), pitch, free, &list, (k, week * 7 + d), compact && crowded);
+            }
         }
     }
     // What is typed with days picked out starts a whole-day entry in the first of them, over
@@ -5318,6 +5343,7 @@ mod tests {
 
     #[path = "calendar_legacy_diagnostic_tests.rs"]
     mod legacy_diagnostic_tests;
+    mod task_row_tests;
     mod week_selection_tests;
 
     fn d(y: i32, m: u8, day: u8) -> Date {
@@ -6963,26 +6989,27 @@ mod tests {
         rig.frames(6);
         let on = |id: &str| server.lock().unwrap().events.iter().find(|e| e.id == id).map(|e| (e.start, e.end)).unwrap();
         assert_eq!(on("e-1"), (NOW - 4 * 3600, NOW - 4 * 3600 + 90 * 60));
-        // A copy of it, three hours on, is the server's too. (Not so far down that the hours
-        // would scroll along: the tabs over the two calendars take a row of the window.)
+        // A copy of it, two hours on, is the server's too. (Not so far down that the hours
+        // would scroll along: the tabs over the two calendars take a row of the window, and the
+        // sample's to-dos due this week another.)
         let from = rig.at("Haircut").center();
-        rig.drag(from, from + vec2(0.0, 3.0 * HOUR_H));
+        rig.drag(from, from + vec2(0.0, 2.0 * HOUR_H));
         rig.mods = COPY;
         rig.frames(2);
-        rig.drop_at(from + vec2(0.0, 3.0 * HOUR_H));
+        rig.drop_at(from + vec2(0.0, 2.0 * HOUR_H));
         rig.mods = egui::Modifiers::NONE;
         rig.frames(6);
         let copy: Vec<Arc<Event>> = rig.app.session.mailbox.events.values().filter(|e| e.title == "Haircut" && e.id != haircut.id).cloned().collect();
         assert_eq!(copy.len(), 1);
-        assert_eq!((copy[0].start, copy[0].origin.account, copy[0].origin.id.is_empty()), (at(wednesday, 15, 0), account, false));
+        assert_eq!((copy[0].start, copy[0].origin.account, copy[0].origin.id.is_empty()), (at(wednesday, 14, 0), account, false));
         assert_eq!(server.lock().unwrap().events.iter().filter(|e| e.title == "Haircut").count(), 2);
         assert!(rig.app.session.mailbox.event_changes.is_empty());
         // Somebody else's meeting: an edge is asked about first, like a move, and nothing changed.
         let board = rig.event("Board meeting");
         let block = rig.at("Board meeting");
         let from = pos2(block.center().x, block.max.y - 2.0);
-        rig.drag(from, from + vec2(0.0, HOUR_H));
-        rig.drop_at(from + vec2(0.0, HOUR_H));
+        rig.drag(from, from + vec2(0.0, 0.5 * HOUR_H));
+        rig.drop_at(from + vec2(0.0, 0.5 * HOUR_H));
         assert_eq!((rig.dialog(), rig.event("Board meeting").end), (Some("confirm"), board.end));
         let Some(crate::dialogs::Dialog::Confirm { command, params, ask }) = rig.app.dialog.take() else { panic!("a question was to be asked") };
         assert_eq!((command.as_str(), ask.title.as_str()), ("calendar.move", "Change Your Copy of This Meeting?"));
@@ -6990,8 +7017,8 @@ mod tests {
         confirmed["confirmed"] = json!(true);
         rig.app.run(&command, confirmed).unwrap();
         rig.frames(6);
-        assert_eq!(rig.event("Board meeting").end, board.end.add_minutes(60));
-        assert_eq!(on("e-2"), (NOW - 2 * 3600, NOW));
+        assert_eq!(rig.event("Board meeting").end, board.end.add_minutes(30));
+        assert_eq!(on("e-2"), (NOW - 2 * 3600, NOW - 1800));
         // A copy of it is the owner's own appointment: nobody is asked, nobody is invited.
         let from = rig.at("Board meeting").center();
         rig.drag(from, from + vec2(0.0, -3.0 * HOUR_H));
@@ -7067,7 +7094,12 @@ mod tests {
         let (monday, tuesday, wednesday, thursday, friday) = (days[0], days[1], days[2], days[3], days[4]);
         // Where the stand-up of a day is drawn.
         let height = rig.at("Team stand-up").center().y;
-        let spot = |rig: &Rig, day: Date| pos2(rig.day("allDay", day).unwrap().center().x - 20.0, height);
+        // (The series' own stand-ups say how far down: a week without to-dos due has no row of
+        // them over the hours, which then start higher.)
+        let spot = |rig: &Rig, day: Date| {
+            let y = rig.app.hit.rect("event", standup.id).map_or(height, |r| r.center().y);
+            pos2(rig.day("allDay", day).unwrap().center().x - 20.0, y)
+        };
         let series = |rig: &Rig| rig.app.session.mailbox.event(standup.id).cloned();
         let skipped = |rig: &Rig| series(rig).map(|e| e.exceptions.clone()).unwrap_or_default();
         // The stand-ups that are events of their own by now.

@@ -1,0 +1,67 @@
+// SPDX-FileCopyrightText: MailCraft contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
+//! Which to-dos the daily task list puts on which day (#2839).
+
+use mailcraft_model::{Importance, Mailbox, Task};
+use mailcraft_time::Date;
+
+use super::daily_tasks::due_on;
+
+fn day(d: u8) -> Date {
+    Date::new(2026, 10, d).unwrap()
+}
+
+fn task(mailbox: &mut Mailbox, title: &str, due: Option<Date>) -> u64 {
+    mailbox.add_task(Task { title: title.into(), due, ..Task::default() })
+}
+
+#[test]
+fn a_to_do_is_on_the_day_it_is_due() {
+    let mut m = Mailbox::default();
+    let id = task(&mut m, "Send the slides", Some(day(15)));
+    let shown = due_on(&m, day(12), day(18), day(14));
+    assert_eq!(shown.len(), 1);
+    assert_eq!((shown[0].id, shown[0].day, shown[0].overdue), (id, day(15), false));
+    assert_eq!(shown[0].title, "Send the slides");
+}
+
+#[test]
+fn done_undated_and_out_of_view_to_dos_are_left_out() {
+    let mut m = Mailbox::default();
+    task(&mut m, "No date", None);
+    task(&mut m, "Next month", Some(Date::new(2026, 11, 3).unwrap()));
+    let done = task(&mut m, "Done", Some(day(15)));
+    let mut finished = (**m.tasks.get(&done).unwrap()).clone();
+    finished.completed = Some(1_791_993_600);
+    m.tasks.insert(done, finished.into());
+    assert!(due_on(&m, day(12), day(18), day(14)).is_empty());
+}
+
+#[test]
+fn a_to_do_whose_day_is_past_stays_on_that_day_marked_overdue() {
+    let mut m = Mailbox::default();
+    let late = task(&mut m, "Late", Some(day(13)));
+    let soon = task(&mut m, "Soon", Some(day(15)));
+    let shown: Vec<(u64, Date, bool)> = due_on(&m, day(11), day(17), day(14)).iter().map(|t| (t.id, t.day, t.overdue)).collect();
+    assert_eq!(shown, vec![(late, day(13), true), (soon, day(15), false)]);
+    // Out of view, it isn't there, wherever today is.
+    assert!(due_on(&m, day(14), day(14), day(14)).iter().all(|t| t.id != late));
+}
+
+#[test]
+fn a_day_lists_the_important_first_then_by_title() {
+    let mut m = Mailbox::default();
+    let plain = task(&mut m, "A plain one", Some(day(14)));
+    let high = m.add_task(Task { title: "Important".into(), due: Some(day(14)), importance: Importance::High, ..Task::default() });
+    let other = task(&mut m, "B plain one", Some(day(14)));
+    let order: Vec<u64> = due_on(&m, day(14), day(14), day(14)).iter().map(|t| t.id).collect();
+    assert_eq!(order, vec![high, plain, other]);
+}
+
+#[test]
+fn a_long_title_is_cut() {
+    let mut m = Mailbox::default();
+    task(&mut m, &"x".repeat(5_000), Some(day(14)));
+    let shown = due_on(&m, day(14), day(14), day(14));
+    assert!(shown[0].title.len() <= 500);
+}
