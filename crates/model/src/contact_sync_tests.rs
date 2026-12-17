@@ -699,3 +699,30 @@ fn a_second_mobile_stays_here_with_its_label() {
     assert_eq!(fresh.phones, old.phones, "the second mobile is still here, still a mobile");
     assert_eq!(base.phones, old.phones, "the server's copy holds it as well, so nothing reads as changed");
 }
+
+/// #2302: a number an Exchange server written before #2302 never got stays here. [mobile A,
+/// mobile B, work C, work D] went up as A in `MobilePhone`, B and C in the business keys, D kept
+/// here; the answer came and the read after it failed, so nothing waits to go up and the contact
+/// is as it was sent. The next read has A, B and C: D, which the rule of #2302 would give
+/// `BusinessPhone2`, was never on the server and isn't taken for one the server let go.
+#[test]
+fn a_number_a_server_written_before_2302_never_had_stays_here() {
+    use crate::contact_sync::keep_ews_overflow;
+    let (a, b, c, d) = ("+1 555 0101", "+1 555 0102", "+1 555 0103", "+1 555 0104");
+    let old =
+        Contact { phones: vec![Labeled::new("mobile", a), Labeled::new("mobile", b), Labeled::new("work", c), Labeled::new("work", d)], ..ada() };
+    let mut fresh = Contact { phones: vec![Labeled::new("mobile", a), Labeled::new("business", b), Labeled::new("business", c)], ..ada() };
+    let base = keep_ews_overflow(&mut fresh, &old);
+    assert_eq!(fresh.phones.last(), Some(&Labeled::new("work", d)), "D is still here: {:?}", fresh.phones);
+    assert_eq!(base.phones, fresh.phones, "it has no place there still, so nothing reads as changed");
+    // Read back as #2302 writes it (A, C and D there, B kept here), a number the server lets go
+    // goes here too.
+    let old = Contact {
+        phones: vec![Labeled::new("mobile", a), Labeled::new("business", c), Labeled::new("business", d), Labeled::new("mobile", b)],
+        ..ada()
+    };
+    let mut fresh = Contact { phones: vec![Labeled::new("mobile", a), Labeled::new("business", c)], ..ada() };
+    let base = keep_ews_overflow(&mut fresh, &old);
+    assert_eq!(fresh.phones, [Labeled::new("mobile", a), Labeled::new("business", c), Labeled::new("mobile", b)], "D goes, B stays");
+    assert_eq!(base.phones, fresh.phones);
+}
