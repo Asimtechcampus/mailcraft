@@ -1786,3 +1786,28 @@ fn the_cards_read_back_are_held_to_the_runs_bytes() {
     assert!(out.written[1].card.is_some() && out.written[2].card.is_none());
     assert_eq!(out.problem, DavProblem::Limits);
 }
+
+/// A card read back that its writer folded in the middle of a character (RFC 6350 §3.2) has that
+/// character whole, as a card a read gets by `GET` has: the next change is made on it.
+#[test]
+fn a_card_read_back_keeps_a_character_a_fold_splits_whole() {
+    const CARD: &[u8] = b"BEGIN:VCARD\r\nVERSION:3.0\r\nUID:n\r\nFN:Caf\xc3\xa9 with Zo\xc3\r\n \xab\r\nN:Zo\xc3\xab;;;;\r\nEND:VCARD\r\n";
+    let home = "https://dav.example.org/card/ada/people/";
+    for (kind, put, result) in [
+        (DavWriteKind::Look, 204, DavWriteResult::Looked),
+        (DavWriteKind::Change, 204, DavWriteResult::Written),
+        (DavWriteKind::Change, 412, DavWriteResult::Conflict),
+    ] {
+        let x = Scripted::new(move |request| match request.method().as_str() {
+            "PUT" => HttpResponse::new(put, Vec::new()),
+            _ => HttpResponse::new(200, CARD.to_vec()).with_field("etag", "\"2\""),
+        });
+        let raw = if kind == DavWriteKind::Change { card("n") } else { String::new() };
+        let one = DavWrite { contact: 3, kind, href: format!("{home}n.vcf"), collection: home.into(), etag: "\"1\"".into(), raw };
+        let ask = DavAsk { homes: vec!["https://dav.example.org/card/ada/".into()], writes: vec![one], ..ask_contacts(false, Vec::new()) };
+        let out = run(&ask, &Held::new(Some(PASSWORD)).lookup(), &x, NOW, &Limits::default());
+        assert_eq!(out.written[0].result, result, "{kind:?} {put}");
+        let back = out.written[0].card.as_ref().and_then(|c| c.raw.clone()).unwrap_or_else(|| panic!("{kind:?} {put} {out:?}"));
+        assert!(back.contains("FN:Caf\u{e9} with Zo\u{eb}") && !back.contains('\u{fffd}'), "{kind:?} {put} {back}");
+    }
+}

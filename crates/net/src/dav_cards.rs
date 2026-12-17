@@ -132,7 +132,9 @@ impl Run<'_> {
         match status::classify(&response, self.now) {
             Verdict::Done if response.body().len() <= MAX_READ => {
                 let etag = etag_of(&response);
-                let raw = String::from_utf8_lossy(response.body()).into_owned();
+                // (A character a fold cut in two is put back together first, as in a read: RFC 6350 §3.2.)
+                let whole = mailcraft_charset::fold::mended(response.body());
+                let raw = String::from_utf8_lossy(&whole).into_owned();
                 // (The run's bytes are the same as a read's: what is left is for the next one.)
                 self.raw = self.raw.saturating_add(raw.len());
                 (out.result, out.card) = (result, Some(DavChange { href: write.href.clone(), etag, raw: Some(raw), gone: false }));
