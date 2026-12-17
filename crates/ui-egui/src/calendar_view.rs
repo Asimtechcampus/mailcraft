@@ -2771,6 +2771,11 @@ fn open_day(app: &mut MailApp, day: Date) {
 }
 
 /// `+3 more` in `rect`; a click shows the day.
+/// Where a month day's `+n more` starts when it is on the line with the day's number (#2839).
+fn strip_more_left(cell: Rect) -> f32 {
+    (cell.max.x - 66.0).max(cell.min.x + 34.0)
+}
+
 fn more_link(app: &mut MailApp, ui: &Ui, rect: Rect, salt: (&str, usize), count: usize, day: Date) {
     let t = Tokens::get(ui.ctx());
     let resp = ui.interact(rect, ui.scope_id().with(salt), Sense::click());
@@ -5127,7 +5132,7 @@ fn month_grid(app: &mut MailApp, ui: &mut Ui, frame: &mut Frame, from: Date, to:
     // The to-dos due on the days in view, under each day's events (#2839).
     let due = match (days.first(), days.last()) {
         (Some(first), Some(last)) => daily_tasks::due_on(&app.session.mailbox, *first, *last, today),
-        _ => Vec::new(),
+        _ => daily_tasks::Due::default(),
     };
     for week in 0..weeks {
         let top = area.min.y + week as f32 * cell_h;
@@ -5304,7 +5309,7 @@ fn month_grid(app: &mut MailApp, ui: &mut Ui, frame: &mut Frame, from: Date, to:
                 let Some(day) = day_at(d) else { continue };
                 let rect = if compact {
                     let cell = cols.span(d, d, top + 4.0, top + NUM_H - 2.0);
-                    Rect::from_min_max(pos2((cell.max.x - 66.0).max(cell.min.x + 34.0), cell.min.y), pos2(cell.max.x - 3.0, cell.max.y))
+                    Rect::from_min_max(pos2(strip_more_left(cell), cell.min.y), pos2(cell.max.x - 3.0, cell.max.y))
                 } else {
                     let span = cols.span(d, d, row_top(limit_of(d)), row_top(limit_of(d)) + BAR_H);
                     Rect::from_min_max(pos2(span.min.x + 3.0, span.min.y), pos2(span.max.x - 3.0, span.max.y))
@@ -5314,15 +5319,17 @@ fn month_grid(app: &mut MailApp, ui: &mut Ui, frame: &mut Frame, from: Date, to:
             // The day's to-dos, in the rows its events leave free.
             for d in 0..7usize {
                 let Some(day) = day_at(d) else { continue };
-                let list: Vec<&daily_tasks::DueTask> = due.iter().filter(|task| task.day == day).collect();
-                if list.is_empty() {
+                let list = due.on(day);
+                if list.total == 0 {
                     continue;
                 }
                 let crowded = more.get(d).copied().unwrap_or(0) > 0;
                 let used = if crowded { limit_of(d).saturating_add(1) } else { layout.rows.get(d).copied().unwrap_or(0).min(rows) };
                 let free = if compact { 0 } else { rows.saturating_sub(used) };
                 let cell = cols.span(d, d, top, top + cell_h);
-                daily_tasks::month_cell(app, ui, cell, row_top(used), pitch, free, &list, (k, week * 7 + d), compact && crowded);
+                // With a single row, the events' `+n more` is on the line with the day's number.
+                let beside = (compact && crowded).then(|| strip_more_left(cell));
+                daily_tasks::month_cell(app, ui, cell, row_top(used), pitch, free, &list, (k, week * 7 + d), beside);
             }
         }
     }

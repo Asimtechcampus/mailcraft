@@ -5,7 +5,9 @@
 use mailcraft_model::{Importance, Mailbox, Task};
 use mailcraft_time::Date;
 
-use super::daily_tasks::due_on;
+use egui::{Rect, pos2};
+
+use super::daily_tasks::{count_place, due_on};
 
 fn day(d: u8) -> Date {
     Date::new(2026, 10, d).unwrap()
@@ -19,7 +21,7 @@ fn task(mailbox: &mut Mailbox, title: &str, due: Option<Date>) -> u64 {
 fn a_to_do_is_on_the_day_it_is_due() {
     let mut m = Mailbox::default();
     let id = task(&mut m, "Send the slides", Some(day(15)));
-    let shown = due_on(&m, day(12), day(18), day(14));
+    let shown = due_on(&m, day(12), day(18), day(14)).tasks;
     assert_eq!(shown.len(), 1);
     assert_eq!((shown[0].id, shown[0].day, shown[0].overdue), (id, day(15), false));
     assert_eq!(shown[0].title, "Send the slides");
@@ -42,10 +44,10 @@ fn a_to_do_whose_day_is_past_stays_on_that_day_marked_overdue() {
     let mut m = Mailbox::default();
     let late = task(&mut m, "Late", Some(day(13)));
     let soon = task(&mut m, "Soon", Some(day(15)));
-    let shown: Vec<(u64, Date, bool)> = due_on(&m, day(11), day(17), day(14)).iter().map(|t| (t.id, t.day, t.overdue)).collect();
+    let shown: Vec<(u64, Date, bool)> = due_on(&m, day(11), day(17), day(14)).tasks.iter().map(|t| (t.id, t.day, t.overdue)).collect();
     assert_eq!(shown, vec![(late, day(13), true), (soon, day(15), false)]);
     // Out of view, it isn't there, wherever today is.
-    assert!(due_on(&m, day(14), day(14), day(14)).iter().all(|t| t.id != late));
+    assert!(due_on(&m, day(14), day(14), day(14)).tasks.iter().all(|t| t.id != late));
 }
 
 #[test]
@@ -54,7 +56,7 @@ fn a_day_lists_the_important_first_then_by_title() {
     let plain = task(&mut m, "A plain one", Some(day(14)));
     let high = m.add_task(Task { title: "Important".into(), due: Some(day(14)), importance: Importance::High, ..Task::default() });
     let other = task(&mut m, "B plain one", Some(day(14)));
-    let order: Vec<u64> = due_on(&m, day(14), day(14), day(14)).iter().map(|t| t.id).collect();
+    let order: Vec<u64> = due_on(&m, day(14), day(14), day(14)).tasks.iter().map(|t| t.id).collect();
     assert_eq!(order, vec![high, plain, other]);
 }
 
@@ -62,6 +64,47 @@ fn a_day_lists_the_important_first_then_by_title() {
 fn a_long_title_is_cut() {
     let mut m = Mailbox::default();
     task(&mut m, &"x".repeat(5_000), Some(day(14)));
-    let shown = due_on(&m, day(14), day(14), day(14));
+    let shown = due_on(&m, day(14), day(14), day(14)).tasks;
     assert!(shown[0].title.len() <= 500);
+}
+
+#[test]
+fn a_to_do_is_found_however_many_undated_ones_come_before_it() {
+    let mut m = Mailbox::default();
+    for n in 0..25_000 {
+        task(&mut m, &format!("Someday {n}"), None);
+    }
+    let dated = task(&mut m, "Dated", Some(day(15)));
+    let due = due_on(&m, day(12), day(18), day(14));
+    assert_eq!(due.tasks.iter().map(|t| t.id).collect::<Vec<_>>(), vec![dated]);
+    assert_eq!(due.on(day(15)).total, 1);
+}
+
+#[test]
+fn a_crowded_day_keeps_its_count_and_leaves_the_next_day_its_to_dos() {
+    let mut m = Mailbox::default();
+    for n in 0..600 {
+        task(&mut m, &format!("Busy {n:03}"), Some(day(14)));
+    }
+    let next = task(&mut m, "Next day", Some(day(15)));
+    let due = due_on(&m, day(12), day(18), day(14));
+    let busy = due.on(day(14));
+    assert_eq!(busy.total, 600, "every one is counted");
+    assert!(busy.list.len() < 600, "only the first are kept");
+    let after = due.on(day(15));
+    assert_eq!((after.total, after.list.iter().map(|t| t.id).collect::<Vec<_>>()), (1, vec![next]));
+    assert_eq!(due.on(day(16)).total, 0);
+}
+
+#[test]
+fn a_month_day_s_count_moves_left_of_the_events_more_on_the_same_line() {
+    let cell = Rect::from_min_max(pos2(100.0, 0.0), pos2(260.0, 60.0));
+    let alone = count_place(cell, None).expect("room at the right");
+    assert!((alone.max.x - 257.0).abs() < 0.5);
+    // The events' `+n more` starts at 194: the count ends before it, after the day's number.
+    let beside = count_place(cell, Some(194.0)).expect("room for both");
+    assert!(beside.max.x <= 194.0 && beside.min.x >= 124.0, "{beside:?}");
+    // A narrow cell has no room for both.
+    let narrow = Rect::from_min_max(pos2(100.0, 0.0), pos2(190.0, 60.0));
+    assert_eq!(count_place(narrow, Some(134.0)), None);
 }

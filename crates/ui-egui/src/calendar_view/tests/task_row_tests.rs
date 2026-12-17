@@ -105,3 +105,25 @@ fn a_month_day_with_more_to_dos_than_room_ends_in_more_which_opens_tasks() {
     rig.click(more.center(), 1);
     assert_eq!(rig.app.session.view.module, mailcraft_engine::Module::Tasks);
 }
+
+#[test]
+fn more_shows_its_to_dos_in_tasks_whatever_tasks_was_filtered_by() {
+    let mut rig = Rig::sample();
+    for n in 0..4 {
+        let task = mailcraft_model::Task { title: format!("Extra {n}"), due: Some(d(2026, 10, 16)), ..Default::default() };
+        rig.app.session.mailbox.add_task(task);
+    }
+    // Tasks was last left showing the completed ones, which these aren't.
+    rig.run("view.taskFilter", json!({"value": "completed"}));
+    rig.run("view.week", json!({}));
+    let more = rig.app.hit.rect("dueTasksMore", 5).expect("+n more on Friday");
+    rig.click(more.center(), 1);
+    assert_eq!(rig.app.session.view.module, mailcraft_engine::Module::Tasks);
+    assert_eq!(rig.app.session.view.task_filter, mailcraft_engine::TaskFilter::Active);
+    // A filter that shows them is left as it was.
+    rig.run("view.taskFilter", json!({"value": "all"}));
+    rig.run("view.calendar", json!({}));
+    let more = rig.app.hit.rect("dueTasksMore", 5).expect("+n more on Friday");
+    rig.click(more.center(), 1);
+    assert_eq!(rig.app.session.view.task_filter, mailcraft_engine::TaskFilter::All);
+}
