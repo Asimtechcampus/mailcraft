@@ -188,7 +188,7 @@ pub(super) fn month_cell(
     free: usize,
     tasks: &DayTasks<'_>,
     at: (usize, usize),
-    beside: Option<f32>,
+    place: Place,
 ) {
     let id = more_id(at.0, at.1).saturating_add(10_000);
     if free > 0 {
@@ -203,16 +203,27 @@ pub(super) fn month_cell(
         if tasks.total > shown {
             more(app, ui, line(shown), tasks, shown, id);
         }
-    } else if let Some(rect) = count_place(cell, beside).filter(|_| tasks.total > 0) {
+    } else if let Some(rect) = count_place(cell, place).filter(|_| tasks.total > 0) {
         count(app, ui, rect, tasks, id);
     }
 }
 
+/// What a month day's count of to-dos keeps clear of on the line with the day's number.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Place {
+    /// Where the events' `+n more` starts, when it is on that line.
+    pub(super) beside: Option<f32>,
+    /// Where the day's number ends, its today pill included.
+    pub(super) number_end: f32,
+}
+
 /// Where a month day's count of to-dos goes on the line with its number: at the cell's right, or
-/// left of `beside`; none when that would cover the number.
-pub(super) fn count_place(cell: Rect, beside: Option<f32>) -> Option<Rect> {
-    let right = beside.map_or(cell.max.x - 3.0, |x| x - 2.0);
-    (right - COUNT_W >= cell.min.x + 24.0).then(|| Rect::from_min_max(pos2(right - COUNT_W, cell.min.y + 4.0), pos2(right, cell.min.y + NUM_H - 2.0)))
+/// left of the events' `+n more`; none when that would touch the number.
+pub(super) fn count_place(cell: Rect, place: Place) -> Option<Rect> {
+    let right = place.beside.map_or(cell.max.x - 3.0, |x| x - 2.0);
+    let left = right - COUNT_W;
+    (left >= place.number_end + 2.0 && left >= cell.min.x + 24.0)
+        .then(|| Rect::from_min_max(pos2(left, cell.min.y + 4.0), pos2(right, cell.min.y + NUM_H - 2.0)))
 }
 
 /// A task box and how many to-dos the day has, at the right of the line with its number; their
@@ -263,7 +274,7 @@ fn more(app: &mut MailApp, ui: &Ui, rect: Rect, tasks: &DayTasks<'_>, shown: usi
 }
 
 /// Shows Tasks with `tasks` in its list: a filter that would hide them (Completed, say) goes back
-/// to Active, and a list of one account to every account's, only when it would leave one out.
+/// to Active. The account Tasks shows is left alone: it is also where new to-dos go.
 fn open_tasks(app: &mut MailApp, tasks: &[&DueTask]) {
     let today = app.session.today();
     let filtered = match app.session.view.task_filter {
@@ -274,11 +285,6 @@ fn open_tasks(app: &mut MailApp, tasks: &[&DueTask]) {
     };
     if filtered {
         let _ = app.run("view.taskFilter", json!({"value": "active"}));
-    }
-    let account = mailcraft_engine::cmd::tasks::shown_account(&app.session);
-    let elsewhere = tasks.iter().any(|task| app.session.mailbox.task(task.id).is_some_and(|found| !account.shows(&found.origin)));
-    if elsewhere {
-        let _ = app.run("view.taskAccount", json!({"value": "all"}));
     }
     let _ = app.run("view.tasks", json!({}));
 }

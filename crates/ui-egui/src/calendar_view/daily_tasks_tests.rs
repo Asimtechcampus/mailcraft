@@ -7,7 +7,7 @@ use mailcraft_time::Date;
 
 use egui::{Rect, pos2};
 
-use super::daily_tasks::{count_place, due_on};
+use super::daily_tasks::{Place, count_place, due_on};
 
 fn day(d: u8) -> Date {
     Date::new(2026, 10, d).unwrap()
@@ -99,12 +99,27 @@ fn a_crowded_day_keeps_its_count_and_leaves_the_next_day_its_to_dos() {
 #[test]
 fn a_month_day_s_count_moves_left_of_the_events_more_on_the_same_line() {
     let cell = Rect::from_min_max(pos2(100.0, 0.0), pos2(260.0, 60.0));
-    let alone = count_place(cell, None).expect("room at the right");
+    let number = |beside| Place { beside, number_end: 124.0 };
+    let alone = count_place(cell, number(None)).expect("room at the right");
     assert!((alone.max.x - 257.0).abs() < 0.5);
     // The events' `+n more` starts at 194: the count ends before it, after the day's number.
-    let beside = count_place(cell, Some(194.0)).expect("room for both");
+    let beside = count_place(cell, number(Some(194.0))).expect("room for both");
     assert!(beside.max.x <= 194.0 && beside.min.x >= 124.0, "{beside:?}");
     // A narrow cell has no room for both.
     let narrow = Rect::from_min_max(pos2(100.0, 0.0), pos2(190.0, 60.0));
-    assert_eq!(count_place(narrow, Some(134.0)), None);
+    assert_eq!(count_place(narrow, number(Some(134.0))), None);
+}
+
+#[test]
+fn a_month_day_s_count_keeps_clear_of_a_long_day_number() {
+    // A 132-wide cell: `Oct 1` ends at 154, so the count can't sit left of a `+n more` at 166.
+    let cell = Rect::from_min_max(pos2(100.0, 0.0), pos2(232.0, 60.0));
+    assert_eq!(count_place(cell, Place { beside: Some(166.0), number_end: 154.0 }), None);
+    // A plain number leaves it room.
+    let place = count_place(cell, Place { beside: Some(166.0), number_end: 118.0 }).expect("room after `14`");
+    assert!(place.min.x >= 120.0, "{place:?}");
+    // At the right of a wide cell it clears `Oct 1` too.
+    let wide = Rect::from_min_max(pos2(100.0, 0.0), pos2(260.0, 60.0));
+    let place = count_place(wide, Place { beside: None, number_end: 154.0 }).expect("room at the right");
+    assert!(place.min.x >= 156.0, "{place:?}");
 }

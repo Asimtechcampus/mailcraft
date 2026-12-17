@@ -2770,12 +2770,20 @@ fn open_day(app: &mut MailApp, day: Date) {
     let _ = app.run("view.day", json!({}));
 }
 
-/// `+3 more` in `rect`; a click shows the day.
 /// Where a month day's `+n more` starts when it is on the line with the day's number (#2839).
 fn strip_more_left(cell: Rect) -> f32 {
     (cell.max.x - 66.0).max(cell.min.x + 34.0)
 }
 
+/// A month day's number, `Oct 1` on the first; bold on the first and today. And where it starts in `cell`.
+fn day_number(cell: Rect, day: Date, is_today: bool) -> (String, FontId, f32) {
+    let label = if day.day == 1 { crate::dates::month_day(day) } else { day.day.to_string() };
+    let font = if is_today || day.day == 1 { semibold(11.5) } else { regular(11.5) };
+    let inset = if cell.width() >= 44.0 { 9.0 } else { 4.0 };
+    (label, font, cell.min.x + inset)
+}
+
+/// `+3 more` in `rect`; a click shows the day.
 fn more_link(app: &mut MailApp, ui: &Ui, rect: Rect, salt: (&str, usize), count: usize, day: Date) {
     let t = Tokens::get(ui.ctx());
     let resp = ui.interact(rect, ui.scope_id().with(salt), Sense::click());
@@ -5195,10 +5203,8 @@ fn month_grid(app: &mut MailApp, ui: &mut Ui, frame: &mut Frame, from: Date, to:
                 p.vline(cell.min.x, cell.y_range(), Stroke::new(1.0, t.border));
                 p.hline(cell.x_range(), cell.max.y - 0.5, Stroke::new(1.0, t.border));
                 // The first of a month says which month.
-                let label = if day.day == 1 { crate::dates::month_day(day) } else { day.day.to_string() };
-                let font = if is_today || day.day == 1 { semibold(11.5) } else { regular(11.5) };
-                let inset = if cell.width() >= 44.0 { 9.0 } else { 4.0 };
-                let at = pos2(cell.min.x + inset, cell.min.y + NUM_H / 2.0 + 1.0);
+                let (label, font, left) = day_number(cell, day, is_today);
+                let at = pos2(left, cell.min.y + NUM_H / 2.0 + 1.0);
                 let clipped = p.with_clip_rect(cell.intersect(p.clip_rect()));
                 if is_today {
                     let w = text_w(ui, &label, font.clone()).max(8.0);
@@ -5329,7 +5335,11 @@ fn month_grid(app: &mut MailApp, ui: &mut Ui, frame: &mut Frame, from: Date, to:
                 let cell = cols.span(d, d, top, top + cell_h);
                 // With a single row, the events' `+n more` is on the line with the day's number.
                 let beside = (compact && crowded).then(|| strip_more_left(cell));
-                daily_tasks::month_cell(app, ui, cell, row_top(used), pitch, free, &list, (k, week * 7 + d), beside);
+                // The count keeps clear of the day's number, `Oct 1` and today's pill included.
+                let (label, font, left) = day_number(cell, day, day == today);
+                let number_end = left + text_w(ui, &label, font).max(8.0) + 6.0;
+                let place = daily_tasks::Place { beside, number_end };
+                daily_tasks::month_cell(app, ui, cell, row_top(used), pitch, free, &list, (k, week * 7 + d), place);
             }
         }
     }

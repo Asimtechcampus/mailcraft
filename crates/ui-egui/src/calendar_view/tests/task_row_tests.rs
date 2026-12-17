@@ -115,11 +115,14 @@ fn more_shows_its_to_dos_in_tasks_whatever_tasks_was_filtered_by() {
     }
     // Tasks was last left showing the completed ones, which these aren't.
     rig.run("view.taskFilter", json!({"value": "completed"}));
+    let account = rig.app.session.view.task_account;
     rig.run("view.week", json!({}));
     let more = rig.app.hit.rect("dueTasksMore", 5).expect("+n more on Friday");
     rig.click(more.center(), 1);
     assert_eq!(rig.app.session.view.module, mailcraft_engine::Module::Tasks);
     assert_eq!(rig.app.session.view.task_filter, mailcraft_engine::TaskFilter::Active);
+    // Which account Tasks shows is also where new to-dos go, so that stays as it was.
+    assert_eq!(rig.app.session.view.task_account, account);
     // A filter that shows them is left as it was.
     rig.run("view.taskFilter", json!({"value": "all"}));
     rig.run("view.calendar", json!({}));
