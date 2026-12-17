@@ -193,7 +193,7 @@ msgstr "ההודעה '{subject}' נשארת בתיקיית 'מושהות': הש�
 #: crates/engine/src/undo.rs
 #, fuzzy
 msgid "'{subject}' stays where it was moved: it is Digitally signed or Encrypted, and its copy in the mailbox it came from was removed while the copy it was first moved out of keeps the bytes it came as. Move it back to put it there again."
-msgstr "ההודעה '{subject}' נשארת במקום שאליו הועברה: היא חתומה דיגיטלית או מוצפנת, והעותק שלה בתיבת הדואר שממנה הגיעה הוסר, בעוד שהעותק שממנו הועברה לראשונה שומר על הבתים המקוריים שבהם הגיעה. העבירו אותה בחזרה כדי להחזיר אותה לשם."
+msgstr "ההודעה '{subject}' נשארת במקום שאליו הועברה: היא חתומה דיגיטלית או מוצפנת, והעותק שלה בתיבת הדואר שממנה הגיעה הוסר, בעוד שהעותק שממנו הועברה לראשונה שומר על הבתים המקוריים שבהם הגיעה. יש להעביר אותה בחזרה כדי להחזיר אותה לשם."
 
 #. android, interface
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarEditor.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarSpeech.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarWeek.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/TodayScreen.kt crates/ui-egui/src/calendar_view.rs
@@ -19425,7 +19425,7 @@ msgstr "הפסקת האמון בתעודה זו עבור חשבון זה. אם �
 #: crates/ui-egui/src/dav_settings.rs
 #, fuzzy
 msgid "Stop using these servers"
-msgstr "הפסק להשתמש בשרתים האלה"
+msgstr "הפסקת השימוש בשרתים האלה"
 
 #. interface, what a command says
 #: crates/engine/src/cmd/account.rs crates/ui-egui/src/sync_panel.rs
@@ -20845,7 +20845,7 @@ msgstr "לא ניתן לתשאל את לוח השנה של החשבון לגבי
 #: crates/ui-egui/src/report_problem.rs
 #, fuzzy
 msgid "The diagnostics are too long for a report. Untick Include diagnostics, or open it on GitHub."
-msgstr "נתוני האבחון ארוכים מדי עבור דוח. יש לבטל את הסימון של \"כלול נתוני אבחון\", או לפתוח אותו ב־GitHub."
+msgstr "נתוני האבחון ארוכים מדי עבור דוח. יש לבטל את הסימון של \"הכללת נתוני אבחון\", או לפתוח אותו ב־GitHub."
 
 #. interface
 #: crates/ui-egui/src/report_problem.rs
@@ -21327,7 +21327,7 @@ msgstr "ההודעה לא תויקה"
 #: crates/ui-egui/src/compose.rs
 #, fuzzy
 msgid "The message you are answering names people only inside its encryption, in Cc or Reply-To. They were not added to your reply: add them yourself if it should go to them."
-msgstr "ההודעה שעליה משיבים מציינת נמענים רק בתוך ההצפנה שלה, בשדה עותק או השב אל. הם לא נוספו לתשובה: יש להוסיף אותם ידנית אם התשובה מיועדת להם."
+msgstr "ההודעה שעליה משיבים מציינת נמענים רק בתוך ההצפנה שלה, בשדה עותק או תשובה אל. הם לא נוספו לתשובה: יש להוסיף אותם ידנית אם התשובה מיועדת להם."
 
 #. interface
 #: crates/ui-egui/src/dialogs.rs
@@ -21953,7 +21953,7 @@ msgstr[1] "השרת של {account} מודיע ל־{n} האנשים המוזמנ�
 #: crates/ui-egui/src/dav_find.rs
 #, fuzzy
 msgid "The server or the organisation wouldn't give its calendars or contacts. Ask your administrator."
-msgstr "השרת או הארגון לא נתנו את לוחות השנה או את אנשי הקשר שלו. פנו למנהל המערכת."
+msgstr "השרת או הארגון לא נתנו את לוחות השנה או את אנשי הקשר שלו. יש לפנות למנהל המערכת."
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -23703,7 +23703,7 @@ msgstr "תשובה זו ארוכה מדי עבור שרת הדואר: יש לק�
 #: crates/ui-egui/src/report_problem.rs
 #, fuzzy
 msgid "This report is too long to send: shorten what you wrote, or untick Include diagnostics."
-msgstr "דוח זה ארוך מדי לשליחה: יש לקצר את הטקסט, או לבטל את הסימון של ״כלול נתוני אבחון״."
+msgstr "דוח זה ארוך מדי לשליחה: יש לקצר את הטקסט, או לבטל את הסימון של ״הכללת נתוני אבחון״."
 
 #. interface
 #: crates/ui-egui/src/forms.rs
@@ -30564,7 +30564,7 @@ msgstr[1] "{account} משתמש כעת ב־Microsoft Graph, והדואר שלו 
 #: crates/ui-egui/src/graph_switch.rs
 #, fuzzy
 msgid "{account} stays on IMAP for now. To switch later, search the commands for \"Switch to Microsoft Graph\"."
-msgstr "{account} נשאר ב־IMAP לעת עתה. כדי לעבור מאוחר יותר, חפש בפקודות את \"מעבר אל Microsoft Graph\"."
+msgstr "{account} נשאר ב־IMAP לעת עתה. כדי לעבור מאוחר יותר, יש לחפש בפקודות את \"מעבר אל Microsoft Graph\"."
 
 #. interface
 #: crates/ui-egui/src/nav.rs
