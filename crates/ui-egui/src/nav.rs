@@ -405,13 +405,14 @@ impl Count {
         }
     }
 
-    /// This and `hidden` unread messages of the folders folded away under it (#2935). A total stays
-    /// a total: the two can't be added up.
-    fn with_hidden(self, hidden: usize) -> Count {
+    /// This and `hidden` unread messages of the folders folded away under it, a folder of `kind`
+    /// (#2935). One that shows a total shows no more than that, empty or not: the two can't be
+    /// added up.
+    fn with_hidden(self, kind: FolderKind, hidden: usize) -> Count {
         match self {
-            Count::Nothing => folded_count(hidden),
             Count::Unread(n) => Count::Unread(n.saturating_add(hidden)),
-            Count::Total(_) => self,
+            Count::Nothing if !matches!(kind, FolderKind::Drafts | FolderKind::Outbox | FolderKind::Junk) => folded_count(hidden),
+            _ => self,
         }
     }
 
@@ -1404,7 +1405,7 @@ pub fn folder_pane(app: &mut MailApp, ui: &mut Ui) {
                         app.hit.add("folder", f.id, r);
                         continue;
                     }
-                    let count = count(f).with_hidden(hidden_unread.get(&f.id).copied().unwrap_or(0));
+                    let count = count(f).with_hidden(f.kind, hidden_unread.get(&f.id).copied().unwrap_or(0));
                     folder_row(app, ui, f, *depth, *has_children || gmail, "tree", count, !favorite_selected && f.id == current);
                     if gmail && !app.ui.collapsed_folders.contains(&f.id) {
                         for category in GmailCategory::ALL {

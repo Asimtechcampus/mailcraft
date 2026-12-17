@@ -793,7 +793,7 @@ fn a_folded_folder_shows_the_unread_mail_under_it() {
     let mb = &s.mailbox;
     let shown = |folded: &[Id], id: Id| {
         let (f, held) = (mb.folder(id).unwrap(), counts.folder(id));
-        Count::of(f.kind, held.total, held.unread).with_hidden(unread_under_folded(mb, &counts, folded).get(&id).copied().unwrap_or(0))
+        Count::of(f.kind, held.total, held.unread).with_hidden(f.kind, unread_under_folded(mb, &counts, folded).get(&id).copied().unwrap_or(0))
     };
     assert_eq!((shown(&[], coding), shown(&[], git)), (Count::Unread(1), Count::Unread(2)));
     assert_eq!(shown(&[coding], coding), Count::Unread(4));
@@ -801,8 +801,10 @@ fn a_folded_folder_shows_the_unread_mail_under_it() {
     assert_eq!(shown(&[coding, git], coding), Count::Unread(4));
     assert_eq!((shown(&[git], coding), shown(&[git], git)), (Count::Unread(1), Count::Unread(3)));
     assert_eq!(shown(&[quiet], quiet), Count::Nothing, "nothing under it is unread");
-    assert_eq!(Count::Nothing.with_hidden(7), Count::Unread(7));
-    assert_eq!(Count::Total(3).with_hidden(7), Count::Total(3));
+    assert_eq!(Count::Nothing.with_hidden(FolderKind::Deleted, 7), Count::Unread(7));
+    // Where a total is shown, no unread mail under it is, whether the folder is empty or not.
+    assert_eq!(Count::of(FolderKind::Junk, 3, 0).with_hidden(FolderKind::Junk, 7), Count::Total(3));
+    assert_eq!(Count::of(FolderKind::Junk, 0, 0).with_hidden(FolderKind::Junk, 7), Count::Nothing);
 }
 
 /// #2935: the window draws it: the number comes up beside the folder as it is folded, and goes as
