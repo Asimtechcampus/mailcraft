@@ -654,11 +654,13 @@ fn card(ui: &mut egui::Ui, t: &Tokens, c: &Card<'_>) -> (Rect, Option<Rect>, Opt
     text(start, 23.0, c.title, semibold(14.0), t.text);
     let (fill, ink) = if c.late { (t.flagged_row, t.overdue) } else { (t.accent_soft, t.accent_soft_text) };
     let words = ui.painter().layout_no_wrap(c.when.clone(), semibold(11.5), ink);
-    let pill = part(start, start + words.size().x + 16.0, 44.0, 18.0);
+    // (In a narrow window, beside a long word for Join, it is cut short rather than drawn under it.)
+    let pill = part(start, (start + words.size().x + 16.0).min(end), 44.0, 18.0);
     ui.painter().rect_filled(pill, 9.0, fill);
-    ui.painter().galley(pill.center() - words.size() / 2.0, words, ink);
+    let at = pos2(rtl::x_at(rect, start + 8.0), pill.center().y);
+    crate::theme::paint_clipped_from(ui.painter(), at, pill.width() - 15.0, &c.when, semibold(11.5), ink, right);
     let mut from = start + pill.width() + 8.0;
-    if !c.detail.is_empty() {
+    if !c.detail.is_empty() && from + 18.0 < end {
         if c.lead.is_some() {
             icons::paint(ui.painter(), part(from, from + 14.0, 44.0, 14.0), "location", t.text_dim, t.text_dim);
             from += 18.0;

@@ -309,6 +309,35 @@ fn a_long_title_keeps_clear_of_how_long_ago() {
     }
 }
 
+/// How soon a meeting is, and the pin of its place, stop short of Join in the narrowest window,
+/// whatever Join is called.
+#[test]
+fn nothing_runs_under_join_in_any_language() {
+    let _language = crate::i18n::RestoreLanguage::hold();
+    let day = mailcraft_time::Date::new(2026, 12, 17).unwrap();
+    let start = mailcraft_time::DateTime::new(day, 2, 0, 0).unwrap();
+    for lang in crate::i18n::Lang::ALL {
+        crate::i18n::set_current(lang);
+        let reminder = Reminder { event: 1, start, end: start, all_day: false, title: "Call".into(), location: "Room".into(), minutes: -119 };
+        let row = Row { reminder, join: Some("https://meet.example.com/1".into()) };
+        let shared = Mutex::new(Shared { rows: vec![row], ..Default::default() });
+        let ctx = egui::Context::default();
+        let input = RawInput { screen_rect: Some(egui::Rect::from_min_size(pos2(0.0, 0.0), vec2(340.0, 200.0))), ..Default::default() };
+        let output = ctx.run_ui(input, |ui| paint(ui, egui::ViewportClass::Deferred, &shared));
+        let shapes: Vec<egui::Shape> = output.shapes.iter().map(|c| c.shape.clone()).collect();
+        output.drop_without_applying_deltas();
+        let join = lock(&shared).hits.iter().find(|h| h.0 == "reminderJoin").map(|h| h.2).unwrap();
+        // (The card lies under the whole button; the button has its own shapes.)
+        let bare = join.shrink(2.0);
+        for shape in &shapes {
+            let r = shape.visual_bounding_rect();
+            let own = join.expand(2.0).contains_rect(r) && matches!(shape, egui::Shape::Rect(_))
+                || matches!(shape, egui::Shape::Text(t) if t.galley.text() == tl!("Join"));
+            assert!(own || r.contains_rect(bare) || !r.intersects(bare), "{lang:?}: {r} runs under Join at {join}");
+        }
+    }
+}
+
 /// A card's buttons keep clear of each other however narrow the window is: Join joins, and Dismiss,
 /// named for screen readers though it shows only a cross, dismisses.
 #[test]
