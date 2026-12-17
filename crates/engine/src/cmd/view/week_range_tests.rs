@@ -102,4 +102,8 @@ fn every_first_day_of_the_week_gives_whole_weeks_and_one_work_week() {
     // Working days all week long are the week itself.
     s.run("file.options", &json!({"workDays": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]})).unwrap();
     assert_eq!(calendar_range(&s), (day(14), day(20)));
+    // In the calendar's first week, whose start is before its first day, the date is in range too.
+    s.run("file.options", &json!({"weekStart": "sun", "workDays": ["sat", "sun"]})).unwrap();
+    s.view.date = Date::new(1, 1, 6).unwrap();
+    assert_eq!(calendar_range(&s), (Date::new(1, 1, 6).unwrap(), Date::new(1, 1, 7).unwrap()));
 }

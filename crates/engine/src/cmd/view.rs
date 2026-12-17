@@ -651,9 +651,11 @@ pub fn calendar_range(s: &Session) -> (mailcraft_time::Date, mailcraft_time::Dat
                 && days.contains(&6)
                 && let Some(off) = (0..7).rev().find(|day| !days.contains(day))
             {
-                let run = start.add_days(if start.days_until(d) > off { off + 1 } else { off - 6 });
+                // (From the date, not the week's start, which the calendar's first day can cut short.)
+                let today = (i64::from(d.weekday().index()) - first).rem_euclid(7);
+                let run = if today > off { off + 1 } else { off - 6 } - today;
                 let last = (0..off).rev().find(|day| days.contains(day)).unwrap_or(0);
-                return (run, run.add_days(6 - off + last));
+                return (d.add_days(run), d.add_days(run + 6 - off + last));
             }
             match (days.iter().min(), days.iter().max()) {
                 (Some(lo), Some(hi)) => (start.add_days(*lo), start.add_days(*hi)),
