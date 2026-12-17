@@ -3556,7 +3556,7 @@ msgstr "Automatische antwoorden wijzigen"
 #: crates/engine/src/cmd/picture.rs
 #, fuzzy
 msgid "Change Picture"
-msgstr "Afbeelding vervangen"
+msgstr "Afbeelding wijzigen"
 
 #. interface
 #: crates/ui-egui/src/dialogs.rs
