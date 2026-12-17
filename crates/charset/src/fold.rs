@@ -91,7 +91,8 @@ pub fn split_character(before: &[u8], after: &[u8]) -> usize {
 ///
 /// Only for content lines whose folds come out whole, line break and space: a vCard 2.1 fold,
 /// whose white space is part of the value, or a vCard value in a `CHARSET` of its own, is no place
-/// for it (`mailcraft-vcard` looks at each line with [`split_character`]).
+/// for it (`mailcraft-vcard` looks at each line with [`split_character`], and its own `mended`
+/// moves a card's bytes only where it reads them whole).
 pub fn mended(bytes: &[u8]) -> Cow<'_, [u8]> {
     let mut out = Vec::new();
     // How much of `bytes` is in `out` already, and where the line looked at starts (after the

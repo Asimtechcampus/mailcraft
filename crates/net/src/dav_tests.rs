@@ -1811,3 +1811,67 @@ fn a_card_read_back_keeps_a_character_a_fold_splits_whole() {
         assert!(back.contains("FN:Caf\u{e9} with Zo\u{eb}") && !back.contains('\u{fffd}'), "{kind:?} {put} {back}");
     }
 }
+
+/// The texts a contacts server's card `bytes` are kept as: read in an address book (by `GET`: a
+/// report can't carry bytes that aren't UTF-8), and read back after a look.
+fn kept_card(bytes: &'static [u8]) -> [String; 2] {
+    let book = format!("{ORIGIN}/card/ada/people/");
+    let x = Scripted::new(move |request| match kind(request) {
+        "members" => multistatus(&format!("{}{}", base("/card/ada/people/", "200 OK"), member("/card/ada/people/n.vcf", "\"1\"", None))),
+        "get" => HttpResponse::new(200, bytes.to_vec()).with_field("etag", "\"1\""),
+        _ => multistatus(""),
+    });
+    let homes = vec![format!("{ORIGIN}/card/ada/")];
+    let collection = DavAskCollection { href: book.clone(), ..Default::default() };
+    let ask = DavAsk { homes: homes.clone(), ..ask_contacts(false, vec![collection]) };
+    let out = run(&ask, &Held::new(Some(PASSWORD)).lookup(), &x, NOW, &Limits::default());
+    let read = out.collections.first().and_then(|c| c.changes.iter().find_map(|c| c.raw.clone()));
+    let look =
+        DavWrite { contact: 3, kind: DavWriteKind::Look, href: format!("{book}n.vcf"), collection: book, etag: "\"1\"".into(), raw: String::new() };
+    let ask = DavAsk { homes, writes: vec![look], ..ask_contacts(false, Vec::new()) };
+    let back = run(&ask, &Held::new(Some(PASSWORD)).lookup(), &x, NOW, &Limits::default());
+    let back = back.written.first().and_then(|w| w.card.as_ref()).and_then(|c| c.raw.clone());
+    match (read, back) {
+        (Some(read), Some(back)) => [read, back],
+        other => panic!("{other:?} {out:?} {:?}", x.seen.borrow()),
+    }
+}
+
+/// vCard 2.1 keeps a fold's white space in the value, so no character is cut there: a card in it
+/// is kept as its bytes came, by `GET` and read back alike. Two versions of it that put a
+/// character's bytes on either side of a fold say different things, and are kept so: a deletion
+/// whose answer was lost isn't sent again because one reads as the other (`nobody_else`).
+#[test]
+fn a_vcard_2_1_card_is_kept_as_its_bytes_came() {
+    const CUT: &[u8] = b"BEGIN:VCARD\r\nVERSION:2.1\r\nUID:n\r\nFN:Zo\xc3\r\n \xab Ng\r\nEND:VCARD\r\n";
+    const WHOLE: &[u8] = b"BEGIN:VCARD\r\nVERSION:2.1\r\nUID:n\r\nFN:Zo\xc3\xab\r\n  Ng\r\nEND:VCARD\r\n";
+    let (cut, whole) = (kept_card(CUT), kept_card(WHOLE));
+    for (kept, bytes) in [(&cut, CUT), (&whole, WHOLE)] {
+        let came = String::from_utf8_lossy(bytes).into_owned();
+        assert_eq!(*kept, [came.clone(), came]);
+    }
+    // (What the engine compares: the lines.)
+    let lines = |raw: &str| raw.lines().map(str::to_string).collect::<Vec<_>>();
+    for (one, other) in [(&cut[0], &whole[1]), (&cut[1], &whole[0])] {
+        assert_ne!(lines(one), lines(other));
+    }
+    // The same card in vCard 3.0, where the fold's space goes: the character is read whole.
+    const V3: &[u8] = b"BEGIN:VCARD\r\nVERSION:3.0\r\nUID:n\r\nFN:Zo\xc3\r\n \xab Ng\r\nEND:VCARD\r\n";
+    for kept in kept_card(V3) {
+        assert!(kept.contains("FN:Zo\u{eb}\r\n  Ng") && !kept.contains('\u{fffd}'), "{kept}");
+    }
+}
+
+/// What the vCard reader doesn't read as UTF-8 across a fold (a value in a set of its own, or a
+/// guessed one on a line that isn't UTF-8 anyway) is kept as its bytes came, by `GET` and read back
+/// alike: what isn't UTF-8 stays U+FFFD, and so the card isn't changed here (`edit_card`).
+#[test]
+fn a_value_the_vcard_reader_reads_in_another_set_keeps_what_is_not_utf8() {
+    for bytes in [
+        &b"BEGIN:VCARD\r\nVERSION:3.0\r\nUID:n\r\nFN:Ng\r\nNOTE;CHARSET=windows-1252:Zo\xc3\r\n \xab\r\nEND:VCARD\r\n"[..],
+        b"BEGIN:VCARD\r\nVERSION:4.0\r\nUID:n\r\nFN:Ng\r\nNOTE:Zo\xeb caf\xc3\r\n \xa9\r\nEND:VCARD\r\n",
+    ] {
+        let came = String::from_utf8_lossy(bytes).into_owned();
+        assert_eq!(kept_card(bytes), [came.clone(), came]);
+    }
+}

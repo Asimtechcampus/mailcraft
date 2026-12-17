@@ -4,10 +4,13 @@
 //! at 75 bytes in the middle of a UTF-8 sequence, and RFC 6350 §3.2 says a reader puts the
 //! sequence back together.
 
+use std::borrow::Cow;
+
 use mailcraft_model::Contact;
 use proptest::prelude::*;
 
-use crate::{parse, parse_bytes};
+use crate::lines::text_from_bytes;
+use crate::{mended, parse, parse_bytes};
 
 /// The one contact of a file.
 fn one(bytes: &[u8]) -> Contact {
@@ -173,7 +176,93 @@ fn a_card_is_vcard_2_1_where_parse_reads_it_so() {
     assert_eq!(c.display_name, "Zoë");
 }
 
+#[test]
+fn a_cards_bytes_are_mended_where_parse_bytes_reads_them_whole() {
+    // Moved: a character cut in a 3.0 card (after a byte order mark too, which stays), one that
+    // goes on across two folds in a 4.0 card, and the 3.0 card after a 2.1 card in one file.
+    let v21 = b"BEGIN:VCARD\r\nVERSION:2.1\r\nNOTE:CAF\xc9\r\n \x96 BAR\r\nEND:VCARD\r\n";
+    for (bytes, whole) in [
+        (
+            &b"BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Zo\xc3\r\n \xab Ng\r\nEND:VCARD\r\n"[..],
+            &b"BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Zo\xc3\xab\r\n  Ng\r\nEND:VCARD\r\n"[..],
+        ),
+        (
+            b"\xef\xbb\xbfBEGIN:VCARD\nFN;CHARSET=UTF-8:Zo\xc3\n\t\xab\nEND:VCARD\n",
+            b"\xef\xbb\xbfBEGIN:VCARD\nFN;CHARSET=UTF-8:Zo\xc3\xab\n\t\nEND:VCARD\n",
+        ),
+        (
+            b"BEGIN:VCARD\r\nVERSION:4.0\r\nFN:\xf0\r\n \x9f\r\n \x8e\x89 x\r\nEND:VCARD\r\n",
+            b"BEGIN:VCARD\r\nVERSION:4.0\r\nFN:\xf0\x9f\x8e\x89\r\n \r\n  x\r\nEND:VCARD\r\n",
+        ),
+        (
+            &[&v21[..], b"BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Zo\xc3\r\n \xab\r\nEND:VCARD\r\n"].concat(),
+            &[&v21[..], b"BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Zo\xc3\xab\r\n \r\nEND:VCARD\r\n"].concat(),
+        ),
+    ] {
+        assert_eq!(&*mended(bytes), whole, "{}", String::from_utf8_lossy(bytes));
+        assert_eq!(text_from_bytes(whole), text_from_bytes(bytes));
+    }
+    // As they came: vCard 2.1, whose fold keeps its white space; a value in a set of its own; a
+    // guessed one on a line that isn't UTF-8 anyway; UTF-16; and UTF-8, where nothing is cut.
+    for bytes in [
+        &v21[..],
+        b"BEGIN:VCARD\r\nVERSION:2.1\r\nFN:Zo\xc3\r\n \xab Ng\r\nEND:VCARD\r\n",
+        b"BEGIN:VCARD\r\nVERSION:3.0\r\nNOTE;CHARSET=windows-1252:Zo\xc3\r\n \xab\r\nEND:VCARD\r\n",
+        b"BEGIN:VCARD\r\nVERSION:3.0\r\nNOTE:Zo\xeb caf\xc3\r\n \xa9\r\nEND:VCARD\r\n",
+        b"\xff\xfeB\x00:\x00\xc3\x00\r\x00\n\x00 \x00\xab\x00",
+        "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Zo\u{eb}\r\n Ng\r\nEND:VCARD\r\n".as_bytes(),
+    ] {
+        assert!(matches!(mended(bytes), Cow::Borrowed(same) if same == bytes), "{}", String::from_utf8_lossy(bytes));
+    }
+}
+
 proptest! {
+    #[test]
+    fn mended_bytes_read_as_they_did_and_have_nothing_more_to_move(
+        note in prop::collection::vec(any::<u8>().prop_filter("one line", |b| !matches!(b, b'\r' | b'\n')), 0..60),
+        width in 1usize..20,
+        version in prop::sample::select(vec!["2.1", "3.0", "4.0"]),
+        charset in prop::sample::select(vec!["", ";CHARSET=UTF-8", ";CHARSET=windows-1252", ";CHARSET=us-ascii"]),
+    ) {
+        // The note's bytes, whatever they are, folded by counting them.
+        let mut card = format!("BEGIN:VCARD\r\nVERSION:{version}\r\nFN:x\r\nNOTE{charset}:").into_bytes();
+        for (i, piece) in note.chunks(width).enumerate() {
+            if i > 0 {
+                card.extend_from_slice(b"\r\n ");
+            }
+            card.extend_from_slice(piece);
+        }
+        card.extend_from_slice(b"\r\nEND:VCARD\r\n");
+        let whole = mended(&card);
+        prop_assert_eq!(whole.len(), card.len());
+        prop_assert_eq!(text_from_bytes(&whole), text_from_bytes(&card));
+        prop_assert!(matches!(mended(&whole), Cow::Borrowed(_)));
+        if version == "2.1" || charset.contains("1252") {
+            prop_assert!(matches!(whole, Cow::Borrowed(_)));
+        }
+    }
+
+    #[test]
+    fn utf8_folded_at_any_byte_is_mended_as_calendar_text_is(
+        text in "(\\PC|[aé東🎉 ]){0,100}",
+        width in 1usize..80,
+        version in prop::sample::select(vec!["3.0", "4.0"]),
+    ) {
+        // (In vCard 3.0 and 4.0 a fold goes whole, as in iCalendar.)
+        let line = format!("NOTE:{text}");
+        let mut card = format!("BEGIN:VCARD\r\nVERSION:{version}\r\nFN:x\r\n").into_bytes();
+        for (i, piece) in line.as_bytes().chunks(width).enumerate() {
+            if i > 0 {
+                card.extend_from_slice(b"\r\n ");
+            }
+            card.extend_from_slice(piece);
+        }
+        card.extend_from_slice(b"\r\nEND:VCARD\r\n");
+        let whole = mended(&card);
+        prop_assert!(std::str::from_utf8(&whole).is_ok());
+        prop_assert_eq!(&*whole, &*mailcraft_charset::fold::mended(&card));
+    }
+
     #[test]
     fn a_value_folded_at_any_byte_reads_as_it_does_unfolded(
         text in "(\\PC|[aé東🎉 ]){0,100}",

@@ -53,20 +53,65 @@ pub(crate) fn text_from_bytes(bytes: &[u8]) -> String {
     if bytes.is_ascii() {
         return String::from_utf8_lossy(bytes).into_owned();
     }
+    read_whole(bytes).0
+}
+
+/// `bytes`, vCards (a file, or a card a contacts server sends), with each UTF-8 character that a
+/// fold cut in two whole again before the fold where [`parse_bytes`](crate::parse_bytes) reads it
+/// whole, and nowhere else: the bytes that finish it come up from after the fold's space or tab
+/// (and from after the folds that follow, when a line holds less than the rest of it), and the
+/// folds stay, one after the other. Not in a vCard 2.1 card, where a fold's white space is part of
+/// the value, nor in a value read in a set of its own or guessed on a line that isn't UTF-8 anyway.
+/// Everything else stays as it came, so text read from it the lossy way still has U+FFFD for what
+/// isn't UTF-8. Borrowed when nothing moves.
+///
+/// For a card that is kept as text read the lossy way (a contacts server's): a reader that moved
+/// every cut character ([`mailcraft_charset::fold::mended`]) would make two vCard 2.1 cards that
+/// differ in their folds' white space the same text.
+pub fn mended(bytes: &[u8]) -> Cow<'_, [u8]> {
+    // (No character is cut in UTF-8, and a file in UTF-16 is read as UTF-16.)
+    if std::str::from_utf8(bytes).is_ok() || bytes.starts_with(&[0xFF, 0xFE]) || bytes.starts_with(&[0xFE, 0xFF]) {
+        return Cow::Borrowed(bytes);
+    }
+    let bom = if bytes.starts_with(&[0xEF, 0xBB, 0xBF]) { 3 } else { 0 };
+    let moves = read_whole(bytes.get(bom..).unwrap_or(&[])).1;
+    if moves.is_empty() {
+        return Cow::Borrowed(bytes);
+    }
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut copied = 0usize;
+    for (from, to) in moves {
+        let (from, to) = (from.saturating_add(bom), to.saturating_add(bom));
+        out.extend_from_slice(bytes.get(copied..from).unwrap_or(&[]));
+        // The character's bytes, none of them ASCII, then the line breaks and spaces or tabs of the
+        // folds it went on across, each in its order.
+        let folded = bytes.get(from..to).unwrap_or(&[]);
+        out.extend(folded.iter().filter(|b| !b.is_ascii()));
+        out.extend(folded.iter().filter(|b| b.is_ascii()));
+        copied = to;
+    }
+    out.extend_from_slice(bytes.get(copied..).unwrap_or(&[]));
+    Cow::Owned(out)
+}
+
+/// The text of `bytes` (after a byte order mark) as [`text_from_bytes`] reads it, and where a
+/// character that a fold cut in two was read whole ([`lines_read`]).
+fn read_whole(bytes: &[u8]) -> (String, Vec<(usize, usize)>) {
     // No character cut at a fold, as in most files: read once.
     let (text, moved) = lines_read(bytes, |_| true);
-    if !moved {
-        return text;
+    if moved.is_empty() {
+        return (text, moved);
     }
     // Read again, leaving the lines of vCard 2.1 cards as they were.
     let v21 = crate::read::v21_lines(&lines_read(bytes, |_| false).0);
-    lines_read(bytes, |line| v21.get(line) != Some(&true)).0
+    lines_read(bytes, |line| v21.get(line) != Some(&true))
 }
 
 /// The text of `bytes` line by line, as [`text_from_bytes`] reads it, with a character cut at a
 /// fold read whole where `mend` says so for the physical line it began on (counted from 0); and
-/// whether one was.
-fn lines_read(bytes: &[u8], mend: impl Fn(usize) -> bool) -> (String, bool) {
+/// where each such character was, in order: from the end of the line it began on (before its line
+/// break) to its own end.
+fn lines_read(bytes: &[u8], mend: impl Fn(usize) -> bool) -> (String, Vec<(usize, usize)>) {
     let mut out = String::with_capacity(bytes.len());
     // The charset of the property being read, for the folded lines that go on with it: the one
     // named on the line the property begins on, which its value is read in. And the one its
@@ -74,11 +119,12 @@ fn lines_read(bytes: &[u8], mend: impl Fn(usize) -> bool) -> (String, bool) {
     // in the value is read whole ([`cut_end`]).
     let (mut charset, mut named) = (String::new(), String::new());
     // How many bytes of the folded lines that come next, after their space or tab, were read with
-    // a line before them, and whether any were.
-    let (mut owed, mut moved) = (0usize, false);
+    // a line before them, and where each character read whole was.
+    let (mut owed, mut moved) = (0usize, Vec::new());
     let mut rest = bytes;
     let mut number = 0usize;
     while !rest.is_empty() {
+        let start = bytes.len().saturating_sub(rest.len());
         let (line, ending, after) = physical(rest);
         rest = after;
         let value = match line.split_first() {
@@ -116,7 +162,10 @@ fn lines_read(bytes: &[u8], mend: impl Fn(usize) -> bool) -> (String, bool) {
         } else {
             // The character's own bytes, without the folds it went on across.
             let finish: Vec<u8> = end.iter().copied().filter(|b| !b.is_ascii()).collect();
-            (owed, moved) = (finish.len(), true);
+            owed = finish.len();
+            // (From this line's end to the character's: `rest` starts with the fold's space or tab.)
+            let to = bytes.len().saturating_sub(rest.len()).saturating_add(1).saturating_add(end.len());
+            moved.push((start.saturating_add(line.len()), to));
             Cow::Owned([value, &finish].concat())
         };
         out.push_str(&value_text(&value, &charset));

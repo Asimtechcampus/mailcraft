@@ -937,8 +937,13 @@ impl Run<'_> {
             Verdict::Done if response.body().len() > MAX_READ => Ok(Got::Never),
             Verdict::Done => {
                 let etag = response.header("etag").map(str::to_owned);
-                // (A character a fold cut in two is put back together first: RFC 5545 §3.1.)
-                let whole = mailcraft_charset::fold::mended(response.body());
+                // (A character a fold cut in two is put back together first: RFC 5545 §3.1. In a
+                // card, where a `.vcf` file's is, RFC 6350 §3.2: a vCard 2.1 fold keeps its white
+                // space, and a value in a set of its own keeps U+FFFD for what isn't UTF-8.)
+                let whole = match self.kind {
+                    Kind::AddressBook => mailcraft_vcard::mended(response.body()),
+                    Kind::Calendar => mailcraft_charset::fold::mended(response.body()),
+                };
                 Ok(Got::Doc(etag, String::from_utf8_lossy(&whole).into_owned()))
             }
             // (Not there, or refused for good: asking again brings the same.)
