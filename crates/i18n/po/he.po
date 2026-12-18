@@ -15633,6 +15633,12 @@ msgstr "התקבל בין"
 msgid "Received between takes one day or two (YYYY-MM-DD), the earlier first."
 msgstr "״התקבל בין״ מקבל יום אחד או שניים (YYYY-MM-DD), המוקדם קודם."
 
+#. interface
+#: crates/ui-egui/src/mail_view.rs
+#, fuzzy
+msgid "Receiving mail…"
+msgstr "דואר מתקבל…"
+
 #. what a command says
 #: crates/engine/src/cmd/graph_down.rs
 #, fuzzy

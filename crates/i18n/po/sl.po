@@ -15688,6 +15688,12 @@ msgstr "Prejeto med"
 msgid "Received between takes one day or two (YYYY-MM-DD), the earlier first."
 msgstr "Prejeto med sprejme en ali dva dneva (LLLL-MM-DD), prej zgodnejšega."
 
+#. interface
+#: crates/ui-egui/src/mail_view.rs
+#, fuzzy
+msgid "Receiving mail…"
+msgstr "Prejemanje pošte…"
+
 #. what a command says
 #: crates/engine/src/cmd/graph_down.rs
 #, fuzzy
