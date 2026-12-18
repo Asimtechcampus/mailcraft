@@ -413,6 +413,8 @@ mod web_gif;
 #[cfg(test)]
 mod week_start_tests;
 pub mod widgets;
+#[cfg(test)]
+mod window_alt_tests;
 pub mod window_geometry;
 pub mod window_places;
 pub mod windows;
