@@ -19667,8 +19667,9 @@ msgstr "ანგარიშის {account} კალენდრის სე
 
 #. interface
 #: crates/ui-egui/src/calendar_sync.rs
+#, fuzzy
 msgid "The calendar wasn't brought up to date: the account's sign-in changed while it was being asked. The next Send/Receive asks again."
-msgstr ""
+msgstr "კალენდარი არ განახლდა: ანგარიშის შესვლა შეიცვალა მოთხოვნის დროს. შემდეგი გაგზავნა/მიღება კვლავ მოითხოვს."
 
 #. interface
 #: crates/ui-egui/src/dialogs.rs
@@ -27089,6 +27090,12 @@ msgstr "ანგარიში {name}, რომლის ონლაინ �
 #, fuzzy
 msgid "the account's server has no usable name"
 msgstr "ანგარიშის სერვერს გამოსადეგი სახელი არ აქვს"
+
+#. interface
+#: crates/ui-egui/src/calendar_sync.rs
+#, fuzzy
+msgid "the account's sign-in changed while it was being checked. Check it again."
+msgstr "ანგარიშის შესვლა შეიცვალა შემოწმების დროს. შეამოწმეთ ხელახლა."
 
 #. what a command says
 #: crates/mobile/src/error.rs

@@ -185,6 +185,9 @@ fn a_calendar_check_after_the_sign_in_changed_changes_nothing() {
     assert_eq!(a.graph_tokens.get(&id).cloned(), graph, "the account's Graph token is as it was");
     assert!(a.tokens.get(&id).is_none_or(|t| t.refresh != "check-refresh"));
     assert!(!a.session.driver.calendar.consent_needed.contains(&id), "no call for permission");
+    // Its verdict was about the sign-in let go of: the owner is told that, not that it works.
+    let verdict = a.calendar_check_report().first().cloned().unwrap_or_default();
+    assert!(verdict.contains("sign-in changed"), "{verdict}");
 }
 
 /// CodeRabbit on #2330: what the server said to the changes that went up with a job whose answer
@@ -233,4 +236,41 @@ fn a_refusal_in_a_calendar_answer_let_go_of_asks_for_no_permission() {
     assert!(a.session.driver.calendar.consent_needed.is_empty(), "no call for permission");
     let change = a.session.mailbox.event_changes.iter().find(|c| c.event == 999);
     assert!(change.is_some_and(|c| !c.denied), "the change waits, not marked refused");
+}
+
+/// Review of #2330: a new contact refused in an answer let go of never reached the server (403):
+/// it is not taken for sent. Else, deleted here, it would be matched with another of the server's
+/// contacts of the same name and address, and that one deleted there.
+#[test]
+fn a_new_contact_refused_in_an_answer_let_go_of_is_not_taken_for_sent() {
+    use mailcraft_model::contact_sync::{ContactChangeKind, ContactOutcome, ContactResult, ContactsUpload, ContactsUploaded};
+    use mailcraft_model::remote::{ContactsDownload, RemoteContact};
+    let (mut a, id, held) = calendar_window();
+    let download = |contacts: Vec<RemoteContact>| ContactsDownload {
+        account: id,
+        email: "me@example.org".into(),
+        complete: true,
+        contacts,
+        ..Default::default()
+    };
+    a.session.run("sync.applyContacts", &json!({"download": download(vec![])})).unwrap();
+    let dee = a.execute("people.new", json!({"first": "Dee", "email": "dee@example.org"})).unwrap()["id"].as_u64().unwrap();
+    let upload: ContactsUpload = serde_json::from_value(a.session.run("sync.contactChanges", &json!({"account": id})).unwrap()).unwrap();
+    let op = upload.ops.into_iter().find(|op| op.contact == dee && op.kind == ContactChangeKind::Create).unwrap();
+    assert!(a.calendar_tick_at(true, 0.0), "a calendar job started");
+    a.execute("account.edit", json!({"id": id, "tenant": "contoso.example"})).unwrap();
+    let outcome = ContactOutcome { op: op.clone(), result: ContactResult::Denied, status: 403, ..Default::default() };
+    let uploaded = ContactsUploaded { account: id, email: "me@example.org".into(), outcomes: vec![outcome], ..Default::default() };
+    held.lock().unwrap().take().unwrap().send(GraphResult { account: id, contacts_uploaded: Some(uploaded), ..Default::default() }).unwrap();
+    a.poll_calendar();
+    assert!(a.session.mailbox.contact_changes.iter().any(|c| c.contact == dee && !c.sent), "tried again, not taken for sent");
+    // Deleted here, then a download lists another Dee of the server's.
+    a.execute("people.delete", json!({"id": dee})).unwrap();
+    let theirs = RemoteContact { id: "c-other".into(), change_key: "ck-other".into(), ..op.values.clone() };
+    a.session.run("sync.applyContacts", &json!({"download": download(vec![theirs])})).unwrap();
+    assert!(
+        !a.session.mailbox.contact_changes.iter().any(|c| c.kind == ContactChangeKind::Delete),
+        "no deletion of the server's other Dee: {:?}",
+        a.session.mailbox.contact_changes
+    );
 }

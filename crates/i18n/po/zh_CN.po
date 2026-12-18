@@ -19625,8 +19625,9 @@ msgstr "{account} 的日历服务器未接受登录。MailCraft 稍后会重试�
 
 #. interface
 #: crates/ui-egui/src/calendar_sync.rs
+#, fuzzy
 msgid "The calendar wasn't brought up to date: the account's sign-in changed while it was being asked. The next Send/Receive asks again."
-msgstr ""
+msgstr "日历未更新：查询期间账户的登录已更改。下次发送/接收时将再次查询。"
 
 #. interface
 #: crates/ui-egui/src/dialogs.rs
@@ -27021,6 +27022,12 @@ msgstr "此在线存档所属的账户 {name} 已不存在"
 #, fuzzy
 msgid "the account's server has no usable name"
 msgstr "此账户的服务器没有可用名称"
+
+#. interface
+#: crates/ui-egui/src/calendar_sync.rs
+#, fuzzy
+msgid "the account's sign-in changed while it was being checked. Check it again."
+msgstr "检查期间账户的登录已更改。请重新检查。"
 
 #. what a command says
 #: crates/mobile/src/error.rs

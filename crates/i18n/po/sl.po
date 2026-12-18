@@ -19729,8 +19729,9 @@ msgstr "Koledarski strežnik računa {account} se ni hotel prijaviti. MailCraft 
 
 #. interface
 #: crates/ui-egui/src/calendar_sync.rs
+#, fuzzy
 msgid "The calendar wasn't brought up to date: the account's sign-in changed while it was being asked. The next Send/Receive asks again."
-msgstr ""
+msgstr "Koledar ni bil posodobljen: prijava računa se je spremenila med poizvedbo. Naslednje Pošlji/Prejmi bo vprašalo znova."
 
 #. interface
 #: crates/ui-egui/src/dialogs.rs
@@ -27206,6 +27207,12 @@ msgstr "račun {name}, katerega spletni arhiv je to, ne obstaja več"
 #, fuzzy
 msgid "the account's server has no usable name"
 msgstr "strežnik računa nima uporabnega imena"
+
+#. interface
+#: crates/ui-egui/src/calendar_sync.rs
+#, fuzzy
+msgid "the account's sign-in changed while it was being checked. Check it again."
+msgstr "prijava računa se je med preverjanjem spremenila. Preverite znova."
 
 #. what a command says
 #: crates/mobile/src/error.rs

@@ -18612,6 +18612,7 @@ msgstr "Der Kalenderserver von {account} hat die Anmeldung nicht angenommen. Mai
 
 #. interface
 #: crates/ui-egui/src/calendar_sync.rs
+#, fuzzy
 msgid "The calendar wasn't brought up to date: the account's sign-in changed while it was being asked. The next Send/Receive asks again."
 msgstr "Der Kalender wurde nicht aktualisiert: Die Anmeldung des Kontos hat sich geändert, während er abgefragt wurde. Beim nächsten Senden/Empfangen wird er erneut abgefragt."
 
@@ -25673,6 +25674,12 @@ msgstr "das Konto {name}, dessen Onlinearchiv dies ist, gibt es nicht mehr"
 #, fuzzy
 msgid "the account's server has no usable name"
 msgstr "der Server des Kontos hat keinen verwendbaren Namen"
+
+#. interface
+#: crates/ui-egui/src/calendar_sync.rs
+#, fuzzy
+msgid "the account's sign-in changed while it was being checked. Check it again."
+msgstr "die Anmeldung des Kontos hat sich während der Prüfung geändert. Bitte erneut prüfen."
 
 #. what a command says
 #: crates/mobile/src/error.rs

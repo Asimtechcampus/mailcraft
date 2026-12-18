@@ -19071,8 +19071,9 @@ msgstr "De agendaserver van {account} accepteerde de aanmelding niet. MailCraft 
 
 #. interface
 #: crates/ui-egui/src/calendar_sync.rs
+#, fuzzy
 msgid "The calendar wasn't brought up to date: the account's sign-in changed while it was being asked. The next Send/Receive asks again."
-msgstr ""
+msgstr "De agenda is niet bijgewerkt: de aanmelding van het account is gewijzigd terwijl deze werd opgevraagd. De volgende Verzenden/ontvangen vraagt opnieuw."
 
 #. interface
 #: crates/ui-egui/src/dialogs.rs
@@ -26430,6 +26431,12 @@ msgstr "het account {name} waarvan dit het onlinearchief is, bestaat niet meer"
 #, fuzzy
 msgid "the account's server has no usable name"
 msgstr "de server van het account heeft geen bruikbare naam"
+
+#. interface
+#: crates/ui-egui/src/calendar_sync.rs
+#, fuzzy
+msgid "the account's sign-in changed while it was being checked. Check it again."
+msgstr "de aanmelding van het account is tijdens de controle gewijzigd. Controleer opnieuw."
 
 #. what a command says
 #: crates/mobile/src/error.rs

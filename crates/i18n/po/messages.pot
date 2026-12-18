@@ -22468,6 +22468,11 @@ msgstr ""
 msgid "the account's server has no usable name"
 msgstr ""
 
+#. interface
+#: crates/ui-egui/src/calendar_sync.rs
+msgid "the account's sign-in changed while it was being checked. Check it again."
+msgstr ""
+
 #. what a command says
 #: crates/mobile/src/error.rs
 msgid "the app's own code failed"

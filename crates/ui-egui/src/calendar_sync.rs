@@ -464,6 +464,9 @@ impl MailApp {
             result.tokens = None;
             result.token_refused = false;
             result.consent_needed = false;
+            // What it found was the sign-in the account no longer has: no verdict on this one.
+            result.ok = false;
+            result.error = tl!("the account's sign-in changed while it was being checked. Check it again.").to_string();
         }
         if result.token_refused {
             self.graph_tokens.remove(&account);
@@ -588,7 +591,9 @@ impl MailApp {
 
 /// A refusal in an answer let go of was made to the sign-in the account no longer has (#2328): it
 /// says nothing of the permission of the one it has now, so it asks for none, and the change is
-/// tried again as one that couldn't be sent.
+/// tried again as one that couldn't be sent: one the server took nothing of, so a new contact
+/// isn't taken for sent. (A new event needs no such word: one is never taken for sent, its token
+/// tells the server's copy.)
 fn refusals_as_failures(result: &mut GraphResult) {
     use mailcraft_model::contact_sync::ContactResult;
     use mailcraft_model::remote::EventResult;
@@ -597,6 +602,7 @@ fn refusals_as_failures(result: &mut GraphResult) {
     }
     for outcome in result.contacts_uploaded.iter_mut().flat_map(|u| u.outcomes.iter_mut()).filter(|o| o.result == ContactResult::Denied) {
         outcome.result = ContactResult::Failed;
+        outcome.taken_nothing = true;
     }
 }
 

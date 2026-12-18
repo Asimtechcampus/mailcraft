@@ -19665,8 +19665,9 @@ msgstr "O servidor de calendário de {account} não aceitou a entrada. O MailCra
 
 #. interface
 #: crates/ui-egui/src/calendar_sync.rs
+#, fuzzy
 msgid "The calendar wasn't brought up to date: the account's sign-in changed while it was being asked. The next Send/Receive asks again."
-msgstr ""
+msgstr "O calendário não foi atualizado: o login da conta mudou enquanto ele era consultado. O próximo Enviar/Receber consultará novamente."
 
 #. interface
 #: crates/ui-egui/src/dialogs.rs
@@ -27086,6 +27087,12 @@ msgstr "a conta da qual {name} é o arquivo online já não existe"
 #, fuzzy
 msgid "the account's server has no usable name"
 msgstr "o servidor da conta não tem nome utilizável"
+
+#. interface
+#: crates/ui-egui/src/calendar_sync.rs
+#, fuzzy
+msgid "the account's sign-in changed while it was being checked. Check it again."
+msgstr "o login da conta mudou durante a verificação. Verifique novamente."
 
 #. what a command says
 #: crates/mobile/src/error.rs

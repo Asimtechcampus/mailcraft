@@ -19669,8 +19669,9 @@ msgstr "{account} hesabının takvim sunucusunda oturum açılamadı. MailCraft 
 
 #. interface
 #: crates/ui-egui/src/calendar_sync.rs
+#, fuzzy
 msgid "The calendar wasn't brought up to date: the account's sign-in changed while it was being asked. The next Send/Receive asks again."
-msgstr ""
+msgstr "Takvim güncellenmedi: hesabın oturum açma bilgisi sorgulanırken değişti. Sonraki Gönder/Al yeniden soracak."
 
 #. interface
 #: crates/ui-egui/src/dialogs.rs
@@ -27090,6 +27091,12 @@ msgstr "{name} çevrimiçi arşivinin bağlı olduğu hesap artık yok"
 #, fuzzy
 msgid "the account's server has no usable name"
 msgstr "hesabın sunucusunun kullanılabilir bir adı yok"
+
+#. interface
+#: crates/ui-egui/src/calendar_sync.rs
+#, fuzzy
+msgid "the account's sign-in changed while it was being checked. Check it again."
+msgstr "hesabın oturum açma bilgisi denetim sırasında değişti. Yeniden denetleyin."
 
 #. what a command says
 #: crates/mobile/src/error.rs

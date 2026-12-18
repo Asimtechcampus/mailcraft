@@ -19696,8 +19696,9 @@ msgstr "Kalendářový server účtu {account} odmítl přihlášení. MailCraft
 
 #. interface
 #: crates/ui-egui/src/calendar_sync.rs
+#, fuzzy
 msgid "The calendar wasn't brought up to date: the account's sign-in changed while it was being asked. The next Send/Receive asks again."
-msgstr ""
+msgstr "Kalendář nebyl aktualizován: přihlášení účtu se změnilo, zatímco byl dotazován. Při příštím Odeslat/Přijmout se dotáže znovu."
 
 #. interface
 #: crates/ui-egui/src/dialogs.rs
@@ -27146,6 +27147,12 @@ msgstr "účet {name}, jehož online archivem toto je, už neexistuje"
 #, fuzzy
 msgid "the account's server has no usable name"
 msgstr "server účtu nemá použitelný název"
+
+#. interface
+#: crates/ui-egui/src/calendar_sync.rs
+#, fuzzy
+msgid "the account's sign-in changed while it was being checked. Check it again."
+msgstr "přihlášení účtu se během kontroly změnilo. Zkontrolujte jej znovu."
 
 #. what a command says
 #: crates/mobile/src/error.rs

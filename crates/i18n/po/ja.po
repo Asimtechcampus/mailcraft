@@ -19636,8 +19636,9 @@ msgstr "{account}の予定表サーバーにサインインできませんでし
 
 #. interface
 #: crates/ui-egui/src/calendar_sync.rs
+#, fuzzy
 msgid "The calendar wasn't brought up to date: the account's sign-in changed while it was being asked. The next Send/Receive asks again."
-msgstr ""
+msgstr "予定表は更新されませんでした: 問い合わせ中にアカウントのサインインが変更されました。次回の送受信で再度問い合わせます。"
 
 #. interface
 #: crates/ui-egui/src/dialogs.rs
@@ -27026,6 +27027,12 @@ msgstr "{name} がオンライン アーカイブとして属していたアカ�
 #, fuzzy
 msgid "the account's server has no usable name"
 msgstr "アカウントのサーバーに使える名前がありません"
+
+#. interface
+#: crates/ui-egui/src/calendar_sync.rs
+#, fuzzy
+msgid "the account's sign-in changed while it was being checked. Check it again."
+msgstr "確認中にアカウントのサインインが変更されました。もう一度確認してください。"
 
 #. what a command says
 #: crates/mobile/src/error.rs

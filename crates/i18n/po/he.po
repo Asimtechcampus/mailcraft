@@ -19666,8 +19666,9 @@ msgstr "ההתחברות אל שרת לוח השנה של {account} נכשלה. 
 
 #. interface
 #: crates/ui-egui/src/calendar_sync.rs
+#, fuzzy
 msgid "The calendar wasn't brought up to date: the account's sign-in changed while it was being asked. The next Send/Receive asks again."
-msgstr ""
+msgstr "לוח השנה לא עודכן: הכניסה של החשבון השתנתה בזמן שנשאל. השליחה/קבלה הבאה תשאל שוב."
 
 #. interface
 #: crates/ui-egui/src/dialogs.rs
@@ -27089,6 +27090,12 @@ msgstr "החשבון ש-{name} הוא הארכיון המקוון שלו נעל�
 #, fuzzy
 msgid "the account's server has no usable name"
 msgstr "לשרת של החשבון אין שם תקין"
+
+#. interface
+#: crates/ui-egui/src/calendar_sync.rs
+#, fuzzy
+msgid "the account's sign-in changed while it was being checked. Check it again."
+msgstr "הכניסה של החשבון השתנתה במהלך הבדיקה. יש לבדוק שוב."
 
 #. what a command says
 #: crates/mobile/src/error.rs

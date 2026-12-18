@@ -19698,8 +19698,9 @@ msgstr "Serwer kalendarza konta {account} nie przyjął logowania. MailCraft spr
 
 #. interface
 #: crates/ui-egui/src/calendar_sync.rs
+#, fuzzy
 msgid "The calendar wasn't brought up to date: the account's sign-in changed while it was being asked. The next Send/Receive asks again."
-msgstr ""
+msgstr "Kalendarz nie został zaktualizowany: logowanie konta zmieniło się podczas zapytania. Następne Wyślij/Odbierz zapyta ponownie."
 
 #. interface
 #: crates/ui-egui/src/dialogs.rs
@@ -27148,6 +27149,12 @@ msgstr "konto {name}, którego to jest archiwum online, już nie istnieje"
 #, fuzzy
 msgid "the account's server has no usable name"
 msgstr "serwer konta nie ma użytecznej nazwy"
+
+#. interface
+#: crates/ui-egui/src/calendar_sync.rs
+#, fuzzy
+msgid "the account's sign-in changed while it was being checked. Check it again."
+msgstr "logowanie konta zmieniło się podczas sprawdzania. Sprawdź ponownie."
 
 #. what a command says
 #: crates/mobile/src/error.rs

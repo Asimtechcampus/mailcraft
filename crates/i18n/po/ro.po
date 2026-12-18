@@ -19694,8 +19694,9 @@ msgstr "Serverul de calendar al {account} nu a acceptat conectarea. MailCraft va
 
 #. interface
 #: crates/ui-egui/src/calendar_sync.rs
+#, fuzzy
 msgid "The calendar wasn't brought up to date: the account's sign-in changed while it was being asked. The next Send/Receive asks again."
-msgstr ""
+msgstr "Calendarul nu a fost actualizat: conectarea contului s-a schimbat în timp ce era interogat. Următorul Trimitere/Primire îl va interoga din nou."
 
 #. interface
 #: crates/ui-egui/src/dialogs.rs
@@ -27141,6 +27142,12 @@ msgstr "contul {name} a cărui arhivă online este aceasta nu mai există"
 #, fuzzy
 msgid "the account's server has no usable name"
 msgstr "serverul contului nu are un nume utilizabil"
+
+#. interface
+#: crates/ui-egui/src/calendar_sync.rs
+#, fuzzy
+msgid "the account's sign-in changed while it was being checked. Check it again."
+msgstr "conectarea contului s-a schimbat în timpul verificării. Verificați din nou."
 
 #. what a command says
 #: crates/mobile/src/error.rs

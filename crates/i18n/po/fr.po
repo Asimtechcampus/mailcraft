@@ -19227,8 +19227,9 @@ msgstr "Le serveur de calendrier de {account} n’a pas accepté la connexion. M
 
 #. interface
 #: crates/ui-egui/src/calendar_sync.rs
+#, fuzzy
 msgid "The calendar wasn't brought up to date: the account's sign-in changed while it was being asked. The next Send/Receive asks again."
-msgstr ""
+msgstr "Le calendrier n'a pas été mis à jour : la connexion du compte a changé pendant qu'il était interrogé. Le prochain Envoyer/Recevoir l'interrogera à nouveau."
 
 #. interface
 #: crates/ui-egui/src/dialogs.rs
@@ -26598,6 +26599,12 @@ msgstr "le compte {name} dont c'est l'archive en ligne n'existe plus"
 #, fuzzy
 msgid "the account's server has no usable name"
 msgstr "le serveur du compte n'a pas de nom utilisable"
+
+#. interface
+#: crates/ui-egui/src/calendar_sync.rs
+#, fuzzy
+msgid "the account's sign-in changed while it was being checked. Check it again."
+msgstr "la connexion du compte a changé pendant la vérification. Vérifiez à nouveau."
 
 #. what a command says
 #: crates/mobile/src/error.rs
