@@ -1646,9 +1646,12 @@ pub struct Session {
     /// How much HTML the rules may read of mail as it comes in one [`Session::rule_period`]
     /// ([`mailcraft_model::RULE_WORK`]).
     pub rule_work: u64,
-    /// How often [`Session::rule_work`] is given again ([`mailcraft_model::RULE_PERIOD`]).
+    /// How long after a period began [`Session::rule_work`] is given again
+    /// ([`mailcraft_model::RULE_PERIOD`]): a period begins as its work is given, and again as the
+    /// turn that read its first body ends.
     pub rule_period: std::time::Duration,
-    /// What is left of it this period, and when the period began.
+    /// What is left of it this period, and when the period began: when its work was given, then
+    /// again when the turn that read its first body ended ([`Session::rule_work_left`]).
     pub(crate) rule_left: mailcraft_model::RuleWork,
     rule_given: Option<mailcraft_time::Stopwatch>,
     /// Mail here whole still has rules waiting for a later period ([`Session::rules_tick`]): the
@@ -2481,7 +2484,7 @@ impl Session {
 
     /// What the rules may still read of mail as it comes: what is left of this period's
     /// [`Session::rule_work`], or all of it again once [`Session::rule_period`] has gone by since
-    /// it was given.
+    /// the period began ([`Session::rule_work_left`]).
     pub(crate) fn rule_work_now(&mut self) -> mailcraft_model::RuleWork {
         if self.rule_period_over() {
             self.rule_left = mailcraft_model::RuleWork { left: self.rule_work, fresh: true };
@@ -2499,7 +2502,10 @@ impl Session {
     /// The rules that wait for mail here whole have their say, within the work of a new period
     /// ([`Session::rule_work`]), with no server answer to take in: the window and the phone call
     /// this at every frame or wake, and it does nothing until [`Session::rule_period`] has gone by
-    /// since the work was last given. Returns the messages a rule marked for a desktop alert.
+    /// since the last period began (as the turn that read its first body ended, when one did), so
+    /// that a body that takes longer than a period to read still leaves the window a period of
+    /// frames before the next is read (#2139). Returns the messages a rule marked for a desktop
+    /// alert.
     pub fn rules_tick(&mut self) -> Vec<Id> {
         if !self.rule_period_over() {
             return Vec::new();
@@ -2508,6 +2514,19 @@ impl Session {
         said.ok()
             .and_then(|v| v.get("alerts").and_then(|a| a.as_array()).map(|a| a.iter().filter_map(|id| id.as_u64()).collect()))
             .unwrap_or_default()
+    }
+
+    /// What a turn of the rules left of the work [`Session::rule_work_now`] gave it. A turn that
+    /// read the first body of its period (read whatever it costs) begins the period again as it
+    /// ends: the next period's work is given a whole [`Session::rule_period`] after that turn,
+    /// however long the read took (#2139). A turn that read nothing, or read only within what was
+    /// left of a period already under way, leaves the period as it was, so answers that keep
+    /// coming don't hold the next one off.
+    pub(crate) fn rule_work_left(&mut self, left: mailcraft_model::RuleWork) {
+        if self.rule_left.fresh && !left.fresh {
+            self.rule_given = Some(mailcraft_time::Stopwatch::start());
+        }
+        self.rule_left = left;
     }
 
     /// The rows last built ([`Session::rows`]) while they stand: of the list in view, as it is now
