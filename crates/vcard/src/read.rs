@@ -50,7 +50,7 @@ pub(crate) fn parse_keeping(text: &str, key_room: usize) -> Vec<Contact> {
 }
 
 /// For each physical line of `text`, whether [`parse`] reads it in a vCard 2.1 card, where a fold
-/// keeps its white space.
+/// keeps its white space; nothing for the lines after the cards it reads ([`MAX_CARDS`]).
 pub(crate) fn v21_lines(text: &str) -> Vec<bool> {
     let mut v21 = Vec::new();
     parse_telling(text, 0, |lines, card| v21.extend(std::iter::repeat_n(card, lines)));

@@ -44,7 +44,8 @@ pub(crate) fn prefix(s: &str, max: usize) -> &str {
 /// began on, so that no line is read with part of a character ([`cut_end`] says when). The text
 /// unfolded is the same either way. Not in a card [`parse`](crate::parse) reads as vCard 2.1,
 /// which folds where there is white space and keeps it: which cards those are is read by `parse`
-/// itself, from the text with every line read on its own, as before anything moves.
+/// itself, from the text with every line read on its own, as before anything moves. Nor after the
+/// cards `parse` reads, which it says no version of.
 pub(crate) fn text_from_bytes(bytes: &[u8]) -> String {
     if bytes.starts_with(&[0xFF, 0xFE]) || bytes.starts_with(&[0xFE, 0xFF]) {
         return mailcraft_charset::decode(bytes, "utf-16");
@@ -61,9 +62,10 @@ pub(crate) fn text_from_bytes(bytes: &[u8]) -> String {
 /// whole, and nowhere else: the bytes that finish it come up from after the fold's space or tab
 /// (and from after the folds that follow, when a line holds less than the rest of it), and the
 /// folds stay, one after the other. Not in a vCard 2.1 card, where a fold's white space is part of
-/// the value, nor in a value read in a set of its own or guessed on a line that isn't UTF-8 anyway.
-/// Everything else stays as it came, so text read from it the lossy way still has U+FFFD for what
-/// isn't UTF-8. Borrowed when nothing moves.
+/// the value, nor in a value read in a set of its own or guessed on a line that isn't UTF-8 anyway,
+/// nor after the cards `parse_bytes` reads (100 000), where it reads nothing. Everything else stays
+/// as it came, so text read from it the lossy way still has U+FFFD for what isn't UTF-8. Borrowed
+/// when nothing moves.
 ///
 /// For a card that is kept as text read the lossy way (a contacts server's): a reader that moved
 /// every cut character ([`mailcraft_charset::fold::mended`]) would make two vCard 2.1 cards that
@@ -102,9 +104,10 @@ fn read_whole(bytes: &[u8]) -> (String, Vec<(usize, usize)>) {
     if moved.is_empty() {
         return (text, moved);
     }
-    // Read again, leaving the lines of vCard 2.1 cards as they were.
+    // Read again, leaving the lines of vCard 2.1 cards as they were, and those after the cards
+    // `parse` reads (it reads 100 000), whose version it never says.
     let v21 = crate::read::v21_lines(&lines_read(bytes, |_| false).0);
-    lines_read(bytes, |line| v21.get(line) != Some(&true))
+    lines_read(bytes, |line| v21.get(line) == Some(&false))
 }
 
 /// The text of `bytes` line by line, as [`text_from_bytes`] reads it, with a character cut at a

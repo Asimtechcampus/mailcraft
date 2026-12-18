@@ -216,6 +216,19 @@ fn a_cards_bytes_are_mended_where_parse_bytes_reads_them_whole() {
     }
 }
 
+#[test]
+fn a_card_past_the_ones_parse_reads_is_left_as_it_came() {
+    // `parse` reads 100 000 cards and no more, so it says nothing of the version of one after
+    // them: a vCard 2.1 card there keeps its fold's white space all the same.
+    let v21 = b"BEGIN:VCARD\r\nVERSION:2.1\r\nNOTE:CAF\xc9\r\n \x96 BAR\r\nEND:VCARD\r\n";
+    let bytes = [b"BEGIN:VCARD\r\nFN:a\r\nEND:VCARD\r\n".repeat(100_000), v21.to_vec()].concat();
+    assert!(matches!(mended(&bytes), Cow::Borrowed(same) if same == bytes));
+    // (Nor does a file read it.)
+    let read = parse_bytes(&bytes);
+    assert_eq!(read.len(), 100_000);
+    assert!(read.iter().all(|c| c.display_name == "a" && c.notes.is_empty()));
+}
+
 proptest! {
     #[test]
     fn mended_bytes_read_as_they_did_and_have_nothing_more_to_move(
