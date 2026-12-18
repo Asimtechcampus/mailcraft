@@ -1763,7 +1763,7 @@ pub struct Session {
     pub(crate) rule_left: mailcraft_model::RuleWork,
     rule_given: Option<mailcraft_time::Stopwatch>,
     /// Mail here whole still has rules waiting for a later period ([`Session::rules_tick`]): the
-    /// window comes back for them.
+    /// window, and a phone's Send/Receive driver, come back for them.
     pub rules_still_waiting: bool,
     /// Messages whose rules wait for something of them that couldn't be read: not asked for again
     /// until the mailbox is opened again, as a body that couldn't be, or the rules change.
@@ -2621,9 +2621,7 @@ impl Session {
             return Vec::new();
         }
         let said = crate::cmd::with_rule_work(self, |_| Ok(serde_json::json!({})));
-        said.ok()
-            .and_then(|v| v.get("alerts").and_then(|a| a.as_array()).map(|a| a.iter().filter_map(|id| id.as_u64()).collect()))
-            .unwrap_or_default()
+        said.ok().map(|v| crate::arrivals::alerts_in(&v)).unwrap_or_default()
     }
 
     /// What a turn of the rules left of the work [`Session::rule_work_now`] gave it. A turn that
