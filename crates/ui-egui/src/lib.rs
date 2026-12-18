@@ -408,6 +408,10 @@ mod update_switches_tests;
 pub mod updates;
 mod view_source;
 #[cfg(test)]
+mod view_source_fit_tests;
+#[cfg(test)]
+mod view_source_route_tests;
+#[cfg(test)]
 mod view_source_tests;
 mod web_gif;
 #[cfg(test)]
