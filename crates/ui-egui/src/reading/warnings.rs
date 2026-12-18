@@ -44,9 +44,20 @@ pub(super) fn short(text: &str) -> String {
 /// rather than cut it (#2842). Past [`SHOWN_WHOLE`] characters, which no real address reaches,
 /// the start goes, after an ellipsis, and the end stays.
 pub(super) fn whole(text: &str) -> String {
+    ending(text, SHOWN_WHOLE)
+}
+
+/// An address cut to [`SHOWN`] characters for a line that shares its row with buttons, keeping
+/// its end, the domain, after an ellipsis (#2842).
+pub(super) fn short_address(text: &str) -> String {
+    ending(text, SHOWN)
+}
+
+/// `text` without direction marks, and past `most` characters its end only, after an ellipsis.
+fn ending(text: &str, most: usize) -> String {
     let text: String = text.chars().filter(|c| !is_bidi_control(*c)).collect();
     let count = text.chars().count();
-    if count > SHOWN_WHOLE { ['…'].into_iter().chain(text.chars().skip(count.saturating_sub(SHOWN_WHOLE - 1))).collect() } else { text }
+    if count > most { ['…'].into_iter().chain(text.chars().skip(count.saturating_sub(most.saturating_sub(1)))).collect() } else { text }
 }
 
 /// What a reason is called, and what it means for this message.

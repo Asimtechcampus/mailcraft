@@ -17,7 +17,7 @@ use serde_json::json;
 
 use super::Place;
 use super::remote::notice;
-use super::warnings::{short, whole};
+use super::warnings::{short, short_address, whole};
 use crate::theme::{Tokens, regular, semibold};
 use crate::{MailApp, icons};
 
@@ -74,7 +74,7 @@ fn why_said(why: Why) -> &'static str {
 
 /// The bar's lead and its hue for `d`.
 fn lead(d: &DigitalSignature, t: &Tokens) -> (String, Color32) {
-    let signer = d.signer.as_ref().map(|s| s.addresses.first().map_or_else(|| short(&s.name), |a| whole(a))).unwrap_or_default();
+    let signer = d.signer.as_ref().map(|s| s.addresses.first().map_or_else(|| short(&s.name), |a| short_address(a))).unwrap_or_default();
     let fill = |template: &str| crate::i18n::fmt(template, &[("signer", &signer)]);
     match d.verdict {
         Verdict::Verified => (fill(tl!("Digitally signed by {signer}, and verified.")), t.green),

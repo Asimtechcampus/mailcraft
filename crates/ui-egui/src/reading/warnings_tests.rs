@@ -244,7 +244,7 @@ fn the_banner_shows_a_long_address_whole_with_its_domain() {
 
 #[test]
 fn an_address_keeps_its_end_and_a_name_its_start() {
-    use super::warnings::{short, whole};
+    use super::warnings::{short, short_address, whole};
     assert_eq!(whole(LONG), LONG);
     assert_eq!(whole("verification@evil.\u{202e}elpmaxe"), "verification@evil.elpmaxe");
     // Past the longest address there can be, the start goes and the domain stays.
@@ -252,6 +252,12 @@ fn an_address_keeps_its_end_and_a_name_its_start() {
     let shown = whole(&made_up);
     assert_eq!(shown.chars().count(), 254);
     assert!(shown.starts_with('…') && shown.ends_with("aaa@evil.example"));
+    // Where a line shares its row with buttons (a signature's), an address is cut at 60 but
+    // keeps its domain.
+    let cut = short_address(LONG);
+    assert_eq!(cut.chars().count(), 60);
+    assert!(cut.starts_with('…') && cut.ends_with("verification@evil.example"));
+    assert_eq!(short_address("lin@harborworks.example"), "lin@harborworks.example");
     // A name is still cut at 60, keeping its start.
     let name = "B".repeat(80);
     assert_eq!(short(&name), format!("{}…", "B".repeat(59)));

@@ -273,7 +273,8 @@ Writes any bytes into a message: crafted MIME, HTML, headers, attachments, pictu
   shown in the banner lose their direction marks. The banner cuts a name, or a link's own text,
   at 60 characters, keeping its start; the address a message came from, a domain, the place a
   link goes and a signer's address are shown whole, since their end is what says whose they
-  are, and past 254 characters only their start is cut (#2842). The rules are
+  are, and past 254 characters only their start is cut; the signature bar's one line keeps a
+  signer's address to 60 characters by cutting its start (#2842). The rules are
   `crates/model/src/sender_warnings.rs`; the known correspondents are gathered in
   `crates/engine/src/sender_warnings.rs`. What they rely on: the server's verdict (a server that
   writes none, or a message from a file, gives no failed check: MailCraft does no DNS, DKIM or SPF
