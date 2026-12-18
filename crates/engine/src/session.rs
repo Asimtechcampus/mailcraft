@@ -4918,6 +4918,23 @@ impl Session {
         if let Some(contact) = self.sel.contact {
             crate::cmd::people::reveal(self, contact);
         }
+        // What the step puts back is by its clock, and the settle moves it to this one (as
+        // `normalize` would). The subscribed calendars' events are now's (`subscribed_stay`), by
+        // the step's clock only to come through that move, which one at a time that clock can't
+        // show doesn't come through whole: after it they are as now has them (#1709).
+        if self.mailbox.zone != cur.mailbox.zone {
+            self.settle_zone();
+            if self.mailbox.zone == cur.mailbox.zone {
+                // (The settle dated a selected one-off by its times as they came through it: put
+                // back as now has it, it may start on another day.)
+                let day = |s: &Self| s.sel.event.and_then(|id| s.mailbox.event(id)).filter(|e| e.recurrence.is_none()).map(|e| e.start.date);
+                let dated = day(self);
+                crate::undo::subscribed_as_now(&mut self.mailbox, &cur.mailbox);
+                if day(self) != dated {
+                    self.sel.event_day = day(self);
+                }
+            }
+        }
         self.normalize();
         cur
     }
