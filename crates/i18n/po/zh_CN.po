@@ -22483,6 +22483,12 @@ msgstr "这里没有可打开的数据文件夹"
 msgid "There is no earlier version to go back to."
 msgstr "没有可以返回的早期版本。"
 
+#. interface
+#: crates/ui-egui/src/import_pst.rs
+#, fuzzy
+msgid "There is no folder on this computer yet. Import into a new folder first; later imports can go under it."
+msgstr "此计算机上还没有文件夹。请先导入到新文件夹；之后的导入可以放在它下面。"
+
 #. what a command says
 #: crates/mobile/src/fetch.rs
 #, fuzzy

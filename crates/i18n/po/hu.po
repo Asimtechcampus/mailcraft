@@ -22503,6 +22503,12 @@ msgstr "Nincs itt kinyitható adatmappa"
 msgid "There is no earlier version to go back to."
 msgstr "Nincs korábbi verzió, amihez visszamehetnénk."
 
+#. interface
+#: crates/ui-egui/src/import_pst.rs
+#, fuzzy
+msgid "There is no folder on this computer yet. Import into a new folder first; later imports can go under it."
+msgstr "Ezen a számítógépen még nincs mappa. Először importáljon egy új mappába; a későbbi importálások kerülhetnek alá."
+
 #. what a command says
 #: crates/mobile/src/fetch.rs
 #, fuzzy

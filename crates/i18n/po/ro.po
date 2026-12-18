@@ -22574,6 +22574,12 @@ msgstr "Aici nu există un dosar de date de deschis"
 msgid "There is no earlier version to go back to."
 msgstr "Nu există o versiune anterioară la care să reveniți."
 
+#. interface
+#: crates/ui-egui/src/import_pst.rs
+#, fuzzy
+msgid "There is no folder on this computer yet. Import into a new folder first; later imports can go under it."
+msgstr "Nu există încă niciun dosar pe acest computer. Importați mai întâi într-un dosar nou; importurile următoare pot merge în el."
+
 #. what a command says
 #: crates/mobile/src/fetch.rs
 #, fuzzy
