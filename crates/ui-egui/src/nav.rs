@@ -502,8 +502,9 @@ fn heading(app: &mut MailApp, ui: &mut Ui, id: Id, name: &str, height: f32, text
                 }
                 return;
             }
-            // Its owner's, while the owner has it hidden: the way back (#1834 review).
-            if archive_hidden(&app.session.mailbox, id) {
+            // Its owner's, while the owner has it hidden: the way back (#1834 review). Or while the
+            // server says there is none: a new one doesn't have to wait a week (#2683).
+            if offers_archive(&app.session.mailbox, id) {
                 if ui.add(egui::Button::new(tl!("Show Online Archive")).min_size(vec2(180.0, 0.0))).clicked() {
                     // (Then a run of the owner's, as Refresh starts one: the server is asked now,
                     // and the archive comes back with its answer, #1834 review.)
@@ -523,10 +524,11 @@ fn heading(app: &mut MailApp, ui: &mut Ui, id: Id, name: &str, height: f32, text
     open
 }
 
-/// Whether `account` is an Exchange server account whose owner hid its online archive
-/// (`account.archive.hide`): its heading's menu offers Show Online Archive (#1834 review).
-pub(crate) fn archive_hidden(mb: &Mailbox, account: Id) -> bool {
-    mb.account(account).is_some_and(|a| !a.is_archive() && a.ews.as_ref().is_some_and(|e| e.archive_hidden))
+/// Whether the menu of `account`'s heading offers Show Online Archive: an Exchange server account
+/// whose owner hid its archive (`account.archive.hide`, #1834 review), or whose server said twice
+/// there is none, and so is asked only once a week (#2683).
+pub(crate) fn offers_archive(mb: &Mailbox, account: Id) -> bool {
+    mb.account(account).is_some_and(|a| !a.is_archive() && a.ews.as_ref().is_some_and(|e| e.archive_hidden || e.archive_absent >= 2))
 }
 
 /// An account being dragged up or down the folder pane by its heading (#702).
