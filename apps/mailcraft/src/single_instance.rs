@@ -353,9 +353,12 @@ pub(crate) fn sorted(open: Option<&Value>) -> Handed {
     handed
 }
 
-/// Whether `what` names a message file (`.eml`), which opens in a window of its own.
+/// Whether `what` names a message file (`.eml`), which opens in a window of its own. A link is
+/// none, whatever its address ends in.
 fn is_message_file(what: &str) -> bool {
-    Format::from_extension(what) == Some(Format::Eml) && !what.get(..7).is_some_and(|scheme| scheme.eq_ignore_ascii_case("mailto:"))
+    Format::from_extension(what) == Some(Format::Eml)
+        && !what.get(..7).is_some_and(|scheme| scheme.eq_ignore_ascii_case("mailto:"))
+        && !mailcraft_ui_egui::files::is_calendar_link(what)
 }
 
 /// One thing a later start handed over, as the window is to open it, or `None` when it isn't

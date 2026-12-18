@@ -179,6 +179,10 @@ fn only_mail_links_and_readable_files_of_kinds_mailcraft_opens_pass() {
     // A calendar link, when its address is one a subscription takes.
     assert_eq!(checked("webcal://lumen.example/club.ics").as_deref(), Some("webcal://lumen.example/club.ics"));
     assert_eq!(checked("WEBCALS://lumen.example/club.ics").as_deref(), Some("WEBCALS://lumen.example/club.ics"));
+    // A calendar link is no message file, whatever its address ends in: it doesn't count towards
+    // the message files opened at once.
+    assert!(!is_message_file("webcal://lumen.example/feed.eml") && !is_message_file("mailto:maya@lumen.example?subject=a.eml"));
+    assert!(is_message_file(&eml));
     for path in [&eml, &ics, &vcf, &mbox, &kept] {
         assert_eq!(checked(path).as_deref(), Some(path.as_str()), "{path}");
     }
