@@ -404,7 +404,8 @@ fn label_text(label: &str) -> String {
     let label = label.trim();
     for known in ["Work", "Home", "Mobile", "Other", "Main", "Fax"] {
         if label.eq_ignore_ascii_case(known) {
-            return tl!(known).to_string();
+            // (Not the ribbon tab of the same English name.)
+            return if known == "Home" { tlc!("a contact's address or number", "Home") } else { tl!(known) }.to_string();
         }
     }
     let mut chars = label.chars().filter(|c| !c.is_control());
