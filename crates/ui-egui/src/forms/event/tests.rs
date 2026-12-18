@@ -924,6 +924,17 @@ fn the_web_addresses_of_the_location_and_description_are_found_once_each() {
     assert!(links_in("Room 4; javascript:alert(1); file:///etc/passwd; mailto:a@example.org", "").is_empty());
     assert_eq!(links_in("https://MEET.Google.com/x", ""), ["https://meet.google.com/x"]);
     assert!(links_in("", "").is_empty());
+    // A description full of addresses: the first 20 are listed, and reading stops there.
+    let many: String = (0..5_000).map(|n| format!("https://example.org/{n} ")).collect();
+    let listed = links_in("", &many);
+    assert_eq!(
+        (listed.len(), listed.first().map(String::as_str), listed.last().map(String::as_str)),
+        (20, Some("https://example.org/0"), Some("https://example.org/19"))
+    );
+    // Only the start of a very long description is read, and no address is cut in two there.
+    let long = format!("{} https://example.org/{}", "word ".repeat(4_000), "a".repeat(100));
+    assert!(links_in("", &long).is_empty());
+    assert_eq!(link_text(&long), link_text(&long).trim_end());
 }
 
 /// An event's window: its location's link is listed under it, and a click opens it in the
