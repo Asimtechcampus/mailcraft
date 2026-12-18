@@ -18676,6 +18676,11 @@ msgstr ""
 msgid "There is no earlier version to go back to."
 msgstr ""
 
+#. interface
+#: crates/ui-egui/src/import_pst.rs
+msgid "There is no folder on this computer yet. Import into a new folder first; later imports can go under it."
+msgstr ""
+
 #. what a command says
 #: crates/mobile/src/fetch.rs
 msgid "There is no network connection."

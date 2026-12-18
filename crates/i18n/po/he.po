@@ -22525,6 +22525,12 @@ msgstr "אין כאן תיקיית נתונים שאפשר לפתוח"
 msgid "There is no earlier version to go back to."
 msgstr "אין גרסה קודמת לחזור אליה."
 
+#. interface
+#: crates/ui-egui/src/import_pst.rs
+#, fuzzy
+msgid "There is no folder on this computer yet. Import into a new folder first; later imports can go under it."
+msgstr "עדיין אין תיקייה במחשב הזה. ייבאו תחילה לתיקייה חדשה; ייבואים הבאים יוכלו להיכנס תחתיה."
+
 #. what a command says
 #: crates/mobile/src/fetch.rs
 #, fuzzy

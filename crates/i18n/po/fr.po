@@ -21913,6 +21913,12 @@ msgstr "Il n'y a pas de dossier de données à ouvrir ici"
 msgid "There is no earlier version to go back to."
 msgstr "Il n'y a pas de version antérieure à laquelle revenir."
 
+#. interface
+#: crates/ui-egui/src/import_pst.rs
+#, fuzzy
+msgid "There is no folder on this computer yet. Import into a new folder first; later imports can go under it."
+msgstr "Il n’y a encore aucun dossier sur cet ordinateur. Importez d’abord dans un nouveau dossier ; les importations suivantes pourront y être placées."
+
 #. what a command says
 #: crates/mobile/src/fetch.rs
 #, fuzzy

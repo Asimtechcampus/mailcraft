@@ -22497,6 +22497,12 @@ msgstr "Aquí no hay carpeta de datos que abrir"
 msgid "There is no earlier version to go back to."
 msgstr "No hay ninguna versión anterior a la que volver."
 
+#. interface
+#: crates/ui-egui/src/import_pst.rs
+#, fuzzy
+msgid "There is no folder on this computer yet. Import into a new folder first; later imports can go under it."
+msgstr "Todavía no hay ninguna carpeta en este equipo. Importe primero en una carpeta nueva; las importaciones posteriores pueden ir dentro de ella."
+
 #. what a command says
 #: crates/mobile/src/fetch.rs
 #, fuzzy

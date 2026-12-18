@@ -22564,6 +22564,12 @@ msgstr "Není zde žádná složka dat k otevření"
 msgid "There is no earlier version to go back to."
 msgstr "Není žádná dřívější verze, ke které se vrátit."
 
+#. interface
+#: crates/ui-egui/src/import_pst.rs
+#, fuzzy
+msgid "There is no folder on this computer yet. Import into a new folder first; later imports can go under it."
+msgstr "Na tomto počítači zatím není žádná složka. Nejprve importujte do nové složky; další importy pak mohou jít do ní."
+
 #. what a command says
 #: crates/mobile/src/fetch.rs
 #, fuzzy
