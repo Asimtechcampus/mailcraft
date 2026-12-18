@@ -2371,6 +2371,16 @@ pub struct MailApp {
     /// The host hid the main window (put away in the tray, say): it is out of sight as a
     /// minimised one is ([`out_of_sight::window_out_of_sight`]).
     pub window_hidden: bool,
+    /// The host has the main window hidden in the tray, as it was when this frame began, and
+    /// until it is back with the keyboard: on Windows and X11 the system reports such a window
+    /// neither minimized nor covered, yet a pass of it may run outside the toolkit's event loop,
+    /// where no window of the system can be made, so those wait ([`windows`], #2767). Apart from
+    /// [`MailApp::window_hidden`], which would also start letting go of memory
+    /// ([`out_of_sight`]).
+    pub in_tray: bool,
+    /// A window the owner opened (not one an agent opened) is waiting for the main window to come
+    /// back from the tray: the host brings it back and clears this.
+    pub wants_main: bool,
     /// MailCraft's data was removed from this computer ([`data_removal`]): nothing is written
     /// or remembered from here on, and the window goes when its report is read.
     pub data_removed: bool,
@@ -2405,6 +2415,9 @@ pub struct MailApp {
     /// being handled: a password's eye doesn't answer it (#438), and what it selects in a message
     /// isn't put in the primary selection (`reading::select::settle`, `compose::editor`).
     driven: bool,
+    /// The command waiting for its message to download was asked while [`Self::driven`]: it runs
+    /// driven too, so what it opens is the control channel's ([`graph_fetch`], #2767).
+    fetch_driven: bool,
     /// The account whose Inbox pass is under way.
     inbox_run: Option<Id>,
     /// The Inbox checked by itself every minute, between rounds (#276, [`inbox_pass`]).
@@ -2712,6 +2725,8 @@ impl MailApp {
             shown_zone: None,
             quit_requested: false,
             window_hidden: false,
+            in_tray: false,
+            wants_main: false,
             data_removed: false,
             autosave: true,
             offer_setup: false,
@@ -2723,6 +2738,7 @@ impl MailApp {
             overlay_scroll_bars: cfg!(target_os = "macos"),
             headless_shots: false,
             driven: false,
+            fetch_driven: false,
             inbox_run: None,
             inbox_check: Default::default(),
             folder_look: Default::default(),
