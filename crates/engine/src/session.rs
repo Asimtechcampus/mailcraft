@@ -3890,8 +3890,14 @@ impl Session {
         if m.body_is_kept() {
             return true;
         }
-        let ids = shown_ids(m.body.html.as_deref().unwrap_or(""));
-        m.attachments.iter().any(|a| !a.is_loaded() && (is_readable_calendar_part(a) || shown_in(&ids, a)))
+        // (Asked every frame of the message shown: its HTML is read only for a part not in memory
+        // that it may ask for, one with a Content-ID.)
+        let mut ids = None;
+        m.attachments.iter().any(|a| {
+            !a.is_loaded()
+                && (is_readable_calendar_part(a)
+                    || (!a.content_id.is_empty() && shown_in(ids.get_or_insert_with(|| shown_ids(m.body.html.as_deref().unwrap_or(""))), a)))
+        })
     }
 
     /// The whole mailbox with every part in memory, as a self-contained file needs it (File ›
