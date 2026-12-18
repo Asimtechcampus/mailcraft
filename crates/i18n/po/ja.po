@@ -10052,8 +10052,8 @@ msgstr "既存の GNOME メール アカウントをリンクするか、個別�
 msgid "Link with GNOME"
 msgstr "GNOMEと連携する"
 
-#. ribbon
-#: crates/ui-egui/src/ribbon.rs
+#. interface, ribbon
+#: crates/ui-egui/src/forms.rs crates/ui-egui/src/ribbon.rs
 #, fuzzy
 msgid "Links"
 msgstr "リンク"

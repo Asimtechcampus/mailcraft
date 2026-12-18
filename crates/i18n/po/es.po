@@ -10059,8 +10059,8 @@ msgstr "Vincular una cuenta de correo GNOME existente o configurarla por separad
 msgid "Link with GNOME"
 msgstr "Enlace con GNOME"
 
-#. ribbon
-#: crates/ui-egui/src/ribbon.rs
+#. interface, ribbon
+#: crates/ui-egui/src/forms.rs crates/ui-egui/src/ribbon.rs
 #, fuzzy
 msgid "Links"
 msgstr "Vínculos"

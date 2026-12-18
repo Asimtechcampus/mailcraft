@@ -921,7 +921,7 @@ fn clipped(text: &str, max: usize) -> std::borrow::Cow<'_, str> {
 /// (`https://bank.example@evil.example/` goes to evil.example); then the address, with its host
 /// written the same way. Anything else (`mailto:`, `tel:`, an address that doesn't read) is the
 /// address as it is. Each line at most [`TIP_ADDRESS`] characters.
-pub(super) fn link_tip(href: &str) -> String {
+pub(crate) fn link_tip(href: &str) -> String {
     let as_is = || clipped(href, TIP_ADDRESS).into_owned();
     let Some(link) = mailcraft_link::WebLink::parse(href.trim()) else { return as_is() };
     let goes = crate::i18n::fmt(tl!("Goes to {host}"), &[("host", clipped(link.host(), TIP_ADDRESS).as_ref())]);

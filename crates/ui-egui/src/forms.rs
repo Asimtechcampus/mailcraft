@@ -1180,6 +1180,27 @@ mod event {
     use crate::MailApp;
     use crate::theme::{Tokens, c32, semibold};
 
+    /// The most links the form lists of an event's location and description.
+    const MAX_LINKS: usize = 20;
+
+    /// The web addresses written in an event's location and description (a meeting's link to
+    /// join it by, most often), each once and in the order they come, as they are opened: only an
+    /// `http` or `https` address that a link in a message would be followed to, written the way
+    /// [`mailcraft_link::WebLink`] reads it, so that the host shown is the host reached (#2232).
+    pub(super) fn links_in(location: &str, description: &str) -> Vec<String> {
+        let mut links: Vec<String> = Vec::new();
+        for text in [location, description] {
+            for span in mailcraft_html::autolink(text) {
+                let Some(url) = span.link.filter(|url| mailcraft_html::is_safe_url(url) && !mailcraft_html::is_embedded(url)) else { continue };
+                let Some(link) = mailcraft_link::WebLink::parse(&url).map(|link| link.as_str().to_string()) else { continue };
+                if !links.contains(&link) {
+                    links.push(link);
+                }
+            }
+        }
+        links
+    }
+
     /// The reminders offered, in minutes before the start (`None`: no reminder).
     const REMINDERS: [Option<u32>; 9] = [None, Some(0), Some(5), Some(10), Some(15), Some(30), Some(60), Some(120), Some(1440)];
 
@@ -3094,6 +3115,22 @@ mod event {
                         let words = tl!("The account's server makes it when the meeting is sent; the link to join by comes back with it.");
                         ui.add(egui::Label::new(egui::RichText::new(words).color(t.text_dim)).truncate());
                     }
+                });
+            }
+            // The web addresses in the location and the description, which are text to edit: each
+            // once, opened in the system's browser with a click, as a link in a message is, and
+            // with the same tip of where it really goes (#2232).
+            let links = links_in(&self.location, &self.description);
+            if !links.is_empty() {
+                row(ui, tl!("Links"), |ui| {
+                    ui.vertical(|ui| {
+                        for link in links.iter().take(MAX_LINKS) {
+                            let shown = link.strip_prefix("https://").or_else(|| link.strip_prefix("http://")).unwrap_or(link);
+                            if ui.add(egui::Link::new(kit::shown(shown, 80))).on_hover_text(crate::reading::link_tip(link)).clicked() {
+                                ui.ctx().open_url(egui::OpenUrl::new_tab(link.clone()));
+                            }
+                        }
+                    });
                 });
             }
             // Other times that people invited proposed (a meeting the owner organizes).

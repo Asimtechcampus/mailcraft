@@ -10073,8 +10073,8 @@ msgstr "קשר חשבון דואר קיים של GNOME או הגדר אותו ב
 msgid "Link with GNOME"
 msgstr "קישור עם GNOME"
 
-#. ribbon
-#: crates/ui-egui/src/ribbon.rs
+#. interface, ribbon
+#: crates/ui-egui/src/forms.rs crates/ui-egui/src/ribbon.rs
 #, fuzzy
 msgid "Links"
 msgstr "קישורים"

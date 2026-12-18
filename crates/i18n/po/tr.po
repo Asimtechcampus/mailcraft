@@ -10076,8 +10076,8 @@ msgstr "Var olan bir GNOME posta hesabını bağlayın ya da ayrı olarak kurun"
 msgid "Link with GNOME"
 msgstr "GNOME ile bağla"
 
-#. ribbon
-#: crates/ui-egui/src/ribbon.rs
+#. interface, ribbon
+#: crates/ui-egui/src/forms.rs crates/ui-egui/src/ribbon.rs
 #, fuzzy
 msgid "Links"
 msgstr "Bağlantılar"

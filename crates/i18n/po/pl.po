@@ -10095,8 +10095,8 @@ msgstr "Połącz istniejące konto pocztowe GNOME lub skonfiguruj je osobno"
 msgid "Link with GNOME"
 msgstr "Połącz z GNOME"
 
-#. ribbon
-#: crates/ui-egui/src/ribbon.rs
+#. interface, ribbon
+#: crates/ui-egui/src/forms.rs crates/ui-egui/src/ribbon.rs
 #, fuzzy
 msgid "Links"
 msgstr "Łącza"
