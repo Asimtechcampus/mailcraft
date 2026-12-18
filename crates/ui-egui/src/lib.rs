@@ -410,6 +410,8 @@ mod view_source;
 #[cfg(test)]
 mod view_source_tests;
 mod web_gif;
+#[cfg(test)]
+mod week_start_tests;
 pub mod widgets;
 pub mod window_geometry;
 pub mod window_places;
