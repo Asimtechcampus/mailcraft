@@ -161,6 +161,8 @@ mod encryption_tests;
 pub mod ews_calendar;
 mod ews_folder_look;
 #[cfg(test)]
+mod ews_frame_tests;
+#[cfg(test)]
 mod ews_info_tests;
 pub mod ews_mail;
 mod ews_push_lane;
@@ -2092,6 +2094,9 @@ pub struct MailApp {
     /// picked as their conversation) and what the rows drew selected: worked out again only when
     /// one of them changes, not at every frame (#503).
     pub(crate) drawn: Option<(std::sync::Weak<Vec<mailcraft_engine::list::Row>>, Vec<Id>, Vec<Id>, std::sync::Arc<mailcraft_engine::Drawn>)>,
+    /// The rows the number of items listed was last counted from, and that number
+    /// ([`MailApp::listed_in`]): the status bar and the list's header ask at every frame.
+    pub(crate) listed_count: Option<(std::sync::Weak<Vec<mailcraft_engine::list::Row>>, usize)>,
     /// The rows of the message list that fit in it as last drawn: what Page Up and Page Down move
     /// by (#426).
     pub(crate) list_page_rows: usize,
@@ -2291,6 +2296,13 @@ pub struct MailApp {
     /// The runs of Exchange server accounts beside the run in flight ([`ews_push_lane`]), and when
     /// the accounts were last looked at for what waits to go and the runs for what was done meanwhile.
     ews_extra: Vec<ews_push_lane::ExtraRun>,
+    /// How long a frame takes in Exchange pieces ([`ews_mail::EwsFrame`]), and whether the last
+    /// frame left some waiting, so that the window looks again at once.
+    ews_frame_budget: std::time::Duration,
+    ews_more: bool,
+    /// The frames that took pieces in: it says whether the first Exchange run or those beside it
+    /// go first.
+    ews_turn: usize,
     ews_push_checked: f64,
     ews_extra_checked: f64,
     /// A piece of the run in flight said the server refused the sign-in.
@@ -2588,6 +2600,7 @@ impl MailApp {
             reveal_selection: false,
             reveal_centered: false,
             drawn: None,
+            listed_count: None,
             list_page_rows: 10,
             passwords: Default::default(),
             outgoing_passwords: Default::default(),
@@ -2664,6 +2677,9 @@ impl MailApp {
             sync_totals: Default::default(),
             sync_run: None,
             ews_extra: Vec::new(),
+            ews_frame_budget: SYNC_FRAME_BUDGET,
+            ews_more: false,
+            ews_turn: 0,
             ews_push_checked: 0.0,
             ews_extra_checked: 0.0,
             sync_refused: false,
@@ -5195,6 +5211,13 @@ impl MailApp {
         mailcraft_engine::sync_driver::waiting_to_go(&self.session, account)
     }
 
+    /// [`MailApp::waiting_to_go`] for the looks made every second and a half: no walk over every
+    /// message while the mailbox is as it was at the last count
+    /// ([`mailcraft_engine::sync_driver::waiting_to_go_looked`]).
+    pub(crate) fn waiting_looked(&self, account: Id) -> usize {
+        mailcraft_engine::sync_driver::waiting_to_go_looked(&self.session, account)
+    }
+
     /// A run of `account` is over: what still waits to go to its server, and when that was seen.
     /// What a server refused, or what waits on the owner, then doesn't start a run every few
     /// seconds ([`MailApp::auto_sync`]), whichever way the account is kept in step.
@@ -5344,7 +5367,7 @@ impl MailApp {
             && self.syncing()
             && let Some((whose, Some(baseline), false, quiet)) = self.sync_run
             && self.session.driver.round.run_look_due(true, now_ms())
-            && self.waiting_to_go(whose) > baseline
+            && self.waiting_looked(whose) > baseline
             // (The folder on screen read by itself is called off quietly: no word in the status
             // line, and no run of the account started after it; the change goes up as any does,
             // and the folder is read after, #2367 review.)
@@ -5406,7 +5429,7 @@ impl MailApp {
         // last time is left for a few minutes unless there is more of it.
         if self.session.driver.round.push_look_due(self.session.driver.auto_sync(), now) {
             let waiting: Vec<Waiting> =
-                self.server_accounts().into_iter().map(|account| Waiting { account, count: self.waiting_to_go(account) }).collect();
+                self.server_accounts().into_iter().map(|account| Waiting { account, count: self.waiting_looked(account) }).collect();
             let due: Vec<Id> = self.session.driver.round.pushes_due(&waiting, now).into_iter().filter(|a| self.can_sync_quietly(*a)).collect();
             if let Some(round) = self.session.driver.round.queue_pushes(&due) {
                 self.session.sync_progress.begin(&round);
@@ -6220,15 +6243,24 @@ impl MailApp {
         // run with thousands of folders hands over a piece or more for each.
         let started = mailcraft_time::Stopwatch::start();
         let mut first = true;
+        // (One quota for the first Exchange run and those beside it together: each piece taken in
+        // has the lists made again.)
+        let mut ews_frame = ews_mail::EwsFrame::new(self.ews_frame_budget);
+        // (The first run has its turn at going first as each of those beside it has.)
+        self.ews_turn = self.ews_turn.wrapping_add(1);
+        if matches!(self.sync_rx, Some(MailRun::Ews { .. })) && self.ews_turn.is_multiple_of(self.ews_extra.len().saturating_add(1)) {
+            self.poll_ews(&mut ews_frame);
+            return self.poll_ews_extras(&mut ews_frame);
+        }
         while std::mem::take(&mut first) || started.so_far() < SYNC_FRAME_BUDGET {
             // (The runs beside the first have their own pieces: [`ews_push_lane`].)
-            self.poll_ews_extras();
+            self.poll_ews_extras(&mut ews_frame);
             // (A JMAP account's run has pieces of its own: [`jmap_mail`].)
             if matches!(self.sync_rx, Some(MailRun::Jmap { .. })) {
                 return self.poll_jmap();
             }
             if matches!(self.sync_rx, Some(MailRun::Ews { .. })) {
-                return self.poll_ews();
+                return self.poll_ews(&mut ews_frame);
             }
             let Some(MailRun::Imap { account: whose, opening, rx }) = &self.sync_rx else { return };
             // Another mailbox took the place of the one the run was for: its accounts are other
@@ -6710,6 +6742,10 @@ impl MailApp {
         self.poll_resolving();
         self.poll_address_book(ctx);
         self.poll_sync();
+        // Exchange pieces left waiting for the next frame's time: no wake-up would come for them.
+        if std::mem::take(&mut self.ews_more) {
+            ctx.request_repaint();
+        }
         // (Before any other run can start: a shared mailbox being added goes first.)
         // Once MailCraft's data is removed nothing starts by itself any more: no Send/Receive,
         // no calendar run, no check for a new version (#177).
