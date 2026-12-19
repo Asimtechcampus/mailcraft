@@ -449,3 +449,11 @@ fn mail_over_the_hold_is_told_of_at_once_not_dropped() {
     assert_eq!(held.len(), MOST);
     assert_eq!(found.len() + held.len(), total, "none is dropped");
 }
+
+#[test]
+fn the_messages_an_answer_names_in_its_alerts_are_read_from_it_and_nothing_else() {
+    assert_eq!(alerts_in(&json!({"fetched": 2, "alerts": [7, 3], "errors": []})), [7, 3]);
+    assert!(alerts_in(&json!({"fetched": 2})).is_empty(), "no rule that waited marked one");
+    assert!(alerts_in(&json!({"alerts": ["7", -1, null]})).is_empty(), "nothing that isn't an id");
+    assert!(alerts_in(&json!([7, 3])).is_empty(), "an answer is an object");
+}
