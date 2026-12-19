@@ -20048,6 +20048,12 @@ msgid "The calendar server of {account} wouldn't sign in. MailCraft will try aga
 msgstr "Le serveur de calendrier de {account} n’a pas accepté la connexion. MailCraft réessaiera plus tard, ou quand le mot de passe changera."
 
 #. interface
+#: crates/ui-egui/src/calendar_sync.rs
+#, fuzzy
+msgid "The calendar wasn't brought up to date: the account's sign-in changed while it was being asked. The next Send/Receive asks again."
+msgstr "Le calendrier n'a pas été mis à jour : la connexion du compte a changé pendant qu'il était interrogé. Le prochain Envoyer/Recevoir l'interrogera à nouveau."
+
+#. interface
 #: crates/ui-egui/src/dialogs.rs
 #, fuzzy
 msgid "The calendar {name} and its events kept on this computer will be removed, and so will the address kept for it. Nothing is sent anywhere; you can subscribe again with the address."
@@ -27927,6 +27933,12 @@ msgstr "le serveur du compte est trop sollicité en ce moment : réessayez plus 
 #, fuzzy
 msgid "the account's server refused to download it: press Send/Receive, then try again"
 msgstr "le serveur du compte a refusé de la télécharger : appuyez sur Envoyer/Recevoir, puis réessayez"
+
+#. interface
+#: crates/ui-egui/src/calendar_sync.rs
+#, fuzzy
+msgid "the account's sign-in changed while it was being checked. Check it again."
+msgstr "la connexion du compte a changé pendant la vérification. Vérifiez à nouveau."
 
 #. what a command says
 #: crates/engine/src/cmd/dav_contacts_up.rs

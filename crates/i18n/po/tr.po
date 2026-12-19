@@ -20661,6 +20661,12 @@ msgid "The calendar server of {account} wouldn't sign in. MailCraft will try aga
 msgstr "{account} hesabının takvim sunucusunda oturum açılamadı. MailCraft daha sonra veya parola değiştiğinde yeniden deneyecek."
 
 #. interface
+#: crates/ui-egui/src/calendar_sync.rs
+#, fuzzy
+msgid "The calendar wasn't brought up to date: the account's sign-in changed while it was being asked. The next Send/Receive asks again."
+msgstr "Takvim güncellenmedi: hesabın oturum açma bilgisi sorgulanırken değişti. Sonraki Gönder/Al yeniden soracak."
+
+#. interface
 #: crates/ui-egui/src/dialogs.rs
 #, fuzzy
 msgid "The calendar {name} and its events kept on this computer will be removed, and so will the address kept for it. Nothing is sent anywhere; you can subscribe again with the address."
@@ -28599,6 +28605,12 @@ msgstr "hesabın sunucusuna şu anda çok sık istek gönderiliyor: daha sonra y
 #, fuzzy
 msgid "the account's server refused to download it: press Send/Receive, then try again"
 msgstr "hesabın sunucusu indirmeyi reddetti: Gönder/Al'a basın, sonra yeniden deneyin"
+
+#. interface
+#: crates/ui-egui/src/calendar_sync.rs
+#, fuzzy
+msgid "the account's sign-in changed while it was being checked. Check it again."
+msgstr "hesabın oturum açma bilgisi denetim sırasında değişti. Yeniden denetleyin."
 
 #. what a command says
 #: crates/engine/src/cmd/dav_contacts_up.rs

@@ -20657,6 +20657,12 @@ msgid "The calendar server of {account} wouldn't sign in. MailCraft will try aga
 msgstr "ანგარიშის {account} კალენდრის სერვერმა შესვლა არ დაუშვა. MailCraft მოგვიანებით ან პაროლის შეცვლისას კვლავ სცდის."
 
 #. interface
+#: crates/ui-egui/src/calendar_sync.rs
+#, fuzzy
+msgid "The calendar wasn't brought up to date: the account's sign-in changed while it was being asked. The next Send/Receive asks again."
+msgstr "კალენდარი არ განახლდა: ანგარიშის შესვლა შეიცვალა მოთხოვნის დროს. შემდეგი გაგზავნა/მიღება კვლავ მოითხოვს."
+
+#. interface
 #: crates/ui-egui/src/dialogs.rs
 #, fuzzy
 msgid "The calendar {name} and its events kept on this computer will be removed, and so will the address kept for it. Nothing is sent anywhere; you can subscribe again with the address."
@@ -28598,6 +28604,12 @@ msgstr "ანგარიშის სერვერი ახლა ძალ
 #, fuzzy
 msgid "the account's server refused to download it: press Send/Receive, then try again"
 msgstr "ანგარიშის სერვერმა უარი თქვა მის ჩამოტვირთვაზე: დააჭირეთ „გაგზავნა/მიღებას“ და შემდეგ სცადეთ ხელახლა"
+
+#. interface
+#: crates/ui-egui/src/calendar_sync.rs
+#, fuzzy
+msgid "the account's sign-in changed while it was being checked. Check it again."
+msgstr "ანგარიშის შესვლა შეიცვალა შემოწმების დროს. შეამოწმეთ ხელახლა."
 
 #. what a command says
 #: crates/engine/src/cmd/dav_contacts_up.rs
