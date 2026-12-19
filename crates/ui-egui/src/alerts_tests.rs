@@ -617,6 +617,8 @@ fn run_waiting_with(app: &mut MailApp, ctx: &egui::Context, account: Id, inbox: 
     m.body.text = "The invoice for May.".into();
     m.unfetched = partly;
     m.rules_waiting = Some(Box::new(mailcraft_model::RulesWaiting { folder: inbox, deferred: true, ..Default::default() }));
+    // Changed outside a command: the rules' look for mail that waits doesn't skip it as idle.
+    app.session.mailbox_changed();
     before_end(app);
     app.sync_rx = None;
     frame(app, ctx, false);
