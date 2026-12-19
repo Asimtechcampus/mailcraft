@@ -2040,6 +2040,7 @@ mod formatting_marks_tests;
 #[path = "light_page_tests.rs"]
 mod light_page_tests;
 
+#[cfg(test)]
 #[path = "zoom_tests.rs"]
 mod zoom_tests;
 
