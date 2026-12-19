@@ -178,6 +178,12 @@ impl Flip {
         Self { on: rtl(), sum: region.min.x + region.max.x }
     }
 
+    /// No reflection, whatever the window's direction: for a row whose parts are laid out from
+    /// the left by someone else (the message list's columns).
+    pub fn off() -> Self {
+        Self { on: false, sum: 0.0 }
+    }
+
     /// Whether the row is reflected.
     pub fn on(self) -> bool {
         self.on

@@ -1171,7 +1171,9 @@ fn message_row_content(app: &mut MailApp, ui: &mut Ui, row: &Row, rect: Rect, lo
     let Look { drawn, focus, shade, in_columns } = look;
     let t = Tokens::get(ui.ctx());
     // The row is worked out from the left; in a window that reads from the right it is reflected as it is drawn.
-    let flip = crate::rtl::Flip::new(rect);
+    // Not in columns: their cells and headings are laid out from the left (`columns::cells`), and a
+    // reflected row put Delete and Flag over the first cells, so a click there deleted the message.
+    let flip = if in_columns { crate::rtl::Flip::off() } else { crate::rtl::Flip::new(rect) };
     let fp = |x: f32, y: f32| flip.pos(pos2(x, y));
     // The shared pointer, not a copy of the message.
     let Some(m) = app.session.mailbox.messages.get(&row.id).cloned() else { return };
