@@ -10091,8 +10091,8 @@ msgstr "დააკავშირეთ არსებული GNOME ფო�
 msgid "Link with GNOME"
 msgstr "დაუკავშირდით GNOME-ს"
 
-#. ribbon
-#: crates/ui-egui/src/ribbon.rs
+#. interface, ribbon
+#: crates/ui-egui/src/forms.rs crates/ui-egui/src/ribbon.rs
 #, fuzzy
 msgid "Links"
 msgstr "ბმულები"
