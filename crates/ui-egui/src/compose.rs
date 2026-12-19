@@ -351,7 +351,7 @@ pub(crate) fn show_in(app: &mut MailApp, ui: &mut Ui, window: Option<u64>, keybo
     // forward in HTML, as the reading pane shows it.
     egui::ScrollArea::vertical().auto_shrink([false, false]).id_salt("compose_body").show(ui, |ui| {
         egui::Frame::NONE.inner_margin(egui::Margin { left: 16, right: 16, top: 10, bottom: 16 }).show(ui, |ui| {
-            let below = c.quote || editor::signature_below_text(app) || editor::unedited_html_signature(app).is_some();
+            let below = c.quote || editor::signature_below_text(app);
             // A displayed HTML signature follows the text, growing down as more is typed.
             // A signature laid out in the text likewise ends a reply before its original.
             // Neither needs empty editor room that would look like unsent blank lines.
