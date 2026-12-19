@@ -351,9 +351,9 @@ pub(crate) mod kit {
 
     /// A labelled row for a control taller than one line: the label stays at the top.
     pub fn tall_row(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui)) {
-        ui.horizontal_top(|ui| {
+        crate::rtl::row(ui, |ui| {
             label_cell(ui, label);
-            ui.vertical(add);
+            crate::rtl::column(ui, add);
         });
     }
 

@@ -1362,7 +1362,8 @@ fn message_row_content(app: &mut MailApp, ui: &mut Ui, row: &Row, rect: Rect, lo
     let rect = if one { rect } else { rect.translate(vec2(0.0, -lift)) };
     if let Some(arrow) = &arrow {
         let at = Rect::from_center_size(arrow_rect.center(), vec2(12.0, 12.0));
-        icons::paint(p, at, if row.open { "expanded" } else { "collapsed" }, if arrow.hovered() { t.text } else { t.icon }, t.accent);
+        let closed = if flip.on() { "collapsedRtl" } else { "collapsed" };
+        icons::paint(p, at, if row.open { "expanded" } else { closed }, if arrow.hovered() { t.text } else { t.icon }, t.accent);
     }
 
     if in_columns {
