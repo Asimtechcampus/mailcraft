@@ -8369,8 +8369,8 @@ msgstr ""
 msgid "Link with GNOME"
 msgstr ""
 
-#. ribbon
-#: crates/ui-egui/src/ribbon.rs
+#. interface, ribbon
+#: crates/ui-egui/src/forms.rs crates/ui-egui/src/ribbon.rs
 msgid "Links"
 msgstr ""
 
