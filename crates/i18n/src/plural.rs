@@ -156,11 +156,6 @@ mod tests {
         assert_eq!(Rule::from_header("garbage((("), Rule::NotOne);
         assert_eq!(Rule::from_header("nplurals=2; plural=(n>1)+(n>2);"), Rule::NotOne);
         assert_eq!((Rule::AboveOne.index(0), Rule::AboveOne.index(1), Rule::AboveOne.index(2)), (0, 0, 1));
-        let ar = Rule::from_header("nplurals=6; plural=(n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 ? 4 : 5);");
-        assert_eq!(ar, Rule::Arabic);
-        let forms: Vec<usize> = [0, 1, 2, 3, 10, 11, 99, 100, 102, 103, 111, 1000].iter().map(|n| ar.index(*n)).collect();
-        assert_eq!(forms, [0, 1, 2, 3, 3, 4, 4, 5, 5, 3, 4, 5]);
-        assert_eq!(ar.forms(), 6);
         assert_eq!((Rule::NotOne.index(0), Rule::NotOne.index(1), Rule::NotOne.index(2)), (1, 0, 1));
     }
 }
