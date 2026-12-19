@@ -176,7 +176,13 @@ fn close(s: &mut Session, v: &Value) -> CmdResult {
 }
 
 fn set(s: &mut Session, v: &Value) -> CmdResult {
-    let name = clean_name(p::req_str(v, "name")?).ok_or_else(|| bad("`name` is empty"))?;
+    let given = p::req_str(v, "name")?;
+    // (One saved by an earlier version under a name the cleaning would change now, or leave
+    // nothing of, is found by the name as it is written, and keeps it, #454.)
+    let name = match s.mailbox.signature(given) {
+        Some(had) => had.name.clone(),
+        None => clean_name(given).ok_or_else(|| bad("`name` is empty"))?,
+    };
     let body = match (v.get("body"), p::str(v, "html"), p::str(v, "text")) {
         (Some(body), _, _) => serde_json::from_value::<RichText>(body.clone()).map_err(|e| bad(format!("`body` is not rich text: {e}")))?,
         (None, Some(html), _) => {
@@ -391,6 +397,12 @@ pub(crate) fn picture_places(text: &RichText, id: u32) -> Vec<usize> {
     places
 }
 
+/// An HTML signature's editable copy, or its pictures' descriptions when it has no words.
+pub(super) fn html_stand_in(html: &str) -> RichText {
+    let rich = mailcraft_mime_model::rich::from_html(html);
+    if rich.to_plain().trim().is_empty() { RichText::from_plain(mailcraft_html::to_text(html).trim()) } else { rich }
+}
+
 fn html(s: &mut Session, v: &Value) -> CmdResult {
     let html = match v.get("html") {
         Some(Value::Null) => None,
@@ -402,12 +414,7 @@ fn html(s: &mut Session, v: &Value) -> CmdResult {
     let sig = named(s, v)?;
     let mut changed = sig.clone();
     changed.set_html(html.clone()).map_err(|e| fail(e.to_string()))?;
-    // What a message being written shows of it: its words and look as rich text, or for HTML
-    // with no words (a logo alone) its pictures' descriptions.
-    let stand_in = html.as_deref().map(|h| {
-        let rich = mailcraft_mime_model::rich::from_html(h);
-        if rich.to_plain().trim().is_empty() { RichText::from_plain(mailcraft_html::to_text(h).trim()) } else { rich }
-    });
+    let stand_in = html.as_deref().map(html_stand_in);
     if let Some(text) = &stand_in {
         // New words let the HTML go, so it is set again (checked above, while the pictures were there).
         changed.set_body(text.clone()).map_err(|e| fail(e.to_string()))?;
