@@ -9628,8 +9628,8 @@ msgstr "Associez un compte de messagerie GNOME existant ou configurez-le s√©par√
 msgid "Link with GNOME"
 msgstr "Lien avec GNOME"
 
-#. ribbon
-#: crates/ui-egui/src/ribbon.rs
+#. interface, ribbon
+#: crates/ui-egui/src/forms.rs crates/ui-egui/src/ribbon.rs
 msgid "Links"
 msgstr "Liens"
 

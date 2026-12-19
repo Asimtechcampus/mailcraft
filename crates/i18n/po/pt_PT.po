@@ -10090,8 +10090,8 @@ msgstr "Ligue uma conta de e-mail GNOME existente ou configure-a separadamente"
 msgid "Link with GNOME"
 msgstr "Link com o GNOME"
 
-#. ribbon
-#: crates/ui-egui/src/ribbon.rs
+#. interface, ribbon
+#: crates/ui-egui/src/forms.rs crates/ui-egui/src/ribbon.rs
 #, fuzzy
 msgid "Links"
 msgstr "Links"
