@@ -2317,7 +2317,7 @@ impl AccountSetup {
             let gap = ui.spacing().item_spacing.x;
             let half = ((ui.available_width() - gap) / 2.0).max(40.0);
             for pair in Kind::tiles().chunks(2) {
-                crate::rtl::horizontal(ui, |ui| {
+                crate::rtl::line(ui, |ui| {
                     for kind in pair {
                         if tile(ui, *kind, half, &t).clicked() {
                             action = Some(Action::Pick(*kind));
@@ -2455,7 +2455,7 @@ impl AccountSetup {
                 note(ui, tl!("Or is it one of these?"), t.text_dim);
                 let gap = ui.spacing().item_spacing.x;
                 let half = ((ui.available_width() - gap) / 2.0).max(40.0);
-                crate::rtl::horizontal(ui, |ui| {
+                crate::rtl::line(ui, |ui| {
                     for kind in [Kind::Microsoft365, Kind::Exchange] {
                         if tile(ui, kind, half, &t).clicked() {
                             offered = Some(kind);
@@ -2648,7 +2648,7 @@ impl AccountSetup {
         let (mut done, mut another) = (false, false);
         strip(ui, self.page, |ui| {
             done = button(ui, tl!("Done"), true, true).clicked();
-            ui.with_layout(crate::rtl::start_to_end(Align::Center), |ui| {
+            ui.with_layout(crate::rtl::leading_layout(Align::Center), |ui| {
                 ui.add_space(f32::from(PAD));
                 another = ui.link(tl!("Add another account")).clicked();
             });
@@ -2795,7 +2795,7 @@ impl AccountSetup {
             }
             if let Some((_, keep)) = self.keep_offline.as_mut() {
                 caption(ui, tl!("Mail to keep offline"), &t);
-                crate::rtl::horizontal(ui, |ui| {
+                crate::rtl::line(ui, |ui| {
                     let steps = KeepOffline::STEPS;
                     let last = steps.len().saturating_sub(1);
                     let mut index = steps.iter().position(|k| k == keep).unwrap_or(last);
@@ -3089,7 +3089,7 @@ fn field(ui: &mut Ui, pass: &mut Pass, key: &'static str, label: &str, value: &m
 /// ports with and without TLS from the first byte, shown as the hint.
 fn server_row(ui: &mut Ui, pass: &mut Pass, label: &str, key: &'static str, server: &mut ServerFields, host_hint: &str, ports: (u16, u16)) {
     caption(ui, label, &pass.t);
-    crate::rtl::horizontal(ui, |ui| {
+    crate::rtl::line(ui, |ui| {
         let mut choices = vec![(Security::Tls, "TLS"), (Security::StartTls, "STARTTLS")];
         // An account that came with an unencrypted server (one on this computer) shows it.
         if server.security == Security::None {
@@ -3201,7 +3201,7 @@ fn problem(ui: &mut Ui, message: &str) {
 /// has the keyboard doesn't hand it to the next page's.
 fn strip(ui: &mut Ui, page_in_view: Page, add: impl FnOnce(&mut Ui)) {
     ui.add_space(6.0);
-    ui.allocate_ui_with_layout(vec2(ui.available_width().max(0.0), 30.0), crate::rtl::end_to_start(Align::Center), |ui| {
+    ui.allocate_ui_with_layout(vec2(ui.available_width().max(0.0), 30.0), crate::rtl::trailing_layout(Align::Center), |ui| {
         ui.add_space(f32::from(PAD));
         ui.push_id(page_in_view, add);
     });

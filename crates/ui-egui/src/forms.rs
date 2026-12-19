@@ -343,7 +343,7 @@ pub(crate) mod kit {
 
     /// A labelled row: the label on the left, the control after it.
     pub fn row(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui)) {
-        crate::rtl::horizontal(ui, |ui| {
+        crate::rtl::line(ui, |ui| {
             label_cell(ui, label);
             add(ui);
         });
@@ -822,7 +822,7 @@ pub(crate) mod kit {
             ui.label(egui::RichText::new(tl!("No categories yet")).color(t.text_dim));
             return;
         }
-        crate::rtl::horizontal_wrapped(ui, |ui| {
+        crate::rtl::line_wrapped(ui, |ui| {
             ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
             for (name, color) in chips {
                 let on = chosen.iter().any(|c| mailcraft_model::sync::same_category(c, &name));
@@ -1884,7 +1884,7 @@ mod event {
                         if ui.radio(self.repeat.ends == Ends::Never, tl!("No end date")).clicked() {
                             self.repeat.ends = Ends::Never;
                         }
-                        crate::rtl::horizontal(ui, |ui| {
+                        crate::rtl::line(ui, |ui| {
                             if ui.radio(self.repeat.ends == Ends::After, tl!("After")).clicked() {
                                 self.repeat.ends = Ends::After;
                             }
@@ -1894,7 +1894,7 @@ mod event {
                             // (The number is in the box before it: only the word follows it.)
                             ui.label(tln!(self.repeat.count, "time", "times"));
                         });
-                        crate::rtl::horizontal(ui, |ui| {
+                        crate::rtl::line(ui, |ui| {
                             if ui.radio(self.repeat.ends == Ends::Until, tl!("By")).clicked() {
                                 self.repeat.ends = Ends::Until;
                             }
@@ -1929,7 +1929,7 @@ mod event {
                 }
                 enter = pass.submit;
                 ui.add_space(4.0);
-                ui.allocate_ui_with_layout(vec2(ui.available_width().max(0.0), 26.0), crate::rtl::end_to_start(egui::Align::Center), |ui| {
+                ui.allocate_ui_with_layout(vec2(ui.available_width().max(0.0), 26.0), crate::rtl::trailing_layout(egui::Align::Center), |ui| {
                     if ui.add(egui::Button::new(tl!("Cancel")).min_size(vec2(72.0, 26.0))).clicked() {
                         left = Some(Left::Cancel);
                     }
@@ -1937,7 +1937,7 @@ mod event {
                         left = Some(Left::Ok);
                     }
                     if self.had_rule {
-                        ui.with_layout(crate::rtl::start_to_end(egui::Align::Center), |ui| {
+                        ui.with_layout(crate::rtl::leading_layout(egui::Align::Center), |ui| {
                             if ui.add(egui::Button::new(tl!("Remove Recurrence")).min_size(vec2(72.0, 26.0))).clicked() {
                                 left = Some(Left::Remove);
                             }
@@ -2005,7 +2005,7 @@ mod event {
                 Freq::Daily => tall_row(ui, "", |ui| {
                     let weekdays = self.repeat.days.len() == WEEKDAYS.len() && WEEKDAYS.iter().all(|day| self.repeat.days.contains(day));
                     let chosen = !self.repeat.days.is_empty() && !weekdays;
-                    crate::rtl::horizontal(ui, |ui| {
+                    crate::rtl::line(ui, |ui| {
                         if ui.radio(self.repeat.days.is_empty(), tl!("Every")).clicked() {
                             self.repeat.days.clear();
                         }
@@ -2017,7 +2017,7 @@ mod event {
                     }
                     // A rule from elsewhere that keeps to other days stays what it is.
                     if chosen {
-                        crate::rtl::horizontal(ui, |ui| {
+                        crate::rtl::line(ui, |ui| {
                             let _ = ui.radio(true, tl!("Only on"));
                             ui.spacing_mut().item_spacing.x = 4.0;
                             self.day_chips(ui, week_start);
@@ -2036,7 +2036,7 @@ mod event {
                     });
                 }
                 Freq::Monthly => tall_row(ui, "", |ui| {
-                    crate::rtl::horizontal(ui, |ui| {
+                    crate::rtl::line(ui, |ui| {
                         if ui.radio(self.repeat.nth.is_none(), tl!("Day")).clicked() {
                             self.repeat.nth = None;
                         }
@@ -2046,7 +2046,7 @@ mod event {
                         ui.label(tl!("of every"));
                         every(ui, &mut self.repeat.interval);
                     });
-                    crate::rtl::horizontal(ui, |ui| {
+                    crate::rtl::line(ui, |ui| {
                         let mut nth = self.repeat.nth.unwrap_or_else(|| Date::parse_iso(&self.start).map_or(1, |day| nth_weekday(day).0));
                         let (before, weekday) = (nth, self.weekday);
                         if ui.radio(self.repeat.nth.is_some(), tl!("The")).clicked() {
@@ -2067,7 +2067,7 @@ mod event {
                         every(ui, &mut self.repeat.interval);
                     });
                     tall_row(ui, "", |ui| {
-                        crate::rtl::horizontal(ui, |ui| {
+                        crate::rtl::line(ui, |ui| {
                             if ui.radio(self.repeat.nth.is_none(), tl!("On")).clicked() {
                                 self.repeat.nth = None;
                             }
@@ -2076,7 +2076,7 @@ mod event {
                                 self.repeat.nth = None;
                             }
                         });
-                        crate::rtl::horizontal(ui, |ui| {
+                        crate::rtl::line(ui, |ui| {
                             let mut nth = self.repeat.nth.unwrap_or_else(|| Date::parse_iso(&self.start).map_or(1, |day| nth_weekday(day).0));
                             let (before, weekday) = (nth, self.weekday);
                             if ui.radio(self.repeat.nth.is_some(), tl!("On the")).clicked() {
@@ -3048,7 +3048,7 @@ mod event {
                     }
                     for (name, color) in &categories {
                         let on = self.categories.iter().any(|c| mailcraft_model::sync::same_category(c, name));
-                        crate::rtl::horizontal(ui, |ui| {
+                        crate::rtl::line(ui, |ui| {
                             let (r, _) = ui.allocate_exact_size(vec2(14.0, 14.0), egui::Sense::hover());
                             ui.painter().rect_filled(r.shrink(1.0), 3.0, *color);
                             if on {
@@ -3249,7 +3249,7 @@ mod event {
             } else if !self.categories.is_empty() {
                 // The categories it has, each taken off with a click (the bar adds them).
                 tall_row(ui, tl!("Categories"), |ui| {
-                    crate::rtl::horizontal_wrapped(ui, |ui| {
+                    crate::rtl::line_wrapped(ui, |ui| {
                         ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
                         let mut off = None;
                         for name in self.categories.iter().take(100) {
@@ -3986,7 +3986,7 @@ mod contact {
                     let t = crate::theme::Tokens::get(ui.ctx());
                     let mut gone = None;
                     for (i, k) in self.keys.iter().enumerate() {
-                        crate::rtl::horizontal(ui, |ui| {
+                        crate::rtl::line(ui, |ui| {
                             if ui.small_button(tl!("Remove")).on_hover_text(tl!("Take this key off the card")).clicked() {
                                 gone = Some(i);
                             }
@@ -4506,7 +4506,7 @@ mod categories {
             let mut ask_sync = None;
             body(ui, |ui| {
                 if lists.len() > 1 {
-                    crate::rtl::horizontal(ui, |ui| {
+                    crate::rtl::line(ui, |ui| {
                         ui.label(tl!("Account"));
                         let now = lists.iter().find(|(id, _)| *id == self.account).map(|(_, name)| name.clone()).unwrap_or_default();
                         egui::ComboBox::from_id_salt("categories_account").selected_text(now).width(280.0).show_ui(ui, |ui| {
@@ -4521,7 +4521,7 @@ mod categories {
                 }
                 // A list MailCraft may not change on its server is read-only here, and says so.
                 if let Some((line, allow)) = &read_only {
-                    crate::rtl::horizontal_wrapped(ui, |ui| {
+                    crate::rtl::line_wrapped(ui, |ui| {
                         ui.label(egui::RichText::new(line).color(t.text_dim));
                         let tip = tl!("Microsoft's page opens in your browser to ask for your permission, once.");
                         if *allow && ui.button(tl!("Allow")).on_hover_text(tip).clicked() {
@@ -4531,7 +4531,7 @@ mod categories {
                     ui.add_space(6.0);
                 }
                 for (i, c) in list.iter().enumerate() {
-                    crate::rtl::horizontal(ui, |ui| {
+                    crate::rtl::line(ui, |ui| {
                         ui.add_enabled_ui(editable, |ui| {
                             if let Some(color) = swatch(ui, c.color, palette) {
                                 run = Some(("category.set", self.on_list(json!({"name": c.name, "color": color.hex()}))));
@@ -4559,7 +4559,7 @@ mod categories {
                         });
                     });
                     if not_outlooks.get(i).copied().unwrap_or(false) {
-                        crate::rtl::horizontal(ui, |ui| {
+                        crate::rtl::line(ui, |ui| {
                             ui.add_space(ROW_H + ui.spacing().item_spacing.x);
                             match synced {
                                 Some(owner) => {
@@ -4584,7 +4584,7 @@ mod categories {
                 }
                 ui.separator();
                 ui.add_enabled_ui(editable, |ui| {
-                    crate::rtl::horizontal(ui, |ui| {
+                    crate::rtl::line(ui, |ui| {
                         if let Some(color) = swatch(ui, self.new_color, palette) {
                             self.new_color = color;
                         }
@@ -5221,7 +5221,7 @@ pub(crate) mod rules {
     /// The button at the right end of a builder row that takes the row out. `true` when it was
     /// clicked.
     fn remove_button(ui: &mut Ui, tip: &str) -> bool {
-        ui.with_layout(crate::rtl::end_to_start(egui::Align::Center), |ui| icon_button(ui, "close", tip, 10.0, true).clicked()).inner
+        ui.with_layout(crate::rtl::trailing_layout(egui::Align::Center), |ui| icon_button(ui, "close", tip, 10.0, true).clicked()).inner
     }
 
     /// The accounts the dialog shows the rules of (#566): every account but a shared mailbox and
@@ -5482,7 +5482,7 @@ pub(crate) mod rules {
         } else {
             Vec::new()
         };
-        crate::rtl::horizontal(ui, |ui| {
+        crate::rtl::line(ui, |ui| {
             let mut on = r.enabled;
             let tip = if fixed { tl!("The server doesn't let this rule be changed") } else { tl!("Run this rule on mail as it arrives") };
             if ui.add_enabled(!fixed, egui::Checkbox::without_text(&mut on)).on_hover_text(tip).on_disabled_hover_text(tip).changed() {
@@ -6050,7 +6050,7 @@ pub(crate) mod rules {
                 if there.is_empty() && here.is_empty() {
                     ui.label(egui::RichText::new(tl!("No rules yet. A rule files, flags or deletes mail as it arrives.")).color(t.text_dim));
                 }
-                crate::rtl::horizontal(ui, |ui| {
+                crate::rtl::line(ui, |ui| {
                     let tip = crate::i18n::fmt(tl!("Run every rule that is switched on over {folder}"), &[("folder", &folder_over)]);
                     let any = !(there.is_empty() && here.is_empty()) && reach;
                     let button = ui.add_enabled(any, egui::Button::new(tl!("Run Rules Now"))).on_hover_text(tip);

@@ -400,7 +400,7 @@ pub(crate) fn show(app: &mut MailApp, ctx: &egui::Context, anchor: Rect, button:
                         };
                         let (first, last) = (tl!("Pick the first day"), tl!("Pick the last day"));
                         if one_line {
-                            crate::rtl::horizontal(ui, |ui| {
+                            crate::rtl::line(ui, |ui| {
                                 ui.spacing_mut().item_spacing.x = 2.0;
                                 day(ui, "advanced_received_from", &mut panel.received_from, problems.0, side, first);
                                 ui.add_space(4.0);
@@ -413,7 +413,7 @@ pub(crate) fn show(app: &mut MailApp, ctx: &egui::Context, anchor: Rect, button:
                                 ("advanced_received_from", &mut panel.received_from, problems.0, first),
                                 ("advanced_received_to", &mut panel.received_to, problems.1, last),
                             ] {
-                                crate::rtl::horizontal(ui, |ui| {
+                                crate::rtl::line(ui, |ui| {
                                     ui.spacing_mut().item_spacing.x = 2.0;
                                     day(ui, id, text, problem, (field_w - button).max(60.0), name);
                                 });
@@ -470,7 +470,7 @@ pub(crate) fn show(app: &mut MailApp, ctx: &egui::Context, anchor: Rect, button:
                 });
             });
             ui.add_space(8.0);
-            crate::rtl::horizontal(ui, |ui| {
+            crate::rtl::line(ui, |ui| {
                 ui.menu_button(format!("+ {}", tl!("Add filters")), |ui| {
                     for (label, which) in [(tl!("Cc"), Filter::Cc), (tl!("Read status"), Filter::Read), (tl!("Importance"), Filter::Importance)] {
                         let mut on = panel.shows(filters, which);
@@ -484,7 +484,7 @@ pub(crate) fn show(app: &mut MailApp, ctx: &egui::Context, anchor: Rect, button:
                         }
                     }
                 });
-                ui.with_layout(crate::rtl::end_to_start(egui::Align::Center), |ui| {
+                ui.with_layout(crate::rtl::trailing_layout(egui::Align::Center), |ui| {
                     clear = ui.add(egui::Button::new(tl!("Clear filters")).min_size(vec2(0.0, 26.0))).clicked();
                     // A search with nothing in it is not worth keeping: the button waits until a
                     // field asks for something. A day that isn't a date already keeps Search waiting.

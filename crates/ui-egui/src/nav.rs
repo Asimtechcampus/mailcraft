@@ -88,7 +88,7 @@ pub fn module_bar(app: &mut MailApp, ui: &mut Ui) {
                 if active {
                     // The module in view: a bar at the window's edge, and its icon in the accent.
                     // (At the right edge when the window reads from the right, where the rail is.)
-                    let bar_x = if crate::rtl::rtl() { r.max.x - 6.0 - 2.0 } else { r.min.x + 6.0 };
+                    let bar_x = if crate::rtl::is_rtl() { r.max.x - 6.0 - 2.0 } else { r.min.x + 6.0 };
                     let bar = Rect::from_min_size(pos2(bar_x, r.center().y - 16.0), vec2(2.0, 32.0));
                     ui.painter().rect_filled(bar, 1.0, t.accent);
                 } else if resp.hovered() && !dragged_over {
@@ -446,7 +446,7 @@ pub(crate) fn chevron(painter: &Painter, c: Pos2, half: f32, open: bool, color: 
         vec![pos2(c.x - half, c.y - half / 2.0), pos2(c.x, c.y + half / 2.0), pos2(c.x + half, c.y - half / 2.0)]
     } else {
         // Folded away it points toward the end of the line: right, or left where the window reads from the right.
-        let d = if crate::rtl::rtl() { -1.0 } else { 1.0 };
+        let d = if crate::rtl::is_rtl() { -1.0 } else { 1.0 };
         vec![pos2(c.x - d * half / 2.0, c.y - half), pos2(c.x + d * half / 2.0, c.y), pos2(c.x - d * half / 2.0, c.y + half)]
     };
     painter.add(Shape::line(points, Stroke::new(1.5, color)));
@@ -1229,7 +1229,7 @@ fn pane_top(app: &mut MailApp, ui: &mut Ui, t: &Tokens) {
     }
     let c = button.center();
     // The arrows point the other way when the pane is at the right.
-    let dir = if crate::rtl::rtl() { -1.0 } else { 1.0 };
+    let dir = if crate::rtl::is_rtl() { -1.0 } else { 1.0 };
     ui.painter().add(Shape::line(
         vec![pos2(c.x + 1.75 * dir, c.y - 3.4), pos2(c.x - 1.65 * dir, c.y), pos2(c.x + 1.75 * dir, c.y + 3.4)],
         Stroke::new(1.5, t.text),
@@ -1255,7 +1255,7 @@ pub fn folder_pane_strip(app: &mut MailApp, ui: &mut Ui) {
             ui.painter().rect_filled(button, 4.0, if resp.is_pointer_button_down_on() { t.pressed } else { t.hover });
         }
         let c = button.center();
-        let dir = if crate::rtl::rtl() { -1.0 } else { 1.0 };
+        let dir = if crate::rtl::is_rtl() { -1.0 } else { 1.0 };
         ui.painter().add(Shape::line(
             vec![pos2(c.x - 1.75 * dir, c.y - 3.4), pos2(c.x + 1.65 * dir, c.y), pos2(c.x - 1.75 * dir, c.y + 3.4)],
             Stroke::new(1.5, t.text),
@@ -1570,7 +1570,7 @@ fn archive_note(app: &mut MailApp, ui: &mut Ui, archive: Id) {
     let offline = app.offline();
     let text =
         if offline { tl!("The online archive needs a connection to the server") } else { app.archive_not_read(archive).unwrap_or(tl!("Loading…")) };
-    crate::rtl::horizontal(ui, |ui| {
+    crate::rtl::line(ui, |ui| {
         ui.add_space(NAME_LEFT);
         ui.label(egui::RichText::new(text).color(t.text_dim).size(12.0));
     });
@@ -1610,7 +1610,7 @@ mod unified_tests;
 fn row_backdrop(ui: &Ui, t: &Tokens, row: Rect, selected: bool, resp: &egui::Response) {
     if selected {
         ui.painter().rect_filled(row, 6.0, t.accent_soft);
-        let edge_x = if crate::rtl::rtl() { row.max.x - 1.5 } else { row.min.x + 1.5 };
+        let edge_x = if crate::rtl::is_rtl() { row.max.x - 1.5 } else { row.min.x + 1.5 };
         ui.painter().rect_filled(Rect::from_center_size(pos2(edge_x, row.center().y), vec2(3.0, 14.0)), 1.5, t.selection_edge);
     } else if resp.hovered() {
         ui.painter().rect_filled(row, 6.0, t.hover_nav);

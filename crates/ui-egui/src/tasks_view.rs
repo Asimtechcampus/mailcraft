@@ -849,19 +849,19 @@ fn details(app: &mut MailApp, ui: &mut Ui, task: &Task) {
         egui::Frame::NONE.inner_margin(egui::Margin { left: 18, right: 14, top: 12, bottom: 20 }).show(ui, |ui| {
             ui.spacing_mut().item_spacing = vec2(6.0, 4.0);
             // The title, with Close on the right.
-            crate::rtl::horizontal(ui, |ui| {
-                ui.with_layout(crate::rtl::end_to_start(egui::Align::Min), |ui| {
+            crate::rtl::line(ui, |ui| {
+                ui.with_layout(crate::rtl::trailing_layout(egui::Align::Min), |ui| {
                     if widgets::icon_button(ui, "close", tl!("Close"), 13.0, true).clicked() {
                         let _ = app.run("tasks.select", json!({"id": null}));
                     }
-                    ui.with_layout(crate::rtl::start_to_end(egui::Align::Min), |ui| {
+                    ui.with_layout(crate::rtl::leading_layout(egui::Align::Min), |ui| {
                         let title = RichText::new(shown_title(task)).font(semibold(16.0)).color(if done { t.text_dim } else { t.text });
                         ui.add(egui::Label::new(if done { title.strikethrough() } else { title }).wrap());
                     });
                 });
             });
             let (status, warn) = status_text(task, today, task.completed.map(|at| app.session.local(at).date));
-            crate::rtl::horizontal(ui, |ui| {
+            crate::rtl::line(ui, |ui| {
                 if done {
                     let (r, _) = ui.allocate_exact_size(vec2(14.0, 16.0), Sense::hover());
                     icons::paint(ui.painter(), Rect::from_center_size(r.center(), vec2(16.0, 16.0)), "complete", t.green, t.accent);
@@ -869,7 +869,7 @@ fn details(app: &mut MailApp, ui: &mut Ui, task: &Task) {
                 ui.label(RichText::new(status).font(regular(12.0)).color(if warn { t.red } else { t.text_dim }));
             });
             ui.add_space(8.0);
-            crate::rtl::horizontal_wrapped(ui, |ui| {
+            crate::rtl::line_wrapped(ui, |ui| {
                 ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
                 if widgets::primary_button(ui, if done { tl!("Mark Incomplete") } else { tl!("Mark Complete") }, true).clicked() {
                     let _ = app.run("tasks.complete", json!({"id": id}));

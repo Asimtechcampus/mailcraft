@@ -282,7 +282,7 @@ pub(crate) fn show_in(app: &mut MailApp, ui: &mut Ui, window: Option<u64>, keybo
         );
     }
     if app.session.compose.as_ref().is_some_and(|c| c.format == mailcraft_engine::BodyFormat::Plain && c.has_pictures()) {
-        crate::rtl::horizontal_wrapped(ui, |ui| {
+        crate::rtl::line_wrapped(ui, |ui| {
             ui.colored_label(t.orange, tl!("Pictures are not included in plain-text messages. Switch to HTML to include them."));
             if ui.button(tl!("Switch to HTML")).clicked() {
                 let _ = app.run("compose.formatHtml", json!({}));
@@ -324,7 +324,7 @@ pub(crate) fn show_in(app: &mut MailApp, ui: &mut Ui, window: Option<u64>, keybo
     // Attachments, with separate targets to open and remove each one.
     if !c.attachments.is_empty() {
         egui::Frame::NONE.inner_margin(egui::Margin { left: 16, right: 12, top: 6, bottom: 6 }).show(ui, |ui| {
-            crate::rtl::horizontal_wrapped(ui, |ui| {
+            crate::rtl::line_wrapped(ui, |ui| {
                 ui.spacing_mut().item_spacing = vec2(6.0, 6.0);
                 for (i, (name, size)) in c.attachments.iter().enumerate() {
                     attachment_chip(app, ui, &t, c.id, i, name, size);
@@ -598,7 +598,7 @@ fn action_bar(app: &mut MailApp, ui: &mut Ui, c: &Shown, window: Option<u64>) {
             }
         };
         let details = |app: &mut MailApp, ui: &mut Ui| {
-            ui.with_layout(crate::rtl::end_to_start(egui::Align::Center), |ui| {
+            ui.with_layout(crate::rtl::trailing_layout(egui::Align::Center), |ui| {
                 if window.is_none() {
                     if icon_button(ui, "close", tl!("Close"), WINDOW_ICON, true).clicked() {
                         let _ = app.run("compose.close", json!({}));
@@ -613,10 +613,10 @@ fn action_bar(app: &mut MailApp, ui: &mut Ui, c: &Shown, window: Option<u64>) {
             });
         };
         if stacked {
-            crate::rtl::horizontal_wrapped(ui, |ui| actions(app, ui));
-            crate::rtl::horizontal(ui, |ui| details(app, ui));
+            crate::rtl::line_wrapped(ui, |ui| actions(app, ui));
+            crate::rtl::line(ui, |ui| details(app, ui));
         } else {
-            crate::rtl::horizontal(ui, |ui| {
+            crate::rtl::line(ui, |ui| {
                 actions(app, ui);
                 details(app, ui);
             });

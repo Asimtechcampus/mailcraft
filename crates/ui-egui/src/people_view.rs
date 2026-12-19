@@ -785,7 +785,7 @@ fn agent_note(c: &Contact) -> Option<String> {
 /// The avatar, the name, what they do and where, and the categories.
 fn card_header(app: &mut MailApp, ui: &mut Ui, c: &Contact) {
     let t = Tokens::get(ui.ctx());
-    crate::rtl::horizontal(ui, |ui| {
+    crate::rtl::line(ui, |ui| {
         let (r, _) = ui.allocate_exact_size(vec2(80.0, 80.0), Sense::hover());
         crate::sender_images::contact_avatar(app, ui, r.center(), 40.0, &avatar_address(c));
         ui.add_space(12.0);
@@ -815,7 +815,7 @@ fn card_header(app: &mut MailApp, ui: &mut Ui, c: &Contact) {
 /// The category chips of an item of `account`, wrapping onto more lines when they don't fit on
 /// one.
 pub(crate) fn chips(app: &MailApp, ui: &mut Ui, account: Id, categories: &[String]) {
-    crate::rtl::horizontal_wrapped(ui, |ui| {
+    crate::rtl::line_wrapped(ui, |ui| {
         ui.spacing_mut().item_spacing = vec2(6.0, 4.0);
         for name in categories.iter().take(40) {
             let shown = one_line(name, 40);
@@ -828,7 +828,7 @@ pub(crate) fn chips(app: &MailApp, ui: &mut Ui, account: Id, categories: &[Strin
 
 fn card_actions(app: &mut MailApp, ui: &mut Ui, c: &Contact) {
     let id = c.id;
-    crate::rtl::horizontal(ui, |ui| {
+    crate::rtl::line(ui, |ui| {
         ui.spacing_mut().item_spacing = vec2(6.0, 0.0);
         if c.address().is_some() && widgets::primary_button(ui, tl!("Email"), true).clicked() {
             let _ = app.run("people.email", json!({"id": id}));
@@ -957,7 +957,7 @@ fn card_kept_in(app: &MailApp, ui: &mut Ui, c: &Contact) {
         let why = one_line(&change.error, 300);
         if !why.is_empty() {
             let t = Tokens::get(ui.ctx());
-            crate::rtl::horizontal(ui, |ui| {
+            crate::rtl::line(ui, |ui| {
                 ui.add_space(30.0);
                 ui.add(egui::Label::new(RichText::new(why).font(regular(11.5)).color(t.text_dim)).wrap());
             });

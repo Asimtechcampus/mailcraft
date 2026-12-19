@@ -203,7 +203,7 @@ fn list(app: &mut MailApp, ui: &mut Ui, t: &Tokens, names: &[String], open: Opti
             finish_rename(app, true);
         }
     }
-    crate::rtl::horizontal(ui, |ui| {
+    crate::rtl::line(ui, |ui| {
         if ui.button(tl!("New")).clicked() {
             // "Signature", "Signature 2"… whichever is free.
             let name = (1..100)
@@ -263,7 +263,7 @@ fn editing(app: &mut MailApp, ui: &mut Ui, t: &Tokens) {
     let file = crate::signature_files::setting_for_name(app, &name);
     let file_tab = file.enabled;
     let html = app.session.signature_edit.as_ref().and_then(|e| e.signature.html().map(str::to_string));
-    crate::rtl::horizontal(ui, |ui| {
+    crate::rtl::line(ui, |ui| {
         for (on, label) in [(html.is_none(), tl!("Rich text")), (html.is_some(), tl!("HTML"))] {
             if ui.add(egui::Button::selectable(on && !file_tab, label)).clicked() {
                 if file_tab && let Err(why) = app.run("ui.signatureFile", json!({"name": name, "enabled": false})) {
@@ -308,7 +308,7 @@ fn editing(app: &mut MailApp, ui: &mut Ui, t: &Tokens) {
         None => rich(app, ui, t),
     }
     let dirty = app.session.signature_edit.as_ref().is_some_and(|e| e.dirty);
-    crate::rtl::horizontal(ui, |ui| {
+    crate::rtl::line(ui, |ui| {
         if ui.add_enabled(dirty, egui::Button::new(tl!("Save"))).clicked() {
             let _ = app.run("signature.save", json!({}));
         }
@@ -337,7 +337,7 @@ pub(crate) fn path_tail(path: &str, max: usize) -> String {
 
 fn file_source(app: &mut MailApp, ui: &mut Ui, name: &str) {
     let file = crate::signature_files::setting_for_name(app, name);
-    crate::rtl::horizontal(ui, |ui| {
+    crate::rtl::line(ui, |ui| {
         // A long path shows its end, where the file name is; the whole of it is the hover text and
         // what a screen reader reads.
         let mut shown = path_tail(&file.path, PATH_SHOWN);
@@ -363,7 +363,7 @@ fn file_source(app: &mut MailApp, ui: &mut Ui, name: &str) {
 
 /// An HTML signature's source, as the owner writes it.
 fn html_source(app: &mut MailApp, ui: &mut Ui, t: &Tokens, mut source: String) {
-    let edit = crate::rtl::multiline(&mut source)
+    let edit = egui::TextEdit::multiline(&mut source)
         .code_editor()
         .desired_rows(10)
         .desired_width(f32::INFINITY)
@@ -396,7 +396,7 @@ fn keeps_clicks(ui: &mut Ui, name: &str, content: impl FnOnce(&mut Ui)) {
 /// A rich signature: its formatting bar, the editor, its pictures and the size they add.
 fn rich(app: &mut MailApp, ui: &mut Ui, t: &Tokens) {
     let look = crate::ribbon::look_now(app);
-    crate::rtl::horizontal_wrapped(ui, |ui| {
+    crate::rtl::line_wrapped(ui, |ui| {
         // The font menu holds a field to search in: a click inside it is for the field, not a way
         // out of the menu (#1493).
         keeps_clicks(ui, tl!("Font"), |ui| crate::ribbon::font_menu(ui, app));
@@ -459,7 +459,7 @@ fn rich(app: &mut MailApp, ui: &mut Ui, t: &Tokens) {
     // What its pictures add to every message, counting those its text still holds.
     let held = e.body.text().pictures();
     let bytes: usize = e.signature.pictures().iter().filter(|p| held.contains(&p.id)).map(|p| p.data.len()).sum();
-    crate::rtl::horizontal_wrapped(ui, |ui| {
+    crate::rtl::line_wrapped(ui, |ui| {
         let kb = |n: usize| n.div_ceil(1024).to_string();
         let total = crate::i18n::fmt(tl!("Pictures: {n} KB of {max} KB"), &[("n", &kb(bytes)), ("max", &kb(MAX_PICTURES_BYTES))]);
         ui.label(egui::RichText::new(total).color(t.text_dim));
@@ -705,7 +705,7 @@ fn picture(app: &mut MailApp, ui: &mut Ui) {
     let own = crate::reading::images::Pictures::of(ui.ctx()).lock().ok().and_then(|mut c| c.size(&p.data, frame)).map(|[w, _]| w);
     let mut width = p.width.or_else(|| own.and_then(|w| u16::try_from(w).ok())).unwrap_or(MAX_WIDTH).min(MAX_WIDTH);
     let mut alt = p.alt.clone();
-    crate::rtl::horizontal(ui, |ui| {
+    crate::rtl::line(ui, |ui| {
         ui.label(tl!("Width"));
         if crate::text_menu::field(ui.add(egui::DragValue::new(&mut width).range(8..=MAX_WIDTH).suffix(" px"))).changed() {
             let _ = app.run("signature.picture.set", json!({"id": id, "width": width}));

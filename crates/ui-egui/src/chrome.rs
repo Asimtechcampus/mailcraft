@@ -372,12 +372,12 @@ pub fn title_bar(app: &mut MailApp, ui: &mut Ui) {
             }
             // The Quick Access Toolbar stands at the start of the bar and the account at its end:
             // the left and the right, or the right and the left when the window reads from the right.
-            let rtl = crate::rtl::rtl();
+            let rtl = crate::rtl::is_rtl();
             let mut qat_end = if rtl { full.max.x } else { full.min.x };
             let mut right_start = if rtl { full.min.x } else { full.max.x };
             let row = |ui: &mut Ui, add: &mut dyn FnMut(&mut Ui)| {
                 if rtl {
-                    ui.with_layout(crate::rtl::start_to_end(egui::Align::Center), |ui| add(ui));
+                    ui.with_layout(crate::rtl::leading_layout(egui::Align::Center), |ui| add(ui));
                 } else {
                     ui.horizontal_centered(|ui| add(ui));
                 }
@@ -397,7 +397,7 @@ pub fn title_bar(app: &mut MailApp, ui: &mut Ui) {
                 let redo = crate::i18n::fmt(tl!("Redo {what}"), &[("what", tl!(app.session.redo_label().unwrap_or("")))]);
                 qat_button(ui, app, "redo", redo.trim(), "edit.redo");
                 qat_end = if rtl { ui.min_rect().min.x } else { ui.min_rect().max.x };
-                ui.with_layout(crate::rtl::end_to_start(egui::Align::Center), |ui| {
+                ui.with_layout(crate::rtl::trailing_layout(egui::Align::Center), |ui| {
                     // The account in use.
                     let me = app
                         .session
@@ -560,7 +560,7 @@ pub fn status_bar(app: &mut MailApp, ui: &mut Ui) {
                         app.hit.add("statusMessage", 0, shown.rect);
                         ui.ctx().request_repaint_after(std::time::Duration::from_millis(500));
                     }
-                    ui.with_layout(crate::rtl::end_to_start(egui::Align::Center), |ui| {
+                    ui.with_layout(crate::rtl::trailing_layout(egui::Align::Center), |ui| {
                         ui.spacing_mut().item_spacing = vec2(4.0, 0.0);
                         // Reading pane: right, bottom, off.
                         if app.session.view.module == Module::Mail {

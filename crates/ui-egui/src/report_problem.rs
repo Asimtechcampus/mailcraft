@@ -485,7 +485,7 @@ impl Draft {
             if self.include {
                 egui::ScrollArea::vertical().max_height(150.0).auto_shrink([false, true]).show(ui, |ui| {
                     let shown =
-                        ui.add(crate::rtl::multiline(&mut self.text.as_str()).font(egui::TextStyle::Monospace).desired_width(f32::INFINITY));
+                        ui.add(egui::TextEdit::multiline(&mut self.text.as_str()).font(egui::TextStyle::Monospace).desired_width(f32::INFINITY));
                     crate::text_menu::read_only(shown);
                 });
                 ui.label(dim(if can_send {
@@ -518,7 +518,7 @@ impl Draft {
             ui.label(dim(tl!("Choose where to save the diagnostics: GitHub's page opens once they are saved.")));
         }
         if sending {
-            crate::rtl::horizontal(ui, |ui| {
+            crate::rtl::line(ui, |ui| {
                 crate::software::spinner(ui, 14.0, None);
                 ui.label(dim(tl!("Sending the report…")));
             });

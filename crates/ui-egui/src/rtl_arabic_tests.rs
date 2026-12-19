@@ -13,8 +13,8 @@ fn in_language<R>(lang: Lang, f: impl FnOnce() -> R) -> R {
 #[test]
 fn a_left_to_right_window_keeps_egui_s_layouts() {
     in_language(Lang::English, || {
-        assert_eq!(start_to_end(Align::Center), Layout::left_to_right(Align::Center));
-        assert_eq!(end_to_start(Align::Min), Layout::right_to_left(Align::Min));
+        assert_eq!(leading_layout(Align::Center), Layout::left_to_right(Align::Center));
+        assert_eq!(trailing_layout(Align::Min), Layout::right_to_left(Align::Min));
         assert_eq!(start_align(), Align::Min);
     });
 }
@@ -22,8 +22,8 @@ fn a_left_to_right_window_keeps_egui_s_layouts() {
 #[test]
 fn an_arabic_window_swaps_the_start_and_the_end() {
     in_language(Lang::Arabic, || {
-        assert_eq!(start_to_end(Align::Center), Layout::right_to_left(Align::Center));
-        assert_eq!(end_to_start(Align::Min), Layout::left_to_right(Align::Min));
+        assert_eq!(leading_layout(Align::Center), Layout::right_to_left(Align::Center));
+        assert_eq!(trailing_layout(Align::Min), Layout::left_to_right(Align::Min));
         assert_eq!(start_align(), Align::Max);
     });
 }
@@ -36,7 +36,7 @@ fn a_row_in_an_arabic_window_puts_its_first_item_at_the_right() {
         let mut second = egui::Rect::NOTHING;
         // The frame's output is not dropped with texture changes still unapplied (epaint panics).
         ctx.run_ui(egui::RawInput::default(), |ui| {
-            horizontal(ui, |ui| {
+            line(ui, |ui| {
                 first = ui.label("a").rect;
                 second = ui.label("b").rect;
             });

@@ -615,7 +615,7 @@ impl Proposals {
         let mut accept: Option<usize> = None;
         egui::ScrollArea::vertical().max_height(260.0).auto_shrink([false, true]).show(ui, |ui| {
             for (n, row) in self.rows.iter().enumerate() {
-                crate::rtl::horizontal(ui, |ui| {
+                crate::rtl::line(ui, |ui| {
                     let able = self.event.is_some() && self.organizes;
                     let button = ui.add_enabled(able, egui::Button::new(tl!("Accept Proposal")).min_size(vec2(72.0, 24.0)));
                     app.hit.add("proposalAccept", n as u64, button.rect);

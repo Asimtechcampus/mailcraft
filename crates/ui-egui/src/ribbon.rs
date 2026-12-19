@@ -1853,7 +1853,7 @@ pub fn category_menu(
         category_rows(&app.session.mailbox, accounts, carried).into_iter().map(|c| (c.name, crate::theme::c32(c.color))).collect();
     for (name, color) in cats {
         let on = has(app, &name);
-        crate::rtl::horizontal(ui, |ui| {
+        crate::rtl::line(ui, |ui| {
             let (r, _) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::hover());
             ui.painter().rect_filled(r.shrink(1.0), 3.0, color);
             if on {
@@ -2326,7 +2326,7 @@ pub(crate) fn color_menu(ui: &mut Ui, app: &mut MailApp) {
     let now = look_now(app).color;
     let enabled = app.enabled("format.color");
     mi_check(ui, app, "Automatic", now == Some(None), "format.color", json!({"value": null}));
-    crate::rtl::horizontal_wrapped(ui, |ui| {
+    crate::rtl::line_wrapped(ui, |ui| {
         ui.set_max_width(190.0);
         for (name, hex) in COLORS {
             let Ok(c) = egui::Color32::from_hex(hex) else { continue };
@@ -2342,7 +2342,7 @@ pub(crate) fn color_menu(ui: &mut Ui, app: &mut MailApp) {
             }
         }
     });
-    crate::rtl::horizontal(ui, |ui| {
+    crate::rtl::line(ui, |ui| {
         let key = egui::Id::unique("mailcraft-custom-color");
         let mut typed: String = ui.data(|d| d.get_temp(key)).unwrap_or_else(|| now.clone().flatten().unwrap_or_default());
         crate::text_menu::field(ui.add(crate::rtl::singleline(&mut typed).hint_text("#rrggbb").desired_width(90.0).char_limit(7)));
@@ -2374,7 +2374,7 @@ pub(crate) fn highlight_menu(ui: &mut Ui, app: &mut MailApp) {
     let now = look_now(app).highlight;
     let enabled = app.enabled("format.highlight");
     mi_check(ui, app, "No Color", now == Some(None), "format.highlight", json!({"value": null}));
-    crate::rtl::horizontal_wrapped(ui, |ui| {
+    crate::rtl::line_wrapped(ui, |ui| {
         ui.set_max_width(190.0);
         for (name, hex) in HIGHLIGHTS {
             let Ok(c) = egui::Color32::from_hex(hex) else { continue };
@@ -2867,7 +2867,7 @@ fn classic_cells(app: &mut MailApp, ui: &mut Ui, group: &Group, items: &[&Item],
     if !group.classic_rows.is_empty() {
         stack(ui, |ui| {
             for row in fit::packed_rows(group) {
-                crate::rtl::horizontal(ui, |ui| {
+                crate::rtl::line(ui, |ui| {
                     for item in row {
                         if let Some((menu, width)) = fit::picker(item, stage) {
                             classic_picker(app, ui, item, menu, width);
@@ -3050,14 +3050,14 @@ fn strip(app: &mut MailApp, ui: &mut Ui, tabs: &[&'static str], current: &str, i
     egui::Panel::top(id)
         .exact_size(TAB_H)
         .show_separator_line(false)
-        .frame(egui::Frame::NONE.fill(t.tab_strip).inner_margin(if crate::rtl::rtl() {
+        .frame(egui::Frame::NONE.fill(t.tab_strip).inner_margin(if crate::rtl::is_rtl() {
             egui::Margin { left: 10, right: 3, top: 0, bottom: 0 }
         } else {
             egui::Margin { left: 3, right: 10, top: 0, bottom: 0 }
         }))
         .show(ui, |ui| {
             // The tabs begin at the right in a window that reads from the right.
-            ui.with_layout(crate::rtl::start_to_end(egui::Align::Center), |ui| {
+            ui.with_layout(crate::rtl::leading_layout(egui::Align::Center), |ui| {
                 ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
                 for tab in tabs {
                     // Named in capitals, a little smaller, where the theme has it so (#1203).
@@ -3112,7 +3112,7 @@ fn strip(app: &mut MailApp, ui: &mut Ui, tabs: &[&'static str], current: &str, i
                 let label = tl!("Search commands");
                 let shown = fit::search(ui.available_width(), widgets::icon_text_width(ui, label));
                 if shown != fit::Search::Hidden {
-                    ui.with_layout(crate::rtl::end_to_start(egui::Align::Center), |ui| {
+                    ui.with_layout(crate::rtl::trailing_layout(egui::Align::Center), |ui| {
                         let resp = match shown {
                             fit::Search::Named => widgets::icon_text_button(ui, "search", label, true),
                             _ => widgets::icon_button(ui, "search", label, 16.0, true),
@@ -3140,8 +3140,8 @@ fn band(app: &mut MailApp, ui: &mut Ui, tab: &Tab, id: egui::Id, left_inset: i8)
         Mode::Simplified => (sizes.band, (sizes.band - sizes.button) / 2.0),
     };
     let margin = egui::Margin {
-        left: if crate::rtl::rtl() { (16.0 + MODE_W) as i8 } else { 8 + left_inset },
-        right: if crate::rtl::rtl() { 8 + left_inset } else { (16.0 + MODE_W) as i8 },
+        left: if crate::rtl::is_rtl() { (16.0 + MODE_W) as i8 } else { 8 + left_inset },
+        right: if crate::rtl::is_rtl() { 8 + left_inset } else { (16.0 + MODE_W) as i8 },
         top: (edge + sizes.top_gap) as i8,
         bottom: (edge + sizes.sheet_gap) as i8,
     };
@@ -3151,7 +3151,7 @@ fn band(app: &mut MailApp, ui: &mut Ui, tab: &Tab, id: egui::Id, left_inset: i8)
         .frame(egui::Frame::NONE.fill(t.tab_strip).inner_margin(margin))
         .show(ui, |ui| {
             let area = ui.max_rect();
-            let sheet = if crate::rtl::rtl() {
+            let sheet = if crate::rtl::is_rtl() {
                 Rect::from_min_max(pos2(area.min.x - 8.0 - MODE_W, area.min.y - edge), pos2(area.max.x + 8.0, area.max.y + edge))
             } else {
                 Rect::from_min_max(pos2(area.min.x - 8.0, area.min.y - edge), pos2(area.max.x + 8.0 + MODE_W, area.max.y + edge))
@@ -3177,7 +3177,7 @@ fn band(app: &mut MailApp, ui: &mut Ui, tab: &Tab, id: egui::Id, left_inset: i8)
             }
             // The layout button, at the right end of the sheet (at its foot in the classic layout).
             let side = MODE_W - 4.0;
-            let mode_x = if crate::rtl::rtl() { sheet.min.x + 4.0 + side / 2.0 } else { sheet.max.x - 4.0 - side / 2.0 };
+            let mode_x = if crate::rtl::is_rtl() { sheet.min.x + 4.0 + side / 2.0 } else { sheet.max.x - 4.0 - side / 2.0 };
             let centre = match mode {
                 Mode::Classic => pos2(mode_x, sheet.max.y - 4.0 - side / 2.0),
                 Mode::Simplified => pos2(mode_x, sheet.center().y),

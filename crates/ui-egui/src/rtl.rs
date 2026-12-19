@@ -103,11 +103,6 @@ pub fn start_anchor(rect: egui::Rect) -> (egui::Pos2, egui::Align2) {
 
 // Helpers first written for Arabic (#1563); they ask the same [`is_rtl`].
 
-/// Whether the interface reads from the right (the same as [`is_rtl`]).
-pub fn rtl() -> bool {
-    is_rtl()
-}
-
 /// The side an item at the start of a line stands on.
 pub fn start_align() -> Align {
     if is_rtl() { Align::Max } else { Align::Min }
@@ -123,35 +118,10 @@ pub fn end_panel(id: impl egui::AsIdSalt) -> Panel {
     if is_rtl() { Panel::left(id) } else { Panel::right(id) }
 }
 
-/// A row whose items follow one another from the start (the same as [`leading_layout`]).
-pub fn start_to_end(cross: Align) -> Layout {
-    leading_layout(cross)
-}
-
-/// A row whose items are put at the end of the line, the first one last (the same as [`trailing_layout`]).
-pub fn end_to_start(cross: Align) -> Layout {
-    trailing_layout(cross)
-}
-
-/// A column whose widgets stand at the start of the line (the same as [`column_layout`]).
-pub fn start_column() -> Layout {
-    column_layout()
-}
-
-/// `Ui::horizontal`, from the right in a right-to-left window (the same as [`line`]).
-pub fn horizontal<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> InnerResponse<R> {
-    line(ui, add)
-}
-
-/// `Ui::horizontal_wrapped`, from the right in a right-to-left window (the same as [`line_wrapped`]).
-pub fn horizontal_wrapped<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> InnerResponse<R> {
-    line_wrapped(ui, add)
-}
-
 /// A one-line text box whose text starts at the start of the line; the caret and the selection
 /// follow the text as they do in any left-to-right box.
 pub fn singleline(text: &mut dyn TextBuffer) -> TextEdit<'_> {
-    TextEdit::singleline(text).align(egui::Align2([start_align(), Align::Center]))
+    TextEdit::singleline(text).align(egui::Align2([start_align(), Align::Min]))
 }
 
 /// A text box of several lines whose text starts at the start of the line.
@@ -175,7 +145,7 @@ pub struct Flip {
 impl Flip {
     /// The reflection about the middle of `region`; none in a window that reads from the left.
     pub fn new(region: Rect) -> Self {
-        Self { on: rtl(), sum: region.min.x + region.max.x }
+        Self { on: is_rtl(), sum: region.min.x + region.max.x }
     }
 
     /// No reflection, whatever the window's direction: for a row whose parts are laid out from

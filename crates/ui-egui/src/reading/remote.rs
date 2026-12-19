@@ -679,7 +679,7 @@ pub fn line(app: &mut MailApp, ui: &mut Ui, m: &Message, doc: &Doc, access: Acce
     let hue = if trouble { t.orange } else { t.blue };
     notice(hue, t).show(ui, |ui| {
         ui.set_width(ui.available_width());
-        crate::rtl::horizontal_wrapped(ui, |ui| {
+        crate::rtl::line_wrapped(ui, |ui| {
             ui.spacing_mut().item_spacing = vec2(6.0, 2.0);
             let (r, _) = ui.allocate_exact_size(vec2(16.0, 16.0), Sense::hover());
             icons::paint(ui.painter(), r.shrink(1.0), if trouble { "highImportance" } else { "info" }, t.text, hue);
@@ -891,7 +891,7 @@ fn remembered(app: &mut MailApp, ui: &mut Ui, senders: Vec<String>, domains: Vec
             } else {
                 (name.clone(), tl!("Ask before downloading this sender's pictures again"), json!({"sender": name, "value": false}))
             };
-            crate::rtl::horizontal(ui, |ui| {
+            crate::rtl::line(ui, |ui| {
                 if ui.small_button(tl!("Remove")).on_hover_text(tip).clicked() {
                     let _ = app.run("ui.alwaysDownloadPictures", remove);
                 }
@@ -900,7 +900,7 @@ fn remembered(app: &mut MailApp, ui: &mut Ui, senders: Vec<String>, domains: Vec
         }
         if pages > 1 {
             // Under each other when the page is too narrow for them side by side.
-            crate::rtl::horizontal_wrapped(ui, |ui| {
+            crate::rtl::line_wrapped(ui, |ui| {
                 if ui.add_enabled(page > 0, egui::Button::new(tl!("Previous")).small()).clicked() {
                     page = page.saturating_sub(1);
                 }
