@@ -15308,6 +15308,11 @@ msgstr ""
 msgid "Show details"
 msgstr ""
 
+#. interface
+#: crates/ui-egui/src/reading.rs
+msgid "Show fewer recipients"
+msgstr ""
+
 #. command label
 #: crates/engine/src/cmd/calendar/invitation.rs
 msgid "Show in Calendar"
@@ -15331,6 +15336,11 @@ msgstr ""
 #. android, interface
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/SettingsScreen.kt crates/ui-egui/src/backstage.rs
 msgid "Show messages on a light background in the dark theme"
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/reading.rs
+msgid "Show more recipients"
 msgstr ""
 
 #. android
@@ -17104,6 +17114,11 @@ msgstr ""
 #. interface
 #: crates/ui-egui/src/dav_job.rs
 msgid "The calendar server of {account} wouldn't sign in. MailCraft will try again later, or when the password changes."
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/calendar_sync.rs
+msgid "The calendar wasn't brought up to date: the account's sign-in changed while it was being asked. The next Send/Receive asks again."
 msgstr ""
 
 #. interface
@@ -23713,6 +23728,11 @@ msgstr ""
 #. interface
 #: crates/ui-egui/src/jmap_mail.rs
 msgid "the account's server refused to download it: press Send/Receive, then try again"
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/calendar_sync.rs
+msgid "the account's sign-in changed while it was being checked. Check it again."
 msgstr ""
 
 #. what a command says
