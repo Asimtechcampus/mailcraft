@@ -31,7 +31,7 @@ pub fn specs() -> Vec<CommandSpec> {
         CommandSpec::new("account.forgetEwsCertificate", "Forget Trusted Certificate", "File › Info", forget_ews_certificate)
             .params(r#"{"id": number} — an Exchange server account stops trusting the one certificate it was told to trust although the system doesn't: its fingerprint is forgotten, so the server's certificate is judged by the system alone and the owner is asked again if it isn't trusted. Answers {"id": id, "forgotten": bool}"#),
         CommandSpec::new("account.remove", "Remove Account", "File › Info", remove).params(r#"{"id": number} — removes the account, its mail and what is kept for it on this computer (bodies and attachments leave the content folder once a state without it is saved; no Undo step is kept), and what came from its server: its events, contacts, to-dos and calendars (what was made here and not sent yet stays, as this computer's own), Outlook's list of categories, its rules (those its server keeps stay there; those for every account stay here), and, where the window's settings are kept (the window, not mailcraft-cli), its mailbox's working hours; nothing on the server is touched. Mail moved into it from elsewhere that its server wasn't given yet goes back to where it came from, and so does mail moved into it whose original another server keeps until the copy is safe; once the copy is safe on its server, that original goes as it would have (mail moved onto this computer goes back to its original, as its copy goes with the account). The only account leaves an empty mailbox, as at a first start. Answers {"deleted": id, "leftToSweep": n (content files the sweep removes later)}"#),
-        CommandSpec::new("account.move", "Move Account", "Folder Pane", move_account).params(r#"{"id": number, "before"?: number | null} — puts the account in another place in the folder pane, as dragging its name there does (#702): right before the account `before` names, or last without one. The shared mailboxes opened through it move with it; a shared mailbox can't be moved by itself, nor named as `before`. The order is kept in the mailbox and followed by the folder pane, File › Info, the From list of a new message, the list of calendars, Junk E-mail Options, Signatures, Rules and Alerts, the accounts of Tasks, account.list, folder.list, file.account and file.info (Send/Receive keeps the order the accounts were added in); the default account, which new mail is written from, stays the one it was. Answers {"moved": bool, "order": [id] (the accounts as the folder pane lists them, shared mailboxes included)}"#),
+        CommandSpec::new("account.move", "Move Account", "Folder Pane", move_account).params(r#"{"id": number, "before"?: number | null} — puts the account in another place in the folder pane, as dragging its name there does (#702): right before the account `before` names, or last without one. The shared mailboxes opened through it move with it; a shared mailbox can't be moved by itself, nor named as `before`. The order is kept in the mailbox and followed by the folder pane, File › Info, the From list of a new message, the list of calendars, Junk E-mail Options, Signatures, Rules and Alerts, the accounts of Tasks, People's account choices and Address Book, account.list, folder.list, file.account and file.info (Send/Receive keeps the order the accounts were added in); the default account, which new mail is written from, stays the one it was. Answers {"moved": bool, "order": [id] (the accounts as the folder pane lists them, shared mailboxes included)}"#),
         CommandSpec::new("account.list", "List Accounts", "File › Info", list).pure(),
         CommandSpec::new("account.oauthDefaults", "OAuth Built-in Settings", "File › Info", oauth_defaults)
             .pure()
@@ -685,6 +685,9 @@ fn apply_fields(a: &mut Account, v: &Value) -> Result<(), CmdError> {
             (a.jmap, a.ews, a.zimbra) = (None, None, None);
         }
     }
+    // (What a JMAP server said of itself is nothing of another's, #1524. `edit` lets no JMAP account become another
+    // kind; a mailbox file may say anything.)
+    a.encrypted_bodies &= a.jmap.is_some();
     // Microsoft's and Google's sign-ins take any free port: none is kept for them, not even one
     // an older version stored or one an account made Microsoft's keeps (#1844 review).
     if let Some(o) = a.oauth.as_mut().filter(|o| o.provider != OAuthProvider::Custom) {
@@ -1215,6 +1218,7 @@ fn edit(s: &mut Session, v: &Value) -> CmdResult {
             return Err(fail("a JMAP account's server and address can't be changed once its mail is here: remove it and add the other one"));
         }
     }
+    let had_books = before.contacts_in_dav();
     // A shared mailbox is its address, read with its owner's sign-in (#70): another address
     // would be another mailbox under the same folders' ids.
     if before.is_shared() {
@@ -1280,13 +1284,30 @@ fn edit(s: &mut Session, v: &Value) -> CmdResult {
     let lengthened = a.keep_offline > before.keep_offline && s.mailbox.device_limits.is_some();
     // Calendar and contacts settings an account of its new kind may not have went (`apply_fields`):
     // what their server gave is kept as the mailbox's own (#2280 review).
-    let dav_dropped: Option<Vec<String>> =
-        before.dav.as_ref().filter(|_| a.dav.is_none()).map(|was| was.collections.iter().map(|c| c.href.clone()).collect());
+    let dav_dropped: Option<Vec<String>> = before.dav.as_ref().filter(|_| a.dav.is_none()).map(|was| {
+        let calendars = super::dav_sync::calendars_here(&s.mailbox, id);
+        was.collections.iter().map(|c| c.href.clone()).chain(calendars).collect()
+    });
+    // (And its contacts, when its new kind's own server keeps them: those of all its address books
+    // that are here stay, on this computer, as no contacts server is asked for them now.)
+    let mut books_dropped: Vec<String> = Vec::new();
+    if had_books && !a.contacts_in_dav() {
+        books_dropped = super::dav_contacts::books_here(&s.mailbox, id);
+        if let Some(dav) = a.dav.as_mut() {
+            dav.collections.retain(|c| !c.contacts);
+        }
+    }
+    let unsent = super::dav_contacts::unsent(&s.mailbox, id, &books_dropped);
     *s.mailbox.account_mut(id)? = a;
+    if !books_dropped.is_empty() {
+        s.mailbox.keep_dav_as_own(id, &books_dropped);
+        super::dav_contacts::forget_cards(s, id);
+    }
     if let Some(collections) = dav_dropped {
         super::dav_sync::forget_server(s, id);
         s.mailbox.keep_dav_as_own(id, &collections);
     }
+    let messages = super::dav_contacts::unsent_lines(&s.mailbox, &unsent);
     // Its online archive goes by its address, name and colour (#1834 review).
     s.mailbox.refresh_archive_of(id);
     if let Some(archive) = archive_goes {
@@ -1326,7 +1347,11 @@ fn edit(s: &mut Session, v: &Value) -> CmdResult {
             s.mailbox.message_mut(m)?.stale = false;
         }
     }
-    Ok(json!({"id": id}))
+    let mut done = json!({"id": id});
+    if !messages.is_empty() {
+        done["messages"] = json!(messages);
+    }
+    Ok(done)
 }
 
 /// Every folder the server has of `account`, and of the shared mailboxes opened through it, is
@@ -1364,12 +1389,13 @@ fn forget_ews_certificate(s: &mut Session, v: &Value) -> CmdResult {
 /// where the account's folder list went on from and where each of its folders did, so that the
 /// next run reads from the start (#252); and the signature the old one's server gave (#484), so
 /// that the other mailbox's is taken in as the first one is, beside the old one's, which stays as
-/// a signature of the owner's.
+/// a signature of the owner's; and that the old one has no online archive (#2683).
 fn forget_ews_states(mb: &mut mailcraft_model::Mailbox, account: Id) {
     if let Some(server) = mb.account_mut(account).ok().and_then(|a| a.ews.as_mut()) {
         server.hierarchy.clear();
         server.signature_seen = 0;
         server.signature_name.clear();
+        server.archive_absent = 0;
     }
     for f in mb.folders.iter_mut().filter(|f| f.account == account) {
         if let Some(server) = f.server.as_mut() {
@@ -2062,6 +2088,20 @@ pub struct SyncTotals {
     pub stopped: bool,
     /// The last piece is in: the run is over.
     pub finished: bool,
+    /// A piece listed every folder the server has (#2208): with a last piece that finds every
+    /// folder read whole, the folders it left out are settled ([`super::gone_folders::settle`]).
+    pub listed_all: bool,
+    /// A piece said a problem (#2208): not the lines a run adds of its own afterwards (a snooze
+    /// given up), which say what was done, not that something wasn't.
+    pub problems: bool,
+    /// The server mailboxes whose last reading in this run didn't get to its end, or left out
+    /// newer mail (#2208): the budget of a run ran out, or it failed.
+    pub unfinished: HashSet<String>,
+    /// A piece said it went through every folder it listed ([`SyncResult::read_through`]).
+    pub read_through: bool,
+    /// The lines among `errors` that say what settling the folders the server no longer has did
+    /// (#2208): told like the run's problems, but none.
+    pub notices: Vec<String>,
     /// A piece said the outgoing server refused its own sign-in (#1089): the window forgets that
     /// password, not the account's.
     pub smtp_auth_refused: Option<bool>,
@@ -2070,6 +2110,11 @@ pub struct SyncTotals {
 }
 
 impl SyncTotals {
+    /// Whether the run had a problem: a line among `errors` that isn't only a notice.
+    pub fn failed(&self) -> bool {
+        self.errors.iter().any(|e| !self.notices.contains(e))
+    }
+
     /// How the run went, in one line: its first problem, else what it brought (`3 new messages,
     /// 1 sent`, `Up to date`), or that it was stopped and what it had brought by then.
     pub fn summary(&self) -> String {
@@ -2150,7 +2195,50 @@ fn apply_sync_piece(s: &mut Session, run: &mut SyncTotals, mut result: SyncResul
     };
     let (partial, stopped) = (result.partial, result.stopped);
     let pushed = result.pushed_count();
+    run.listed_all |= result.listed_all && !result.listed.is_empty();
+    run.read_through |= result.read_through;
+    // (Newer mail the limit left out may be a copy.)
+    for delta in &result.folders {
+        if delta.complete && !delta.left_out {
+            run.unfinished.remove(&delta.remote);
+        } else if run.unfinished.len() < mailcraft_model::sync::MAX_LISTED_FOLDERS {
+            run.unfinished.insert(delta.remote.clone());
+        } else {
+            run.problems = true;
+        }
+    }
     let (counts, sent) = if result.has_news() { take_in_news(s, account, &mut result) } else { (Counts::default(), 0) };
+    // A reading that wasn't taken in (the folder it was worked out against is gone) read nothing.
+    for remote in &counts.unapplied {
+        if run.unfinished.len() < mailcraft_model::sync::MAX_LISTED_FOLDERS {
+            run.unfinished.insert(remote.clone());
+        } else {
+            run.problems = true;
+        }
+    }
+    // Folders the server no longer has are settled only at the end of a run that went through
+    // without a problem, listed every folder and found each read whole (#2208): before the mail
+    // of a folder renamed there has come down under its new name, its copies aren't here.
+    run.problems |= !result.errors.is_empty();
+    if !partial && !stopped && run.listed_all && run.read_through && !run.problems && run.unfinished.is_empty() {
+        let lang = s.interface_language;
+        let (said, moved) = super::gone_folders::settle(&mut s.mailbox, account, lang);
+        if let Some(moved) = moved {
+            // A reply or forward being written answers the copy of what went.
+            for c in s.compose.iter_mut().chain(s.composing.iter_mut()) {
+                for id in c.source.iter_mut().chain(c.also.iter_mut()) {
+                    if let Some(copy) = moved.get(id) {
+                        *id = *copy;
+                    }
+                }
+            }
+            // (An undo of a step before would tie what was kept here back to the server.)
+            s.forget_history();
+            s.mailbox_changed();
+        }
+        run.notices.extend(said.iter().cloned());
+        result.errors.extend(said);
+    }
     // Looking at a folder says which of how many it is.
     let folders = result.step.as_ref().filter(|step| step.stage == SyncStage::Checking).map(|step| (step.done, step.total));
     let piece = Piece {
@@ -2307,7 +2395,10 @@ fn take_in_news(s: &mut Session, account: Id, result: &mut SyncResult) -> (Count
     // (#2616): one they deleted for good counts as nothing.
     let last = super::last_message(mb);
     for delta in std::mem::take(&mut result.folders) {
-        take_in(mb, account, &mut on_server, delta, (gmail_moves, &moved_now), &mut counts, &clock);
+        let remote = delta.remote.clone();
+        if !take_in(mb, account, &mut on_server, delta, (gmail_moves, &moved_now), &mut counts, &clock) {
+            counts.unapplied.push(remote);
+        }
     }
     counts.took.extend(super::made_after(mb, last));
     // No mailbox for a copy to come down from.
@@ -2366,6 +2457,8 @@ struct Counts {
     /// The rules that couldn't move a message where they say, each with how many and why (of the
     /// first): told once each in `notes` ([`MAX_RULES`](mailcraft_model::MAX_RULES) at most).
     refused: Vec<(String, usize, String)>,
+    /// The mailboxes whose reading wasn't taken in ([`take_in`]).
+    unapplied: Vec<String>,
     /// Messages taken in whole (new, or read again), for the memory budget (#2616).
     took: Vec<Id>,
 }
@@ -3446,10 +3539,10 @@ fn path_label(mb: &Mailbox, account: Id, remote: &str) -> Option<String> {
 }
 
 /// The most folders of one name [`numbered`] tells apart before a name is given up on.
-const MAX_NUMBERED: usize = 50;
+pub(super) const MAX_NUMBERED: usize = 50;
 
 /// `base` as the `n`th folder of that name beside others: `base` itself, then `base (2)` on.
-fn numbered(base: &str, n: usize) -> String {
+pub(super) fn numbered(base: &str, n: usize) -> String {
     if n <= 1 { base.to_string() } else { format!("{base} ({n})") }
 }
 
@@ -3737,7 +3830,7 @@ fn made_level(name: &str, delimiter: Option<char>) -> String {
 
 /// The messages of `account` waiting to go up to its server: moved into one of its folders from
 /// another of its mailboxes ([`Pending::Move`]), or from elsewhere ([`Queued::PlaceMessage`]).
-fn waiting_messages(mb: &Mailbox, account: Id) -> HashSet<Id> {
+pub(super) fn waiting_messages(mb: &Mailbox, account: Id) -> HashSet<Id> {
     let moved = mb.pending.iter().filter_map(|p| match p {
         Pending::Move { message, .. } => Some(*message),
         Pending::Delete { .. } => None,
@@ -3844,15 +3937,26 @@ fn jobs_given_up(mb: &mut Mailbox, account: Id, listed: &[mailcraft_model::sync:
 /// program, and its mail is no longer taken for the server's. A listing cut short only says
 /// which are there. A mailbox made in the run is there, though it was made after the listing.
 fn mark_unlisted(mb: &mut Mailbox, account: Id, result: &SyncResult) {
-    let named: HashSet<&str> =
-        result.listed.iter().filter(|f| !f.holds_only).map(|f| f.remote.as_str()).chain(result.created.iter().map(|c| c.remote.as_str())).collect();
-    let groups: HashSet<&str> = result.listed.iter().filter(|f| f.holds_only).map(|f| f.remote.as_str()).collect();
+    // (A mailbox made in the run is the account's own.)
+    let named: HashMap<&str, bool> = result
+        .listed
+        .iter()
+        .filter(|f| !f.holds_only)
+        .map(|f| (f.remote.as_str(), f.theirs))
+        .chain(result.created.iter().map(|c| (c.remote.as_str(), false)))
+        .collect();
+    let groups: HashMap<&str, bool> = result.listed.iter().filter(|f| f.holds_only).map(|f| (f.remote.as_str(), f.theirs)).collect();
     for f in mb.folders.iter_mut().filter(|f| f.account == account && !f.remote.is_empty()) {
-        let there = named.contains(f.remote.as_str()) || (f.holds_only && groups.contains(f.remote.as_str()));
-        if there {
-            f.unlisted = false;
+        let there = named.get(f.remote.as_str()).or_else(|| groups.get(f.remote.as_str()).filter(|_| f.holds_only)).copied();
+        if let Some(theirs) = there {
+            (f.unlisted, f.unlisted_runs, f.theirs) = (false, 0, Some(theirs));
         } else if result.listed_all {
-            f.unlisted = true;
+            // Left out since before a listing said whose it was (#2208: a file from before): the
+            // server's namespaces may say it is the account's own. Else it stays unknown.
+            if f.theirs.is_none() && result.namespaces.as_ref().is_some_and(|ns| ns.own(&f.remote)) {
+                f.theirs = Some(false);
+            }
+            (f.unlisted, f.unlisted_runs) = (true, f.unlisted_runs.saturating_add(1));
         }
     }
 }
@@ -3869,9 +3973,9 @@ fn take_in(
     (gmail_moves, moved_now): (bool, &HashSet<u64>),
     counts: &mut Counts,
     clock: &mailcraft_model::RuleClock,
-) {
+) -> bool {
     if delta.remote.is_empty() {
-        return;
+        return false;
     }
     let follower = on_server.by_remote.get(&delta.remote).copied();
     // The folder the news was worked out against, when it is the one to follow this mailbox.
@@ -3881,11 +3985,11 @@ fn take_in(
         // would only be part of the story. The next run reads the mailbox from the start.
         Some(id) => match mb.folder(id).filter(fits) {
             Some(f) => f.id,
-            None => return,
+            None => return false,
         },
         None => match follower.or_else(|| folder_for(mb, account, &delta.remote, delta.kind)) {
             Some(id) => id,
-            None => return,
+            None => return false,
         },
     };
     let (old_validity, old_seen, was_whole) = mb.folder(folder).map_or((0, 0, false), |f| (f.uid_validity, f.uid_seen, f.read_whole()));
@@ -4129,6 +4233,7 @@ fn take_in(
             f.uid_gaps.clone_from(gaps);
         }
     }
+    true
 }
 
 /// Most messages of one folder's piece whose Gmail labels are taken in (#1153): more than a
