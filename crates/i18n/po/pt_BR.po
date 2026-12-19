@@ -18572,8 +18572,9 @@ msgstr "Mostrar a imagem no tamanho original"
 
 #. command label, interface
 #: crates/ui-egui/src/backstage.rs crates/ui-egui/src/lib.rs
+#, fuzzy
 msgid "Show the unread count on the Dock icon"
-msgstr ""
+msgstr "Mostrar o número de mensagens não lidas no ícone do Dock"
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ComposerScreen.kt
@@ -21449,8 +21450,9 @@ msgstr "As notas são longas demais para editar aqui."
 
 #. interface
 #: crates/ui-egui/src/backstage.rs
-msgid "The number of unread messages in the Inboxes of your own accounts, on MailCraft's icon in the Dock. Shared mailboxes, mail on this computer, Junk and other folders aren't counted."
-msgstr ""
+#, fuzzy
+msgid "The number of unread messages in the Inboxes of your own accounts, on MailCraft's icon in the Dock. Shared mailboxes, mail on this computer, Junk and other folders aren't counted. macOS's notification settings for MailCraft can hide it too."
+msgstr "O número de mensagens não lidas nas Caixas de Entrada das suas contas, no ícone do MailCraft no Dock. Caixas de correio compartilhadas, emails neste computador, Lixo eletrônico e outras pastas não são contados. As configurações de notificação do macOS para o MailCraft também podem ocultá-lo."
 
 #. interface
 #: crates/ui-egui/src/account_setup/oauth_settings.rs
